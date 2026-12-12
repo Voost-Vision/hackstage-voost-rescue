@@ -159,28 +159,60 @@ function lamp(block,x,z,side) {
   block.pool(x+1.48*side,z,7.36,8.35,0xffce88)
 }
 
-// Petalele de pânză au câte trei puncte de prindere. Cele două bare
-// oblice converg sub marginea liberă, deasupra coloanei evazate.
+// Pânza se strânge între prinderi. La capăt, tivul coboară și se
+// retrage spre ax. Păstrăm fante între țesătură și profilele metalice.
+function sail(b,d,angle) {
+  const c=Math.cos(angle), s=Math.sin(angle)
+  function p(t,u) {
+    const bow=1-u*u
+    const hem=t*t*bow
+    const radius=.79+(3.75*Math.cos(tau/12)-.79)*t-.17*hem
+    const side=1.875*u*t*(1-.18*Math.sin(t*Math.PI))
+    const height=4.075+2.025*t-.19*hem-.092*Math.sin(t*Math.PI)
+    return [c*radius-s*side,height,s*radius+c*side]
+  }
+  for(let i=0;i<4;i++){
+    const a=i/2-1, e=a+.5
+    b.face(p(0,0),p(.33,a),p(.33,e),null,0xffcb82,linen)
+    for(const [t,u] of [[.33,.67],[.67,1]])
+      b.face(p(t,a),p(u,a),p(u,e),p(t,e),0xffcb82,linen)
+    const fold=u=>{
+      const [x,y,z]=p(1,u)
+      return [x,y-.025,z]
+    }
+    d.face(p(1,a),p(1,e),fold(e),fold(a),0xb7834b)
+  }
+}
+
 function sunshade(block,x,z) {
   const {base:b,detail:d}=block
   block.at(x,z,0,()=>{
-    b.trunk(0,0,0,.44,0,3.98,0,.84,0xf5f2e7,6)
-    b.post(0,3.98,0,.85,.115,W,finish.lilac,6)
+    const metal=0xc4d1d6
+    const profile=(g,a,b,width)=>g.beam(a,b,width,metal,finish.aluminium)
+    b.trunk(0,0,0,.44,0,3.98,0,.88,0xf5f4ed,6)
+    b.post(0,3.98,0,.89,.074,metal,6)
+    b.post(0,4.054,0,.41,.49,iron,6)
     const point=(i,r,y)=>[Math.cos(i*tau/6)*r,y,Math.sin(i*tau/6)*r]
     for(let i=0;i<6;i++) {
-      const apex=point(i+.5,.58,4.14)
-      const tip=point(i,3.31,6.42)
-      const next=point(i+1,3.31,6.42)
-      b.beam(point(i,.73,4.07),tip,.103,iron)
-      d.beam(point(i+.5,.66,4.07),tip,.067,0x89969a)
-      d.beam(point(i-.5,.66,4.07),tip,.067,0x89969a)
-      const middle=point(i+.5,1.92,5.03)
-      const hem=point(i+.5,2.61,6.14)
-      for(const end of [tip,next]){
-        b.face(apex,end,middle,null,0xf3b568,linen)
-        b.face(middle,end,hem,null,0xf5c17a,linen)
-      }
+      const tip=point(i,3.9,6.25)
+      profile(b,point(i,.87,4.05),tip,.079)
+      d.beam(point(i,3.75,6.1),tip,.024,iron)
+      profile(b,point(i,.87,5.03),point(i,2.14,4.97),.065)
+      profile(b,point(i,.87,4.05),point(i,.87,5.03),.078)
+      profile(b,point(i,.87,5.03),point(i+1,.87,5.03),.065)
+      profile(d,point(i,.445,.03),point(i,.885,3.97),.024)
+      d.beam(point(i,.38,4.53),point(i,.83,4.05),.09,iron)
+      profile(d,point(i,.87,5.03),point(i,3.82,6.32),.054)
+      profile(d,point(i,3.82,6.32),tip,.058)
+      sail(b,d,(i+.5)*tau/6)
+      // Proiectoare sub inelul de la capătul coloanei.
+      b.at(0,0,0,tau/4-(i+.5)*tau/6,g=>{
+        g.box(0,3.918,.817,.22,.115,.139,iron)
+        g.floor(0,3.857,.817,.184,.128,W,finish.lilac)
+      })
     }
+    block.halo(0,4.03,.86,2.86,0xbc66ff)
+    block.lights.at(0,0,0,Math.PI,()=>block.halo(0,4.03,.86,2.86,0xbc66ff))
     block.contact(0,0,3.22,3.22)
     block.pool(0,0,7,7,0xd990ff)
   })

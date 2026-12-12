@@ -1,4 +1,4 @@
-import { art, finish, sign } from './atlas.js'
+import { art, finish, sign, uv } from './atlas.js'
 import { tau } from './mesh.js'
 
 const {wood,flute,linen,honey,ice,rose,perforated}=finish
@@ -11,7 +11,7 @@ export const titles=[
 
 // Coordonate locale, scena spre +Z. Fețele orizontale și contratreptele
 // folosesc aceeași discretizare pentru a evita lumina între rânduri.
-function arc(batch,from,to,n,r1,r2,bottom,top,face,rim,texture) {
+function arc(batch,from,to,n,r1,r2,bottom,top,face,rim,texture,meshHeight=0) {
   const p=(j,r,y)=>{
     const a=from+(to-from)*j/n
     return [r*Math.sin(a),y,r*Math.cos(a)]
@@ -20,6 +20,10 @@ function arc(batch,from,to,n,r1,r2,bottom,top,face,rim,texture) {
     const j=i+1
     batch.face(p(i,r2,top),p(j,r2,top),p(j,r1,top),p(i,r1,top),face,texture)
     batch.face(p(i,r1,bottom),p(i,r1,top),p(j,r1,top),p(j,r1,bottom),rim,texture)
+    if(meshHeight) {
+      const y=bottom-meshHeight
+      batch.face(p(i,r1,y),p(j,r1,y),p(j,r1,bottom),p(i,r1,bottom),W,finish.grille)
+    }
     batch.face(p(i,r2,bottom),p(j,r2,bottom),p(j,r2,top),p(i,r2,top),rim,texture)
   }
   for(const j of [0,n]) batch.face(p(j,r1,bottom),p(j,r2,bottom),p(j,r2,top),p(j,r1,top),rim)
@@ -32,7 +36,7 @@ function auditorium(block) {
     for(const a of [-.9,-.3,.3,.9]) {
       const t=.3-.65/r
       arc(b,a-t,a+t,6,r,r+1.65,0,h,0x847e76,coal,flute)
-      arc(b,a-t,a+t,6,r+.76,r+1.38,h+.32,h+.43,oak,oak,wood)
+      arc(b,a-t,a+t,6,r+.76,r+1.38,h+.32,h+.43,oak,0x985732,wood,.32)
       for(const side of [-1,1]){
         const angle=a+side*t*.64
         b.at(Math.sin(angle)*(r+1.07),0,Math.cos(angle)*(r+1.07),angle,g=>{
@@ -84,6 +88,57 @@ function frontTables(block) {
   }
 }
 
+// Pasul grilei este unitatea locală observată în fotografiile 3 și 4.
+// Păstrăm deschiderea de 15 m, cota platformei și ținta camerei editorului.
+function backdrop(b,signId) {
+  const pitch=15/110, top=1.1+34*pitch
+  const [u,v,s,t]=uv[perforated]
+  b.box(0,4.17,-4.76,15,7.41,.4,0x222433)
+  for(let i=0;i<10;i++) {
+    const x=(i-4.5)*1.5
+    const high=top-(i<2||i>7 ? .5*pitch : 0)
+    for(let j=0;j<34;j+=4){
+      const y=high-j*pitch
+      const h=Math.min(4*pitch,y-1.1)
+      b.panel(x,y-h/2,-4.54,1.492,h,W,[u,t+(v-t)*h/(4*pitch),(u+s)/2,t])
+    }
+  }
+  // Titlul rămâne separat de ecran, pe banda întunecată de sus.
+  b.panel(0,1.1+14.7*pitch,-4.51,46.2*pitch,29.4*pitch,W,finish.screen)
+  b.panel(0,6.26,-4.41,4.7,.87,W,sign(signId))
+  for(const x of [-7.36,0,7.36]) b.box(x,(top+7.86)/2,-4.48,.112,7.86-top,.127,cream)
+  b.box(0,7.11,-4.39,14.95,.13,.14,cream)
+}
+
+// Fața exterioară văzută în fotografia de seară. Doar relief, între
+// peretele din spate și buza platformei, fără un nou volum la sol.
+function outside(block) {
+  const {base:b,detail:d}=block
+  block.at(0,-4.96,Math.PI,()=>{
+    b.panel(0,6.115,.018,14.88,3.13,W,finish.bar)
+    b.box(0,3.62,.075,14.84,1.62,.14,0xffbb68,linen)
+    b.panel(0,1.94,.014,14.52,1.69,0xb47d53,flute)
+    b.panel(0,1.77,.035,1.77,1.22,W,finish.window)
+    for(const s of [-1,1]) {
+      for(const [j,x] of [1.73,2.77,3.88].entries()){
+        const height=j===0?1.31:1.04
+        b.box(s*x,1.1+height/2,.07,.81,height,.089,coal)
+        b.panel(s*x,1.1+height/2,.125,.69,height-.08,W,finish.window)
+        b.panel(s*x,1.17+height,.123,.79,.12,W,j===1?rose:ice)
+      }
+      b.box(s*6.99,2.78,.139,.11,3.36,.1,cream)
+    }
+    b.box(0,1.135,.145,12.37,.07,.09,0x54283b,wood)
+    for(let i=0;i<20;i++) {
+      const end=j=>[(j-10)*.7,3.08+Math.pow((j-10)/10,2),.159]
+      const [x,y,z]=end(i)
+      d.beam(end(i),end(i+1),.018,coal)
+      d.panel(x,y-.05,z,.084,.103,W,honey)
+    }
+    block.halo(0,5.55,.091,6.8,0xe74194)
+  })
+}
+
 export function comedy(block,signId) {
   const {base:b,detail:d}=block
   auditorium(block)
@@ -91,10 +146,8 @@ export function comedy(block,signId) {
   b.box(0,.52,-.96,15,1.04,8.24,coal,flute)
   b.box(0,1.04,-.96,15.2,.12,8.39,oak,wood)
   b.panel(0,.93,3.17,14.95,.067,W,honey)
-  b.box(0,4.17,-4.76,15,7.41,.4,coal)
-  for(let i=0;i<8;i++) b.panel(0,1.52+i*.84,-4.54,14.99,.834,W,perforated)
-  b.panel(0,4.24,-4.51,9.3,6.12,0x231f23)
-  b.panel(0,6.26,-4.41,8.25,1.8,W,sign(signId))
+  backdrop(b,signId)
+  outside(block)
   // Semn generic de microfon pe fondul închis.
   for(const s of [-1,1]){
     b.box(.39*s,3.91,-4.46,.06,1.1,.05,W,honey)
@@ -128,8 +181,14 @@ export function comedy(block,signId) {
   }
   for(const s of [-1,1]) {
     const x=7.23*s
-    b.box(s*6.11,1.78,-2.62,1.35,1.36,1.2,coal,flute)
-    for(let j=0;j<4;j++) b.box(s*6.11,2.73+j*.54,-2.62,1.15,.51,.86,coal,flute)
+    b.box(s*5.69,1.53,-2.62,1.35,.86,1.2,coal,flute)
+    b.at(s*5.69,0,-2.62,-s*.2,g=>{
+      for(let j=0;j<4;j++){
+        const y=2.15+j*.38
+        g.box(0,y,0,.98,.367,.74,0x181720)
+        g.panel(0,y,.376,.92,.308,0x706976,finish.grille)
+      }
+    })
     for(let i=0;i<4;i++) b.box(x+s*(2.61-i*.6),.112*(i+1),.23,.6,.224*(i+1),2.3,oak,wood)
     for(let j=0;j<2;j++) {
       const u=s*(j+1)*4.1
