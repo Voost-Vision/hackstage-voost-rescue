@@ -47,7 +47,7 @@ export PATH="$work:$PATH" PYTHONDONTWRITEBYTECODE=1
 for tool in adb ssh; do
     [[ $(command -v "$tool") == "$work/$tool" ]] || fail "Protecția pentru $tool nu este activă. Verifică TMPDIR."
 done
-unset CAPTURE ORBIT_SHOTS PYTHON NODE_USE_ENV_PROXY STABILITY_FAULT
+unset CAPTURE ORBIT_SHOTS PYTHON NODE_USE_ENV_PROXY STABILITY_FAULT DESK_IDLE_CONTROL
 export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
 
 section "Voost · $mode · alerte fictive, legături simulate și HTTP pe 127.0.0.1"
@@ -85,6 +85,7 @@ node --test --test-concurrency=3 tests/mesh.test.cjs tests/trial-log/trial-log.t
     desktop/tests/receiver.test.cjs lab/*.test.mjs hall/formulas.test.mjs \
     hall/auto/model.test.mjs presentation/replay/trace.test.cjs tests/latency/lab.test.mjs \
     network/fast/fast.test.cjs network/mac/radio/tests/radio.test.cjs \
+    network/mac/radio/resume/resume.test.cjs chain/tests/t1-recovery/recovery.test.cjs \
     chain/tests/{auto-central,auto-server,topology,burst,fairness,path-quality}/*.test.cjs \
     chain/tests/protocol/chain.test.cjs chain/tests/service/service.test.cjs chain/tests/log/{log.test,incidents}.cjs
 
@@ -100,6 +101,9 @@ section 'Semnal pe tot ecranul și recuperarea lanțului cu stație BLE simulat�
 bash chain/tests/signal/run.sh
 RECOVERY_STRICT=1 bash chain/tests/recovery/run.sh
 bash chain/tests/root-loss/run.sh
+bash chain/tests/central-resume/run.sh
+bash chain/tests/relay-health/run.sh
+bash chain/tests/desk-idle/run.sh
 bash chain/tests/geo-route/run.sh
 
 # Din verificarea hubului alegem doar simularea JVM, fără DEX sau APK.
@@ -140,6 +144,9 @@ for dir in chain/collect chain/report chain/timing tests/devices/{chain,auto,rea
 done
 
 if [[ $mode == browser ]]; then
+    section 'Mac · reluarea recepției și continuitatea după 1.000 de cazuri'
+    node --test network/mac/relaunch/relaunch.test.cjs
+    python3 -B -m unittest -v network.mac.continuity.test_screen
     section 'Chrome local · simulator A/B, poziție, Orbită, rază, dispecerat și sală'
     node --test --test-concurrency=1 tests/ui/{simulator,location,orbit,sos-fix}.test.mjs \
         tests/ui/range*.test.mjs tests/field-alert/field.test.mjs tests/next-trial/next-trial.test.mjs tests/trial-log/panel.test.mjs \

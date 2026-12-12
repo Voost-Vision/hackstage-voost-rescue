@@ -34,9 +34,14 @@ int main(void) {
         now += 2;
         initialized(&desk, now);
         assert(nextStep(&desk, now + 60) == VSTRead);
+        readingPage(&desk, now);
+        assert(nextStep(&desk, now + 14.999) == VSTIdle);
+        assert(nextStep(&desk, now + 15) == VSTTimeout);
+        now += 15;
         desk.cancelled = true;
         assert(interrupted(&desk, now) == 1);
         beginLoad(&desk, now + 1);
+        assert(nextStep(&desk, now + 1) == VSTRead);
         assert(!wantsRadio(&desk) && !desk.enroll);
         desk.cancelled = false;
         assert(wantsRadio(&desk) == ble);

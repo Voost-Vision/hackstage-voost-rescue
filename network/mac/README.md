@@ -38,7 +38,7 @@ Pentru **demonstrație**, pe același cont și cu același pachet, pornește o s
 open -a "Google Chrome" 'http://127.0.0.1:8788/harta#bluetooth'
 ```
 
-Păstrează aplicația nativă și serviciul Python pornite. Verifică **Bluetooth · Releu conectat** în Chrome. În caz de ezitare, **Listă** deschide aceeași rundă la `/chrome#bluetooth`, iar **Hartă SOS** revine la plan. Nu deschide o altă consolă de operator. Închiderea sau reîncărcarea hărții nu șterge cazurile.
+Păstrează aplicația nativă și serviciul Python pornite. Verifică **Bluetooth · Releu conectat** în Chrome. În caz de ezitare, **Listă** deschide aceeași rundă la `/chrome#bluetooth`, iar **Hartă SOS** revine la plan. Nu deschide o altă consolă de operator. Închiderea sau reîncărcarea hărții nu șterge cazurile. Dacă vezi **Stație indisponibilă**, așteaptă restabilirea afișării și verifică numărul cazului. Dacă apare **Preluare neconfirmată**, consultă starea înainte de a apăsa din nou. Comanda poate fi deja înregistrată.
 
 ### Configurare opțională pe bancul USB
 
@@ -58,13 +58,15 @@ Pentru verificarea A/B, trimite două alerte din același loc, de pe telefoane c
 
 - [Aplicația Mac](Operator.m) folosește [CoreBluetooth](radio/README.md) pentru ultimul segment. WebKit păstrează cazurile, inclusiv coordonatele primite, și înscrierile în stocarea locală până la resetare. Protejează ecranul și profilul Mac. Alertele se validează în [Mesh](../../web/mesh.js). [Răspunsul imediat](../fast/README.md) după preluare completează reîncercările telefonului. Acceptarea în coada Mac nu garantează livrarea.
 - [Serviciul local](screen.py) transmite [hărții](board.js) și [listei](screen.js) fișele afișate, starea radioului și numărul cazurilor. În sens invers acceptă o singură comandă de preluare în așteptare, pentru o fișă deschisă, timp de 1,5 s. După două secunde fără stare nouă, serviciul refuză comenzile. În Chrome verifică revenirea stării după orice avertisment. Cât timp aplicația nativă e disponibilă, o preluare poate fi înregistrată chiar dacă legătura cu releul este întreruptă.
+- [Harta și lista](continuity/README.md) abandonează un schimb după 1,4 s și reiau citirea. Nicio preluare nu se repetă automat. O publicare poate conține cel mult 4.096 de fișe și cel mult 1 MiB cu tot cu texte și poziții. La prima limită depășită afișarea nu mai primește runda. Cazurile rămân la stație. Dacă modulul de hartă lipsește, poți citi punctul primit din fișă și poți prelua cazul.
+- Dacă pagina WebKit se închide sau nu mai răspunde, [aplicația nativă](relaunch/README.md) încearcă să o redeschidă în același profil. Păstrează serviciul Python pornit pe aceeași adresă. Verifică numărul de cazuri și legătura după revenire.
 - Codurile rămân în pagina privată WebKit, ascunse în modul mentor. Chrome primește doar datele fișelor de exercițiu și identificatori temporari ai comenzilor. Folosește un calculator de încredere. Serviciul local nu separă utilizatorii aceluiași calculator.
 - La pierderea legăturii, stația caută din nou capătul. Cât timp telefonul încearcă, permite-i să retransmită. După expirarea celor 120 s, **Reia aceeași alertă** păstrează identitatea cazului. Un reper vizibil pe Mac nu dovedește că a ajuns confirmarea înapoi la participant.
 - [Probele fizice](../../docs/PROBE.md#dispecerat-mac-prin-bluetooth) și [probele de stabilitate simulate](stability/README.md) au limite diferite. Numărul de POS-uri traversate se verifică prin jurnale corelate. O hartă de exercițiu nu arată traseul radio.
 
 ## Verificare și surse
 
-Din rădăcina proiectului, pe Linux, `./tests/run.sh --browser` include [serviciul](../test_network.py), [interfața reală și ambele alegeri A/B](../test_browser.cjs) cu transport simulat, [protocolul C](radio/tests/radio.test.cjs) și [revenirea pe Android simulat](../../chain/tests/recovery/README.md).
+Din rădăcina proiectului, pe Linux, `./tests/run.sh --browser` include [serviciul](../test_network.py), [interfața reală și ambele alegeri A/B](../test_browser.cjs) cu transport simulat, [protocolul C](radio/tests/radio.test.cjs), [revenirea pe Android simulat](../../chain/tests/recovery/README.md), [verificările din repaus](radio/resume/README.md), [reluarea paginii](relaunch/README.md) și [recepția a două alerte după 1.000 de cazuri](continuity/README.md).
 
 Radu a descris rolurile, culorile și folosirea poziției de la SOS. OpenAI Codex (GPT-6.3 Astra) a scris în proiect integrarea macOS, pregătirea și serviciul hărții, [stilul stradal](maps/streets.js), interfețele, testele și documentația. Probele automate folosesc puncte sintetice.
 

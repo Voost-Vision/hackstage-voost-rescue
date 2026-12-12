@@ -4,7 +4,7 @@
 // Un singur ceas pentru încărcare, verificarea paginii și pauza dintre încercări.
 typedef struct {
     enum { VSTLoading, VSTRunning, VSTWaiting, VSTClosed } phase;
-    double deadline;
+    double deadline, readingUntil;
     unsigned delay;
     bool autoBLE, cancelled, enroll;
 } VSTConsole;
@@ -16,6 +16,7 @@ static bool wantsRadio(const VSTConsole *console) {
 static void beginLoad(VSTConsole *console, double now) {
     console->phase = VSTLoading;
     console->deadline = now + 15;
+    console->readingUntil = 0;
 }
 
 typedef enum { VSTIdle, VSTRead, VSTReload, VSTTimeout } VSTTick;
@@ -24,7 +25,14 @@ static VSTTick nextStep(const VSTConsole *console, double now) {
     if (console->phase == VSTClosed) return VSTIdle;
     if (console->phase == VSTWaiting) return now >= console->deadline ? VSTReload : VSTIdle;
     if (console->phase == VSTLoading && now >= console->deadline) return VSTTimeout;
+    if (console->readingUntil > 0) return now < console->readingUntil ? VSTIdle : VSTTimeout;
     return VSTRead;
+}
+
+static void readingPage(VSTConsole *console, double now) {
+    // O singură evaluare în curs. O pagină suspendată după încărcare
+    // poate să nu livreze nici rezultatul, nici o eroare de navigare.
+    console->readingUntil = now + 15;
 }
 
 static unsigned interrupted(VSTConsole *console, double now) {
@@ -89,7 +97,6 @@ static double deskTime(void) { return NSProcessInfo.processInfo.systemUptime; }
 @property(nonatomic,strong) NSTimer *timer;
 @property(nonatomic,copy) NSString *previous;
 @property(nonatomic) BOOL finished;
-@property(nonatomic) BOOL reading;
 @property(nonatomic,copy) NSString *page;
 @property(nonatomic,strong) VSTDeskRadio *radio;
 @property(nonatomic) NSUInteger radioID;
@@ -146,7 +153,7 @@ static double deskTime(void) { return NSProcessInfo.processInfo.systemUptime; }
 
 - (void)retirePage {
     self.navigation = nil;
-    self.finished = self.reading = NO;
+    self.finished = NO;
     self.previous = nil;
     [self stopRadio];
     WKWebView *old = self.view;
@@ -235,7 +242,7 @@ static double deskTime(void) { return NSProcessInfo.processInfo.systemUptime; }
     if (web != self.view || nav == self.navigation) return;
     // Reîncărcare cerută în pagină, de exemplu după resetarea confirmată.
     self.navigation = nav;
-    self.finished = self.reading = NO;
+    self.finished = NO;
     _console.enroll = false;
     [self stopRadio];
     beginLoad(&_console, deskTime());
@@ -277,20 +284,26 @@ static double deskTime(void) { return NSProcessInfo.processInfo.systemUptime; }
 }
 - (void)status:(NSTimer *)timer {
     if (timer != self.timer) return;
+    if (self.resetSheet) {
+        // Confirmarea resetării blochează intenționat JavaScript până când
+        // decide operatorul. Nu închide o pagină sănătoasă în acest timp.
+        if (_console.readingUntil > 0) readingPage(&_console, deskTime());
+        return;
+    }
     switch (nextStep(&_console, deskTime())) {
         case VSTIdle: return;
         case VSTReload: [self loadConsole]; return;
         case VSTTimeout: [self retry]; return;
         case VSTRead: break;
     }
-    if (self.reading || ![self onPage:self.view]) return;
-    self.reading = YES;
+    if (![self onPage:self.view]) return;
+    readingPage(&_console, deskTime());
     WKNavigation *navigation = self.navigation;
     NSString *summary = [NSString stringWithFormat:@"window.voostStatus(%d,%d)",
         wantsRadio(&_console) && !self.radio, _console.enroll];
     [self.view evaluateJavaScript:summary completionHandler:^(id data,NSError *error) {
         if (navigation != self.navigation) return;
-        self.reading = NO;
+        self->_console.readingUntil = 0;
         if (![self onPage:self.view]) return;
         if (error || ![data isKindOfClass:NSArray.class] || [data count]!=5) { [self retry]; return; }
         if ([data[0] boolValue]) initialized(&self->_console, deskTime());

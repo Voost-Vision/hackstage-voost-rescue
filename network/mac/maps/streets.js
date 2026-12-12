@@ -6,12 +6,7 @@ globalThis.Streets = (() => {
   const $ = id => document.getElementById(id);
   let map, view, overlay, active, key = "", sideLayer, source;
   let mode = "standby";
-  const valid = value => Mesh.validGeo(value);
   const metres = metres => Math.ceil(metres).toLocaleString("ro-RO") + " m";
-  const age = ms => ms < 1000 ? "sub 1 s" : Math.ceil(ms / 1000) + " s";
-  const coordinates = f => f.lat.toFixed(6) + ", " + f.lon.toFixed(6);
-  const description = f => "La SOS · precizie estimată ±" + metres(f.accuracy) +
-    " · vechime la trimitere " + age(f.ageMs);
   const number = c => c?.name.match(/#\d+$/)?.[0] || "";
   const bounds = globalThis.offlineBounds;
   const inside = f => !!bounds && f.lon >= bounds[0] && f.lon <= bounds[2] &&
@@ -225,5 +220,5 @@ globalThis.Streets = (() => {
     }
   }
 
-  return {valid, description, coordinates, show, hide};
+  return {show, hide};
 })();

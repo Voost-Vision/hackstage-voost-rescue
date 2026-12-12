@@ -14,7 +14,7 @@ const point = { lat: 44.123456, lon: 26.123456, accuracy: 9.9, ageMs: 3400 };
 function simulate(codes, point, count) {
   const probe = window.probe = { count, frames: [], fault: "", blocked: 0, aborted: 0, takes: 0 };
   document.addEventListener("DOMContentLoaded", () => {
-    document.querySelector(".labels b").textContent = "Simulare";
+    document.querySelector(".labels b, .exercise").textContent = "Simulare";
   });
   if (codes) {
     window.webkit = { messageHandlers: { voostRadio: { postMessage: m => probe.frames.push(m) } } };
@@ -28,6 +28,7 @@ function simulate(codes, point, count) {
   }
   const real = window.fetch;
   window.fetch = async (url, options) => {
+    if (typeof url === "string" && url.startsWith("/atlas/")) return real(url, options);
     if (url !== "/screen") throw Error("Rută neașteptată");
     const { take } = JSON.parse(options.body);
     if (take) probe.takes++;
@@ -134,4 +135,82 @@ for (const chosen of [0, 1]) test(count + " de cazuri salvate, apoi doar " + "AB
     return cases.length === probe.count + 2 && JSON.stringify(cases.slice(0, probe.count)) === probe.history;
   }));
   assert.equal(await list.evaluate(() => document.querySelectorAll(".case.taken").length), count + 1);
+});
+
+// Cazul vechi rămâne același chiar dacă alt SOS ajunge între clic și
+// răspunsul serviciului local. Nicio comandă nu se reia automat.
+for (const chosen of [0, 1]) test("Hartă · citire blocată și al doilea SOS în timpul preluării " + "AB"[chosen],
+    { timeout: 24000 }, async t => {
+  const codes = [Mesh.newCode(0), Mesh.newCode(1)];
+  const phones = codes.map(code => new Mesh.Phone(code));
+  const open = (path, seed) => openSimulator(t, viewport, origin + path + "#bluetooth",
+    "(" + simulate + ")(" + JSON.stringify(seed) + "," + JSON.stringify(point) + "," + count + ")");
+  const app = await open("/mentor", codes);
+  await until(app, () => !!window.voostRadio && document.querySelectorAll(".case.taken").length === probe.count);
+  await app.click("#relay");
+  assert.deepEqual(await app.evaluate(() => probe.frames.splice(0)), [{action:"start"}]);
+  const emit = data => app.evaluate(async data => {
+    await voostRadio({generation:1, ...data});
+    return probe.frames.splice(0);
+  }, data);
+  assert.deepEqual(await emit({state:"Conectat"}), []);
+  const map = await open("/harta", null);
+  await until(map, () => document.querySelectorAll("#past .item").length === probe.count);
+  const openCount = () => document.getElementById("openCount").textContent;
+  const enabled = () => !document.getElementById("take").hidden && !document.getElementById("take").disabled;
+  const fault = (page, name) => page.evaluate(name => { probe.fault = name; }, name);
+  await fault(map, chosen ? "body" : "request");
+  await until(map, () => probe.blocked === 1);
+  // Simulăm lipsa întregului modul și o eroare în timp ce era vizibil
+  // punctul precedent. Fișa curentă și butonul trebuie să rămână active.
+  await map.evaluate(missing => {
+    window.Streets = missing ? undefined : {show() {
+      document.getElementById("geoMarker").hidden = false;
+      throw new Error("Randare întreruptă");
+    }};
+  }, !!chosen);
+  async function check(slot, frames) {
+    assert.equal(frames.length, 1);
+    const [frame] = frames;
+    assert.equal(frame.action, "send");
+    assert.equal(frame.slot, slot);
+    assert.equal(await phones[1-slot].confirm(frame.packet), false);
+    assert.ok(await phones[slot].confirm(frame.packet));
+  }
+  async function send(slot) {
+    assert.ok(await phones[slot].sendGeo(1, slot === chosen ? point : null));
+    await check(slot, await emit({slot,packet:phones[slot].outgoing()}));
+  }
+  await send(chosen);
+  await until(map, () => probe.aborted === 1 && document.getElementById("openCount").textContent === "1");
+  await map.evaluate(() => { probe.release(); });
+  await until(map, enabled);
+  assert.equal(await map.evaluate(openCount), "1");
+  assert.ok(await map.evaluate(() => document.getElementById("geoMarker").hidden &&
+    !document.getElementById("geoFallback").hidden &&
+    document.getElementById("landmark").textContent === "44.123456, 26.123456"));
+  await fault(map,"take");
+  await map.click("#take");
+  await until(map, () => probe.aborted === 2 && !document.getElementById("notice").hidden);
+  await until(map, enabled);
+  assert.equal(await map.evaluate(() => probe.takes), 1);
+  assert.equal(await app.evaluate(() => document.querySelectorAll(".case button").length), 1);
+  await fault(app,"reply");
+  await map.click("#take");
+  await until(app, () => probe.blocked === 1);
+  await send(1-chosen);
+  await app.evaluate(() => { probe.release(); });
+  await until(app, () => probe.frames.length === 1);
+  await check(chosen, await app.evaluate(() => probe.frames.splice(0)));
+  await until(map, () => document.querySelectorAll("#past .item").length === probe.count + 1);
+  assert.equal(await map.evaluate(openCount), "1");
+  assert.equal(await map.evaluate(() => probe.takes), 2);
+  assert.equal(await map.evaluate(() => document.querySelector("#queue .itemTop").firstChild.textContent),
+    "Caz " + "AB"[1-chosen] + " · #1002");
+  assert.equal(await map.evaluate(() => document.getElementById("notice").hidden), true);
+  assert.equal(await app.evaluate(() => document.querySelectorAll(".case").length), count+2);
+  for (const slot of [0,1]) {
+    assert.equal(phones[slot].state.taken !== null, slot === chosen);
+    assert.ok(phones[slot].state.received !== null);
+  }
 });
