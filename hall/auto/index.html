@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Pe unde trece alerta? · Voost Rescue Mesh · Simulare</title>
+<style>
+* { box-sizing: border-box }
+:root {
+  --ink: #122f35; --muted: #506568; --teal: #006d5c; --edge: #d7e1df;
+  --mist: #eff4f2; --mint: #55f0c4; --amber: #ffbd71;
+  --pad: clamp(16px, 2.2vw, 28px); --radius: 22px;
+  font: 16px/1.45 system-ui, sans-serif;
+  color: var(--ink); background: #f3f6f3;
+  scroll-padding-top: 78px;
+}
+body, h1, h2, p, ol { margin: 0 }
+body { padding-bottom: 32px }
+button, input { font: inherit; color: inherit; margin: 0 }
+button, summary {
+  cursor: pointer; min-height: 44px; touch-action: manipulation;
+  font-size: .9375rem; font-weight: 650;
+}
+button {
+  background: transparent; border: 1px solid transparent; border-radius: 12px;
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: 8px; padding: 8px 12px; line-height: 1.25;
+}
+button:active:enabled { transform: translateY(1px) }
+button:disabled { cursor: default; opacity: .48 }
+:focus-visible { outline: 3px solid #3475e4; outline-offset: 3px }
+[hidden] { display: none !important }
+svg { display: block }
+.icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0 }
+.wrap { width: min(1160px, 92%); margin: auto }
+header {
+  background: #fff; border-bottom: 1px solid var(--edge);
+  position: sticky; top: 0; z-index: 2; padding-top: env(safe-area-inset-top);
+}
+header .wrap, .heading, .row, .brand, .badge, .status, .tag, .brand span { display: flex; align-items: center }
+header .wrap { min-height: 68px; gap: 24px }
+.brand { margin-right: auto; gap: 9px; font-size: 1.27rem; letter-spacing: -.05em; font-weight: 820 }
+.brand svg { width: 33px }
+.brand span { font-size: .94rem; font-weight: 550; letter-spacing: -.02em; color: var(--muted) }
+.badge {
+  gap: 8px; background: #fff3da; color: #85430d; font-size: .75rem; font-weight: 800;
+  letter-spacing: .07em; padding: 7px 12px; border-radius: 40px;
+}
+.badge::before, .status::before { content: ""; height: 8px; width: 8px; border-radius: 50%; background: #d7761c }
+#reset { padding: 8px; color: var(--muted) }
+.heading, .row { justify-content: space-between; gap: 10px }
+.heading { margin: 26px 0 22px; flex-wrap: wrap }
+h1 { font-size: clamp(2rem, 3.6vw, 2.8rem); line-height: 1.14; letter-spacing: -.052em }
+h2 { font-size: 1.2rem; line-height: 1.3; letter-spacing: -.03em }
+.heading p { margin-top: 6px; color: var(--muted) }
+.switch { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; background: #e2eae7; padding: 4px; border-radius: 15px }
+.switch button { color: #47605f; padding-inline: 18px }
+.switch [aria-pressed=true] { background: white; color: var(--teal); box-shadow: 0 2px 6px #0e29251a }
+.layout { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(360px, 1fr); gap: 22px; align-items: start }
+.card { background: white; border-radius: var(--radius); box-shadow: 0 4px 16px #132f2810, 0 0 0 1px #172f2810; min-width: 0 }
+.stage {
+  background: radial-gradient(ellipse at 68% 30%, #18484a70, transparent 70%), #102c34;
+  color: #f5fffb; border-radius: var(--radius) var(--radius) 0 0;
+  padding: 20px 0 0; overflow: hidden;
+}
+.stage .row { padding: 0 var(--pad) }
+.status { gap: 10px; color: var(--mint); font-weight: 700 }
+.status::before { background: currentColor; box-shadow: 0 0 0 5px #55f0c418 }
+.status.off { color: var(--amber) }
+.status.off::before { box-shadow: 0 0 0 5px #ffbd7118 }
+#hops { color: #c1d8da; font-size: .9rem }
+#drawing {
+  width: 100%; background-image: radial-gradient(#8ad5d423 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+#drawing text { fill: white; text-anchor: middle; font-weight: 650 }
+#drawing .end { fill: #103c37; font-weight: 850; letter-spacing: .08em }
+.station {
+  margin: 0 var(--pad); padding: 16px 0 19px; border-top: 1px solid #ffffff24;
+  display: flex; align-items: center; gap: 12px; color: #c9dedf; font-size: .9375rem;
+}
+.station .icon { width: 27px; height: 27px; color: var(--mint) }
+.station b { color: white; font-weight: 650 }
+.station.active { color: var(--mint) }
+.station.reply, .station.reply .icon { color: var(--amber) }
+.player, .panel, .discovery { padding: var(--pad) }
+.eyebrow, #counter {
+  font-size: .8125rem; font-weight: 750; color: var(--teal); letter-spacing: .07em; text-transform: uppercase;
+}
+.eyebrow.reply { color: #9c4a0b }
+#counter { color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: 0; text-transform: none; white-space: nowrap }
+#progress { display: flex; gap: 5px; margin: 10px 0 16px }
+#progress span { height: 5px; flex: 1; background: #e2eae7; border-radius: 4px }
+#progress .done { background: #00846e }
+#progress .reply { background: #d67729 }
+#progress .group { margin-left: 5px }
+.player h2 { font-size: clamp(1.25rem, 2.3vw, 1.75rem); letter-spacing: -.04em }
+#explain { margin: 6px 0 18px; min-height: 2.9em; color: var(--muted) }
+.transport { display: flex; gap: 10px }
+.transport button, .option, #jump { border-color: var(--edge) }
+.transport button { min-height: 50px }
+#play, #jump { flex: 1; background: var(--teal); border-color: var(--teal); color: white }
+#play .icon { fill: currentColor; stroke-width: 1.2 }
+#previous { width: 52px }
+#next { padding-inline: 20px }
+#jump { display: none; width: 100%; margin-top: 20px }
+.panel { display: grid; gap: 16px; padding: min(var(--pad), 22px) }
+.panel h2 { margin-bottom: 8px; font-size: 1.05rem }
+.panel .switch button { padding-inline: 3px; gap: 6px }
+.help, .note { font-size: .915rem; color: var(--muted); line-height: 1.45 }
+.help { margin-top: 8px }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px }
+.option { padding: 8px 3px; border-radius: 11px; gap: 5px; font-size: 1rem; font-variant-numeric: tabular-nums }
+.option[aria-pressed=true] { color: var(--teal); background: #e0f6ee; border-color: #078570; box-shadow: inset 0 0 0 1px #078570; opacity: 1 }
+.arrange span { color: #698181; font-weight: 500; font-size: .875rem }
+.arrange [aria-pressed=true] span { color: var(--teal) }
+.links { border-top: 1px solid var(--edge); padding-top: 14px }
+.links h2 { display: flex; align-items: center; gap: 8px }
+.links .icon { color: var(--teal) }
+.links h3 { margin: 8px 0 6px; color: var(--muted); font-size: .91rem; font-weight: 600 }
+.links button { gap: 6px; color: #536368 }
+.links .icon { width: 26px; height: 16px; stroke-width: 2.5 }
+.links [aria-pressed=false] .icon { color: #a64c32 }
+.response { display: flex; gap: 10px; align-items: center; min-height: 44px; font-weight: 550; cursor: pointer; margin-top: 6px; font-size: .95rem }
+.response input { width: 20px; height: 20px; accent-color: var(--teal) }
+.discovery { margin-top: 22px }
+.discovery ol { padding: 0; list-style: none; margin-block: 18px; display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 18px }
+.discovery li { border-top: 2px solid #cae4dc; padding-top: 12px; color: var(--muted); font-size: .94rem }
+.discovery b { display: block; color: var(--teal); font-size: 1rem; margin-bottom: 4px }
+.discovery .missing { border-color: #f1d0ab }
+.discovery .missing b { color: #974d12 }
+details { margin-top: 18px; padding: 6px var(--pad) }
+summary { line-height: 1.4; padding: 12px 0 }
+summary::marker { color: var(--teal) }
+.fields { margin: 12px 0 18px }
+.fields label { font-size: .875rem; color: var(--muted); font-weight: 600 }
+.fields input { font-size: 1rem; padding: 9px; width: 100%; min-height: 44px; border: 1px solid #afbfbc; border-radius: 9px; margin-top: 5px }
+footer { margin-top: 18px; text-align: center; color: var(--muted); font-size: .86rem }
+@media (hover: hover) {
+  button:enabled:hover { background-color: #eff7f4; border-color: #759c93 }
+  button[aria-pressed=true]:hover { background-color: #d1f2e7 }
+  #play:enabled:hover, #jump:hover { background: #005646 }
+}
+@media (min-width: 921px) {
+  .heading > div:first-child { flex: 1 }
+  .panel { gap: 14px }
+  .panel .switch button { font-size: .875rem }
+  .response { margin-top: 1px }
+}
+@media (min-width: 921px) and (max-height: 849px) {
+  header .wrap { min-height: 56px }
+  .heading { margin: 14px 0 }
+  h1 { font-size: 2.25rem }
+  .heading p { display: none }
+  .panel { gap: 12px; padding: 16px 20px 10px }
+  .panel h2 { margin-bottom: 6px; font-size: 1rem }
+  .panel .help { margin-top: 6px; font-size: .875rem }
+  .links { padding-top: 11px }
+  .player { padding: 20px var(--pad) }
+}
+@media (max-width: 920px) {
+  .wrap { width: min(94%, 710px) }
+  .layout { grid-template-columns: 1fr }
+  .heading { margin: 22px 0 16px; gap: 16px }
+  .heading .switch { width: 100% }
+  .discovery ol { grid-template-columns: 1fr 1fr }
+  .panel { gap: 18px }
+  #jump { display: flex; margin-top: 0 }
+}
+@media (max-width: 560px) {
+  :root { --radius: 17px; scroll-padding-top: 65px }
+  .wrap { width: calc(100% - 24px) }
+  header .wrap { min-height: 54px; gap: 8px }
+  .brand { gap: 5px; font-size: 1.08rem }
+  .brand span, #reset span, .heading p { display: none }
+  .brand svg { width: 25px }
+  .badge { padding: 6px 8px; font-size: .6875rem; letter-spacing: .035em; gap: 6px; white-space: nowrap }
+  #reset { padding: 0; width: 44px }
+  .heading { margin: 16px 0 12px; gap: 12px }
+  h1 { font-size: clamp(1.55rem, 7.3vw, 2.05rem) }
+  .switch button { padding: 8px 4px; font-size: .9rem; gap: 5px }
+  .switch .icon { width: 17px }
+  .stage { padding-top: 14px }
+  .stage .row { font-size: .92rem }
+  #hops { font-size: .85rem }
+  .station { padding: 10px 0 14px; font-size: .875rem; gap: 9px }
+  .station .icon { width: 22px; height: 22px }
+  .player { padding: 15px var(--pad) 16px }
+  #explain { font-size: .945rem; min-height: 4.35em; margin: 4px 0 10px }
+  #progress { gap: 3px; margin: 8px 0 10px }
+  .transport { gap: 6px }
+  .transport button { font-size: .9rem; padding: 7px; min-height: 46px; gap: 4px }
+  #previous { width: 44px }
+  #next { padding-inline: 8px }
+  .layout { gap: 14px }
+  .grid { gap: 6px }
+  .option { gap: 3px }
+  .eyebrow { font-size: .75rem; letter-spacing: .04em }
+  .discovery { margin-top: 14px }
+  .discovery ol { grid-template-columns: 1fr; gap: 12px }
+  .discovery b { display: inline; margin-right: 6px }
+}
+@media (max-width: 359px) {
+  :root { --pad: 12px }
+  .heading { margin: 12px 0 10px; gap: 9px }
+  .switch .icon, #next .icon, .badge::before { display: none }
+  .stage .row { font-size: .875rem }
+  #hops { font-size: .825rem }
+  #hops span { display: none }
+  .status { gap: 7px }
+  .status::before { width: 6px; height: 6px }
+  .option { font-size: .9375rem; gap: 2px }
+  .station .icon { display: none }
+  #explain { font-size: .90625rem; line-height: 1.4; min-height: 4.2em }
+  .badge { font-size: .655rem; padding-inline: 6px }
+  .player { padding-block: 12px }
+  .transport button, #next { padding-inline: 4px; font-size: .875rem }
+  #next { flex: none; width: 104px }
+  .transport { gap: 5px }
+  .station { padding-block: 9px }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 5v6h6M4 11a8.5 8.5 0 1 1 1 5"/></symbol>
+  <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="5" cy="17" r="3"/><circle cx="19" cy="17" r="3"/><circle cx="12" cy="5" r="3"/><path d="M7 14l3.5-6.5m3 0L17 14M8 17h8"/></symbol>
+  <symbol id="i-fixed" viewBox="0 0 24 24"><circle cx="4" cy="12" r="2.5"/><circle cx="12" cy="12" r="2.5"/><circle cx="20" cy="12" r="2.5"/><path d="M6.5 12h3m5 0h3"/></symbol>
+  <symbol id="i-echo" viewBox="0 0 24 24"><path d="M3 7h12a5.5 5.5 0 0 1 0 11H4m4-4-4 4 4 4M6 3l4 4-4 4"/></symbol>
+  <symbol id="i-desk" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-5 0h10M6 13l3-4 3 2 4-4"/></symbol>
+  <symbol id="i-ble" viewBox="0 0 24 24"><path d="m6 7 12 10-6 5V2l6 5L6 17"/></symbol>
+  <symbol id="i-on" viewBox="0 0 32 16"><path d="M4 8h24"/><circle cx="4" cy="8" r="2.5" fill="currentColor"/><circle cx="28" cy="8" r="2.5" fill="currentColor"/></symbol>
+  <symbol id="i-off" viewBox="0 0 32 16"><path d="M3 8h4m18 0h4M12 4l8 8m0-8-8 8"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4q0-2 2-1l13 8q1 1 0 2L8 21q-2 1-2-1Z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M5 4h5v16H5zm9 0h5v16h-5z"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7m-7-7v15"/></symbol>
+</svg>
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <svg viewBox="0 0 36 34" aria-hidden="true"><path d="m4 8 12 21L31 4" stroke="#006d5c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="16" cy="9" r="4.3" fill="#16ad89"/></svg>
+      Voost <span>Rescue Mesh</span>
+    </div>
+    <div class="badge">EXERCIȚIU · SIMULARE</div>
+    <button id="reset" aria-label="Resetează exercițiul" title="Resetează exercițiul"><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg><span>Resetează</span></button>
+  </div>
+</header>
+<main class="wrap">
+  <div class="heading" id="start">
+    <div>
+      <h1>Pe unde trece alerta?</h1>
+      <p>Un Motorola și trei tablete Sunmi. Schimbă ordinea și urmărește răspunsul.</p>
+    </div>
+    <div class="switch" role="group" aria-label="Cum alegem calea">
+      <button id="auto"><svg class="icon" aria-hidden="true"><use href="#i-auto"/></svg>Automat</button>
+      <button id="fixed"><svg class="icon" aria-hidden="true"><use href="#i-fixed"/></svg>Ordine fixă</button>
+    </div>
+  </div>
+  <noscript>Activează JavaScript pentru a folosi ghidul local.</noscript>
+  <div class="layout">
+    <section class="card" aria-label="Traseul simulat">
+      <div class="stage">
+        <div class="row"><strong class="status" id="routeState"></strong><span id="hops"></span></div>
+        <svg id="drawing" role="img" aria-label="Legături între Motorola și cele trei Sunmi"></svg>
+        <div class="station" id="station"></div>
+      </div>
+      <div class="player">
+        <div role="status" aria-atomic="true">
+          <div class="row"><span id="phase" class="eyebrow"></span><span id="counter"></span></div>
+          <div id="progress" aria-hidden="true"></div>
+          <h2 id="step"></h2>
+          <p id="explain"></p>
+        </div>
+        <div class="transport">
+          <button id="play"></button>
+          <button id="previous" aria-label="Pas înapoi" title="Pas înapoi"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg></button>
+          <button id="next">Pas înainte<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
+        </div>
+      </div>
+    </section>
+    <section class="card panel" aria-label="Configurarea exercițiului">
+      <div>
+        <h2 id="arrange">Ordinea de la Motorola</h2>
+        <div class="grid arrange" id="orders" role="group" aria-labelledby="arrange"></div>
+      </div>
+      <div>
+        <h2 id="endLabel">Capătul traseului Bluetooth</h2>
+        <div class="grid" role="group" aria-labelledby="endLabel" id="ends"></div>
+        <p class="help" id="endHelp"></p>
+      </div>
+      <div class="links">
+        <h2 id="linkLabel"><svg class="icon" aria-hidden="true"><use href="#i-ble"/></svg>Legături între vecini</h2>
+        <div class="grid" role="group" aria-labelledby="linkLabel" id="neighbors"></div>
+        <h3 id="skipLabel">Scurtături</h3>
+        <div class="grid" role="group" aria-labelledby="skipLabel" id="shortcuts"></div>
+        <p class="help">M e Motorola. Apasă pentru a opri sau a reface o legătură.</p>
+      </div>
+      <div>
+        <h2 id="destination">Unde e stația?</h2>
+        <div class="switch" role="group" aria-labelledby="destination">
+          <button id="echo"><svg class="icon" aria-hidden="true"><use href="#i-echo"/></svg>Ecou</button>
+          <button id="ip"><svg class="icon" aria-hidden="true"><use href="#i-desk"/></svg>Dispecerat IP</button>
+        </div>
+        <label class="response"><input type="checkbox" id="silent"> Întrerupe răspunsul stației</label>
+      </div>
+      <button id="jump"></button>
+    </section>
+  </div>
+  <section class="card discovery">
+    <h2 id="why"></h2>
+    <ol id="announcements"></ol>
+    <p id="limit" class="note"></p>
+  </section>
+  <details class="card">
+    <summary>Distanțe în metri · note opționale</summary>
+    <p class="note">Notează distanța de la Motorola la fiecare tabletă. Valorile rămân aici până la resetare sau reîncărcare. Nu schimbă legăturile și nu indică acoperirea radio.</p>
+    <div class="grid fields">
+      <label>Sunmi 1 (m)<input inputmode="decimal" maxlength="12" autocomplete="off" placeholder="—"></label>
+      <label>Sunmi 2 (m)<input inputmode="decimal" maxlength="12" autocomplete="off" placeholder="—"></label>
+      <label>Sunmi 3 (m)<input inputmode="decimal" maxlength="12" autocomplete="off" placeholder="—"></label>
+    </div>
+  </details>
+  <footer>Ghid offline · Date fictive · Nu se trimit alerte reale.</footer>
+</main>
+<script id="model">
+"use strict";
+const orders = ["123","132","213","231","312","321"];
+const positions = ["01","12","23","02","13","03"];
+const initial = () => ({
+  order: [0,2,1,3], end: 3, fixed: false, ip: false, silent: false,
+  links: new Set(positions.slice(0, 3))
+});
+
+function discover({ order, end, fixed, links }) {
+  // The six switches belong to slots in the drawing. Neighbors are devices.
+  const neighbors = order.map(() => []);
+  for (const pair of links) {
+    const [a,b] = [order[pair[0]], order[pair[1]]];
+    neighbors[a].push(b);
+    neighbors[b].push(a);
+  }
+  const cap = fixed ? 3 : end;
+  const paths = new Map([[cap, [cap]]]);
+  if (fixed) {
+    for (let id = 2; id >= 0; id--) {
+      if (!neighbors[id].includes(id + 1)) break;
+      paths.set(id, [id, ...paths.get(id + 1)]);
+    }
+  } else {
+    // One round of announcements per hop. Only a tablet with a proven suffix
+    // can serve as the next hop. The phone never extends another tablet's path.
+    for (let round = 0; round < 2; round++) {
+      const known = new Map(paths);
+      for (const id of order.slice(1)) {
+        if (known.has(id)) continue;
+        const next = order.find(n => neighbors[id].includes(n) && known.has(n));
+        if (next !== undefined) paths.set(id, [id, ...known.get(next)]);
+      }
+    }
+    const first = [...paths.keys()].find(id => neighbors[0].includes(id));
+    if (first) paths.set(0, [0, ...paths.get(first)]);
+  }
+  return { cap, paths, route: paths.get(0) ?? [] };
+}
+
+function itinerary(route, { ip, silent }) {
+  if (!route.length) return [];
+  const steps = [];
+  const back = [...route].reverse();
+  function cross(path, reply, phase) {
+    for (let i = 1; i < path.length; ++i) {
+      steps.push({ from: path[i-1], to: path[i], reply, phase, last: i === path.length-1 });
+    }
+  }
+  if (ip) {
+    // Node 4 stands for the external station. In echo mode it is never used.
+    cross([...route,4], false, "Cerere spre stație");
+    if (!silent) cross([4,...back], true, "Răspuns spre telefon");
+  } else {
+    cross(route, false, "Cerere spre capăt");
+    cross(back, false, "Cerere spre stație");
+    if (!silent) {
+      cross(route, true, "Răspuns spre capăt");
+      cross(back, true, "Retur spre telefon");
+    }
+  }
+  return steps;
+}
+</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const nameOf = id => ["Motorola","Sunmi 1","Sunmi 2","Sunmi 3","Dispecerat IP"][id];
+const short = id => id || "M";
+const format = path => path.map(short).join(" → ");
+const pressed = (el, yes) => el.setAttribute("aria-pressed", String(yes));
+let config = initial();
+let network, steps, cursor = 0, timer;
+
+function option(container, id, label, action) {
+  const button = document.createElement("button");
+  button.className = "option";
+  button.id = id;
+  button.setAttribute("aria-label", label);
+  button.onclick = () => { action(); configure(); };
+  $(container).append(button);
+  return button;
+}
+for (const code of orders) {
+  const ids = [...code].map(Number);
+  const el = option("orders", "order"+code, ids.map(nameOf).join(", "), () => {
+    config.order = [0, ...ids];
+    config.end = ids[2];
+  });
+  el.innerHTML = ids.join("<span>→</span>");
+}
+for (const id of [1,2,3]) {
+  const el = option("ends", "end"+id, "Capăt " + nameOf(id), () => { config.end = id; });
+  el.textContent = nameOf(id);
+}
+for (const pair of positions) {
+  option(pair[1] - pair[0] === 1 ? "neighbors" : "shortcuts", "link"+pair, "", () => {
+    if (!config.links.delete(pair)) config.links.add(pair);
+  });
+}
+function controls() {
+  const { fixed, ip, silent, order, links } = config;
+  pressed($("auto"), !fixed);
+  pressed($("fixed"), fixed);
+  pressed($("echo"), !ip);
+  pressed($("ip"), ip);
+  $("silent").checked = silent;
+  for (const code of orders) pressed($("order"+code), code === order.slice(1).join(""));
+  for (const id of [1,2,3]) {
+    const button = $("end"+id);
+    pressed(button, id === network.cap);
+    button.disabled = fixed;
+  }
+  $("endHelp").textContent = fixed
+    ? "Ordinea fixă cere Motorola → 1 → 2 → 3. Sunmi 3 rămâne capăt, oriunde o așezi."
+    : "Ultima tabletă din fiecare așezare devine capăt. Poți alege alta.";
+  for (const pair of positions) {
+    const el = $("link"+pair);
+    const [a,b] = [order[pair[0]], order[pair[1]]];
+    const on = links.has(pair);
+    pressed(el, on);
+    el.setAttribute("aria-label", "Legătură între " + nameOf(a) + " și " + nameOf(b));
+    el.title = (on ? "Întrerupe " : "Refă ") + nameOf(a) + " ↔ " + nameOf(b);
+    el.innerHTML = short(a) + icon(on ? "on" : "off") + b;
+  }
+}
+
+function announce() {
+  const { paths, cap, route } = network;
+  const { fixed, order } = config;
+  $("why").textContent = fixed ? "De ce contează ordinea?" : "Cum își găsește fiecare un vecin?";
+  const ids = [...paths.keys()].filter(Boolean);
+  ids.push(...order.filter(id => id && !paths.has(id)), 0);
+  $("announcements").innerHTML = ids.map(id => {
+    const path = paths.get(id);
+    let text;
+    if (id === cap) text = fixed ? "Este capătul stabilit." : "Este capătul ales. Anunță că traseul se încheie aici.";
+    else if (!path) text = fixed ? `Îi trebuie o cale prin Sunmi ${id+1}.` : "Nu găsește un vecin cu drum până la capăt.";
+    else if (id === 0) text = `Trimite prin Sunmi ${route[1]}. Calea ilustrată este ${format(route)}.`;
+    else if (fixed) text = `Trimite doar către Sunmi ${path[1]}.`;
+    else text = `Alege vecinul ${path[1]} și anunță calea ${format(path)}.`;
+    return `<li class="${path ? "" : "missing"}"><b>${nameOf(id)}</b> ${text}</li>`;
+  }).join("");
+  $("limit").textContent = (fixed
+    ? "O scurtătură ajută doar dacă reface o legătură cerută de ordinea Motorola → 1 → 2 → 3."
+    : "Numerele sunt etichete. Dintre căile disponibile, desenăm una cu cele mai puține legături. La egalitate alegem primul vecin de la stânga. Pe aparate contează și semnalul.") +
+    " Confirmarea primirii nu dovedește ce drum a urmat alerta.";
+}
+
+const devices = `
+<defs>
+  <linearGradient id="frame" x2="1" y2="1">
+    <stop stop-color="#f6fffe"/><stop offset=".42" stop-color="#9fbbbd"/>
+    <stop offset=".6" stop-color="#849da6"/><stop offset="1" stop-color="#d0e7e3"/>
+  </linearGradient>
+  <linearGradient id="glass" x2=".7" y2="1">
+    <stop stop-color="#295361"/><stop offset="1" stop-color="#122535"/>
+  </linearGradient>
+  <linearGradient id="orange" x2="0" y2="1">
+    <stop stop-color="#ffbb74"/><stop offset=".45" stop-color="#f68836"/><stop offset="1" stop-color="#bb5121"/>
+  </linearGradient>
+  <g id="motorola">
+    <rect x="-31" y="-58" width="62" height="116" rx="11" fill="url(#frame)"/>
+    <rect x="-29" y="-56" width="58" height="112" rx="9" fill="#05181e"/>
+    <rect x="-26.5" y="-53" width="53" height="106" rx="7" fill="url(#glass)"/>
+    <circle cy="-48" r="2.4" fill="#081b20"/>
+    <rect x="-10" y="46" width="20" height="2" rx="1" fill="#bedbd9"/>
+    <circle r="20" fill="#52ecc4" opacity=".14"/>
+    <circle r="16" stroke="#52ecc4" stroke-width="1.5" fill="#164b4a"/>
+    <path d="M-15 0h8l4-8 6 16 4-8h8" stroke="#66ffd1" stroke-width="3" stroke-linejoin="round" fill="none"/>
+  </g>
+  <g id="sunmi">
+    <rect x="-31" y="-55" width="62" height="110" rx="9" fill="#08171d" stroke="#84969b" stroke-width="1.6"/>
+    <rect x="-32" y="-55" width="64" height="27" rx="8" fill="url(#orange)"/>
+    <path d="M-31-36h62v6h-62z" fill="#ec792c"/>
+    <rect x="-24" y="-46" width="48" height="5" rx="2.5" fill="#7e401e"/>
+    <path d="M-20-42h40" stroke="#201e19" stroke-width="2"/>
+    <path d="M-28-30h56" stroke="#ffb271" stroke-width="2"/>
+    <rect x="-26" y="-23" width="52" height="67" rx="3" fill="url(#glass)"/>
+    <path d="M-26-19a4 4 0 0 1 4-4h44a4 4 0 0 1 4 4v5L-26 7Z" fill="#fff" opacity=".055"/>
+    <circle cy="49" r="2" fill="#87999d"/>
+    <rect x="-20" y="-17" width="7" height="2.5" rx="1" fill="#61edbf"/>
+  </g>
+</defs>`;
+
+function draw(step, animate = false) {
+  const svg = $("drawing");
+  const width = svg.clientWidth;
+  if (!width) return;
+  const { order, links } = config;
+  const { route, cap } = network;
+  const scale = Math.min(1.16, width / 500);
+  const x = pos => width * (pos + .5) / 4;
+  const half = 58 * scale;
+  const gap = Math.min(25, width / 24);
+  // Nested shortcuts above and below the devices leave the labels unobstructed.
+  const y = half + gap + (links.has("13") ? 24 : 0) + (links.has("03") ? 24 : 0);
+  const labelY = y + half + 22 + (links.has("02") ? 28 : 0);
+  const size = Math.min(17, Math.max(13, width / 23));
+  const color = step?.reply ? "#ffbd71" : "#55f0c4";
+  const height = Math.ceil(labelY + 33 + gap);
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.setAttribute("height", height);
+  svg.setAttribute("aria-label", `De la stânga, ${order.map(nameOf).join(", ")}. Capăt ${nameOf(cap)}. ` +
+    (route.length ? "Cale posibilă prin " + route.slice(1).map(nameOf).join(", ") : "Fără cale completă."));
+  let picture = devices;
+  const endX = x(order.indexOf(cap));
+  picture += `<g transform="translate(${endX} ${y}) scale(${scale})" fill="none" stroke="#55f0c4">
+    <circle r="69" opacity=".12"/><circle r="58" fill="#55f0c4" fill-opacity=".08" stroke-opacity=".23"/>
+    <rect x="-38" y="-61" width="76" height="122" rx="14" stroke-width="2" opacity=".88"/>
+  </g>`;
+
+  for (const pair of positions) {
+    const on = links.has(pair);
+    const [left,right] = [...pair].map(Number);
+    const a = order[left], b = order[right];
+    if (!on && right - left > 1) continue;
+    const active = step && ((step.from === a && step.to === b) || (step.from === b && step.to === a));
+    const used = route.includes(a) && route.includes(b) && Math.abs(route.indexOf(a) - route.indexOf(b)) === 1;
+    const reverse = active ? step.from === b : route.indexOf(a) > route.indexOf(b);
+    const from = x(reverse ? right : left), to = x(reverse ? left : right);
+    const mid = (from + to) / 2;
+    const level = pair === "02" ? y + half + 17 :
+      pair === "13" ? y - half - 20 : pair === "03" ? 14 : y;
+    const d = level === y ? `M${from} ${y}H${to}` :
+      `M${from} ${y} C${from} ${level},${from} ${level},${mid} ${level} S${to} ${level},${to} ${y}`;
+    const ink = active ? color : used ? (step ? "#55b29e" : "#55f0c4") : on ? "#8facae" : "#e2947b";
+    picture += `<path d="${d}" stroke="${ink}" stroke-width="${active ? 5 : 2.5}" stroke-dasharray="${used ? "none" : "4 5"}" fill="none"/>`;
+    if ((used && (!step || active)) || !on) {
+      picture += `<g transform="translate(${mid} ${level}) scale(${reverse ? -1 : 1} 1)">
+        <circle r="${active ? 10 : 8}" fill="${active ? ink : "#102c34"}"/>
+        <path d="${on ? "M-2-5 3 0-2 5" : "M-4-4 4 4M-4 4 4-4"}" stroke="${active ? "#102c34" : ink}" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+      </g>`;
+    }
+    if (active && animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      picture += `<circle r="5" fill="white" stroke="${ink}" stroke-width="2">
+        <animateMotion begin="indefinite" dur="1s" path="${d}" fill="freeze"/></circle>`;
+    }
+  }
+
+  order.forEach((id, pos) => {
+    const isEnd = id === cap;
+    picture += `<g transform="translate(${x(pos)} ${y}) scale(${scale})">
+      ${step?.to === id ? `<rect x="-41" y="-64" width="82" height="128" rx="15" stroke="${color}" stroke-width="4" fill="none"/>` : ""}
+      <use href="#${id ? "sunmi" : "motorola"}"/>
+      ${id ? `<text y="25" font-size="41">${id}</text>` : ""}
+    </g>
+    <text x="${x(pos)}" y="${labelY}" font-size="${size}">${nameOf(id)}</text>`;
+    if (isEnd) picture += `<g transform="translate(${x(pos)} ${labelY+8})">
+      <rect x="-31" width="62" height="21" rx="6" fill="#55f0c4"/>
+      <text class="end" y="15" font-size="12">CAPĂT</text></g>`;
+  });
+  svg.innerHTML = picture;
+  // The SVG clock starts with the page. Each new traversal needs its own start.
+  svg.querySelector("animateMotion")?.beginElement();
+}
+
+function describe(step) {
+  const { fixed, ip, silent } = config;
+  const { paths, route, cap } = network;
+  if (!route.length) {
+    const next = 3 - paths.size;
+    return [
+      fixed ? "Ordine necesară" : "Fără confirmare", fixed ? "Motorola → 1 → 2 → 3" : "Cale incompletă",
+      fixed
+        ? `Lipsește ${nameOf(next)} → Sunmi ${next+1}. Fără răspuns, nu știm dacă alerta a ajuns.`
+        : `Refă o legătură sau adaugă o scurtătură. Fără răspuns, nu știm dacă alerta a ajuns.`
+    ];
+  }
+  if (!step) {
+    const intro = fixed ? "Ordinea e prestabilită. Fiecare tabletă caută doar următorul număr." :
+      "Fiecare releu caută un vecin care anunță o cale validă până la capăt.";
+    return ["Traseu posibil", "Motorola → " + format(route.slice(1)),
+      silent ? "În această probă, cererea ajunge la stație, dar oprim răspunsul." : intro];
+  }
+  const { from, to, phase, last, reply } = step;
+  const label = `${nameOf(from)} → ${nameOf(to)}`;
+  if (cursor === steps.length) {
+    return silent
+      ? [phase, label, "Stația primește cererea. Fără răspuns, telefonul nu poate confirma livrarea."]
+      : [phase, label, "Pe Motorola vezi primirea confirmată. Doar un operator poate prelua cazul."];
+  }
+  let detail;
+  if (last && to === cap) {
+    detail = reply ? "Capătul întoarce răspunsul spre participant, tot pe Motorola."
+      : "Capătul întoarce cererea spre stația de pe Motorola. Încă nu avem o confirmare.";
+  } else if (last) {
+    detail = ip ? "Dispeceratul primește cererea și pregătește confirmarea primirii."
+      : "Stația de pe Motorola primește cererea și pregătește confirmarea primirii.";
+  } else if (from === 4) {
+    detail = "Confirmarea ajunge prin IP la capăt. De aici revine pe aceeași ramură.";
+  } else if (from === 0) {
+    detail = reply ? "Stația de pe Motorola trimite răspunsul spre capăt." : "Participantul trimite cererea prin Bluetooth.";
+  } else if (ip && to === cap) {
+    detail = "Capătul va trimite cererea prin IP la dispecerat. Telefonul încă așteaptă.";
+  } else {
+    detail = reply ? "Releul transmite confirmarea pe aceeași ramură." : "Releul transmite cererea. Participantul încă așteaptă.";
+  }
+  return [phase, label, detail];
+}
+
+function render(animate = false) {
+  const step = steps[cursor-1];
+  const { route, cap } = network;
+  const { ip, silent } = config;
+  const final = cursor > 0 && cursor === steps.length;
+  const noRoute = !route.length;
+  const ipHop = step?.from === 4 || step?.to === 4;
+  $("routeState").classList.toggle("off", noRoute || (final && silent));
+  $("routeState").textContent = noRoute ? "Cale indisponibilă" : final ? (silent ? "Fără confirmare" : "Primire confirmată") :
+    step ? (step.reply ? "Răspuns" : "Cerere") : (config.fixed ? "Ordine fixă" : "Mod automat");
+  $("hops").innerHTML = noRoute ? "Capăt · Sunmi " + cap :
+    (route.length-1) + "<span> " + (route.length === 2 ? "legătură" : "legături") + "</span> BLE" + (ip ? " + IP" : "");
+  draw(step, animate);
+  const station = $("station");
+  station.className = "station" + (ipHop ? " active" : "") + (step?.reply && ipHop ? " reply" : "");
+  if (ip) {
+    const arrow = !ipHop ? "↔" : step.reply ? "←" : "→";
+    station.innerHTML = icon("desk") + `<span><b>Sunmi ${cap} ${arrow} Dispecerat IP.</b> Stația e pe un calculator separat.</span>`;
+  } else {
+    station.innerHTML = icon("echo") + "<span><b>Ecou · Stația e tot pe Motorola.</b> Calculatorul rămâne în afara traseului.</span>";
+  }
+  const [phase,label,detail] = describe(step);
+  $("phase").textContent = phase;
+  $("phase").classList.toggle("reply", step?.reply || noRoute);
+  $("step").textContent = label;
+  $("explain").textContent = detail;
+  $("counter").textContent = noRoute ? "" : `Pas ${cursor} / ${steps.length}`;
+  $("progress").innerHTML = steps.map((s,i) => {
+    const group = i && s.phase !== steps[i-1].phase;
+    return `<span class="${group ? "group " : ""}${i < cursor ? (s.reply ? "reply" : "done") : ""}"></span>`;
+  }).join("");
+  $("play").disabled = noRoute;
+  $("play").innerHTML = timer ? icon("pause")+"Pauză" :
+    icon("play") + (final ? "Repetă" : cursor ? "Continuă" : "Pornește");
+  $("previous").disabled = !cursor;
+  $("next").disabled = noRoute || final;
+  $("jump").innerHTML = icon("up") + (noRoute ? "Vezi de ce lipsește calea" : "Vezi " + format(route));
+}
+
+function pause() {
+  clearInterval(timer);
+  timer = undefined;
+}
+function configure() {
+  pause();
+  cursor = 0;
+  network = discover(config);
+  steps = itinerary(network.route, config);
+  controls();
+  announce();
+  render();
+}
+function advance() {
+  if (cursor < steps.length) cursor++;
+  if (cursor === steps.length) pause();
+  render(true);
+}
+$("play").onclick = () => {
+  if (timer) { pause(); render(); return; }
+  if (cursor === steps.length) cursor = 0;
+  timer = setInterval(advance, 2100);
+  advance();
+};
+$("previous").onclick = () => { pause(); cursor--; render(true); };
+$("next").onclick = () => { pause(); advance(); };
+$("auto").onclick = () => { config.fixed = false; configure(); };
+$("fixed").onclick = () => { config.fixed = true; configure(); };
+$("echo").onclick = () => { config.ip = false; configure(); };
+$("ip").onclick = () => { config.ip = true; configure(); };
+$("silent").onchange = e => { config.silent = e.target.checked; configure(); };
+$("jump").onclick = () => {
+  $("start").scrollIntoView();
+  $(config.fixed ? "fixed" : "auto").focus({preventScroll: true});
+};
+$("reset").onclick = () => {
+  config = initial();
+  document.querySelectorAll(".fields input").forEach(field => field.value = "");
+  document.querySelector("details").open = false;
+  configure();
+  window.scrollTo(0,0);
+};
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && timer) { pause(); render(); }
+});
+configure();
+let lastWidth;
+new ResizeObserver(([entry]) => {
+  if (lastWidth !== entry.contentRect.width) {
+    lastWidth = entry.contentRect.width;
+    draw(steps[cursor-1]);
+  }
+}).observe($("drawing"));
+</script>
+</body>
+</html>
