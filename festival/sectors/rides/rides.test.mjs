@@ -67,7 +67,7 @@ test('Cele două ediții separă muzeul, cortul și suprafața de parc', () => {
     for (const name of ['Pajiște', 'Muzeul Planetelor', 'Inelele lui Saturn']) {
       assert.equal(names.has(name), edition === 'park')
     }
-    assert.equal([...names].filter(n => n.startsWith('Glob ·')).length, edition === 'park' ? 9 : 0)
+    assert.equal([...names].filter(n => n.startsWith('Glob ·')).length, edition === 'park' ? 10 : 0)
   }
   root.traverse(o => {
     assert.ok(!o.isLight)
@@ -100,6 +100,13 @@ test('Cabinele rămân verticale și deasupra peronului pe o rotație completă'
   const cabins = root.getObjectByName('Cabine suspendate')
   const m = new T.Matrix4(), up = new T.Vector3(), center = new T.Vector3()
   assert.equal(cabins.count, 24)
+  const envelope = new T.Box3()
+  for (const mesh of cabins.parent.children.filter(o => o.isInstancedMesh)) {
+    mesh.geometry.computeBoundingBox()
+    envelope.union(mesh.geometry.boundingBox)
+  }
+  assert.ok(envelope.max.z < 1.17 && envelope.min.z > -1.17)
+  assert.ok(envelope.max.x - envelope.min.x < 2.2)
   for (let t = 0; t <= 144; t += 0.5) {
     frame(t)
     for (let i = 0; i < cabins.count; i++) {
@@ -109,7 +116,7 @@ test('Cabinele rămân verticale și deasupra peronului pe o rotație completă'
       assert.ok(Math.abs(up.y - 1) < 1e-6)
       center.setFromMatrixPosition(m)
       assert.ok(Math.abs(Math.hypot(center.x + 141, center.y - 21.4) - 18.15) < 1e-5)
-      assert.ok(center.y - 2.405 > 0.825)
+      assert.ok(center.y + envelope.min.y > 0.825)
     }
   }
 })
@@ -131,6 +138,46 @@ function bounds(parent, effects = true) {
   })
   return result
 }
+
+test('Cabinele lasă o vedere liberă prin spațiul dintre banchete și acoperiș', () => {
+  frame(0)
+  const cabins = root.getObjectByName('Cabine suspendate')
+  const ray = new T.Raycaster(new T.Vector3(-140.8, 2.35, -68), new T.Vector3(0,0,-1), 0, 6)
+  assert.equal(ray.intersectObject(cabins).length, 0)
+  ray.ray.origin.y = 1.1
+  assert.ok(ray.intersectObject(cabins).length > 0)
+})
+
+test('Globurile rămân pe cadre joase, cinci de fiecare parte, cu aleile libere', () => {
+  const museum = edits.get('Muzeul Planetelor')
+  const axes = museum.children.filter(o => o.isGroup)
+  const rings = museum.getObjectByName('Inelele lui Saturn')
+  const start = new T.Vector2(-109,64), direction = new T.Vector2(161,-82).normalize()
+  const rows = [0,0]
+  frame(0)
+  assert.ok(bounds(rings).min.y > .25)
+  for (const axis of axes) {
+    const {x,z} = axis.position
+    const globe = axis.getObjectByName('Glob · ' + axis.name)
+    const radius = globe.scale.x * (axis === rings.parent ? 1.68 : 1)
+    const lateral = direction.cross(new T.Vector2(x,z).sub(start))
+    rows[Number(lateral > 0)]++
+    assert.ok(Math.abs(lateral) > 4.5 + radius, axis.name)
+    assert.ok(Math.hypot(x+41, z-T.MathUtils.clamp(z,29,67)) > 3.5 + radius, axis.name)
+    camera.position.copy(axis.getWorldPosition(new T.Vector3()))
+    for (const quality of ['low','high']) {
+      frame(0, { quality, night: 0 })
+      const { min, max } = bounds(globe)
+      assert.ok(Math.abs(min.y-.36) < .001 && max.y < 9, axis.name)
+      const day = globe.material.emissiveIntensity, orientation = globe.quaternion.clone()
+      frame(33, { quality })
+      assert.ok(globe.material.emissiveIntensity > day)
+      assert.ok(globe.quaternion.equals(orientation))
+    }
+  }
+  camera.position.set(-141,2,-54)
+  assert.deepEqual(rows,[5,5])
+})
 
 test('Amprentele inclusiv efectele rămân în sectoarele alocate', () => {
   const areas = [
