@@ -14,6 +14,7 @@ test('publicul rămâne în zonele rezervate, cu loc între corpuri și în juru
     [-25, 235, -35, -23], [37, 50, -152, 49],
     [222.5,235.5,-91.75,-82.25],[-96,-88,-148,-138],[-237,-218,-124.5,-119.5],
     [141,149, .9,9.9],[-55,129,-149,-137],
+    [218.25,230.25,116,152], [152.5,203.5,147.5,156.5], [129.8,141.8,13,23],
   ]
   for (const [index, area] of layout.entries()) {
     const [west, east, north, south] = limits[index]

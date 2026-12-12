@@ -127,5 +127,8 @@ export function zones(seed) {
     {label: 'Publicul de la piațetă', x:145, z:5.4, people:audience(rng, 8, 9, 33, -12, 0)},
     {label: 'Pietoni între curțile de nord', x:35, z:-143,
       people:promenade(rng,[[-84,-62],[-30,-5],[17,63],[78,88]],false)},
+    {label:'Pietoni în piața de jocuri', x:224.25, z:134, people:promenade(rng,[[-12,12]],true)},
+    {label:'Publicul traseului gonflabil', x:178, z:152, people:audience(rng,51,9,142,1,-7)},
+    {label:'Publicul cinematografului', x:135.8, z:18, people:audience(rng,12,10,70,-14,-7)},
   ]
 }

@@ -4,7 +4,8 @@ import {bearing} from './geo.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {studio} from './light.js';
-import {views,tour,walk,pathAt,places,circuit,coast} from './paths.js';
+import {observation} from './observations.js';
+import {views,tour,walk,pathAt,places,circuit,coast,detailsTour} from './paths.js';
 import {download,makeGLB,printFrame} from './exports.js';
 
 const $=id=>document.getElementById(id);
@@ -94,7 +95,7 @@ export function start(modules,openings) {
     camera.fov=a[6];camera.updateProjectionMatrix();controls.update();
   }
   function current(){return [...camera.position.toArray(),...controls.target.toArray(),camera.fov]}
-  function route(){return {tour,walk,circuit,coast,mine:shots}[$('sequence').value]}
+  function route(){return {tour,walk,circuit,coast,detailsTour,mine:shots}[$('sequence').value]}
   const locations=new Map();
   for(const [label,list] of places){
     const group=document.createElement('optgroup');group.label=label;
@@ -110,7 +111,7 @@ export function start(modules,openings) {
     if(!location)return;
     stop();
     if(location.edition)state.edition=location.edition;
-    if(key==='sport')enabled.gate=false;
+    if(key==='sport'||key==='terenuri')enabled.gate=false;
     const shot=location.shot.slice();
     if(camera.aspect<1){
       // Pe telefon lărgim câmpul vizual pentru a păstra ambele aripi ale scenei.
@@ -174,7 +175,7 @@ export function start(modules,openings) {
   $('quality').onchange=()=>{state.quality=$('quality').value;resize()};
   $('play').onclick=play;
   $('sequence').onchange=()=>{stop();
-    const length={circuit:56,coast:78,tour:16,walk:9}[$('sequence').value];
+    const length={detailsTour:36,circuit:56,coast:78,tour:16,walk:9}[$('sequence').value];
     if(length)duration=length;
     seek(0);sync()};
   $('scrub').oninput=()=>{stop();seek(+$('scrub').value)};
@@ -225,7 +226,13 @@ export function start(modules,openings) {
   function clean(on){document.body.classList.toggle('clean',on);canvas.focus();resize()}
   $('panel').onclick=()=>{document.body.classList.toggle('collapsed');resize()};
   $('clean').onclick=()=>clean(true);
-  $('guide').onclick=()=>$('manual').showModal();$('close').onclick=()=>$('manual').close();
+  $('guide').onclick=()=>{
+    const list=$('places');
+    $('observedTitle').textContent=list.value?list.selectedOptions[0].textContent:'Precizia reconstrucției';
+    $('observedBody').textContent=observation(list.value);
+    $('manual').showModal();$('manual').scrollTop=0;
+  };
+  $('close').onclick=()=>$('manual').close();
   canvas.ondblclick=ev=>{
     if(document.body.classList.contains('clean')){clean(false);return}
     const rect=canvas.getBoundingClientRect(),ray=new T.Raycaster();
@@ -279,10 +286,11 @@ export function start(modules,openings) {
   }
   function restore(json){
     const data=JSON.parse(json),s=data.settings;
-    // Un proiect v1 vechi are exact aceste 69 de chei, în ordinea de atunci.
+    // Verificăm ordinea celor 69 sau 91 de chei ale versiunilor vechi.
     // Numai piesele introduse ulterior primesc transformările de bază.
-    if(data.objects?.length===69&&entries.length>69){
+    if([69,91].includes(data.objects?.length)&&entries.length>data.objects.length){
       const counts={terrain:6,edge:4,main:11,arena:7,street:18,rides:9,crowd:5,commons:8,gate:1};
+      if(data.objects.length===91)Object.assign(counts,{street:24,crowd:10,commons:19});
       const keys=Object.entries(counts).flatMap(([name,n])=>Array.from({length:n},(_,i)=>name+'-'+i));
       if(!keys.every((k,i)=>data.objects[i]?.key===k))throw Error('Inventar de decor incompatibil');
       const old=new Map(data.objects.map(o=>[o.key,o]));
@@ -293,7 +301,7 @@ export function start(modules,openings) {
     if(data.version!==1||data.format!==serialize().format||!point(data.camera)||
       !Array.isArray(data.shots)||data.shots.length>80||!data.shots.every(point)||
       !good(s.night,0,1)||!good(s.crowd,0,1)||!good(s.azimuth,-180,180)||!good(s.haze,0,2)||!good(s.exposure,.3,2)||
-      !['festival','park'].includes(s.edition)||!['low','high'].includes(s.quality)||!['mine','walk','tour','circuit','coast'].includes(data.sequence)||
+      !['festival','park'].includes(s.edition)||!['low','high'].includes(s.quality)||!['mine','walk','tour','circuit','coast','detailsTour'].includes(data.sequence)||
       !good(data.duration,4,90)||!good(data.time,0,1e9)||Object.keys(enabled).some(id=>typeof data.enabled[id]!=='boolean')||
       !Array.isArray(data.objects)||data.objects.length!==entries.length||
       data.objects.some((o,i)=>o.key!==entries[i].key||typeof o.visible!=='boolean'||!good(o.angle,-3.15,3.15)||
@@ -424,7 +432,11 @@ export function start(modules,openings) {
       visit('statiune');
     }
   }else{resize();place('Survol');transform()}
-  const jump=()=>visit(location.hash.slice(1));
+  const jump=()=>{
+    if(location.hash!=='#detalii')return visit(location.hash.slice(1));
+    stop();names.show(false);state.edition='park';state.night=.24;state.haze=.47;
+    $('sequence').value='detailsTour';duration=36;seek(0);sync();redraw();
+  };
   window.addEventListener('hashchange',jump);jump();
   frame();status();$('loading').hidden=true;
   let previous=performance.now(),nextHUD=0;

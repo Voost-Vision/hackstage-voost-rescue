@@ -27,6 +27,9 @@ Axele X și Z sunt cele ale grilei locale, în metri. Calibrarea geografică se 
 | Berărie | −237…−218 | −124,5…−119,5 | 39 |
 | Piațetă | 141…149 | 0,9…9,9 | 33 |
 | Curțile de nord | −55…129 | −149…−137 | 191 |
+| Piața de jocuri | 218,25…230,25 | 116…152 | 46 |
+| Parcurs gonflabil | 152,5…203,5 | 147,5…156,5 | 142 |
+| Cinema | 129,8…141,8 | 13…23 | 70 |
 
 În fața scenei principale rămân libere culoarul X −147…−133 și consola X −153…−127, Z 42…60. Pe promenadă două fluxuri în sensuri opuse ocolesc capetele pe semicercuri. Traseele transversale se întorc înainte de intersecție. Numărul de pietoni depinde de sămânța primită. Distanțele dintre centre nu împiedică orice atingere a brațelor. Mutările manuale pot scoate un grup din zona lui.
 
@@ -38,6 +41,6 @@ Axele X și Z sunt cele ale grilei locale, în metri. Calibrarea geografică se 
 
 ## Probă proprie
 
-Cu Three.js instalat conform contractului, se rulează `node --test test.mjs` din acest director. Cele trei teste au trecut cu Node.js 26.14.0. Verifică limitele și distanțele la momente eșantionate, densitatea, variantele, editarea, camera întoarsă în direcția opusă, diferența dintre zi și noapte și revenirea la același cadru după derulare. La densitate maximă proba are 15.948 figuri la festival și 3.748 în parc. În studioul integrat sămânța este diferită.
+Cu Three.js instalat conform contractului, se rulează `node --test test.mjs` din acest director. Cele trei teste au trecut cu Node.js 26.14.0. Verifică limitele și distanțele la momente eșantionate, densitatea, variantele, editarea, camera întoarsă în direcția opusă, diferența dintre zi și noapte și revenirea la același cadru după derulare. La densitate maximă proba are 16.206 figuri la festival și 4.006 în parc. În studioul integrat sămânța este diferită.
 
 Înaintea recalibrării mulțimii am verificat separat cadre la nivelul ochilor, deasupra publicului, pe promenadă și din aer cu Google Chrome 158.0.8127.107, ANGLE SwiftShader, 768 × 432, fără antialiasing. În cadrul de zi la 3,43 s, `high`, cu unghi vertical 54°, camera la (0, 440, 60) spre origine, mulțimea a ocupat 5 apeluri și 31.216 triunghiuri. Contorul rendererului includea și o podea de probă, încă un apel și două triunghiuri. La (−106, 8, 134) spre (−106, 0, 108) mulțimea a ocupat 6 apeluri și 49.812 triunghiuri. Testul s-a făcut local, fără server, doar cu sectorul și podeaua. Ritmul de randare al întregului decor și proba de confirmare pe telefoane rămân neverificate aici.

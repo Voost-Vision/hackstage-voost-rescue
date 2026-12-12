@@ -88,53 +88,54 @@ export function pendulum(parent, mat) {
   }
 }
 
-export function swings(parent, mat) {
-  const { base, bulbs, bounce, finish } = platform(parent, mat, 11.6, ice)
-  bounce.add(amber, 0, 0, 20, 20, 0.54)
-  base.drum(teal, 0, 5.71, 0, 1.88, 10.4, 24, 0.82)
-  for (let i = 0; i < 12; i++) {
-    const a = TAU*i/12
-    bulbs.pipe(i%2 ? ice : warm, radial(1.9,0.51,a), radial(0.9,10.8,a), 0.067)
+export function swings(parent,mat){
+  const {base,bulbs,bounce,finish}=platform(parent,mat,11.6,ice)
+  // Catarg alb ajurat și coroana verde din cadrele exterioare ale parcului.
+  const lime=0x5bdd49, pine=0x16833d, porcelain=0xf5f2e9
+  for(let i=0;i<4;i++){
+    const a=TAU*i/4, b=TAU*(i+1)/4
+    base.pipe(porcelain,radial(.96,.35,a),radial(.96,32.4,a),.127,6)
+    bulbs.pipe(lime,radial(1.09,.5,a),radial(1.09,32,a),.057)
+    for(let j=0;j<16;j++){
+      const y=.42+j*2
+      base.pipe(porcelain,radial(.96,y,j%2?a:b),radial(.96,y+2,j%2?b:a),.071)
+      base.pipe(steel,radial(.96,y,a),radial(.96,y,b),.046)
+    }
+    base.pipe(porcelain,radial(.96,32.4,a),[0,35,0],.053)
   }
-  base.drum(ivory, 0, 2, 0, 2.6, 1, 24, 2)
+  base.drum(porcelain,0,1.24,0,1.76,1.82,20,1.39)
+  bulbs.ball(warm,0,35,0,.2,.29,.2)
+  bounce.add(lime,0,0,19,19,.49)
   finish()
-  const rotor = group(parent, 'Carusel în mișcare')
-  const canopy = new Batch(), lights = new Batch(), rails = new Batch()
-  canopy.drum(ink, 0, 10.42, 0, 5.87, 0.56, 32)
-  canopy.drum(amber, 0, 13.86, 0, 0.37, 1, 12, 0.08)
-  lights.ball(warm, 0, 14.53, 0, 0.31, 0.42, 0.31)
-  const speed = 0.84, length = 7.3, hub = 5.45
-  // tan(theta) = omega² (hub + length sin(theta)) / g in steady rotation.
-  let angle = 0.4
-  for (let n = 0; n < 12; n++) angle = Math.atan(speed**2 * (hub + length*Math.sin(angle)) / 9.81)
-  const r = hub + length*Math.sin(angle), y = 10.2 - length*Math.cos(angle)
-  for (let i = 0; i < 32; i++) {
-    const a = TAU*i/32, b = TAU*(i+1)/32
-    const stripe = [coral, ivory, teal, ivory][i%4]
-    const profile = [[5.97,10.5], [3.15,11.38], [1.32,12.42], [0.23,13.43]]
-    for (let j = 1; j < profile.length; j++) {
-      const p = profile[j-1], q = profile[j]
-      canopy.panel(stripe, radial(...p,a), radial(...p,b), radial(...q,b), radial(...q,a))
+  const rotor=group(parent,'Carusel în mișcare')
+  const canopy=new Batch(), lights=new Batch(), rails=new Batch()
+  const speed=.84, length=7.3, hub=5.45
+  let angle=.4
+  // Echilibrul componentei radiale și al greutății la viteză constantă.
+  for(let n=0;n<12;n++)angle=Math.atan(speed**2*(hub+length*Math.sin(angle))/9.81)
+  const r=hub+length*Math.sin(angle),y=4.4-length*Math.cos(angle)
+  canopy.drum(pine,0,0,0,1.53,2.4,16,1.84)
+  for(let i=0;i<12;i++){
+    const a=TAU*i/12
+    const tip=radial(hub,4.4,a)
+    for(const s of sides){
+      canopy.pipe(pine,radial(1.4,s*.92,a),tip,.115,6,.067)
+      const chain=radial(hub+s*.46,4.4,a),joint=radial(r+s*.46,y,a)
+      canopy.pipe(steel,chain,joint,.029,4)
+      rails.pipe(steel,radial(r+s*.46,y+.5,a-.04),radial(r+s*.46,y+.5,a+.04),.035)
     }
-    canopy.panel(stripe, radial(5.97,10.5,a), radial(5.97,10.5,b), radial(5.97,9.78,b), radial(5.97,9.78,a))
-    lights.pipe(warm, radial(5.98,9.8,a), radial(5.98,9.8,b), 0.065)
-    lights.ball(amber, ...radial(6,10.2,(a+b)/2), 0.158, 0.158, 0.158, 4)
-    if (i%2) continue
-    lights.pipe(ice, radial(5.97,10.54,a), radial(0.17,13.48,a), 0.042)
-    for (const s of sides) {
-      const chain = radial(hub+s*0.34,10.2,a), joint = radial(r+s*0.34,y,a)
-      canopy.pipe(steel, chain, joint, 0.036, 4)
-      rails.pipe(steel, radial(r+s*0.34,y+0.47,a-0.031), radial(r+s*0.34,y+0.47,a+0.031), 0.034)
-    }
-    canopy.box(stripe, ...radial(r,y,a), 0.61, 0.12, 0.78, a)
-    canopy.box(stripe, ...radial(r,y+0.36,a-0.03), 0.13, 0.71, 0.78, a)
-    rails.box(ink, ...radial(r,y+0.47,a+0.032), 0.09, 0.09, 0.82, a)
-    lights.box(warm, ...radial(r,y-0.07,a), 0.54, 0.06, 0.7, a)
+    lights.pipe(lime,radial(1.53,1.04,a),tip,.055)
+    canopy.pipe(porcelain,radial(hub-.55,4.4,a),radial(hub+.55,4.4,a),.092)
+    lights.ball(warm,...tip,.146,.146,.146,5)
+    canopy.box(pine,...radial(r,y,a),.77,.16,1.16,a)
+    canopy.box(pine,...radial(r,y+.39,a-.04),.13,.77,1.16,a)
+    rails.box(ink,...radial(r,y+.47,a+.036),.09,.091,1.22,a)
+    lights.box(lime,...radial(r,y-.11,a),.61,.083,1.12,a)
   }
-  canopy.mesh(rotor, mat.solid, 'Baldachin și leagăne').castShadow = true
-  lights.mesh(rotor, mat.lamp, 'Becuri de carusel')
-  mat.detail(rails.mesh(rotor, mat.solid, 'Cotiere și bare'), 65)
-  return time => { rotor.rotation.y = speed*time }
+  canopy.mesh(rotor,mat.solid,'Coroană și leagăne').castShadow=true
+  lights.mesh(rotor,mat.lamp,'Lumini de carusel')
+  mat.detail(rails.mesh(rotor,mat.solid,'Cotiere și bare'),65)
+  return time=>{rotor.rotation.y=speed*time;rotor.position.y=18+7.5*Math.sin(time*.23)}
 }
 
 export function bumperCars(parent, mat) {

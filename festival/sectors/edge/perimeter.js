@@ -10,6 +10,42 @@ const sides = [
 ];
 const iron = 0x243b41, brass = 0xb4784e, ice = 0x65e7f2, amber = 0xffb457;
 
+function entrance(group,m){
+  const shell=new Batch(),lit=new Batch(),glow=new Batch();
+  for(const a of [shell,lit,glow])a.frame(-226,-198);
+  const p=(i,r,z)=>[r*Math.cos(i*tau/96),1.25+r*Math.sin(i*tau/96),z];
+  for(let i=0;i<48;i++){
+    const q=i+1;
+    for(const s of [-1,1]){
+      const z=1.22*s;
+      shell.face(0x302743,p(i,5.83,z),p(i,9.1,z),p(q,9.1,z),p(q,5.83,z));
+      shell.face(0x181b36,p(i,6.1,z*1.04),p(i,7.77,z*1.04),p(q,7.77,z*1.04),p(q,6.1,z*1.04));
+      shell.beam(0x747183,p(i,6.27,z*1.07),p(i,7.99,z*1.07),.054);
+      for(const r of [5.94,6.19,7.96,8.85]){
+        lit.beam(r>8?0x48baf9:0xe24197,p(i,r,z*1.09),p(q,r,z*1.09),.041);
+      }
+      if(i%2!==0)for(let k=0;k<4;k++){
+        if(i>18&&i<30)continue;
+        lit.beam(0xff9aba,p(i+.21*k,8.23,z*1.085),p(i+.21*k,8.53,z*1.085),.045);
+      }
+      if(i>=17&&i<31){
+        shell.face(0x282039,p(i,6.34,z*1.17),p(i,8.68,z*1.17),p(q,8.68,z*1.17),p(q,6.34,z*1.17));
+        for(const y of [6.43,8.66])lit.beam(0xffc7cf,p(i,y,z*1.21),p(q,y,z*1.21),.045);
+        const h=.21+1.38*Math.cos((i-24)*.67)**2;
+        lit.beam(0xffeac5,p(i+.5,7.54-h/2,z*1.23),p(i+.5,7.54+h/2,z*1.23),.133,6);
+      }
+    }
+    for(const r of [5.83,9.1])shell.face(0x2d233a,p(i,r,-1.22),p(q,r,-1.22),p(q,r,1.22),p(i,r,1.22));
+  }
+  for(const s of [-1,1]){
+    shell.box(0x252031,s*7.45,.62,0,3.33,1.24,2.74);
+    glow.floor(0xf6058c,s*6.58,.086,1.51,7.5,6.96);
+  }
+  mesh(group,'Arcadă luminoasă',shell,m.solid).castShadow=true;
+  mesh(group,'Benzi concentrice',lit,m.lit);
+  mesh(group,'Lumină de contur',glow,m.glow);
+}
+
 function portal(group, m, entries) {
   const shell = new Batch(), strip = new Batch(), pool = new Batch();
   // Swept lintel with a deep soffit. Recessed fins continue around the piers.
@@ -109,6 +145,7 @@ export function perimeter(group, m) {
   mesh(group,'Aplice · sticlă',light,m.lit);
   mesh(group,'Aplice · lumină pe alei',pools,m.glow);
   mesh(group,'Împrejmuire · contact',shadows,m.shade);
-  portal(group,m,entries);
+  entrance(group,m);
+  portal(group,m,entries.slice(1));
   return panels(group,m,bays);
 }

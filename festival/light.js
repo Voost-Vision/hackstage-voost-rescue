@@ -125,13 +125,13 @@ export function studio(renderer,scene,camera,rng) {
   const blur=mat(glow),composite=mat(print),quad=new T.Mesh(plane,blur);
   quad.frustumCulled=false;post.add(quad);
   let prev='';
-  function draw(time,{night:n,quality,exposure=1,azimuth=0,haze=1}) {
+  function draw(time,{night:n,quality,edition,exposure=1,azimuth=0,haze=1}) {
     const ramp=(a,b,c)=>n<.45?T.MathUtils.lerp(a,b,n/.45):T.MathUtils.lerp(b,c,(n-.45)/.55);
     const tint=(target,a,b,c)=>n<.45?target.set(a).lerp(new C(b),n/.45):target.set(b).lerp(new C(c),(n-.45)/.55);
     const theta=T.MathUtils.degToRad(azimuth-bearing)+ramp(2.42,4.87,5.1),alt=ramp(1.05,.094,-.25);
     u.sun.value.set(Math.sin(theta)*Math.cos(alt),Math.sin(alt),-Math.cos(theta)*Math.cos(alt));
     tint(u.zenith.value,0x126fb6,0x21395e,0x040a1c);
-    tint(u.horizon.value,0xb6daf2,0xf39b73,0x273666);
+    tint(u.horizon.value,0xa7d7f0,0xf6b793,0x273666);
     tint(u.amber.value,0xfff0cc,0xff8745,0x596ca9);
     u.horizon.value.lerp(new C(0x1b2b58),.85*T.MathUtils.smoothstep(n,.45,.82));
     u.night.value=n;u.time.value=time;globe.position.copy(camera.position);
@@ -139,13 +139,14 @@ export function studio(renderer,scene,camera,rng) {
     scene.fog.density=haze*ramp(.00082,.00124,.00155)/Math.max(1,camera.position.y/345);
     tint(fill.color,0xebf6ff,0xd1dfff,0x8db3ff);
     tint(fill.groundColor,0xb7a58d,0xc38a8a,0x9b6b97);
-    fill.intensity=ramp(1.55,1.02,.51);
+    fill.intensity=ramp(1.45,.94,.51);
     key.position.copy(u.sun.value);key.position.y=Math.max(.15,key.position.y);key.position.setLength(740);
-    tint(key.color,0xfff3d9,0xff9b54,0x768aff);
+    tint(key.color,0xfff8ed,0xffb169,0x768aff);
     key.intensity=ramp(2.46,2.25,.25);
-    const stamp=[n,quality,azimuth].join();
+    const stamp=[n,quality,azimuth,edition].join();
     if(prev!==stamp){renderer.shadowMap.needsUpdate=true;prev=stamp}
-    key.castShadow=quality!=='low' && n<.89;
+    // Păstrăm umbra decorului la redare. Recalculăm doar la schimbarea iluminării sau a decorului.
+    key.castShadow=n<.89;
     const {width:w,height:h}=renderer.domElement;
     const bw=Math.ceil(w/4),bh=Math.ceil(h/4);
     const samples=quality==='high'&&renderer.capabilities.maxSamples>=4?4:0;

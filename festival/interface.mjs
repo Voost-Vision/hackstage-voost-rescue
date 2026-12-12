@@ -2,8 +2,12 @@ import {openSet} from './browser.mjs';
 import assert from 'node:assert/strict';
 import {mkdirSync} from 'node:fs';
 mkdirSync('build',{recursive:true});
-for(const [width,height,file] of [[1440,900,'studio'],[390,844,'mobil']]){
-  const {browser,page,errors}=await openSet(width,height,'index.html',false);
+const pages=[[390,844,'mobil'],[1440,900,'studio']];
+const address=process.argv.includes('--public')?'build/publicare/site/public/index.html':'index.html';
+for(const [width,height,file] of pages){
+  if(process.argv.includes('--mobil')&&file!=='mobil')continue;
+  if(process.argv.includes('--desktop')&&file!=='studio')continue;
+  const {browser,page,errors}=await openSet(width,height,address,false);
   try{
     console.log(browser.version(),width,height);
     const click=id=>page.locator('#'+id).click();
@@ -15,11 +19,18 @@ for(const [width,height,file] of [[1440,900,'studio'],[390,844,'mobil']]){
     const still=async name=>{
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
       assert.ok(await marker());
-      await page.screenshot({path:'build/'+name+'.jpg',quality:94});
+      await page.screenshot({path:'build/'+name+'.jpg',quality:94});console.log('Cadru',name);
     };
     await page.waitForFunction(()=>document.querySelector('#loading').hidden);
     assert.ok(await page.evaluate(()=>!window.film));
     await still(file);
+    await page.evaluate(()=>location.hash='detalii');
+    await page.waitForFunction(()=>document.querySelector('#sequence').value==='detailsTour');
+    assert.equal(await page.locator('#edition').inputValue(),'park');
+    await page.selectOption('#places','jocuri');
+    await click('guide');
+    assert.match(await page.locator('#observedBody').innerText(),/Hype Play/);
+    await click('close');
     await page.selectOption('#places','plan');
     await page.waitForFunction(()=>!document.getElementById('ruler').hidden);
     assert.ok(await page.locator('#ruler').innerText().then(s=>/^[0-9]+ m$/.test(s)));
@@ -58,4 +69,4 @@ for(const [width,height,file] of [[1440,900,'studio'],[390,844,'mobil']]){
     assert.deepEqual(errors,[]);
   }finally{await browser.close()}
 }
-console.log('OK · interfața obișnuită, două dimensiuni de ecran, marcaj, transport, mod curat și cameră');
+console.log('OK · interfața obișnuită, marcaj, transport, mod curat și cameră');

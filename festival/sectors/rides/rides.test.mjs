@@ -54,7 +54,7 @@ test('Cele două ediții separă muzeul, cortul și suprafața de parc', () => {
     frame(0, { edition })
     const names = new Set()
     root.traverseVisible(o => names.add(o.name))
-    for (const name of ['Roata panoramică', 'Caruselul cu leagăne', 'Pendul', 'Mașinuțe', 'Cești rotitoare']) {
+    for (const name of ['Roata panoramică', 'Caruselul cu leagăne', 'Pendul', 'Mașinuțe', 'Traseu gonflabil și turn de escaladă']) {
       assert.ok(names.has(name), name)
     }
     assert.equal(names.has('Cortul circular'), false)

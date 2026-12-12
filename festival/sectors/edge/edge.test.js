@@ -106,7 +106,8 @@ test('Toate cele șapte portaluri au un culoar liber și gard la ambele capete',
   const { root, frame, get } = setup();
   const fence = root.children[0];
   const gates = [[-226,-198],[43.5,-198],[162,-198],[258,-29],[124.5,198],[-17,198],[-258,-73]];
-  assert.equal(get('Portaluri · deschideri').count,gates.length);
+  assert.equal(get('Portaluri · deschideri').count,gates.length-1);
+  assert(get('Arcadă luminoasă').isMesh);
   for (const [x,z] of gates) {
     frame([x,1.6,z]);
     const eastWest = Math.abs(x)===258;

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 const ids=process.argv.slice(2);
 const locations=places.flatMap(([,group])=>group);
 for(const id of ids)assert.ok(locations.some(([key])=>key===id),'Cadru necunoscut '+id);
-const twilight=new Set(['eclipse','comedie','arena','bus','cupola','mitroi','piateta','berarie','moda']);
+const twilight=new Set(['arcada','tren','fantana','cinema','eclipse','comedie','arena','bus','cupola','mitroi','piateta','berarie','moda']);
 const output='build/extins';
 mkdirSync(output,{recursive:true});
 const {page,browser,errors}=await openSet(768,432);

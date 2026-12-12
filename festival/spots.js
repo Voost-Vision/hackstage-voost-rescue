@@ -277,6 +277,77 @@ function terminal(b,lit,pools,shade,node,m) {
   }
 }
 
+// Exponate sezoniere. Pozițiile de filmare sunt aproximative.
+function lawnTower(b,lit,pools,shade){
+  const blue=0x0456ad, gold=0xffdb42;
+  b.box(blue,0,5.75,0,7,10.94,5.9);
+  b.box(0x073f8c,0,10.78,0,8.64,.59,6.52);
+  b.box(gold,0,.63,0,8.33,.99,6.12);
+  for(const s of signs){
+    b.beam(blue,[3.46*s,1,0],[3.46*s,11.02,0],2.96,16,2.96,true);
+    for(let i=0;i<17;i++){
+      const x=(i-8)*.55;
+      const z=3.03-.1*Math.max(0,Math.abs(x)-3.4);
+      lit.box([0xfd3e54,0x307bd1,0xffcb32][i%3],x,4.87,s*z,.064,6.5+.82*Math.sin(i*.68),.086);
+    }
+    for(const k of signs){
+      const corner=[s*9.88,.18,k*5.45];
+      b.beam(iron,[s*4.4,10.3,k*2.15],corner,.046);
+      b.face(0xffda4a,[s*4.52,10.12,k*2.93],[s*7.54,5.16,k*4.21],[s*4.52,6.5,k*3.13]);
+      b.face(0xffe071,[s*7.54,5.16,k*4.21],corner,[s*4,2.15,k*3.34]);
+      b.beam(0xb3b6c8,[s*3.3,11.06,k*1.1],[s*3.3,13.07,k*1.1],.12);
+    }
+    b.box(0xb3b6c8,0,13.07,1.1*s,6.87,.26,.23);
+    for(let i=0;i<7;i++){
+      const x=(i-3)*1.59;
+      b.box(wood,x,.52,6.2*s,1,.15,1.63);
+      b.beam(wood,[x,.42,6.21*s],[x,1.31,5.22*s],.41,4);
+      for(const k of signs)b.box(iron,x+.4*k,.27,6.2*s,.08,.54,1.18);
+    }
+    pools.floor(0xffba57,5*s,.078,0,10,16);
+  }
+  shade.floor(0xffffff,0,.072,0,19,14);
+}
+
+function train(b,lit,pools,shade){
+  const blue=0x143483,red=0xc62937;
+  for(let i=0;i<5;i++){
+    const x=6.2-i*3.23;
+    const w=i?2.8:3.2;
+    b.box(iron,x,.42,0,3.32,.19,1);
+    b.box(i%2?ivory:blue,x,.83,0,w,.68,1.5);
+    b.box(red,x,1.13,0,w+.08,.094,1.56);
+    for(const s of signs){
+      for(const k of signs){
+        const p=r=>[x+k*.89,.342,s*r];
+        b.beam(0x11151e,p(.56),p(.83),.31,12,.31,true);
+        b.beam(0xc0c6d6,p(.83),p(.85),.18,10,.18,true);
+      }
+      for(let j=0;j<(i?4:2);j++){
+        const xx=x-1.29+j*.86;
+        b.box(blue,xx,1.64,.71*s,.086,1.05,.081);
+        lit.box(0x91ceff,xx,1.66,.758*s,.038,1,.046);
+        if(j<3&&i)b.box(red,xx+.38,1.26,0,.49,.21,1.31);
+      }
+      lit.box(0xff6067,x,.61,.754*s,w,.057,.042);
+      lit.box(0x406dff,x,1.07,.79*s,w,.071,.04);
+    }
+    const a=i?x:x-.85;
+    b.box(blue,a,2.17,0,i?2.97:1.55,.18,1.68);
+    for(let k=0;k<(i?10:5);k++)for(const s of signs)
+      lit.box(0xadceff,a+(k-(i?4.5:2))*.29,2.32,.78*s,.102,.136,.11);
+    if(!i){
+      b.beam(blue,[x-.15,1.28,0],[x+1.62,1.28,0],.57,12,.57,true);
+      for(let k=0;k<4;k++)lit.beam(0x4681ff,[x+.41*k,1.28,0],[x+.41*k+.044,1.28,0],.581,12);
+      lit.beam(amber,[x+1.62,1.29,0],[x+1.69,1.29,0],.34,12,.34,true);
+      b.beam(red,[x+1.14,1.72,0],[x+1.14,2.19,0],.115,8,.21,true);
+      b.box(red,x+1.62,.49,0,.46,.25,1.64);
+    }
+    shade.floor(0xffffff,x,.078,0,5,3);
+    pools.floor(ice,x,.088,0,5,5);
+  }
+}
+
 export function experiences(root,m,edit) {
   const park=new T.Group();root.add(park);
   const animations=[];
@@ -295,6 +366,8 @@ export function experiences(root,m,edit) {
   add('Pista cu role',-224,-18,rink,park);
   add('Terenul de minifotbal',-90,127,goals,park);
   add('Magazinul sezonier',261.5,-135,marketHall);
+  add('Pavilion albastru cu vele',-57,24,lawnTower,park);
+  add('Trenulețul promenadei',200,53,train,park);
   return (t,state)=>{
     park.visible=state.edition==='park';
     for(const animate of animations)animate(t);
@@ -303,39 +376,61 @@ export function experiences(root,m,edit) {
 
 // Sfera ajurată și bazinul din fotografiile de vară, cu desen propriu.
 function fountain(b,lit,pools,shade,node,m){
-  b.beam(0xb3ada1,[0,.04,0],[0,.72,0],6.9,48,6.91,true);
-  b.beam(0x13495c,[0,.72,0],[0,.79,0],6.56,48,6.56,true);
+  const silver=0x9ca5ad;
+  const p=(u,r,y)=>[Math.cos(tau*u/48)*r,y,Math.sin(tau*u/48)*r];
+  b.beam(0xac8a75,[0,.04,0],[0,.105,0],7.93,64,7.93,true);
+  b.beam(0xf8efe4,[0,.1,0],[0,.72,0],6.9,48,6.91,true);
+  lit.beam(0xe70848,[0,.72,0],[0,.79,0],6.56,48,6.56,true);
   const ball=new Batch(),stream=new Batch();
+  // Îmbinări decalate pe latitudini, cu muchii unice între noduri.
   const point=(i,j)=>{
-    const a=tau*(i+.33*j)/16,p=Math.PI*(j/12-.5);
-    return [4.15*Math.cos(a)*Math.cos(p),5.04+4.15*Math.sin(p),4.15*Math.sin(a)*Math.cos(p)];
+    i=(i+24)%24;
+    const a=tau*(i+.48*(j%2)+.18*Math.sin(i*17+j*4))/24;
+    const q=Math.PI*((j+(j===0||j===16?0:.26*Math.cos(i*25-j*14)))/16-.5);
+    return [4.15*Math.cos(a)*Math.cos(q),5.04+4.15*Math.sin(q),4.15*Math.sin(a)*Math.cos(q)];
   };
-  for(let i=0;i<16;i++){
-    for(let j=0;j<12;j++){
-      ball.beam(j%4===0?pink:0xa44a86,point(i,j),point(i,j+1),.072,5);
-      if(j!==0&&j!==11)ball.beam(0xba3578,point(i,j),point(i-1,j+1),.052);
-      if(j===5||j===7)ball.beam(amber,point(i,j),point(i+1,j),.1,6);
-    }
-    const p=(u,r,y)=>[Math.cos(tau*u/16)*r,y,Math.sin(tau*u/16)*r];
-    for(let j=0;j<6;j++){
-      const jet=k=>p(i,5.97-.32*k,.03+1.4*Math.sin(Math.PI*k/6));
-      stream.beam(i%2?0x84b9ff:0x47d5fc,jet(j),jet(j+1),.056,4);
-    }
-    lit.beam(pink,p(i,6.91,.54),p(i+1,6.91,.54),.086);
+  for(let i=0;i<24;i++)for(let j=0;j<16;j++){
+    const color=[0x4c2854,0xc43876,0x714763,0x874978][(i+j)%4];
+    ball.beam(color,point(i,j),point(i,j+1),.072,4);
+    if(j>0)ball.beam(color,point(i,j),point(i+1,j),.065,4);
+    if(j>0&&j<15)ball.beam(color,point(i,j),point(i+(j%2?1:-1),j+1),.059,4);
   }
-  mesh(node,'Meridiane',ball,m.lit);
+  for(let i=0;i<48;i++){
+    for(const y of [1.01,1.66])b.beam(silver,p(i,6.83,y),p(i+1,6.83,y),.038,5);
+    if(i%2===0)b.beam(silver,p(i,6.83,.72),p(i,6.83,1.68),.044,5);
+    if(i%3===0){
+      const h=1.44+.51*Math.cos(i*2.35);
+      stream.beam(0xffdfdf,p(i,5.76,.01),p(i,5.58,h),.09,6,.037);
+      for(let j=0;j<7;j++){
+        const a=tau*j/7;
+        stream.beam(0xffb3bc,p(i,5.58,h),p(i+.48*Math.cos(a),5.59+.31*Math.sin(a),h*.64),.034,3,.01);
+      }
+    }
+    lit.beam(0xffb92b,p(i,4.2,4.1),p(i+.92,4.2,4.1),.24,6);
+    for(const y of [3.71,4.48])lit.beam(0xfff0cc,p(i,4.16,y),p(i+1,4.16,y),.082);
+    lit.beam(pink,p(i,6.62,.73),p(i+1,6.62,.73),.061);
+  }
+  mesh(node,'Sferă ajurată',ball,m.lit);
   const water=mesh(node,'Jeturi',stream,m.lit);
   water.position.y=.79;water.userData.noExport=true;
-  shade.floor(0xffffff,0,.082,0,20,20);
-  pools.floor(pink,0,.104,0,23,23);
+  shade.floor(0xffffff,0,.112,0,20,20);
+  pools.floor(0xff154e,0,.119,0,23,23);
   for(let k=0;k<2;k++){
     const x=(k-.5)*8;
-    const h=(dx,z)=>[x+dx,4.71+(dx===0?2.16:0),z];
+    const h=(dx,z)=>[x+dx,4.71+2.16*(1-Math.abs(dx)/4),z];
     for(const s of signs){
-      b.face(0xffe6c6,h(s*4,-38),h(0,-38),h(0,-20),h(s*4,-20));
-      lit.beam(amber,h(s*4,-38),h(s*4,-20),.067);
-      for(const z of [-38,-29,-20])b.beam(iron,[x+s*4,0,z],h(s*4,z),.11);
+      b.face(0xfffdf5,h(s*4,-38),h(0,-38),h(0,-20),h(s*4,-20));
+      lit.beam(0xffdda2,h(s*4,-38),h(s*4,-20),.047);
+      for(const z of [-38,-29,-20]){
+        if(k===0||s>0)b.beam(silver,[x+s*4,0,z],h(s*4,z),.088);
+        b.beam(silver,h(4*s,z),h(0,z),.084);
+        b.beam(silver,h(4*s,z),[x,4.71,z],.081);
+        for(let i=0;i<4;i++)b.beam(silver,[x+i*s,4.72,z],h((i+.84)*s,z),.045);
+      }
+      for(const z of [-35,-31,-27,-23])lit.box(0xffc167,x+s*2,5.52,z,.29,.135,.29);
     }
+    shade.floor(0xffffff,x,.078,-29,13,24);
+    pools.floor(0xffca74,x,.091,-29,13,21);
   }
   return time=>{water.scale.y=1+.22*Math.sin(2.42*time)};
 }
