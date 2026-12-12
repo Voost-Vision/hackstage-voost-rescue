@@ -160,6 +160,10 @@ export function texture(w, h, rgb) {
 
 export function finishes(rng) {
   const solid = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.57, metalness: 0.18 })
+  // Suprafețe vopsite lucioase ale cabinelor, brațelor și scaunelor.
+  const enamel = solid.clone()
+  enamel.roughness = .33
+  enamel.metalness = .09
   const lamp = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
   const falloff = texture(64, 64, (x, y) => {
     const f = Math.max(0, 1 - Math.hypot(x - 31.5, y - 31.5) / 31.5)
@@ -177,9 +181,9 @@ export function finishes(rng) {
   })
   const floor = new T.MeshStandardMaterial({ map: paving, roughness: 0.93 })
   const lawn = texture(192, 192, (x, y) => {
-    const stripe = 7*Math.cos(TAU*y/96)
+    const stripe = 4*Math.cos(TAU*y/96)
     const blades = 36*(rng()-0.5) + 10*Math.sin(TAU*(x+2*y)/48)
-    return [122+blades+stripe, 135+blades+stripe, 76+blades]
+    return [104+blades+stripe, 132+blades+stripe, 67+blades]
   })
   const grass = new T.MeshStandardMaterial({ map: lawn, roughness: 1 })
   function pave(parent, x, z, w, d, meadow = false) {
@@ -198,6 +202,7 @@ export function finishes(rng) {
     reflected.opacity = 0.56 * night
     reflected.visible = night > 0
     solid.emissive.setRGB(0.008, 0.014, 0.024).multiplyScalar(night)
+    enamel.emissive.copy(solid.emissive)
   }
-  return { solid, lamp, reflected, contact, pave, light }
+  return { solid, enamel, lamp, reflected, contact, pave, light }
 }

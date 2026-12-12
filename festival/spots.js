@@ -1,4 +1,6 @@
+import repere from './analiza/repere.json' with {type:'json'};
 import * as T from 'three';
+import {buildFountain} from './sectors/fantana/index.js';
 import {Batch,mesh,pose,repeat,tau} from './sectors/edge/geometry.js';
 
 const iron=0x203047,glass=0x102032,ivory=0xffecd4,wood=0xb36a40;
@@ -277,8 +279,80 @@ function terminal(b,lit,pools,shade,node,m) {
   }
 }
 
+// Exponate sezoniere. Pozițiile de filmare sunt aproximative.
+function lawnTower(b,lit,pools,shade,node){
+  node.scale.set(.83,repere.acoperis_albastru.xyz[1]/11.075,.89);
+  const blue=0x0456ad, gold=0xffdb42;
+  b.box(blue,0,5.75,0,7,10.94,5.9);
+  b.box(0x073f8c,0,10.78,0,8.64,.59,6.52);
+  b.box(gold,0,.63,0,8.33,.99,6.12);
+  for(const s of signs){
+    b.beam(blue,[3.46*s,1,0],[3.46*s,11.02,0],2.96,16,2.96,true);
+    for(let i=0;i<17;i++){
+      const x=(i-8)*.55;
+      const z=3.03-.1*Math.max(0,Math.abs(x)-3.4);
+      lit.box([0xfd3e54,0x307bd1,0xffcb32][i%3],x,4.87,s*z,.064,6.5+.82*Math.sin(i*.68),.086);
+    }
+    for(const k of signs){
+      const corner=[s*9.88,.18,k*5.45];
+      b.beam(iron,[s*4.4,10.3,k*2.15],corner,.046);
+      b.face(0xffda4a,[s*4.52,10.12,k*2.93],[s*7.54,5.16,k*4.21],[s*4.52,6.5,k*3.13]);
+      b.face(0xffe071,[s*7.54,5.16,k*4.21],corner,[s*4,2.15,k*3.34]);
+      b.beam(0xb3b6c8,[s*3.3,11.06,k*1.1],[s*3.3,13.07,k*1.1],.12);
+    }
+    b.box(0xb3b6c8,0,13.07,1.1*s,6.87,.26,.23);
+    for(let i=0;i<7;i++){
+      const x=(i-3)*1.59;
+      b.box(wood,x,.52,6.2*s,1,.15,1.63);
+      b.beam(wood,[x,.42,6.21*s],[x,1.31,5.22*s],.41,4);
+      for(const k of signs)b.box(iron,x+.4*k,.27,6.2*s,.08,.54,1.18);
+    }
+    pools.floor(0xffba57,5*s,.078,0,10,16);
+  }
+  shade.floor(0xffffff,0,.072,0,19,14);
+}
+
+function train(b,lit,pools,shade){
+  const blue=0x143483,red=0xc62937;
+  for(let i=0;i<5;i++){
+    const x=6.2-i*3.23;
+    const w=i?2.8:3.2;
+    b.box(iron,x,.42,0,3.32,.19,1);
+    b.box(i%2?ivory:blue,x,.83,0,w,.68,1.5);
+    b.box(red,x,1.13,0,w+.08,.094,1.56);
+    for(const s of signs){
+      for(const k of signs){
+        const p=r=>[x+k*.89,.342,s*r];
+        b.beam(0x11151e,p(.56),p(.83),.31,12,.31,true);
+        b.beam(0xc0c6d6,p(.83),p(.85),.18,10,.18,true);
+      }
+      for(let j=0;j<(i?4:2);j++){
+        const xx=x-1.29+j*.86;
+        b.box(blue,xx,1.64,.71*s,.086,1.05,.081);
+        lit.box(0x91ceff,xx,1.66,.758*s,.038,1,.046);
+        if(j<3&&i)b.box(red,xx+.38,1.26,0,.49,.21,1.31);
+      }
+      lit.box(0xff6067,x,.61,.754*s,w,.057,.042);
+      lit.box(0x406dff,x,1.07,.79*s,w,.071,.04);
+    }
+    const a=i?x:x-.85;
+    b.box(blue,a,2.17,0,i?2.97:1.55,.18,1.68);
+    for(let k=0;k<(i?10:5);k++)for(const s of signs)
+      lit.box(0xadceff,a+(k-(i?4.5:2))*.29,2.32,.78*s,.102,.136,.11);
+    if(!i){
+      b.beam(blue,[x-.15,1.28,0],[x+1.62,1.28,0],.57,12,.57,true);
+      for(let k=0;k<4;k++)lit.beam(0x4681ff,[x+.41*k,1.28,0],[x+.41*k+.044,1.28,0],.581,12);
+      lit.beam(amber,[x+1.62,1.29,0],[x+1.69,1.29,0],.34,12,.34,true);
+      b.beam(red,[x+1.14,1.72,0],[x+1.14,2.19,0],.115,8,.21,true);
+      b.box(red,x+1.62,.49,0,.46,.25,1.64);
+    }
+    shade.floor(0xffffff,x,.078,0,5,3);
+    pools.floor(ice,x,.088,0,5,5);
+  }
+}
+
 export function experiences(root,m,edit) {
-  const park=new T.Group();root.add(park);
+  const park=new T.Group(),july=new T.Group();root.add(park,july);
   const animations=[];
   function add(name,x,z,make,parent=root) {
     const update=piece(parent,m,edit,name,x,z,make);
@@ -289,55 +363,24 @@ export function experiences(root,m,edit) {
   add('Domeniile Mitroi · pergolă',-92,-152,garden);
   add('Jocuri, terarii, tatuaje și împletituri',-174,-33,games);
   add('Tiroliana de lângă scenă',169,-182,cable(78,104,28,12));
-  add('Tiroliana peluzei',-78,-33,cable(46,51,19,10));
+  add('Tiroliana peluzei',-78,-33,cable(46,51,19,10),july);
   add('Fântâna sferică și copertinele',242,172,fountain);
   add('Autocare și platformă circulară',-399,-305,terminal);
   add('Pista cu role',-224,-18,rink,park);
   add('Terenul de minifotbal',-90,127,goals,park);
   add('Magazinul sezonier',261.5,-135,marketHall);
+  const [px,,pz]=repere.acoperis_albastru.xyz;
+  add('Pavilion albastru cu vele',px,pz,lawnTower,park);
+  add('Trenulețul promenadei',200,53,train,park);
   return (t,state)=>{
-    park.visible=state.edition==='park';
+    park.visible=state.edition==='park';july.visible=!park.visible;
     for(const animate of animations)animate(t);
   };
 }
 
 // Sfera ajurată și bazinul din fotografiile de vară, cu desen propriu.
 function fountain(b,lit,pools,shade,node,m){
-  b.beam(0xb3ada1,[0,.04,0],[0,.72,0],6.9,48,6.91,true);
-  b.beam(0x13495c,[0,.72,0],[0,.79,0],6.56,48,6.56,true);
-  const ball=new Batch(),stream=new Batch();
-  const point=(i,j)=>{
-    const a=tau*(i+.33*j)/16,p=Math.PI*(j/12-.5);
-    return [4.15*Math.cos(a)*Math.cos(p),5.04+4.15*Math.sin(p),4.15*Math.sin(a)*Math.cos(p)];
-  };
-  for(let i=0;i<16;i++){
-    for(let j=0;j<12;j++){
-      ball.beam(j%4===0?pink:0xa44a86,point(i,j),point(i,j+1),.072,5);
-      if(j!==0&&j!==11)ball.beam(0xba3578,point(i,j),point(i-1,j+1),.052);
-      if(j===5||j===7)ball.beam(amber,point(i,j),point(i+1,j),.1,6);
-    }
-    const p=(u,r,y)=>[Math.cos(tau*u/16)*r,y,Math.sin(tau*u/16)*r];
-    for(let j=0;j<6;j++){
-      const jet=k=>p(i,5.97-.32*k,.03+1.4*Math.sin(Math.PI*k/6));
-      stream.beam(i%2?0x84b9ff:0x47d5fc,jet(j),jet(j+1),.056,4);
-    }
-    lit.beam(pink,p(i,6.91,.54),p(i+1,6.91,.54),.086);
-  }
-  mesh(node,'Meridiane',ball,m.lit);
-  const water=mesh(node,'Jeturi',stream,m.lit);
-  water.position.y=.79;water.userData.noExport=true;
-  shade.floor(0xffffff,0,.082,0,20,20);
-  pools.floor(pink,0,.104,0,23,23);
-  for(let k=0;k<2;k++){
-    const x=(k-.5)*8;
-    const h=(dx,z)=>[x+dx,4.71+(dx===0?2.16:0),z];
-    for(const s of signs){
-      b.face(0xffe6c6,h(s*4,-38),h(0,-38),h(0,-20),h(s*4,-20));
-      lit.beam(amber,h(s*4,-38),h(s*4,-20),.067);
-      for(const z of [-38,-29,-20])b.beam(iron,[x+s*4,0,z],h(s*4,z),.11);
-    }
-  }
-  return time=>{water.scale.y=1+.22*Math.sin(2.42*time)};
+  return buildFountain(b,lit,pools,shade,node,m);
 }
 
 // Gabarit de filmare cu arie de referință de 1.024 m². Forma este estimată.

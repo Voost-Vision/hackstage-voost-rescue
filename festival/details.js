@@ -1,3 +1,4 @@
+import {theater} from './sectors/cinema/index.js';
 import * as T from 'three';
 import {Batch,mesh,pose,repeat,tau} from './sectors/edge/geometry.js';
 
@@ -12,7 +13,7 @@ function group(parent,edit,name,x,z){
 export function camp(root,m,rng,edit){
   const area=group(root,edit,'Campingul de nord',-12,-298);
   const gravel=new Batch(),tent=new Batch(),trim=new Batch(),shade=new Batch(),lit=new Batch(),fixtures=new Batch();
-  const colors=[0xf1e8c9,0x297589,0x467077,0xec9756,0xc0ad76,0xeaecdc,0xc55d46];
+  const colors=[0xf7f7ed,0xe5e6dc,0xc6c7c1,0xc9d1da];
   const sites=[];
   gravel.floor(0xb4a86d,0,.024,0,410,142,8);
   gravel.floor(0xdac095,0,.029,0,410,9,4);
@@ -24,15 +25,35 @@ export function camp(root,m,rng,edit){
       lit.box(lamp,x+3,5.75,z,1.82,.13,.61);
     }
   }
+  // Tipul de cazare se vede în oferta de camping. Împărțirea pe loturi este estimată.
+  const bells=[],canvas=new Batch(),bulbs=new Batch(),glow=new Batch();
   for(const side of [-1,1])for(let block=0;block<4;block++){
+    const glamping=block===0&&side===-1;
     for(let i=0;i<13;i++)for(let row=0;row<8;row++){
-      if(rng()<.24)continue;
-      const x=-182+block*96+i*6.28+rng()*.78,z=side*(10+7.25*row+rng());
-      const f=.84+.32*rng();
-      sites.push(pose(x,.045,z,(row%2?Math.PI:0)+.26*rng(),f,f,f,colors[Math.floor(rng()*colors.length)]));
+      if(rng()<(glamping?.04:.17))continue;
+      const x=-182+block*96+i*6.28+rng()*.19,z=side*(10+7.25*row+rng()*.17);
+      const f=glamping?1:.86+.24*rng();
+      const direction=(row%2?Math.PI:0)+.07*(rng()-.5);
+      const color=colors[Math.floor(rng()*colors.length)];
+      (glamping?bells:sites).push(pose(x,.045,z,direction,f,f,f,color));
       shade.floor(0xffffff,x,.05,z,6*f,7*f);
+      if(glamping){
+        bulbs.box(0xffcf82,x+2.2,.27,z+2.35,.17,.45,.17);
+        glow.floor(0xff9632,x+2.2,.074,z+2.35,5,5);
+      }
     }
   }
+  const pt=(i,r,h)=>[r*Math.sin((i-.5)*tau/12),h,r*Math.cos((i-.5)*tau/12)];
+  for(let i=0;i<12;i++){
+    canvas.face(i%2?0xffefcf:0xfff9e9,pt(i,2.4,.78),pt(i+1,2.4,.78),[0,3.33,0]);
+    if(i>0)canvas.face(0xffedce,pt(i,2.4,.78),pt(i+1,2.4,.78),pt(i+1,2.48,0),pt(i,2.48,0));
+    if(i%2===0)canvas.beam(cream,pt(i,2.4,.76),pt(i,2.87,.01),.014,3);
+  }
+  canvas.face(0x675341,[-.65,.02,2.44],[.65,.02,2.44],[0,1.92,2.54]);
+  for(const s of [-1,1])canvas.face(0xffe6bd,[s*.65,0,2.44],[0,1.92,2.54],[0,3.33,0],pt(s<0?0:1,2.4,.78));
+  repeat(area,'Corturi clopot',canvas,m.leaf,bells).castShadow=true;
+  mesh(area,'Lămpi joase',bulbs,m.lit);
+  mesh(area,'Iluminare pe alee',glow,m.glow);
   const ridge=[[-1.86,.02],[-1.18,1.37],[0,2.1],[1.18,1.37],[1.86,.02]];
   for(let i=0;i<4;i++){
     const [x,y]=ridge[i],[u,v]=ridge[i+1];
@@ -75,8 +96,14 @@ function vault(parent,m,radius,skin){
 }
 
 export function pavilions(root,m,edit){
-  for(const [name,x,z] of [['Cupola de nord',-15,-63],['Cupola de sud',-11,13]]){
-    vault(group(root,edit,name,x,z),m,7.6,false);
+  for(const [name,x,z] of [['Cupola de nord',2.4,-83.9],['Cupola de sud',-11,13]]){
+    const unit=group(root,edit,name,x,z);
+    if(z<0){
+      for(const k of [-1,1]){
+        const cap=new T.Group();unit.add(cap);cap.position.x=k*3.13;
+        vault(cap,m,4.91,true);
+      }
+    }else vault(unit,m,7.6,false);
   }
   const room=group(root,edit,'Tobogane și cupolă albă',233,83);
   vault(room,m,9.1,true);
@@ -84,7 +111,7 @@ export function pavilions(root,m,edit){
   // Luminile albastre ale cupolei de jocuri, vizibile prin portic.
   b.beam(0x152347,[0,.04,0],[0,.12,0],9,32,9,true);
   // Dale luminoase pătrate pe pardoseala cupolei.
-  for(let j=-11;j<=11;j++)for(let i=-11;i<=11;i++){
+  for(let j=-9;j<=10;j++)for(let i=-9;i<=9;i++){
     if(i*i+j*j>128)continue;
     const color=(i+j+36)%9===0 && (i-j+30)%3===0?0xffdb71:
       (i*3+j*5+100)%7===0?0x54d6ee:0x1688db;
@@ -96,6 +123,7 @@ export function pavilions(root,m,edit){
     lights.box(0x61d3ff,s*4.58,4.07,0,.08,.1,9.7);
   }
   for(let i=0;i<14;i++){
+    if([0,1,6,7,8,13].includes(i))continue;
     const a=tau*i/14;
     b.frame(6.6*Math.sin(a),6.6*Math.cos(a),a);
     lights.frame(6.6*Math.sin(a),6.6*Math.cos(a),a);
@@ -104,7 +132,48 @@ export function pavilions(root,m,edit){
     b.box(iron,0,.98,-.6,1.55,.13,.79);
   }
   b.frame();lights.frame();
-  const colors=[0x54dadd,0xe06f71,0xffcb43,0x508de1];
+  // Coajă albă cu fâșie vitrată, portic, punct de acces și fotolii VR.
+  const windows=new Batch();
+  for(let i=0;i<16;i++){
+    if(i===3||i===4)continue;
+    const at=(i,y)=>[9.05*Math.cos(tau*i/16),y,9.05*Math.sin(tau*i/16)];
+    windows.face(0x6498ab,at(i,.4),at(i+1,.4),at(i+1,2.63),at(i,2.63));
+    b.face(cream,at(i,.06),at(i+1,.06),at(i+1,.4),at(i,.4));
+    b.beam(cream,at(i,.4),at(i+1,2.63),.042);
+  }
+  mesh(room,'Geamurile cupolei',windows,new T.MeshStandardMaterial({vertexColors:true,
+    transparent:true,opacity:.46,side:T.DoubleSide,roughness:.22,depthWrite:false}));
+  b.box(0xefeee6,0,3.54,10.6,8.94,.37,4.94);
+  for(const s of [-1,1]){
+    b.box(iron,s*4.25,1.85,12.76,.24,3.7,.24);
+    b.box(cream,s*3.43,1.56,10.67,1.77,3.12,3.99);
+    b.box(0x101531,s*3.43,1.84,12.69,1.6,1.31,.1);
+    lights.box(0x8075ff,s*3.43,1.9,12.76,1.4,.78,.05);
+    b.box(0x192036,s*3.43,1.04,12.9,1.85,.14,.7);
+    for(let i=0;i<5;i++){
+      const x=s*(.12+i*.44);
+      lights.box(i%2?0xa9d2fa:0x84f5fe,x,3.31,13.07,.31,.16,.07);
+    }
+  }
+  b.box(0x192036,0,3.37,12.98,9,.79,.09);
+  for(const x of [-1.6,1.6]){
+    b.box(0x223447,x,.3,-5.27,2.68,.37,1.59);
+    b.box(0x172d42,x,1.44,-5.88,2.37,2.34,.4);
+    for(const s of [-1,1]){
+      const u=x+s*.55;
+      b.box(0x252948,u,.66,-5.19,.97,.45,.91);
+      b.box(0x161b2a,u,1.42,-5.55,.92,1.39,.24);
+      b.box(0x204c7d,u,1.94,-5.28,.6,.44,.32);
+      for(const k of [-1,1])lights.box(0x45ebff,u+.428*k,1.24,-5.27,.048,1.18,.065);
+    }
+    for(let i=0;i<12;i++){
+      const p=i=>[x-1.42+i*2.84/12,2.25+.49*Math.sin(i*Math.PI/12),-4.37];
+      const q=i=>[p(i)[0],p(i)[1],-6.12];
+      b.face(0x124b50,p(i),p(i+1),q(i+1),q(i));
+      lights.beam(0x16f7b3,p(i),p(i+1),.07);
+    }
+  }
+  const colors=[0xf1adbc,0xf8ccd2,0xf7b7c8,0xf0afbd];
   for(let i=0;i<4;i++){
     const x=-26+i*2.6;
     const at=(u,off=0)=>[x+off,.48+8.8*(1-u)**2+.38*Math.sin(4*Math.PI*u)*(1-u),-14+24*u];
@@ -126,7 +195,7 @@ export function pavilions(root,m,edit){
   for(const x of [-28,28]){
     const p=(j,r,y)=>[x+r*Math.cos(tau*j/48),y,-6.5+r*Math.sin(tau*j/48)];
     for(let i=0;i<48;i++){
-      isles.face(0x739553,p(0,0,.09),p(i,5,.09),p(i+1,5,.09));
+      isles.face(0xb88c58,p(0,0,.09),p(i,5,.09),p(i+1,5,.09));
       isles.face(0xbeb9a8,p(i,5,.09),p(i,5.6,.09),p(i+1,5.6,.09),p(i+1,5,.09));
       lit.beam(lamp,p(i,5.2,.12),p(i+1,5.2,.12),.046);
     }
@@ -135,33 +204,9 @@ export function pavilions(root,m,edit){
   for(const x of [-3.34,3.34])for(const z of [-2.57,2.57])isles.beam(iron,[x,.04,z],[x,3.4,z],.086);
   isles.box(iron,0,3.38,0,7.44,.22,5.72);
   lit.box(lamp,0,3.26,-2.81,7.42,.054,.09);
-  mesh(center,'Iarbă, borduri și pavilion',isles,m.solid).castShadow=true;
+  mesh(center,'Insule, borduri și pavilion',isles,m.solid).castShadow=true;
   mesh(center,'Baghete',lit,m.lit);
-  // Piațeta se află între grădinile centrale și amfiteatru. Ecranul de
-  // 33 m se desfășoară pe arc, cu fața spre mesele de la est.
+  // La curbura redusă, lungimea desfășurată rămâne 33 de metri.
   const screen=group(root,edit,'Space Theater · ecran panoramic',120,11);
-  const frame=new Batch(),ribbon=new Batch(),arc=1.04,radius=33/arc;
-  const p=(u,y,inset=0)=>{
-    const a=arc*(u-.5);
-    return [radius-(radius-inset)*Math.cos(a),y,(radius-inset)*Math.sin(a)];
-  };
-  for(let i=0;i<72;i++){
-    const u=i/72,v=(i+1)/72;
-    const strip=(target,tone,low,high,x)=>target.face(tone,p(u,low,x),p(v,low,x),p(v,high,x),p(u,high,x));
-    strip(frame,iron,2.4,8,-.19);
-    strip(ribbon,0x182957,2.7,7.7,0);
-    for(let j=0;j<4;j++){
-      const y=3.08+j*.94+.4*Math.sin(u*11+1.6*j);
-      const z=3.08+j*.94+.4*Math.sin(v*11+1.6*j);
-      ribbon.face([0x2d99ca,0x7d57ea,0xe94e9e,0xff9a52][j],p(u,y,.07),p(v,z,.07),p(v,z+.45,.07),p(u,y+.45,.07));
-    }
-    if(i%6===0){
-      frame.beam(iron,p(u,.05,-.42),p(u,8,-.42),.173,6);
-      frame.beam(iron,p(u,2.5,-.4),p(v+.069,7.92,-.4),.065);
-    }
-    for(const y of [2.59,7.87])ribbon.beam(0x56bafb,p(u,y),p(v,y),.057);
-  }
-  frame.beam(iron,p(1,.05,-.42),p(1,8,-.42),.173,6);
-  mesh(screen,'Spatele ecranului și montanți',frame,m.solid).castShadow=true;
-  mesh(screen,'Unde de culoare',ribbon,m.lit);
+  theater(screen,m);
 }

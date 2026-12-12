@@ -1,11 +1,16 @@
+import {sunPosition} from './soare.js';
+import {lightMeter} from './fotometrie.js';
+import {cameraMatrix,cameras,flight,mark,matchAspect,guides,stations} from './perspectiva.js';
 import {markers} from './labels.js';
 import {houseLights,spill} from './effects.js';
 import {bearing} from './geo.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {studio} from './light.js';
-import {views,tour,walk,pathAt,places,circuit,coast} from './paths.js';
+import {observation} from './observations.js';
+import {views,tour,walk,pathAt,places,circuit,coast,detailsTour} from './paths.js';
 import {download,makeGLB,printFrame} from './exports.js';
+import {exercise} from './exercitiu/index.js';
 
 const $=id=>document.getElementById(id);
 const $$=s=>[...document.querySelectorAll(s)];
@@ -52,11 +57,13 @@ export function start(modules,openings) {
   controls.mouseButtons.RIGHT=null;
   controls.maxDistance=5500;controls.minDistance=.8;
   controls.zoomToCursor=true;controls.maxPolarAngle=Math.PI*.94;
-  const state={camera,night:.45,azimuth:0,haze:.78,exposure:1,quality:'high',crowd:.6,edition:'festival'};
+  const state={camera,lamps:1,night:.45,azimuth:0,haze:.78,exposure:1,quality:'high',crowd:.6,edition:'festival'};
   const draw=studio(renderer,scene,camera,random(12));
   const roots={},changes=[],entries=[],ticks=[],enabled={};
+  let roll=0,onFlight=false;
   let timer=2,progress=0,playing=false,paused=false,duration=16,shots=[],recorder=null;
   const keys=new Set();
+  let crowdSnapshot=()=>[];
   for(const [id,create] of Object.entries(modules)){
     const root=new T.Group();
     root.name=labels[id];scene.add(root);roots[id]=root;
@@ -68,7 +75,8 @@ export function start(modules,openings) {
       entries.push(e);
       $('object').add(new Option(labels[id]+' · '+label,key));
     };
-    const update=create({root,edit,rng:random(id.split('').reduce((n,c)=>n*31+c.charCodeAt(0),11))});
+    const update=create({root,edit,rng:random(id.split('').reduce((n,c)=>n*31+c.charCodeAt(0),11)),
+      participantSource:fn=>{crowdSnapshot=fn}});
     ticks.push(t=>{root.visible=enabled[id] && (id!=='main'||state.edition==='festival') && (id!=='crowd'||state.crowd>0);
       if(root.visible)update?.(t,state)});
     const label=document.createElement('label'),box=document.createElement('input');
@@ -78,12 +86,17 @@ export function start(modules,openings) {
     label.append(box,labels[id]);$('layers').append(label);
   }
   ticks.push(houseLights(roots.crowd),spill(scene,entries));
+  const paintControl=guides(canvas,roots.commons);
   function redraw(){renderer.shadowMap.needsUpdate=true}
   function resize(){
     const w=Math.max(2,canvas.clientWidth),h=Math.max(2,canvas.clientHeight);
     const scale=capture?1:Math.min(devicePixelRatio,(state.quality==='high'?1920:1080)/w,1.5);
     renderer.setSize(Math.max(2,Math.round(w*scale)),Math.max(2,Math.round(h*scale)),false);
-    camera.aspect=w/h;camera.updateProjectionMatrix();redraw();
+    camera.aspect=w/h;
+    const key=$('places').value;
+    if(['martor','nocturna','fileu','apus'].includes(key))pose(matchAspect(locations.get(key).shot,camera.aspect));
+    else if(onFlight)pose(matchAspect(pathAt(flight,progress),camera.aspect));
+    camera.updateProjectionMatrix();redraw();
   }
   const formatM=x=>x.toFixed(1).replace('.',',')+' m';
   const percent=x=>Math.round(x*100)+' %';
@@ -91,10 +104,10 @@ export function start(modules,openings) {
   function pose(a){
     if(!a)return;
     camera.position.fromArray(a);controls.target.fromArray(a,3);
-    camera.fov=a[6];camera.updateProjectionMatrix();controls.update();
+    roll=a[7]??0;camera.fov=a[6];camera.updateProjectionMatrix();controls.update();
   }
-  function current(){return [...camera.position.toArray(),...controls.target.toArray(),camera.fov]}
-  function route(){return {tour,walk,circuit,coast,mine:shots}[$('sequence').value]}
+  function current(){return [...camera.position.toArray(),...controls.target.toArray(),camera.fov,...(roll?[roll]:[])]}
+  function route(){return {tour,walk,circuit,coast,detailsTour,flight,mine:shots}[$('sequence').value]}
   const locations=new Map();
   for(const [label,list] of places){
     const group=document.createElement('optgroup');group.label=label;
@@ -110,9 +123,27 @@ export function start(modules,openings) {
     if(!location)return;
     stop();
     if(location.edition)state.edition=location.edition;
-    if(key==='sport')enabled.gate=false;
+    if(state.edition==='festival'&&$('sequence').value==='flight'){
+      $('sequence').value='tour';duration=16;progress=0;
+      $('scrub').value=0;$('clock').textContent='0,0';
+    }
+    if(['sport','terenuri','martor','nocturna','fileu'].includes(key)){enabled.gate=false;enabled.commons=true}
+    if(key==='apus'){
+      state.night=.45;state.azimuth=0;state.haze=.42;state.exposure=1;
+      state.crowd=.72;enabled.gate=false;enabled.commons=true;
+    }
+    if(['nocturna','fileu'].includes(key)){
+      state.night=1;state.haze=.32;state.lamps=1;state.exposure=1;
+      $('photometry').open=true;
+    }
+    if(key==='martor'){
+      $('sequence').value='flight';duration=32;progress=mark;locateStation();$('scrub').value=progress;
+      $('clock').textContent=(duration*progress).toFixed(1).replace('.',',');
+      state.night=.45;state.haze=.42;state.azimuth=0;
+    }
     const shot=location.shot.slice();
-    if(camera.aspect<1){
+    if(['martor','nocturna','fileu','apus'].includes(key))shot[6]=matchAspect(shot,camera.aspect)[6];
+    else if(camera.aspect<1){
       // Pe telefon lărgim câmpul vizual pentru a păstra ambele aripi ale scenei.
       shot[6]=Math.min(89,2*Math.atan(Math.tan(rad(shot[6]/2))/camera.aspect)*180/Math.PI);
       if(['ansamblu','plan','nord'].includes(key)){
@@ -124,27 +155,59 @@ export function start(modules,openings) {
   }
   $('places').onchange=()=>visit($('places').value);
   function stop(){
-    playing=false;$('places').value='';$('play').textContent='▶';$('play').title='Redă traseul';
+    playing=false;onFlight=false;$('places').value='';$('play').textContent='▶';$('play').title='Redă traseul';
     $$('#views button').forEach(b=>b.classList.remove('selected'));
   }
   function seek(t){
-    progress=clamp(t,0,1);pose(pathAt(route(),progress));$('scrub').value=progress;
+    progress=clamp(t,0,1);
+    const selected=route(),shot=pathAt(selected,progress);
+    onFlight=selected===flight;
+    if(onFlight){enabled.gate=false;state.edition='park';pose(matchAspect(shot,camera.aspect));locateStation()}
+    else pose(shot);$('scrub').value=progress;
     $('clock').textContent=(duration*progress).toFixed(1).replace('.',',');
   }
+  for(const [i,c] of cameras.entries()){
+    const moment=(c.frame/30).toFixed(2).replace('.',',');
+    $('station').add(new Option(String(i+1).padStart(2,'0')+' / 48 · '+moment+' s'+(stations[i]===mark?' · martor':''),String(i)));
+  }
+  function locateStation(){
+    const i=stations.reduce((a,t,i)=>Math.abs(t-progress)<Math.abs(stations[a]-progress)?i:a,0);
+    if($('station').selectedIndex!==i)$('station').selectedIndex=i;
+    $('prevStation').disabled=i===0;
+    $('nextStation').disabled=i===stations.length-1;
+  }
+  function setStation(i){
+    if(i<0||i>=stations.length)return;
+    const orbit=$('sequence').value==='flight';
+    stop();names.show(false);
+    if(!orbit){duration=32;state.night=.45;state.haze=.42;state.azimuth=0}
+    $('sequence').value='flight';
+    enabled.commons=true;
+    seek(stations[i]);sync();redraw();
+    if(stations[i]===mark)$('places').value='martor';
+  }
+  $('station').onchange=()=>setStation($('station').selectedIndex);
+  $('prevStation').onclick=()=>setStation($('station').selectedIndex-1);
+  $('nextStation').onclick=()=>setStation($('station').selectedIndex+1);
+  locateStation();
   function play(){
     if(playing){stop();return}
     names.show(false);
     if(route().length<2){notify('Memorează întâi cel puțin două cadre.');return}
     stop();if(progress>=1)progress=0;
-    seek(progress);playing=true;$('play').textContent='Ⅱ';$('play').title='Oprește traseul';
+    seek(progress);sync();playing=true;$('play').textContent='Ⅱ';$('play').title='Oprește traseul';
   }
   function place(name){
     stop();if(name==='Scenă')state.edition='festival';names.show(name==='Nord');if(name==='Portal'||name==='Sport')enabled.gate=name==='Portal';pose(views[name]);$('views').querySelectorAll('button').forEach(b=>b.classList.toggle('selected',b.textContent===name));
     sync();redraw();
   }
   for(const name of Object.keys(views))button('views',name,()=>place(name));
+  function updateSun(){
+    const pos=sunPosition(state.night,state.azimuth);
+    $('sunProfile').textContent=pos.height>0?'Soare · azimut '+pos.azimuth.toFixed(1).replace('.',',')+'° · înălțime '+pos.height.toFixed(1).replace('.',',')+'°':'Soarele este sub orizont';
+  }
   function adjustNight(n){
-    state.night=n;
+    state.night=n;updateMeter();updateSun();
     $$('[data-n]').forEach(b=>b.classList.toggle('selected',+b.dataset.n===n));
   }
   $$('[data-n]').forEach(b=>b.onclick=()=>{adjustNight(+b.dataset.n);sync()});
@@ -153,11 +216,21 @@ export function start(modules,openings) {
     changes.push(slider(parent,name,min,max,step,()=>state[id],fn,format));
   }
   field('skyParams','night','Întuneric',0,1,.01,percent,adjustNight);
-  field('skyParams','azimuth','Rotire soare',-180,180,1,deg);
+  field('skyParams','azimuth','Rotire soare',-180,180,1,deg,v=>{state.azimuth=v;updateSun()});
   field('skyParams','exposure','Expunere',.3,2,.01,percent);
   field('skyParams','haze','Ceață',0,2,.01,percent);
+  const meter=lightMeter($('profile'),$('lampLevel'));
+  function updateMeter(){if($('photometry').open)meter(state)}
+  changes.push(updateMeter);
+  $('photometry').ontoggle=updateMeter;
+  $('closeUp').onclick=()=>visit('fileu');
+  $('courtView').onclick=()=>visit('nocturna');
+  field('power','lamps','Proiectoare terenuri',0,2,.01,percent,v=>{state.lamps=v;updateMeter()});
   field('people','crowd','Densitate',0,1,.01,percent);
-  changes.push(slider('optics','Unghi vertical',20,90,1,()=>camera.fov,v=>{stop();camera.fov=v;camera.updateProjectionMatrix()},deg));
+  changes.push(slider('optics','Unghi vertical',20,110,1,()=>camera.fov,v=>{stop();camera.fov=v;camera.updateProjectionMatrix()},deg));
+  changes.push(slider('optics','Înclinare laterală',-15,15,.1,()=>roll,v=>{stop();roll=v},v=>v.toFixed(1).replace('.',',')+'°'));
+  $('checkFrame').onclick=()=>visit('martor');
+  $('resetRoll').onclick=()=>{stop();roll=0;sync()};
   changes.push(slider('seconds','Durată',4,90,1,()=>duration,v=>{duration=v;$('end').textContent=v+' s'},v=>v+' s'));
   function sync(){
     changes.forEach(update=>update());adjustNight(state.night);
@@ -168,16 +241,17 @@ export function start(modules,openings) {
   $('full').onclick=()=>{state.crowd=1;sync()};
   $('edition').onchange=()=>{const key=$('places').value;
     state.edition=$('edition').value;
+    if(state.edition==='festival'&&$('sequence').value==='flight'){stop();$('sequence').value='tour';duration=16;seek(0)}
     const other={main:'planete',planete:'main',central:'essence',essence:'central',festival:'parc',parc:'festival'};
     if(locations.get(key)?.edition)visit(other[key]||'festival');
     else{sync();redraw()}};
   $('quality').onchange=()=>{state.quality=$('quality').value;resize()};
   $('play').onclick=play;
   $('sequence').onchange=()=>{stop();
-    const length={circuit:56,coast:78,tour:16,walk:9}[$('sequence').value];
+    const length={flight:32,detailsTour:36,circuit:56,coast:78,tour:16,walk:9}[$('sequence').value];
     if(length)duration=length;
     seek(0);sync()};
-  $('scrub').oninput=()=>{stop();seek(+$('scrub').value)};
+  $('scrub').oninput=()=>{stop();seek(+$('scrub').value);sync()};
   $('freeze').onclick=()=>{paused=!paused;$('freeze').textContent=paused?'Animă decor':'Pauză decor'};
   function eye(h) {
     stop();const d=camera.getWorldDirection(new V());d.y=h>4?-.6:0;
@@ -225,8 +299,15 @@ export function start(modules,openings) {
   function clean(on){document.body.classList.toggle('clean',on);canvas.focus();resize()}
   $('panel').onclick=()=>{document.body.classList.toggle('collapsed');resize()};
   $('clean').onclick=()=>clean(true);
-  $('guide').onclick=()=>$('manual').showModal();$('close').onclick=()=>$('manual').close();
+  $('guide').onclick=()=>{
+    const list=$('places');
+    $('observedTitle').textContent=list.value?list.selectedOptions[0].textContent:'Precizia reconstrucției';
+    $('observedBody').textContent=observation(list.value);
+    $('manual').showModal();$('manual').scrollTop=0;
+  };
+  $('close').onclick=()=>$('manual').close();
   canvas.ondblclick=ev=>{
+    if(sos.live)return;
     if(document.body.classList.contains('clean')){clean(false);return}
     const rect=canvas.getBoundingClientRect(),ray=new T.Raycaster();
     ray.setFromCamera(new T.Vector2(2*(ev.clientX-rect.left)/rect.width-1,1-2*(ev.clientY-rect.top)/rect.height),camera);
@@ -250,6 +331,10 @@ export function start(modules,openings) {
   window.addEventListener('blur',()=>keys.clear());
   window.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey||$('manual').open)return;
+    if(sos.live){
+      if(e.code==='Escape'){sos.escape();return}
+      if(e.code==='Space'||e.code==='KeyF'||e.target.matches('button,input,select,summary'))return;
+    }
     if(e.code==='Escape'){clean(false);return}
     if(e.code==='KeyF'){
       e.preventDefault();
@@ -272,28 +357,30 @@ export function start(modules,openings) {
     camera.position.add(step);controls.target.add(step);controls.update();
   }
   function serialize(){
-    const {camera:_,prop:derived,...settings}=state;
+    const {camera:_,prop:derived,grade:internalGrade,...settings}=state;
     return {format:'Voost Rescue Mesh · Exercițiu · Reconstrucție 3D',version:1,settings,enabled:{...enabled},
       time:timer,camera:current(),sequence:$('sequence').value,duration,shots:shots.slice(),
       objects:entries.map(({key,node,base,yaw})=>({key,position:node.position.clone().sub(base).toArray(),angle:node.rotation.y-yaw,visible:node.visible}))};
   }
   function restore(json){
-    const data=JSON.parse(json),s=data.settings;
-    // Un proiect v1 vechi are exact aceste 69 de chei, în ordinea de atunci.
+    const data=JSON.parse(json),s={lamps:1,...data.settings};
+    // Verificăm ordinea celor 69, 91 sau 96 de chei ale versiunilor vechi.
     // Numai piesele introduse ulterior primesc transformările de bază.
-    if(data.objects?.length===69&&entries.length>69){
+    if([69,91,96].includes(data.objects?.length)&&entries.length>data.objects.length){
       const counts={terrain:6,edge:4,main:11,arena:7,street:18,rides:9,crowd:5,commons:8,gate:1};
+      if(data.objects.length===91)Object.assign(counts,{street:24,crowd:10,commons:19});
+      if(data.objects.length===96)Object.assign(counts,{street:24,crowd:13,commons:21});
       const keys=Object.entries(counts).flatMap(([name,n])=>Array.from({length:n},(_,i)=>name+'-'+i));
       if(!keys.every((k,i)=>data.objects[i]?.key===k))throw Error('Inventar de decor incompatibil');
       const old=new Map(data.objects.map(o=>[o.key,o]));
       data.objects=entries.map(e=>old.get(e.key)??{key:e.key,position:[0,0,0],angle:0,visible:e.shown});
     }
     const good=(n,lo,hi)=>Number.isFinite(n)&&lo<=n&&n<=hi;
-    const point=p=>Array.isArray(p)&&p.length===7&&p.slice(0,6).every(n=>good(n,-10000,10000))&&good(p[6],20,90);
+    const point=p=>Array.isArray(p)&&(p.length===7||p.length===8&&good(p[7],-15,15))&&p.slice(0,6).every(n=>good(n,-10000,10000))&&good(p[6],20,110);
     if(data.version!==1||data.format!==serialize().format||!point(data.camera)||
       !Array.isArray(data.shots)||data.shots.length>80||!data.shots.every(point)||
-      !good(s.night,0,1)||!good(s.crowd,0,1)||!good(s.azimuth,-180,180)||!good(s.haze,0,2)||!good(s.exposure,.3,2)||
-      !['festival','park'].includes(s.edition)||!['low','high'].includes(s.quality)||!['mine','walk','tour','circuit','coast'].includes(data.sequence)||
+      !good(s.lamps,0,2)||!good(s.night,0,1)||!good(s.crowd,0,1)||!good(s.azimuth,-180,180)||!good(s.haze,0,2)||!good(s.exposure,.3,2)||
+      !['festival','park'].includes(s.edition)||!['low','high'].includes(s.quality)||!['mine','walk','tour','circuit','coast','detailsTour','flight'].includes(data.sequence)||
       !good(data.duration,4,90)||!good(data.time,0,1e9)||Object.keys(enabled).some(id=>typeof data.enabled[id]!=='boolean')||
       !Array.isArray(data.objects)||data.objects.length!==entries.length||
       data.objects.some((o,i)=>o.key!==entries[i].key||typeof o.visible!=='boolean'||!good(o.angle,-3.15,3.15)||
@@ -328,9 +415,10 @@ export function start(modules,openings) {
     // La altitudine crește precizia tamponului de adâncime pentru pavajele apropiate.
     const near=clamp((camera.position.y-38)*.06,.16,32);
     if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix()}
-    camera.updateMatrixWorld();
+    cameraMatrix(camera,controls.target,roll);
     state.prop=enabled.gate&&roots.gate?.children[0]?.visible;
-    ticks.forEach(fn=>fn(timer,state));draw(timer,state);
+    ticks.forEach(fn=>fn(timer,state));sos.paint();draw(timer,state);
+    paintControl(camera,$('places').value==='martor'&&$('showControl').checked);
     if(recorder)printFrame(video,canvas,state.edition);
   }
   function photo(){
@@ -402,6 +490,8 @@ export function start(modules,openings) {
     }
     return result;
   }
+  const sos=exercise({canvas,scene,camera,pose,current,resize,redraw,stop,names,notify,sync,state,enabled,
+    people:()=>crowdSnapshot(timer,state),recording:()=>!!recorder});
   if(capture)window.film={frame:setFrame,inspect,serialize,restore};
   canvas.addEventListener('webglcontextlost',()=>{$('loading').hidden=false;$('loading').textContent='Contextul grafic s-a oprit. Reîncarcă pagina.'});
   canvas.addEventListener('webglcontextrestored',()=>{
@@ -424,14 +514,30 @@ export function start(modules,openings) {
       visit('statiune');
     }
   }else{resize();place('Survol');transform()}
-  const jump=()=>visit(location.hash.slice(1));
+  const jump=()=>{
+    if(location.hash==='#sos')return sos.open();
+    if(sos.live)sos.close();
+    if(location.hash==='#survol'){
+      stop();names.show(false);state.night=.45;state.haze=.42;state.azimuth=0;
+      state.crowd=.91;state.exposure=1;enabled.commons=true;
+      $('sequence').value='flight';duration=32;seek(0);sync();redraw();return;
+    }
+    if(location.hash!=='#detalii')return visit(location.hash.slice(1));
+    stop();names.show(false);state.edition='park';state.night=.24;state.haze=.47;
+    $('sequence').value='detailsTour';duration=36;seek(0);sync();redraw();
+  };
   window.addEventListener('hashchange',jump);jump();
   frame();status();$('loading').hidden=true;
   let previous=performance.now(),nextHUD=0;
+  document.addEventListener('visibilitychange',()=>{previous=performance.now()});
   function loop(now){
-    const dt=Math.min(.12,(now-previous)/1000);previous=now;
+    if(document.hidden){previous=now;requestAnimationFrame(loop);return}
+    const elapsed=(now-previous)/1000;
+    // Evităm redesenarea decorului la 120 Hz pe ecrane cu rată variabilă.
+    if(!recorder&&!capture&&elapsed<1/60-.001){requestAnimationFrame(loop);return}
+    const dt=Math.min(.4,Math.max(0,elapsed));previous=now;
     if(!paused)timer+=dt;
-    move(dt);
+    move(Math.min(dt,.12));
     if(playing){seek(progress+dt/duration);if(progress>=1)stop()}
     frame();
     if(now>nextHUD){status();nextHUD=now+180}

@@ -10,6 +10,8 @@
 <body>
 <main id="stage">
   <canvas id="view" aria-label="Decor 3D de exercițiu" tabindex="0"></canvas>
+  <canvas class="chrome" id="control" aria-hidden="true" hidden></canvas>
+  <output class="chrome" id="deviation" hidden></output>
   <div id="brand"><i></i> Exercițiu · Reconstrucție 3D <span>Fără date radio</span></div>
   <div class="chrome" id="markers" hidden></div>
   <div class="chrome" id="explore"><span id="currentEdition"></span>
@@ -46,6 +48,15 @@
       <h2>Momentul zilei</h2>
       <div class="row moments"><button data-n="0">Zi</button><button data-n=".45">Apus</button><button data-n="1">Noapte</button></div>
       <div id="skyParams"></div>
+      <output id="sunProfile" title="Direcția soarelui simulat față de nord"></output>
+      <details id="photometry">
+        <summary>Nocturnă la terenuri</summary>
+        <div class="row"><button id="courtView">De sus</button><button id="closeUp">La fileu</button></div>
+        <div id="power"></div>
+        <canvas id="profile" aria-label="Distribuția estimată a luminii pe două terenuri de 10 pe 20 m"></canvas>
+        <output id="lampLevel"></output>
+        <p>Simulare pe pardoseală. Galben indică mai multă lumină. La 100 % folosim ca reper mediana din filmare. Valorile sunt relative, fără măsurători în lux.</p>
+      </details>
       <h2>Figurație simulată</h2>
       <div id="people"></div>
       <div class="row"><button id="empty">Fără oameni</button><button id="full">Maxim</button></div>
@@ -64,9 +75,15 @@
     </section>
     <section id="camera" hidden>
       <div id="optics"></div>
+      <h2>Survolul din 2026</h2>
+      <div class="row" id="stations"><button id="prevStation" aria-label="Perspectiva anterioară">‹</button><select id="station" aria-label="Perspectivă din survol"></select><button id="nextStation" aria-label="Perspectiva următoare">›</button></div>
+      <p>Timpii din listă sunt cei din filmarea publică. Traseul 3D trece prin aceleași perspective cu viteză uniformă. Imaginile sunt generate local.</p>
+      <div class="row"><button id="checkFrame">Cadru martor</button><button id="resetRoll">Orizont drept</button></div>
+      <label id="ctrlTools"><input id="showControl" type="checkbox" checked> Repere în cadrul martor</label>
+      <p>Cercuri aurii pentru citirile din filmare, puncte verzi pentru model. Abaterile sunt în pixeli la 1.080 × 1.080. Mută terenurile din Decor pentru comparație.</p>
       <div class="row"><button id="eye">Ochi · 1,70 m</button><button id="fly">Ridică la 90 m</button></div>
       <h2>Traseul de filmare</h2>
-      <select id="sequence" aria-label="Traseu"><option value="coast">Litoral · din Schitu la festival</option><option value="circuit">Ansamblu · tur extins</option><option value="tour" selected>Survol · dinspre mare</option><option value="walk">Promenadă · la pas</option><option value="mine">Cadrele mele</option></select>
+      <select id="sequence" aria-label="Traseu"><option value="flight">Survol · 48 de perspective din filmare</option><option value="detailsTour">Fântână · jocuri · Arena</option><option value="coast">Litoral · din Schitu la festival</option><option value="circuit">Ansamblu · tur extins</option><option value="tour" selected>Survol · dinspre mare</option><option value="walk">Promenadă · la pas</option><option value="mine">Cadrele mele</option></select>
       <div id="seconds"></div>
       <button id="saveShot">＋ Memorează cadrul</button>
       <div id="shots"></div>
@@ -79,9 +96,11 @@
   <footer><button id="photo">PNG</button><button id="movie">● Video</button><button id="model">GLB</button></footer>
 </aside>
 <dialog id="manual"><button id="close">Închide</button><h1>Regia cadrului</h1>
+<p id="observed"><b id="observedTitle"></b><br><span id="observedBody"></span></p>
 <p>Alege un reper în „Explorează decorul”. Butonul „Nume” arată etichetele pieselor vizibile din aer. Apasă o etichetă pentru prim-plan. Scenele temporare deschid automat ediția lor. Din Cameră poți porni turul extins cuprinzând și parcarea și campingul. Schimbarea reperului oprește redarea și păstrează traseul.</p>
 <p>Trage pentru orbită, folosește rotița pentru apropiere. Cu butonul drept schimbi direcția privirii. Pe ecran tactil folosește două degete pentru apropiere și deplasare.</p>
 <p><b>W A S D</b> deplasează camera. <b>Q E</b> schimbă înălțimea. <b>Shift</b> accelerează. <b>Spațiu</b> pornește sau oprește traseul. <b>F</b> ascunde comenzile. Revii prin F, Esc sau dublu clic.</p>
+<p>Pentru comparație, în <b>Cameră</b> selectează una dintre cele 48 de perspective sau <b>Cadru martor</b>. Pătratul arată decupajul survolului. Cele nouă citiri de pe terenuri sunt aurii, proiecția modelului este verde. În <b>Lumină → Nocturnă la terenuri</b> poți compara cele două perspective și regla proiectoarele.</p>
 <p>În Cameră, memorează două sau mai multe cadre și alege „Cadrele mele”. În Decor, selectează un stand și modifică poziția. Salvează în JSON pentru a păstra regia și decorul.</p>
 <p>Video înregistrează în timp real în WebM până la oprire. Pentru o mișcare uniformă, folosește captura MP4 din ghid. GLB conține geometria vizibilă statică, fără cer, efecte speciale sau figurație.</p>
 <p>Scara folosește metri. Axa −Z are azimutul estimat de 23° față de nord. Variantele din 2026 sunt reconstrucții vizuale. Amplasarea, animația, lumina și densitatea sunt estimări artistice. Portalul Mareelor este o recuzită fictivă. Fără legătură cu radioul sau cu o intervenție.</p>

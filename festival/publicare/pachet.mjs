@@ -19,7 +19,7 @@ const source=modules.map(s=>"import {create as "+s+"} from './"+(['commons','gat
 const result=await build({stdin:{contents:source,resolveDir:root},bundle:true,format:'iife',target:'es2022',
   charset:'utf8',minify:true,legalComments:'inline',write:false});
 const html=file('studio.html').replace('<title>', '<meta name="robots" content="noindex,nofollow,noarchive"><link rel="icon" href="data:,"><title>')
- .replace('/* STYLE */',()=>file('studio.css'))
+ .replace('/* STYLE */',()=>file('studio.css')+'\n'+file('exercitiu/panou.css'))
  .replace('/* LOGIC */',()=>'/*\n'+file('node_modules/three/LICENSE')+'\n*/\n'+result.outputFiles[0].text.replace(/[ \t]+$/gm,"").replaceAll('</script','<\\/script'));
 for(const value of ['Exercițiu · Reconstrucție 3D','Fără date radio','WorldCover','The MIT License','Voost Rescue Mesh','NIBIRU','connect-src \'none\''])assert(html.includes(value),value);
 assert(!/(?:\/home\/radu|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|sourceMappingURL|<script[^>]+src=|<iframe|<link[^>]*href="https?:|BEGIN [\w ]*PRIVATE KEY)/i.test(html));

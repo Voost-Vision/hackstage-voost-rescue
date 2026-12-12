@@ -1,0 +1,263 @@
+{
+  "nebula": {
+    "url": "https://cdn.nibiru.net/assets/events/recap-2026/nebulax/nebulax-02.webp",
+    "sha256": "62852d4604a8036b9363306a098ef5e039c3aa31d9aaca195401f04d7f1fa166",
+    "dimensiuni": [1600, 1066],
+    "zone": {
+      "cer": [40, 30, 260, 103],
+      "halou": [250, 277, 361, 320],
+      "sus_s": [257, 354, 375, 385],
+      "sus_d": [1241, 366, 1339, 390],
+      "aripa_s": [103, 422, 300, 451],
+      "aripa_d": [1296, 435, 1470, 461],
+      "disc": [746, 254, 841, 297],
+      "rama": [758, 210, 825, 219],
+      "banda_jos": [1290, 507, 1468, 538]
+    }
+  },
+  "retro": {
+    "url": "https://cdn.nibiru.net/assets/events/recap-2026/retrograde/retrograde-04.webp",
+    "sha256": "6e684f5034c42aa8bd6d08fe21c4b301e7c2e918ecc45f2b82df1cadc59b5869",
+    "dimensiuni": [1600, 1198],
+    "zone": {
+      "cer": [1330, 34, 1520, 107],
+      "halou": [793, 64, 882, 93],
+      "aripa_s": [401, 338, 515, 355],
+      "aripa_d": [1070, 365, 1290, 391],
+      "rama": [851, 144, 873, 150],
+      "banda_jos": [1206, 444, 1331, 469]
+    }
+  },
+  "rock": {
+    "url": "https://cdn.nibiru.net/assets/events/recap-2026/rockdays/rockdays-04.webp",
+    "sha256": "18bc211f65f70a530d24f792316e46440d77a326f748c787c6f733fc17d33fdf",
+    "dimensiuni": [1600, 1198],
+    "zone": {
+      "cer": [1343, 36, 1540, 108],
+      "halou": [805, 50, 877, 72],
+      "aripa_s": [267, 348, 396, 372],
+      "aripa_d": [1250, 350, 1450, 380],
+      "rama": [812, 112, 849, 119],
+      "bec": [843, 94, 853, 101],
+      "banda_jos": [1121, 435, 1350, 463]
+    }
+  },
+  "scena-amurg": {
+    "url": "https://www.ct100.ro/wp-content/uploads/2026/07/beach-please-day-1-5-Large.webp",
+    "sha256": "beb9a73d629bfd674c9041427931e1a085e139a505d83e7615c86a04bbe16db1",
+    "dimensiuni": [1280, 853],
+    "zone": {
+      "cer": [474, 46, 730, 108],
+      "cadru": [282, 128, 300, 136],
+      "banda": [354, 326, 370, 354],
+      "diagonala": [290, 149, 306, 158],
+      "panou": [245, 352, 293, 393]
+    }
+  },
+  "scena-noapte": {
+    "url": "https://www.ct100.ro/wp-content/uploads/2026/07/beach-please-day-3.webp",
+    "sha256": "319fd1ac182abd32d24f6ebcf9253a0f96453101037215eb06fa25909234627f",
+    "dimensiuni": [1600, 1066],
+    "zone": {
+      "cer": [683, 121, 905, 204],
+      "halou": [412, 365, 488, 392],
+      "stanga": [563, 439, 568, 512],
+      "interior": [658, 451, 664, 510],
+      "dreapta": [1017, 453, 1021, 498],
+      "fundal": [683, 445, 696, 458],
+      "ecran": [784, 517, 837, 537]
+    }
+  },
+  "centrala": {
+    "url": "https://nibiru.net/promenada/recap-2026/promenada_07_drone_night_lasers.webp",
+    "sha256": "3460a25f478256a351f62b09cf1ed1c841d9bb69a7f60b84eb425efe385c90d0",
+    "dimensiuni": [1400, 1048],
+    "zone": {
+      "cer": [44, 42, 208, 112],
+      "halou": [610, 174, 743, 202],
+      "arc": [620, 257, 750, 276],
+      "pilon": [564, 218, 581, 302],
+      "bec": [685, 216, 692, 223],
+      "traversa": [605, 287, 656, 298]
+    }
+  },
+  "pendul": {
+    "url": "https://nibiru.net/promenada/bestof-2026/rides-night-crowd.webp",
+    "sha256": "d884d6be12fd310e0facec21ef7b834b472ca08e44be44cf5902829f86adadc1",
+    "dimensiuni": [2000, 1333],
+    "zone": {
+      "cer": [952, 155, 1115, 249],
+      "halou_departe": [1402, 345, 1409, 355],
+      "halou_aproape": [1421, 345, 1426, 355],
+      "led": [1438, 345, 1446, 355],
+      "suport": [1454, 344, 1459, 351],
+      "reflex": [1472, 334, 1481, 346]
+    }
+  },
+  "fantana": {
+    "url": "https://nibiru.net/promenada/recap-2026/promenada_10_drone_golden_hour.webp",
+    "sha256": "1c3e3739d1cc13ded2ed26868906e6599b4efd92bb5173344bc1d01f418057d0",
+    "dimensiuni": [1400, 1048],
+    "zone": {
+      "cer": [917, 40, 1180, 100],
+      "pavaj": [197, 533, 268, 561],
+      "umbra": [307, 445, 335, 459],
+      "roz": [327, 466, 386, 497],
+      "auriu": [399, 404, 439, 422],
+      "inscriptie": [481, 566, 546, 578],
+      "spot": [289, 542, 297, 547]
+    }
+  },
+  "amurg": {
+    "url": "https://nibiru.net/promenada/bestof-2026/planets-dusk-crowd.webp",
+    "sha256": "c429704043f770aaefddfa68dc3140faba89adfd4dc1b25a576210b71b0bbcc6",
+    "dimensiuni": [2000, 1333],
+    "zone": {
+      "cer": [1610, 67, 1870, 112],
+      "mijloc": [1610, 274, 1870, 352],
+      "orizont": [1610, 483, 1870, 536]
+    }
+  },
+  "cinema": {
+    "url": "https://nibiru.net/promenada/bestof-2026/space-theater-crowd.webp",
+    "sha256": "90596910ec6ad6994a4eab31926cf1750de3db265264f58a8fba0e0677da3834",
+    "dimensiuni": [2000, 1498],
+    "zone": {
+      "cer": [401, 19, 700, 85],
+      "antet": [440, 153, 1468, 222],
+      "ecran": [385, 270, 1295, 440],
+      "fond": [361, 271, 469, 296],
+      "lateral": [299, 304, 313, 365]
+    }
+  },
+  "berarie07": {
+    "url": "https://cdn.nibiru.net/assets/locations/beer-garden/beer-garden-07.webp",
+    "sha256": "d96e00c237b6bd1743f7a2a6d1ee57d15c99869d7c11bfd8c55f54d805ad6488",
+    "dimensiuni": [1600, 1066],
+    "zone": {
+      "cer": [730, 374, 907, 425],
+      "fatada": [441, 598, 490, 634],
+      "acoperis": [741, 539, 784, 549],
+      "banda": [615, 610, 627, 661],
+      "ecran": [728, 617, 867, 685],
+      "antet": [709, 559, 870, 566]
+    }
+  },
+  "berarie01": {
+    "url": "https://cdn.nibiru.net/assets/locations/beer-garden/beer-garden-01.webp",
+    "sha256": "50892457aa57ea03729369ef78691a1c86588ffbcf192bbf9c6f76c5014c3438",
+    "dimensiuni": [1600, 1066],
+    "zone": {
+      "fatada": [427, 170, 466, 193],
+      "acoperis": [716, 178, 760, 190],
+      "banda": [640, 236, 644, 275],
+      "antet": [707, 213, 752, 219],
+      "reflex_roz": [465, 216, 505, 225],
+      "reflex_albastru": [574, 218, 611, 225],
+      "bec": [514, 243, 518, 246],
+      "gol": [467, 233, 490, 246]
+    }
+  },
+  "berarie-oblic": {
+    "url": "https://cdn.nibiru.net/assets/locations/beer-garden/hero.webp",
+    "sha256": "0988ab5f1c815521b6b40da981a54f5559b87de3b1ed062758c207d6eadf3e58",
+    "dimensiuni": [2560, 1706],
+    "zone": {
+      "fatada": [291, 527, 384, 542],
+      "reflex_albastru": [298, 437, 374, 465],
+      "reflex_auriu": [298, 488, 374, 516],
+      "bec": [1005, 292, 1010, 298],
+      "gol": [994, 317, 1073, 333],
+      "litere": [429, 513, 470, 534]
+    }
+  },
+  "studio-arena": {
+    "fisier": "build/arena-noapte.jpg",
+    "sha256": "497cf29ea06e5ad2e88adf6a25942a67698c381e39e217e6ad1e789a80ffc7c9",
+    "dimensiuni": [1920, 1080],
+    "zone": {
+      "cer": [1535, 85, 1745, 165],
+      "halou": [906, 160, 988, 185],
+      "aripa_s": [340, 553, 574, 598],
+      "aripa_d": [1264, 553, 1498, 598],
+      "banda_jos": [1246, 646, 1550, 689],
+      "disc": [833, 302, 1073, 557],
+      "rama": [941, 225, 976, 230],
+      "bec": [956, 201, 964, 207]
+    }
+  },
+  "studio-scena": {
+    "fisier": "build/scena.jpg",
+    "sha256": "72973cabbdf81449b51ee608390eaaaf5d955d358ee788dc1aa05abe690355cd",
+    "dimensiuni": [1920, 1080],
+    "zone": {
+      "cer": [1410, 154, 1630, 247],
+      "halou": [705, 375, 877, 427],
+      "ecran": [898, 512, 1068, 584],
+      "stanga": [623, 513, 666, 577],
+      "dreapta": [1369, 516, 1430, 583],
+      "fundal": [835, 510, 853, 565]
+    }
+  },
+  "studio-roata": {
+    "fisier": "build/roata.jpg",
+    "sha256": "b34b19576172843fe889201eaea1b4845c884d735e7bbfdce53c6f4343cfee3a",
+    "dimensiuni": [1920, 1080],
+    "zone": {
+      "cer": [1577, 84, 1800, 177],
+      "mijloc": [1577, 275, 1800, 354],
+      "orizont": [1577, 495, 1800, 551],
+      "suport": [1539, 584, 1543, 591],
+      "pivot": [1430, 540, 1439, 550],
+      "pavaj": [1130, 874, 1240, 913],
+      "auriu": [1435, 833, 1455, 843]
+    }
+  },
+  "studio-fantana": {
+    "fisier": "build/extins/fantana.jpg",
+    "sha256": "08c193f83e614241fca026b41ffa797ca23b8fea35de27e75587a507a18bc1da",
+    "dimensiuni": [768, 432],
+    "zone": {
+      "cer": [83, 87, 213, 122],
+      "pavaj": [151, 266, 205, 296],
+      "auriu": [574, 248, 606, 258],
+      "inscriptie": [356, 240, 399, 249],
+      "roz": [161, 342, 187, 372]
+    }
+  },
+  "studio-cinema": {
+    "fisier": "build/extins/cinema.jpg",
+    "sha256": "f37dd1781ed260653e70be4f96de0445b3f40d238d5d1268dfdfbaaa8a701df6",
+    "dimensiuni": [768, 432],
+    "zone": {
+      "cer": [206, 66, 407, 88],
+      "antet": [125, 116, 227, 137],
+      "ecran": [115, 165, 334, 285],
+      "fond": [153, 163, 219, 182],
+      "lateral": [60, 172, 78, 265]
+    }
+  },
+  "studio-berarie": {
+    "fisier": "build/extins/berarie.jpg",
+    "sha256": "74ac21140ad7ed5994cdfe88e5b34fe196b2d5103b3e5a87812f106bdfa27cc7",
+    "dimensiuni": [768, 432],
+    "zone": {
+      "cer": [559, 74, 663, 117],
+      "fatada": [527, 147, 567, 166],
+      "banda": [540, 215, 565, 218],
+      "antet": [310, 155, 466, 181],
+      "ecran": [353, 201, 470, 246],
+      "bec": [557, 207, 563, 211]
+    }
+  },
+  "studio-poster": {
+    "fisier": "sectors/tonuri/poster-76b3792.jpg",
+    "sha256": "adcb20720b9d99d891b313e534645af45c8cab4b2602097a0ff7c1518890f98d",
+    "dimensiuni": [1920, 1080],
+    "zone": {
+      "cer": [650, 37, 965, 104],
+      "mijloc": [650, 146, 965, 208],
+      "orizont": [650, 241, 965, 280]
+    }
+  }
+}

@@ -1,7 +1,9 @@
 import * as T from 'three'
-import { finishes, group, sides, coral, teal, amber } from './geometry.js'
+import repere from '../../analiza/repere.json' with {type:'json'}
+import { finishes, group, sides, coral, teal } from './geometry.js'
 import { wheel } from './wheel.js'
 import { pendulum, swings, bumperCars } from './machines.js'
+import { playground } from '../../playground.js'
 import { plaza } from './plazas.js'
 import { planets, tent } from './park.js'
 
@@ -21,7 +23,11 @@ export function create({ root, edit, rng }) {
   }
 
   mat.pave(root, -135, -72, 140, 54)
-  const turnWheel = wheel(place('Roata panoramică', -141, -71), mat)
+  // Păstrăm proporțiile măsurate local și scalăm întregul ansamblu la cota butucului.
+  const [wx,wy,wz] = repere.butuc.xyz
+  const support=place('Roata panoramică',wx,wz)
+  support.scale.setScalar(wy/21.7)
+  const turnWheel=wheel(support,mat)
   const terraces = plaza(place('Terasele roții', -135, -72), mat)
   for (const x of [-47, 42]) {
     terraces.festoon(x-10, -14, 10, 0, 2)
@@ -44,21 +50,7 @@ export function create({ root, edit, rng }) {
   north.finish()
 
   mat.pave(root, 188.5, 121.5, 117, 123)
-  const games = plaza(place('Pavilioanele de jocuri', 188.5, 121.5), mat)
-  for (const s of sides) {
-    games.arcade(34*s, 0)
-    // Lăsăm libere toboganele, cupola albă și fântâna de la est.
-    games.stalls(s > 0 ? 0 : -14, 42*s, -s, s > 0 ? 9 : 7)
-    games.festoon(-42, 30*s, 14, 0, s > 0 ? 6 : 4)
-    games.festoon(15*s, -24, 0, 12, 4)
-    for (const k of sides) {
-      if(s<0 || k>0) games.planter(44*s, 42*k)
-      games.planter(22*s, 18*k)
-      games.umbrella(9*s, 21*k, s === k ? amber : teal)
-    }
-  }
-  const turnCups = games.cups()
-  games.finish()
+  playground(place('Pavilioanele de jocuri', 188.5, 121.5), mat)
 
   mat.pave(park, -137.5, 75, 231, 234, true)
   const turnPlanets = planets(place('Muzeul Planetelor', -140, 23, park), mat)
@@ -78,7 +70,6 @@ export function create({ root, edit, rng }) {
     swing(time)
     spin(time)
     drive(time)
-    turnCups(time)
     state.camera.getWorldPosition(eye)
     if (inPark) {
       turnPlanets(time, state, eye)
@@ -98,7 +89,6 @@ export function create({ root, edit, rng }) {
   swing(0)
   spin(0)
   drive(0)
-  turnCups(0)
   mat.light(0)
   return update
 }

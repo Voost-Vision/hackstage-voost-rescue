@@ -1,0 +1,181 @@
+/* Modul SOS folosește camera studioului, cu un strat separat pentru exercițiu. */
+.sosOnly{display:none}
+body.exercise aside,body.exercise main .chrome,body.exercise header :is(#guide,#panel,#clean){display:none!important}
+body.exercise .sosOnly{display:block}
+#sosMode,.sosOnly button,.sosSteps,.sosNames,#sosHead,#sosActions,#sosTabs,#sosFilter,#sosDock,#sosList,.tentHead,#sosReceipt,#sosChoose{display:flex;align-items:center;gap:7px}
+#sosMode{color:#ffb6b2;background:#351f2b;border-color:#703440;margin-left:auto}
+#sosMode+#guide{margin-left:0}
+#sosMode svg,.sosOnly button svg{flex-shrink:0}
+body.exercise{--side:354px;--red:#ff7166;--jade:#56f0cd;--blue:#8eb8ff;--fade:#a8b7c8}
+body.exercise main{right:var(--side)}
+body.exercise #brand{z-index:2;background:#0d1521f0}
+body.exercise #sosMode{background:#1b2736;color:#edf5ff;border-color:#405166}
+#sosDesk{position:fixed;inset:var(--top) 0 0 auto;width:var(--side);background:#121923;border-left:1px solid #ffffff25;box-shadow:-8px 0 25px #0a111621}
+body.exercise #sosDesk{display:flex;flex-direction:column}
+.sosOnly button{justify-content:center;line-height:1.2}
+.sosOnly button:focus-visible,#sosMode:focus-visible{outline:2px solid white;outline-offset:2px}
+.sosOnly button,.sosOnly select{min-height:38px;border-radius:9px}
+.sosOnly button:hover:not(:disabled){border-color:#91adcb}
+#sosHead{justify-content:space-between;margin:18px 19px 14px}
+#sosHead small{display:block;color:#ffbe87;font-weight:650;font-size:10px;letter-spacing:1.35px}
+#sosHead h1{margin:2px 0 0;letter-spacing:-.7px;font-size:23px}
+#sosHead button{background:transparent;padding:0;width:36px;border-radius:50%;color:var(--soft)}
+#sosActions{padding:0 18px 10px}
+#sosActions button{min-height:44px;font-weight:650;flex:1;padding:7px;white-space:nowrap}
+#sosActions #sosQuick{flex:1.3;background:#ff7468;color:#280907;border-color:#ff9b94}
+#sosActions #sosQuick:hover{background:#ff948b}
+#sosPlace[aria-pressed=true]{color:var(--red);border-color:currentColor}
+#sosTabs{padding:0 18px;border-bottom:1px solid var(--line);gap:14px}
+#sosTabs button{background:none;border:0;border-bottom:2px solid transparent;color:var(--fade);border-radius:0;padding:9px 0 11px;font-size:13px}
+#sosTabs button[aria-pressed=true]{color:var(--ink);border-color:var(--mint)}
+#sosTabs span{background:#293543;border-radius:5px;font-size:11px;padding:3px 6px}
+#sosTabs #sosLink{margin-left:auto;font-size:12px}
+#sosLink i,.tentToggle i{width:30px;height:17px;border-radius:10px;background:#54606e;padding:3px;display:block}
+#sosLink i:after,.tentToggle i:after{content:'';display:block;border-radius:50%;width:11px;height:11px;background:white}
+#sosDesk [aria-checked=true] i{background:var(--mint)}
+#sosDesk [aria-checked=true] i:after{background:#123833;transform:translateX(13px)}
+#sosDesk [aria-checked=false]{color:#ffbe86}
+#sosScroll{overflow:auto;scrollbar-width:thin;padding:15px 18px 20px;overscroll-behavior:contain}
+#sosDesk h2{color:#c6d3e2;margin:16px 0 9px;font-size:11px}
+#sosDesk p{margin:11px 0;line-height:1.55;font-size:12px;color:var(--fade)}
+.sosCard,#sosEmpty,.sosTent{background:linear-gradient(135deg,#1d2938,#1b2431);border:1px solid #344051;padding:14px;border-radius:12px}
+#sosEmpty h2{font-size:16px;text-transform:none;font-weight:650;letter-spacing:-.25px;color:var(--ink);margin:0 0 6px}
+#sosEmpty p{font-size:13px;margin:6px 0}
+.sosSteps{margin-top:22px;padding:0 14px}
+.sosSteps i{flex:1;height:1px;background:repeating-linear-gradient(90deg,#7f97ae 0 5px,transparent 5px 9px)}
+.sosSteps svg{width:37px;height:37px;background:#324155;padding:8px;border-radius:50%}
+.sosSteps svg:first-child{color:#ff938e;background:#522f37}
+.sosSteps svg:last-child{color:#70edda;background:#174541}
+.sosNames{justify-content:space-between;margin:6px 0 16px;font-size:11px;color:#c9d6e5}
+.sosNames span{width:66px;text-align:center}
+#sosSettings{border-top:1px solid var(--line);margin-top:15px;padding-top:14px}
+#sosSettings label,#sosAssign label{display:block;margin:0 0 5px;color:#d4dfeb;font-size:12px}
+#sosOptions label{margin-top:12px}
+#sosOptions summary{cursor:pointer;color:var(--mint);font-size:13px;padding:14px 0 4px}
+#sosDensityValue{float:right}
+#sosList{flex-wrap:wrap;margin-bottom:10px}
+#sosList button{padding:6px 10px;min-height:33px;border-radius:20px;font-size:12px}
+#sosList button[aria-pressed=true]{border-color:#ff8076;color:#ffd9d4;background:#472b34}
+#sosTitle{color:#d8e4f6;font-weight:600;font-size:13px}
+#sosState{font-size:20px;letter-spacing:-.4px;font-weight:670;margin:3px 0;color:#ffe5c4}
+#sosState.ok{color:var(--mint)}
+#sosProgress{height:4px;background:#334253;margin:10px 0 7px;border-radius:4px;overflow:hidden}
+#sosProgress div{height:100%;background:#ffb16b;transform-origin:left}
+#sosDetail,#sosTeams{font-size:12px;color:#c1d3e4;font-variant-numeric:tabular-nums}
+#sosTimes{display:grid;grid-template-columns:1fr auto;gap:6px;font-size:12px;margin:13px 0;border-top:1px solid #ffffff1a;padding-top:12px}
+#sosTimes dt{color:#c4d2e3}
+#sosTimes dd{margin:0;text-align:right;font-weight:640;font-variant-numeric:tabular-nums}
+#sosTake,#sosSendTeam{background:var(--mint);color:#082721;font-weight:700}
+#sosTake{width:100%;min-height:40px}
+#sosTeam{min-width:0}
+#sosAssign .row{margin:5px 0}
+#sosPhones button{background:#1c2633;margin:5px 0;width:100%;justify-content:flex-start;font-size:12px}
+#sosPhones button span{margin-left:auto;color:var(--mint)}
+#sosFilter{justify-content:space-between;font-size:12px;padding-bottom:10px;flex-wrap:wrap}
+#sosFilter label{display:flex;align-items:center;gap:3px}
+#sosFilter input{margin:0}
+.medical{--tone:var(--jade)}
+.security{--tone:var(--blue)}
+.sosTent{padding:9px 12px;margin:6px 0}
+.sosTent.selected{border-color:var(--tone)}
+.tentHead{font-size:13px;font-weight:620;color:var(--tone)}
+.tentHead button{margin-left:auto;font-size:12px;border:0;background:transparent;padding:3px;min-height:32px}
+.tentBtns{display:flex;gap:6px;margin-top:5px}
+.tentBtns button{font-size:12px;padding:5px;flex:1;min-height:31px;color:#e5e9f1}
+.tentBtns button[aria-pressed=true]{color:#0a1b26;background:var(--tone)}
+#sosMap,#sosNetwork,#sosMarkers{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#sosNetwork{width:100%;height:100%}
+#sosDock,#sosReceipt,#sosChoose{position:absolute;background:#0b1524f2;border-radius:12px;padding:5px;box-shadow:0 3px 16px #0a132a33;border:1px solid #ffffff39;pointer-events:auto}
+#sosDock{left:50%;transform:translateX(-50%);bottom:15px;gap:3px}
+#sosDock button{background:transparent;border-color:transparent;font-size:12px}
+#sosDock button:hover,#sosDock button[aria-pressed=true]{background:#263a49;color:var(--mint)}
+#sosReceipt{top:18px;right:18px;gap:12px;padding:9px 14px;font-size:12px;pointer-events:none}
+#sosTime{font:650 15px ui-monospace,monospace;color:var(--mint)}
+#sosChoose{bottom:79px;left:50%;transform:translateX(-50%);width:max-content;max-width:96%;font-size:13px;padding-left:13px}
+#sosChoose button{min-height:32px;font-size:12px}
+body.picking #view{cursor:crosshair}
+body.picking #sosMarkers .sosPin{pointer-events:none;opacity:.62}
+.sosOnly button.sosPin{position:absolute;left:0;top:0;pointer-events:auto;font:750 13px/1 system-ui;gap:5px;letter-spacing:.1px;min-height:34px;background:#0a1828f5;color:var(--tone);border:1.5px solid var(--tone);box-shadow:0 3px 11px #07122077;padding:7px 10px;border-radius:10px;white-space:nowrap}
+.sosPin:after{content:'';position:absolute;bottom:-8px;left:calc(50% - 6px);border:6px solid transparent;border-top:8px solid var(--tone);border-bottom:none}
+.sosPin.off{--tone:#ccd1d9;filter:grayscale(.8)}
+.sosPin.selected{outline:2px solid white;outline-offset:2px}
+.sosOnly button.sosPin.incident{--tone:#ff453e;color:#fff;background:#c82b36;border:2px solid #fff;z-index:1}
+.sosOnly button.sosPin.incident.selected{background:#e8303e;outline-color:#ff5148}
+.sosOnly button.sosPin:hover{border-color:#fff;z-index:3}
+#sosMap .sosPin small{font-size:11px}
+@media(min-width:761px) and (max-width:1050px){
+  body.exercise{--side:320px}
+  #sosReceipt{top:68px}
+  #sosDock button{padding:6px}
+}
+@media(max-width:760px){
+  header>svg{display:none}
+  header #sosMode{font-size:12px;padding:6px}
+  #sosMode svg{width:16px}
+  body.exercise{--desk:clamp(238px,44dvh,405px)}
+  body.exercise main{right:0;bottom:var(--desk)}
+  body.exercise #sosDesk{inset:auto 0 0;height:var(--desk);width:100%;border:0;border-top:1px solid #ffffff30}
+  #sosHead{margin:7px 13px 5px}
+  #sosHead h1{font-size:15px}
+  #sosHead small{font-size:9px;letter-spacing:1px}
+  #sosHead button{min-height:31px;width:31px}
+  #sosActions{padding:0 12px 3px}
+  #sosActions button{min-height:36px}
+  #sosTabs{padding:0 13px;gap:12px}
+  #sosTabs button{padding:5px 0;min-height:33px}
+  #sosScroll{padding:9px 12px max(16px,env(safe-area-inset-bottom))}
+  #sosDock{bottom:6px;padding:3px}
+  #sosDock button{font-size:11px;padding:6px;min-height:32px;gap:3px}
+  #sosDock svg{width:14px}
+  #sosChoose{bottom:53px;font-size:11px}
+  #sosReceipt{top:50px;left:10px;right:auto;border-radius:8px;font-size:11px;padding:6px 8px}
+  #sosTime{font-size:12px}
+  .sosOnly button.sosPin{font-size:11px;gap:3px;padding:5px;min-height:29px}
+  .sosPin svg{width:15px}
+  .sosCard{padding:10px 12px}
+  #sosState{font-size:17px}
+  #sosTimes{margin:8px 0;gap:3px;padding-top:6px}
+  #sosProgress{margin:6px 0}
+  #sosList{margin-bottom:5px}
+  #sosList button{min-height:28px}
+  #sosList:has(button:only-child){display:none}
+  body.exercise #note{position:absolute;left:50%;top:6px;right:auto;transform:translateX(-50%);bottom:auto;max-width:94%}
+}
+@media(max-width:370px){
+  header strong{font-size:12px}
+  #sosMode svg,#sosDock svg{display:none}
+  #sosDock button{padding:6px 9px}
+}
+@media(orientation:landscape) and (max-height:520px) and (min-width:550px){
+  body.exercise{--side:294px}
+  body.exercise main{right:var(--side);bottom:0}
+  body.exercise #sosDesk{inset:var(--top) 0 0 auto;width:var(--side);height:auto}
+  #sosHead h1,#sosDock svg,body.exercise #brand span{display:none}
+  #sosHead{margin:4px 12px}
+  #sosHead button{min-height:26px;width:28px}
+  #sosReceipt{top:49px;left:9px;right:auto;padding:5px}
+}
+@media(max-width:760px){
+  header strong{white-space:nowrap;letter-spacing:-.55px}
+  header #sosMode{min-height:36px;white-space:nowrap}
+  #sosMode[aria-pressed=false] span{font-size:0}
+  #sosMode[aria-pressed=false] span:before{content:"SOS";font-size:12px}
+}
+@media(min-width:761px) and (max-width:1050px){
+  #sosHead h1{font-size:20px}
+  #sosTabs{gap:9px}
+}
+@media(max-width:370px){
+  body:not(.exercise) header{gap:4px;padding:0 6px}
+  #clean,#panel{padding:5px 8px}
+}
+.sosPin small:empty{display:none}
+.sosPin.incident small:not(:empty){position:absolute;top:-21px;left:50%;transform:translateX(-50%);background:#14253b;border:1px solid #fff9;border-radius:6px;padding:4px 7px;font:650 11px system-ui}
+#sosTeams{color:var(--mint)}
+@media(max-height:740px) and (min-width:761px){
+  #sosHead{margin:8px 18px}
+  #sosHead h1{font-size:19px}
+  #sosScroll{padding-top:10px}
+  #sosList:has(button:only-child){display:none}
+  #sosTimes{gap:4px;margin:9px 0}
+}

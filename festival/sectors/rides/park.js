@@ -1,38 +1,58 @@
 import * as T from 'three'
+import survey from '../../analiza/masuratori.json' with {type:'json'}
 import { Batch, Pools, group, radial, texture, TAU, sides, ink, teal, ivory, coral, steel, warm, ice, amber } from './geometry.js'
 
-// A walk between illuminated worlds. Radii, axial inclinations and speeds are art direction.
+// Two staggered rows along the existing diagonal. Names identify the
+// artwork in the editor. The pink globe has no verified astronomical name.
 const worlds = [
-  // name, radius, local X, local Z, tilt, dark tint, light tint
-  ['Soare', 8.5, -38, 49, 0.06, 0xf64b0b, 0xffe684],
-  ['Mercur', 2.85, -76, 30, 0, 0x645353, 0xd5c4a4],
-  ['Venus', 4.7, -58, 20, -0.07, 0x96411e, 0xffdb8b],
-  ['Pământ', 5.2, -20, 1, 0.41, 0x13376e, 0x53c6ce],
-  ['Marte', 3.64, -1, 28, 0.44, 0x782e20, 0xf9995a],
-  ['Jupiter', 7.9, 24, -28, 0.05, 0x99533e, 0xffedc4],
-  ['Saturn', 7.4, 18, 41, -0.45, 0xaf8051, 0xffe3a8],
-  ['Uranus', 6.37, 62, 8, 1.72, 0x42a6c1, 0xb5fff7],
-  ['Neptun', 6.12, 75, -40, 0.5, 0x2a2789, 0x429cf0],
+  // name, radius, local X, local Z, tilt of print, dark tint, light tint
+  ['Soare', 4.65, -62, 28, .06, 0xbc1807, 0xffc124],
+  ['Mercur', 2, -48, 23, 0, 0x443f55, 0xbdb6b4],
+  ['Venus', 2.45, -32, 35, -.07, 0x9d1c0c, 0xffb232],
+  ['Pământ', 3.35, -11, 3, .41, 0x091126, 0x154471],
+  ['Marte', 2.35, 3, -3, .44, 0x85122b, 0xff5833],
+  ['Jupiter', 3.95, -53, 47, .19, 0xa4553a, 0xffefda],
+  ['Saturn', 2.8, 3, 19, -.5, 0xd68965, 0xffdfb8],
+  ['Uranus', 3.45, -16, 28, .12, 0x91cdea, 0xe7fbff],
+  ['Neptun', 3.35, -31, 13, .12, 0x292668, 0x847edf],
+  ['Roz', 3.2, 17, 11, -.22, 0xd00a80, 0xff9fda],
 ]
 
-function atmosphere(index, dark, light) {
+// Latitude of the bottom seam, where the skin meets the tubular hoop.
+// Față de pivotul tradițional al editorului. Frontul acoperit între cyan și
+// pastel e o estimare, ca și corpul mic dintre albastru și portocaliu.
+const observed=['portocaliu',null,null,'indigo','rosu','pastel','inel','cyan','albastru','roz']
+for (const [i,row] of worlds.entries()) {
+  const globe=survey.globes[observed[i]]
+  if(globe)row.splice(1,3,globe.radius,140+survey.offset[0]-globe.xyz[0],survey.offset[2]-globe.xyz[2]-23)
+  else if(i===1)row.splice(1,3,1.96,32.2,12.7)
+  else row.splice(1,3,2.26,48.5,26.8)
+}
+const rimHeight = .36
+
+function atmosphere(index, dark, light, tilt, drop) {
   const a = new T.Color(dark), b = new T.Color(light), c = new T.Color()
-  const w = 256, h = 128
+  const w = 256, h = 128, ca = Math.cos(tilt), sa = Math.sin(tilt)
   return texture(w, h, (u, v) => {
     // Sample a continuous field on a sphere, including across the seam.
-    const lon = TAU*(u+0.5)/w, lat = Math.PI*((v+0.5)/h-0.5)
-    const x = Math.cos(lat)*Math.sin(lon), y = Math.sin(lat), z = Math.cos(lat)*Math.cos(lon)
+    const lon = TAU*(u+0.5)/w, lat = Math.PI/2 - Math.acos(-drop)*(1-(v+0.5)/h)
+    const east = Math.cos(lat)*Math.sin(lon), up = Math.sin(lat)
+    const x = east*ca - up*sa
+    const y = up*ca + east*sa, z = Math.cos(lat)*Math.cos(lon)
     const swirls = Math.sin(6*x+4*z+Math.sin(7*y)) + Math.cos(9*y+4*x-z) + 0.55*Math.cos(21*z+11*x)
     const grain = Math.sin(61*x+53*y+8*swirls)*Math.cos(37*z+47*y)
     let t = 0.52 + 0.17*swirls + 0.14*grain
-    if (index >= 5 || index === 2) {
+    if (index >= 5) {
       const flow = y*43 + 0.88*swirls + 0.28*grain
       t = 0.59 + 0.22*Math.sin(flow) + 0.12*Math.cos(flow*2.7) + 0.09*Math.sin(flow*6)
+      if (index === 7 || index === 8) t = .5 + .31*y + .04*swirls
+      if (index === 6) t = .57 + .14*Math.sin(y*12) + .05*t
       if (index === 5 && (x-0.22)**2 + (3*y+0.72)**2 < 0.04 && z > 0) t *= 0.28
     }
+    if (index === 0 || index === 2) t = .34 + .16*swirls + .24*grain
     c.lerpColors(a, b, T.MathUtils.clamp(t, 0, 1))
     if (index === 3) {
-      if (swirls+0.34*grain > 0.55) c.setHex(Math.abs(y) < 0.46 ? 0x749354 : 0xb7af6e)
+      if (swirls+0.34*grain > 0.55) c.setHex(Math.abs(y) < 0.46 ? 0x426140 : 0xb99667)
       if (Math.abs(y) > 0.95 || grain+Math.sin(26*y+2*swirls) > 1.27) c.setHex(0xf0faff)
     }
     c.convertLinearToSRGB()
@@ -42,68 +62,84 @@ function atmosphere(index, dark, light) {
 
 export function planets(parent, mat) {
   const stands = new Batch(), bulbs = new Batch(), shadow = new Pools(), bounce = new Pools()
-  const near = new T.SphereGeometry(1, 32, 18), far = new T.SphereGeometry(1, 18, 12)
+  const skin = (n, rows, drop) => new T.SphereGeometry(1, n, rows, 0, TAU, 0, Math.acos(-drop))
   // Peluza observată din aer, cu globuri pe ambele laturi ale diagonalei.
   function path(a, b, width, y=.036) {
     const dx = b[0]-a[0], dz = b[1]-a[1]
     const scale = width/Math.hypot(dx,dz)/2
     const corner = ([x,z], sign) => [x+sign*scale*dz, y, z-sign*scale*dx]
-    stands.panel(0xc9ac83, corner(a,1), corner(b,1), corner(b,-1), corner(a,-1))
+    stands.panel(0x827d78, corner(a,1), corner(b,1), corner(b,-1), corner(a,-1))
     for (const sign of sides) {
       const strip = ([x,z], offset) => [x+sign*scale*dz*offset,y+.01,z-sign*scale*dx*offset]
-      bulbs.panel(amber, strip(a,1), strip(b,1), strip(b,.964), strip(a,.964))
+      stands.panel(0x918a7f, strip(a,1), strip(b,1), strip(b,.964), strip(a,.964))
     }
   }
-  path([-109,64],[52,-18],9)
-  path([52,-18],[90,-36],8,.038)
-  path([52,-18],[110,17],7,.04)
-  path([52,-18],[95,165],6,.042)
-  path([-41,29],[-41,67],7,.043)
-  stands.ring(0xc9ac83,52,.055,-18,8,15,64)
-  stands.ring(0x46562f,52,.054,-18,.01,8,64)
+  // Liniile pleacă din bifurcația de lângă primul glob, în grila globală
+  // (−41, −3). Nivelul mesei de iarbă rămâne plan.
+  path([-86,121.6],[99,-26.4],7.2)
+  path([99,-26],[108,-57],8,.038)
+  path([99,-26],[110,17],7,.04)
+  path([99,-26],[95,165],6,.042)
+  path([-5,56.8],[-41,67],7,.043)
+  stands.ring(0xaca59d,99,.055,-26,5,10,64)
+  stands.ring(0x46562f,99,.054,-26,.01,5,64)
   const planets = worlds.map(([name, r, x, z, tilt, dark, light], i) => {
-    const y = r+1.94
+    const globe=survey.globes[observed[i]]
+    const drop=globe ? T.MathUtils.clamp((globe.xyz[1]+survey.offset[1]-rimHeight)/r,.55,.92):.79
+    const seat = Math.sqrt(1-drop*drop)
+    const near=skin(32,18,drop),far=skin(18,12,drop)
+    const y = r*drop + rimHeight
     const axis = group(parent, name, x, y, z)
-    axis.rotation.z = tilt
-    const map = atmosphere(i,dark,light)
+    const map = atmosphere(i,dark,light,tilt,drop)
     const paint = new T.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, roughness: 0.86 })
     const sphere = new T.Mesh(far, paint)
     sphere.name = 'Glob · ' + name
     sphere.scale.setScalar(r)
+    sphere.rotation.y = name === 'Saturn' ? Math.PI/2 : .5*i
+    sphere.castShadow=true
     axis.add(sphere)
     if (name === 'Saturn') {
       const rings = new Batch()
-      for (const [inner,outer,tone] of [[1.21,1.51,0xd1ae78], [1.53,1.61,ivory], [1.68,1.94,0x9a7454], [1.95,1.98,ivory]]) {
+      for (const [inner,outer,tone] of [[1.01,1.09,0x342939], [1.1,1.23,ivory], [1.24,1.52,0x796378], [1.53,1.61,0xbfa7a3], [1.62,1.68,0x564853]]) {
         rings.ring(tone, 0, 0, 0, r*inner, r*outer, 80)
       }
-      rings.mesh(axis, mat.solid, 'Inelele lui Saturn')
+      rings.mesh(axis, mat.solid, 'Inelele lui Saturn').rotation.z = tilt
     }
-    stands.drum(ink, x, 0.43, z, r+1.72, 0.78, 32, r+1.45)
-    stands.drum(teal, x, 1.25, z, r*0.71, 0.91, 16, r*0.31)
-    stands.drum(steel, x, 1.85, z, r*0.31, 0.58, 12)
-    bulbs.ring(i === 0 ? warm : light, x, 0.845, z, r+0.77, r+1.24, 48)
-    bulbs.drum(light, x, 0.64, z, r+1.61, 0.135, 32)
-    for (let j = 0; j < 8; j++) {
-      const a = TAU*j/8
-      const px = x+(r+1)*Math.sin(a), pz = z+(r+1)*Math.cos(a)
-      stands.box(steel, px, 1.01, pz, 0.35, 0.37, 0.33, a)
-      bulbs.box(warm, px, 1.21, pz, 0.32, 0.08, 0.31, a)
+    // Exposed low hoop with triangular legs. Keep the seam level even
+    // where the artwork or the annulus is inclined.
+    const foot = r*seat
+    stands.drum(ink, x, rimHeight-.053, z, foot+.045, .1, 32)
+    bulbs.pipe(0xb9bccc, [x,.32,z], [x,.37,z], foot+.06, 32)
+    const leg = (a,h) => [x+foot*Math.sin(a), h, z+foot*Math.cos(a)]
+    for (let j = 0; j < 16; j++) {
+      const a = TAU*j/16
+      for (const sign of sides) {
+        stands.pipe(steel, leg(a,.06), leg(a+sign*TAU/32,.31), .029, 4)
+      }
     }
-    shadow.add(0, x, z, 4*r+8, 4*r+8, 0.053)
-    bounce.add(light, x, z, 5*r+13, 5*r+13, 0.064)
-    return { sphere, paint }
+    shadow.add(0, x, z, 3*r, 3*r, .053)
+    bounce.add(light, x, z, 4*r, 4*r, .064)
+    return { sphere, paint, near, far }
   })
+  // Loose seats on the grass beyond the two large globes.
+  for (const [x,z] of [[3,20],[9,17],[25,44],[22,49]]) {
+    for (const [i,tone] of [0xe94432,0x1b8abb,0xf5c52a].entries()) {
+      const px = x+i*1.25, pz = z+(i%2)*.75
+      stands.ball(tone, px,.27,pz, .54,.24,.64, 8)
+      stands.ball(tone, px,.43,pz+.31, .45,.4,.32, 8)
+      shadow.add(0,px,pz,1.8,2,.047)
+    }
+  }
   stands.mesh(parent, mat.solid, 'Alei și socluri')
   bulbs.mesh(parent, mat.lamp, 'Contururi orbitale')
   shadow.finish(parent, mat.contact)
   bounce.finish(parent, mat.reflected)
   const world = new T.Vector3()
-  return (time, state, eye) => {
-    planets.forEach(({ sphere, paint }, i) => {
+  return (_time, state, eye) => {
+    planets.forEach(({ sphere, paint, near, far }, i) => {
       const close = state.quality === 'high' && sphere.getWorldPosition(world).distanceToSquared(eye) < (sphere.scale.x*5 + 13)**2
       sphere.geometry = close ? near : far
-      sphere.rotation.y = 0.5*i + time*(i === 2 ? -0.074 : 0.045 + 0.009*i)
-      paint.emissiveIntensity = i === 0 ? 0.67+1.17*state.night : 0.06+0.79*state.night
+      paint.emissiveIntensity = i === 0 ? 0.33+1.03*state.night : 0.045+0.72*state.night*state.night
     })
   }
 }

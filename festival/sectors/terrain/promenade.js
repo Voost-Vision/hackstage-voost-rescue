@@ -4,22 +4,51 @@ import {coast, lagoon, lip, rows, section} from './sections.js'
 
 function monument(parent) {
   const stone = new Surface()
-  // Două piese înalte și câte două arce laterale. Curbele sunt o interpretare.
+  // Profilurile sunt trase în elevație, apoi extrudate. Cele două picioare
+  // continuă deasupra arcelor. Fiecare aripă are două semiluni concentrice.
+  function band(side, steps, depth, cut) {
+    const faces = [[], [], [], []]
+    const tones = [0xfff9ed, 0xeadfc9, 0xf6f1e4, 0xd7c9b3]
+    for (let i = 0; i <= steps; i++) {
+      const [[a, y], [b, h]] = cut(i/steps)
+      const row = [[side*a,y,depth/2], [side*b,h,depth/2],
+        [side*b,h,-depth/2], [side*a,y,-depth/2]]
+      // Normale comune de-a lungul arcului și muchii ferme între fețe.
+      for (let k = 0; k < 4; k++) {
+        const color = tones[k]
+        const current = [row[k], row[(k+1)%4]].map(([x,y,z]) =>
+          stone.add(x,y,z,color,(x+z)/2,y/19))
+        if (i) stone.quad(...faces[k], current[1], current[0])
+        faces[k] = current
+      }
+      if (!i || i === steps) stone.quad(...row.map(p => stone.add(...p,0xe5d9c7)))
+    }
+  }
   for (const sign of [-1, 1]) {
-    for (const [bottom, height, spread, width] of [[.42, 18.5, 1.65, 1], [1, 14.3, 5.3, .92], [1, 9.6, 6.4, .8]]) {
-      const curve = Array.from({length: 11}, (_, i) => {
-        const t = i / 10
-        const reach = .5 + (spread - .5) * (1 - Math.sqrt(1 - t ** 1.6))
-        return [sign * reach, bottom + (height - bottom) * t, 0,
-          width * (.52 + .56 * Math.sin(t * Math.PI)), 2.2 - .64 * t]
+    band(sign, 24, 1.70, t => {
+      const q = 2*t-1
+      const x = .02 + q*q*1.77
+      const y = .28 + t*18.22
+      return [[x,y],[x+.72,y-.67*t**12]]
+    })
+    for (const [start, radius, rise, width, depth] of [[.72,2.1,3.83,.41,2.2],[1.1,1.45,1.74,.26,4.7]]) {
+      band(sign, 16, depth, t => {
+        const a = (2*t-1)*1.32
+        const reach = 1 - Math.cos(a)
+        const x = start + radius*reach/(1-Math.cos(1.32))
+        const y = 9.25 + rise*Math.sin(a)
+        return [[x,y],[x+width*Math.cos(a),y-width*Math.sin(a)]]
       })
-      stone.loft(curve, sign === 1 ? 0xfff8e6 : 0xe9eef4)
     }
   }
   stone.box(0, -.2, 0, 15, .41, 12, 0xb69d81)
-  stone.box(0, .21, 0, 12, .21, 9, 0xf1dfbc)
-  stone.loft([[0,.42,0,6,5], [0,2.4,0,2.4,2.4]], 0xe9e3ce)
-  const material = new T.MeshStandardMaterial({vertexColors: true, roughness: .69, emissive: 0xffe6be})
+  stone.box(0, .21, 0, 12, .07, 9, 0xe7d8bb)
+  const limestone = texture(64, (i,j) => {
+    const c = 245 + 6*Math.sin(i*53+j*23) - (j === 24 || j === 37 ? 21 : 0)
+    return [c,c,c]
+  })
+  const material = new T.MeshStandardMaterial({vertexColors: true, roughness: .78,
+    map: limestone, emissiveMap: limestone, side: T.DoubleSide, emissive: 0xffe6be})
   const obelisk = stone.mesh(parent, 'Obelisc pe plaja centrală', material)
   // Surface.mesh mută coordonatele în spațiul părintelui. Aici rotim local.
   obelisk.geometry.translate(...parent.position.toArray())
@@ -99,10 +128,10 @@ export function promenade(parent) {
     pools.push([x - 3, .14, z, 16, 1, 21, 0xffac5b])
   }
   terraces(stone, light, poles, pools)
-  for (const x of [338, 348]) {
-    for (const z of [2004, 2016]) {
-      fixtures.push([x, .56, z, .65, .34, .65, 0xfff0c4])
-      pools.push([x, .45, z, 7, 1, 7, 0xffbd78])
+  for (const x of [340.5, 345.5]) {
+    for (const z of [2006.5, 2013.5]) {
+      fixtures.push([x, .38, z, .65, .34, .65, 0xfff0c4])
+      pools.push([x, .30, z, 7, 1, 7, 0xffbd78])
     }
   }
   stone.mesh(parent, 'Terase și parapete', new T.MeshLambertMaterial({vertexColors: true, side: T.DoubleSide}))
@@ -116,7 +145,7 @@ export function promenade(parent) {
     posts.visible = bulbs.visible = near
     strip.material.color.setScalar(.52 + 2.6 * power)
     bulbs.material.color.setScalar(.66 + 4.5 * power)
-    symbol.emissiveIntensity = power * .72
+    symbol.emissiveIntensity = power * .44
     halos.visible = near && power > .01
     halos.material.opacity = .64 * power
     for (const mesh of umbrellas) mesh.visible = detail

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ro"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'">
+<title>Voost Rescue Mesh · Proba de lumină</title>
+<style>
+:root{color-scheme:light dark;--on:light-dark(#116754,#69e0b4);--off:light-dark(#6f5696,#bea2e2);--dim:light-dark(#4e5961,#aebbc9);--rule:light-dark(#dce2e7,#394556)}
+*{box-sizing:border-box}body{font:14px/1.42 system-ui,sans-serif;color:var(--foreground,CanvasText);margin:0 auto;max-width:970px}
+header,nav,.cap{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header{margin:0 0 12px;font-size:12px}nav{justify-content:flex-start;margin:0 0 12px}button{font:inherit;font-weight:550;cursor:pointer;background:transparent;color:inherit;padding:5px 12px;border:1px solid var(--rule);border-radius:8px}
+button[aria-pressed=true]{color:var(--on);border-color:var(--on);background:color-mix(in srgb,var(--on) 10%,transparent)}
+main{display:grid;grid-template-columns:1.55fr 1fr;gap:18px;align-items:center}h2{font-size:19px;line-height:1.24;letter-spacing:-.4px;margin:0 0 7px}b{font-variant-numeric:tabular-nums}p{margin:6px 0 12px}
+small,.note,header span,.cap{font-size:12px;color:var(--dim)}.cap{margin:5px 0}article{min-width:0}
+figure{margin:0;border-radius:8px;overflow:hidden;position:relative;aspect-ratio:1;background:#0a1326}
+img,svg{display:block;width:100%;position:absolute;inset:0}svg[hidden]{display:none}
+#edge{position:absolute;background:white;width:2px;inset:0 auto 0 35%;box-shadow:0 0 3px #000b}
+#edge:after{content:'↔';position:absolute;top:44%;left:-14px;background:white;color:#192439;display:grid;place-items:center;font-size:18px;border-radius:100%;height:30px;width:30px}
+#move{position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:ew-resize;opacity:0}
+figure:focus-within{outline:2px solid var(--on);outline-offset:3px}
+#lit{clip-path:inset(0 0 0 35%)}.bars{margin:13px 0 18px}.track{height:8px;border-radius:3px;background:var(--rule);margin:5px 0 9px}
+.track i{display:block;border-radius:3px;height:100%;background:var(--off)}#on{background:var(--on)}
+label{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:13px}input{accent-color:var(--on)}
+@media(max-width:590px){main{grid-template-columns:1fr;gap:10px}header{gap:2px}h2{font-size:17px}p{margin:5px 0}.bars{margin:6px 0 12px}}
+</style></head>
+<body>
+<header><b>Voost Rescue Mesh</b><span>Exercițiu · Reconstrucție 3D · Fără date radio</span></header>
+<nav aria-label="Perspectivă"><button data-view="321" aria-pressed="true">De sus · control</button><button data-view="252" aria-pressed="false">La fileu · reglaj</button></nav>
+<main><article>
+<figure><img id="dark" alt="Randare cu proiectoarele oprite"><img id="lit" alt="Aceeași perspectivă cu iluminarea de bază">
+<svg id="dots" aria-label="Centre măsurate pe teren" viewBox="0 0 1080 1080" hidden></svg>
+<div id="edge"></div><input id="move" type="range" min="0" max="100" value="35" aria-label="Glisează pentru a compara cele două randări"></figure>
+<div class="cap"><span>Stinse</span><span>Glisează pe imagine</span><span>Aprinse</span></div>
+</article>
+<section aria-live="polite">
+<h2>Cum cade lumina pe teren</h2>
+<p id="which"></p>
+<b>Abaterea medie față de filmare</b>
+<div class="bars">
+<div class="cap">Proiectoare stinse<b id="a"></b></div><div class="track"><i id="off"></i></div>
+<div class="cap">Proiectoare la 100%<b id="b"></b></div><div class="track"><i id="on"></i></div>
+<div class="cap"><span>0%</span><span>10%</span><span>20%</span></div>
+</div>
+<label><input id="toggle" type="checkbox"><span id="label"></span></label>
+<p class="note">Ambele imagini sunt randări. Valorile mai mici indică o distribuție mai apropiată de cea filmată. Comparația folosește luminanța raportată la mediana terenului din fiecare cadru. Nu avem măsurători în lux.</p>
+</section></main>
+<script>
+const frames=/* SERII */;
+const el=id=>document.getElementById(id);
+function choose(key){
+  const row=frames[key];
+  document.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.view===key)));
+  el('which').textContent=key==='321'?'La 12,84 s verificăm cele opt proiectoare din alt unghi, cu aceleași reglaje.':'La 10,08 s am estimat orientarea și deschiderea celor opt proiectoare.';
+  el('dark').src=row.pics[0];el('lit').src=row.pics[1];
+  row.values.forEach(({mae},i)=>{
+    el(i?'b':'a').textContent=(mae*100).toFixed(2).replace('.',',')+'%';
+    el(i?'on':'off').style.width=(mae*500)+'%';
+  });
+  el('label').textContent='Arată cele '+row.points.length+' de zone măsurate';
+  el('dots').innerHTML=row.points.map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="4.3" stroke="#1b2b42" fill="#ffe59e"/>').join('');
+}
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>choose(b.dataset.view));
+el('toggle').onchange=e=>el('dots').toggleAttribute('hidden',!e.target.checked);
+el('move').oninput=e=>{const x=e.target.value+'%';el('lit').style.clipPath='inset(0 0 0 '+x+')';el('edge').style.left=x};
+choose('321');
+</script>
+</body></html>

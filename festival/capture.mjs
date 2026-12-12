@@ -1,13 +1,17 @@
 import {openSet} from './browser.mjs';
-import {writeFileSync,readFileSync,mkdirSync} from 'node:fs';
-import {spawn} from 'node:child_process';
+import {writeFileSync,readFileSync,mkdirSync,renameSync} from 'node:fs';
+import {spawn,execFileSync} from 'node:child_process';
 import {once} from 'node:events';
 
 const still=process.argv.includes('--stills');
 const custom=process.argv.find(s=>s.endsWith('.json'));
-const compact=process.argv.includes('--mic');
+const optical=process.argv.includes('--optic');
+const hd=process.argv.includes('--hd');
+const review=process.argv.includes('--detalii');
+const compact=review||process.argv.includes('--mic');
+if(optical&&(compact||still||custom))throw Error('Survolul optic are regie proprie.');
 if(compact&&(still||custom))throw Error('Varianta mică folosește survolul festivalului.');
-const [fps,width,height]=compact?[18,768,432]:[24,1920,1080];
+const [fps,width,height]=compact?[18,768,432]:hd?[24,1280,720]:[24,1920,1080];
 mkdirSync('build',{recursive:true});
 const {browser,page,errors}=await openSet(width,height);
 async function getFrame(opts){
@@ -37,24 +41,32 @@ try{
       if(project.sequence==='mine'&&project.shots.length<2)throw Error('Traseul personal trebuie să aibă cel puțin două cadre.');
     }
     const n=Math.round(seconds*fps);
-    const out=compact?'build/survol-mic.mp4':custom?'build/regie.mp4':'build/survol.mp4';
+    const out=optical?'build/parc.mp4':review?'build/detalii.mp4':compact?'build/survol-mic.mp4':custom?'build/regie.mp4':'build/survol.mp4';
+    const pending=out.replace('.mp4','-temporar.mp4');
+    const start=Date.now();
     const ff=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-threads','1','-filter_threads','1',
       '-f','image2pipe','-framerate',String(fps),'-c:v','mjpeg','-i','pipe:0',
       '-an','-vf','scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p',
       '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',
-      '-c:v','libx264','-preset','veryfast','-crf',compact?'24':'16','-threads','2','-movflags','+faststart',out],
+      '-c:v','libx264','-preset','veryfast','-crf',compact?'24':'16','-threads','2','-movflags','+faststart',pending],
       {stdio:['pipe','ignore','inherit']});
     const result=once(ff,'close');
     try{
       for(let i=0;i<n;i++){
         const at=i/(n-1),t=baseTime+i/fps;
-        const params=custom?undefined:{night:.33+.52*at,crowd:1,haze:.68,quality:compact?'low':'high'};
-        const jpeg=await getFrame({t,at,params});
+        const params=custom?undefined:optical?{night:.45,azimuth:0,crowd:.91,haze:.42,quality:'high',edition:'park'}:review?{night:.24,crowd:.84,haze:.47,quality:'low',edition:'park'}:
+          {night:compact?.37:.33+.52*at,crowd:1,haze:.68,quality:compact?'low':'high'};
+        const jpeg=await getFrame({t,at,params,sequence:optical?'flight':review?'detailsTour':undefined});
         if(!ff.stdin.write(jpeg))await once(ff.stdin,'drain');
-        if(i%(fps*4)===0)console.log(i+'/'+n);
+        if(i===4||(i+1)%fps===0)console.log((i+1)+'/'+n,Math.round((Date.now()-start)/1000)+' s');
       }
     }finally{ff.stdin.end()}
     if((await result)[0]!==0)throw Error('FFmpeg a eșuat');
+    const [stream]=JSON.parse(execFileSync('ffprobe',['-v','error','-select_streams','v:0',
+      '-show_streams','-of','json',pending],{encoding:'utf8'})).streams;
+    if(stream.width!==width||stream.height!==height||Number(stream.nb_frames)!==n||
+       stream.codec_name!=='h264'||stream.pix_fmt!=='yuv420p')throw Error('Flux video incomplet');
+    renameSync(pending,out);
     console.log(out,n+' cadre, '+fps+' fps');
   }
 }finally{await browser.close()}

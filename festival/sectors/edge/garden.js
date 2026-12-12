@@ -26,11 +26,37 @@ function tuft(batch, rng, color, x, y, z, w, h, n) {
   }
 }
 
-function tree(group, m, rng, name, places, bark, leaf, trunk, lobes) {
+// Arbuști pe mai multe tulpini, în vase. Sămânța locală lasă neschimbat
+// șirul primit de la studio pentru parcare și vegetația de pe contur.
+export function pottedTrees(group, m, shade) {
+  let seed = 29;
+  const rng = () => (seed = Math.imul(48271,seed) >>> 0) / 2**32;
+  const plant = new Batch(), places = [];
+  plant.box(0x3e4144,0,0.34,0,0.9,0.6,0.9,false);
+  plant.box(0x756157,0,0.63,0,0.97,0.1,0.97);
+  plant.floor(0x30271e,0,0.685,0,0.85,0.85);
+  for (let i=0; i<3; i++) {
+    const a = i*tau/3, x = Math.cos(a), z = Math.sin(a);
+    plant.beam(0x786046,[x*0.1,0.68,z*0.1],[x*0.19,1.97,z*0.19],0.057);
+    plant.beam(0x776853,[x*0.19,1.97,z*0.19],[x*0.53,3.3,z*0.53],0.047,4,0.02);
+    tuft(plant,rng,0x405725,x*0.48,3.14,z*0.48,0.77,0.78,6);
+  }
+  tuft(plant,rng,0x58722c,0,3.55,0,0.94,0.72,7);
+  for (const s of [-1,1]) {
+    for (const [x,z,height] of [[10.25,-25.5,0.96],[14.4,-25.5,1],[16.65,-25.5,0.9],
+      [20.7,-25.5,0.94],[16.18,5,0.87],[15.2,16,0.8]]) {
+      places.push(pose(s*x,0,z,rng()*tau,1,height,1));
+      shade.floor(0xffffff,s*x,0.043,z,3.2,3.2);
+    }
+  }
+  repeat(group,'Berărie · arbori în vase',plant,m.leaf,places);
+}
+
+function tree(group, m, rng, name, places, bark, leaf, trunk, lobes, radius = 0.21) {
   const silhouette = new Batch(), detail = new Batch();
   const elbow = [0.09,trunk*0.63,-0.06];
-  silhouette.beam(bark,[0,0,0],elbow,0.21,6,0.14);
-  silhouette.beam(bark,elbow,[0,trunk,0],0.15,5,0.075);
+  silhouette.beam(bark,[0,0,0],elbow,radius,6,radius*0.67);
+  silhouette.beam(bark,elbow,[0,trunk,0],radius*0.71,5,radius*0.36);
   for (const [x,y,z,w,h] of lobes) {
     if (Math.hypot(x,z)>0.42) silhouette.beam(bark,elbow,[x,y,z],0.103,4,0.044);
     tuft(silhouette,rng,leaf,x,y,z,w,h,5);
@@ -57,8 +83,8 @@ function tree(group, m, rng, name, places, bark, leaf, trunk, lobes) {
     }
   }
   for (let k=0; k<6; k++) {
-    const a = tau*k/6;
-    detail.beam(bark,[0,0.73,0],[Math.cos(a)*0.44,0.04,Math.sin(a)*0.44],0.1,4,0.075);
+    const a = tau*k/6, r = radius/0.21;
+    detail.beam(bark,[0,0.73*r,0],[Math.cos(a)*0.44*r,0.04,Math.sin(a)*0.44*r],0.1*r,4,0.075*r);
   }
   repeat(group,name,silhouette,m.leaf,places);
   return nearby(group,name+' · ramuri și frunze',detail,m.leaf,places,39,6,true);
@@ -132,8 +158,8 @@ export function garden(group, m, rng) {
   mesh(group,'Alveole pentru arbori',grates,m.solid);
   mesh(group,'Arbori și tufe · contact',shade,m.shade);
   const updates = [
-    tree(group,m,rng,'Plopi',poplars,0x726454,0x819353,7.8,
-      [[0,4.85,0,1.1,2.82],[0.06,7.8,-0.13,0.91,2.7]]),
+    tree(group,m,rng,'Plopi',poplars,0x736047,0x618c32,3.92,
+      [[0,3.18,0,1.36,1.23],[0.06,4.29,-0.13,0.92,1.11]],0.115),
     tree(group,m,rng,'Pini',pines,0x734937,0x496a4d,5.9,
       [[-1.42,5.95,0.24,1.6,1.46],[1.09,6.42,0.69,1.75,1.63],
        [0.43,6.74,-1.34,1.65,1.65],[0.08,7.81,0.13,1.91,1.19]]),

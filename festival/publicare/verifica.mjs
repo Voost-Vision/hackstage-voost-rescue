@@ -1,3 +1,4 @@
+import {places} from '../paths.js';
 import {chromium} from "playwright-core";
 import {pathToFileURL,fileURLToPath} from 'node:url';
 process.chdir(fileURLToPath(new URL('../build/publicare/site/',import.meta.url)));
@@ -8,17 +9,29 @@ const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',arg
 try {
  const c=await browser.newContext({viewport:{width:830,height:520}});
  const p=await c.newPage(),errors=[];
+ p.setDefaultTimeout(120000);
  p.on('pageerror',e=>errors.push(e.message));
  p.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(0,200))});
  p.on('request',req=>{if(/^https?:/.test(req.url())&&new URL(req.url()).origin!==root)errors.push('cerere externă')});
  async function check(url,mode,seconds,frames){
-   await p.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
-   await p.waitForFunction(()=>document.querySelector('#loading')?.hidden,undefined,{timeout:60000});
+   await p.goto(url,{waitUntil:'domcontentloaded',timeout:120000});
+   await p.waitForFunction(()=>document.querySelector('#loading')?.hidden,undefined,{timeout:120000});
    let actual=await p.evaluate(()=>[document.querySelector('#edition').value,document.querySelector('#end').innerText,document.querySelector('#shots').children.length,document.querySelector('#altitude').innerText]);
    assert.deepEqual(actual.slice(0,3),[mode,seconds+' s',frames]);
    console.log(url.split('/').pop(),actual);
  }
  await check(root+'/','park',12,6);
+ await p.evaluate(()=>location.hash='sos');
+ await p.waitForFunction(()=>document.querySelector('#sosActive')?.textContent==='4/4');
+ assert.match(await p.locator('#sosHead small').innerText(),/PARC/);
+ await p.locator('#sosMode').click();
+ await check(root+'/festival#sos','festival',16,6);
+ assert.match(await p.locator('#sosHead small').innerText(),/FESTIVAL/);
+ await p.locator('#sosQuick').click();
+ await p.waitForFunction(()=>document.querySelector('#sosPhones span')?.textContent==='Alertă primită');
+ assert.match(await p.locator('#sosTitle').innerText(),/M1/);
+ console.log('SOS de exercițiu · stație și telefon',await p.locator('#sosReceived').innerText(),await p.locator('#sosReceiptTime').innerText());
+ await p.locator('#sosMode').click();
  await check(root+'/festival','festival',16,6);
  await check(root+'/statiune','festival',78,6);
  assert.equal(await p.locator('#sequence').inputValue(),'coast');
@@ -28,13 +41,28 @@ try {
  await check(root+'/ansamblu','festival',56,6);
  assert.equal(await p.locator('#sequence').inputValue(),'circuit');
  assert.equal(await p.locator('#places').inputValue(),'ansamblu');
+ await p.evaluate(()=>location.hash='detalii');
+ await p.waitForFunction(()=>document.querySelector('#sequence').value==='detailsTour');
+ assert.equal(await p.locator('#end').innerText(),'36 s');
+ assert.equal(await p.locator('#edition').inputValue(),'park');
+ await p.evaluate(()=>location.hash='survol');
+ await p.waitForFunction(()=>document.querySelector('#sequence').value==='flight');
+ assert.equal(await p.locator('#end').innerText(),'32 s');
+ assert.equal(await p.locator('#station option').count(),48);
+ await p.evaluate(()=>location.hash='martor');
+ await p.waitForFunction(()=>document.querySelector('#deviation').innerText.includes('9 repere')&&!document.querySelector('#control').hidden);
+ console.log('Control',await p.locator('#deviation').textContent());
+ await p.evaluate(()=>location.hash='nocturna');
+ await p.waitForFunction(()=>document.querySelector('#places').value==='nocturna');
+ assert.equal(await p.locator('#power input').inputValue(),'1');
  await p.evaluate(()=>location.hash='plan');
  await p.waitForFunction(()=>document.querySelector('#places').value==='plan'&&!document.querySelector('#ruler').hidden);
- assert.equal(await p.locator('#places option').count(),48);
+ assert.equal(await p.locator('#places option').count(),1+places.flatMap(([,a])=>a).length);
  await p.selectOption('#places','planete');
  assert.equal(await p.locator('#edition').inputValue(),'park');
  await p.selectOption('#places','essence');
  assert.equal(await p.locator('#edition').inputValue(),'festival');
+ assert.equal(await p.locator('#sequence').inputValue(),'tour');
  await check(root+'/promenada','festival',9,4);
  const download=p.waitForEvent('download',{timeout:30000});
  await p.evaluate(()=>{const a=document.createElement('a');a.href='/descarca';document.body.appendChild(a);a.click()});

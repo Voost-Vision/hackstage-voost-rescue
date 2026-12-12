@@ -1,75 +1,12 @@
+import {storefronts} from './terase.js';
+import {boulevard,lineTrees} from './bulevard.js';
+import {sport} from './terenuri.js';
 import {experiences} from './spots.js';
 import {camp,pavilions} from './details.js';
 import * as T from 'three';
-import {Batch,mesh,materials,repeat,pose,tau} from './sectors/edge/geometry.js';
+import {Batch,mesh,materials,pose,tau} from './sectors/edge/geometry.js';
 
 const dark=0x293d44,amber=0xffce81,shell=0xf2e5ca;
-function sport(root,m,edit) {
-  const under=new T.Group(),group=new T.Group();root.add(under);under.add(group);
-  group.position.set(-51.5,0,-72);edit('Terenurile albastre',group);
-  const b=new Batch(),lit=new Batch(),lines=new Batch(),net=new Batch();
-  b.box(0x69767b,0,.03,0,24,.056,54);
-  for(const s of [-1,1]){
-    const x=s*5.45;
-    b.floor(0x1851a3,x,.065,-15,10.6,20.6);
-    for(const z of [-10,-7,7,10])lines.floor(shell,x,.08,-15+z,10,.065);
-    lines.floor(shell,x,.08,-15,.065,14);
-    b.box(dark,x,.97,-15,10,.05,.06);
-    net.face(0xcdd2d4,[x-5,.13,-15],[x+5,.13,-15],[x+5,.94,-15],[x-5,.94,-15],88,8);
-    for(const side of [-1,1]){
-      const xx=x+5*side;
-      lines.floor(shell,xx,.08,-15,.064,20);
-      for(let j=0;j<=10;j++)b.box(dark,xx,1.56,-25+j*2,.08,3.12,.08);
-      b.box(dark,xx,3.12,-15,.06,.085,20);
-      net.face(0x3271a9,[xx,.08,-25],[xx,.08,-5],[xx,3.08,-5],[xx,3.08,-25],80,14);
-      const zz=-15+10*side;
-      b.box(dark,x,3.12,zz,10,.085,.06);
-      net.face(0x3271a9,[x-5,.08,zz],[x+5,.08,zz],[x+5,3.08,zz],[x-5,3.08,zz],40,14);
-      b.box(dark,xx,3,-15+8*side,.13,6,.13);
-      lit.box(0xdff6ff,xx,6,-15+8*side,.54,.25,.7);
-    }
-  }
-  b.floor(0x28738b,0,.065,11,20,30);
-  b.floor(0x2050a0,0,.076,11,15,28);
-  lines.floor(shell,0,.095,11,15,.082);
-  function circle(x,y,z,r,c){
-    for(let i=0;i<36;i++){
-      const point=n=>[x+Math.cos(n*tau/36)*r,y,z+Math.sin(n*tau/36)*r];
-      lines.beam(c,point(i),point(i+1),.033,4);
-    }
-  }
-  circle(0,.1,11,1.85,shell);
-  for(const s of [-1,1]){
-    const z=11+14*s;
-    lines.floor(shell,s*7.5,.095,11,.082,28);
-    lines.floor(shell,0,.095,z,15,.082);
-    b.floor(0xb66b46,0,.085,z-2.85*s,4.9,5.7);
-    circle(0,.106,z-5.7*s,1.72,shell);
-    b.box(dark,0,1.72,z+s,.23,3.44,.23);
-    b.box(dark,0,3.42,z-.13*s,.18,.18,2.4);
-    b.box(0xfaf3dc,0,3.5,z-1.3*s,1.85,1.1,.09);
-    circle(0,3.1,z-1.55*s,.23,0xff6918);
-    for(let j=0;j<12;j++){
-      const a=j*tau/12;
-      b.beam(0xeeead3,[.23*Math.sin(a),3.1,z-1.55*s+.23*Math.cos(a)],[.14*Math.sin(a+.3),2.72,z-1.55*s+.14*Math.cos(a+.3)],.012);
-    }
-    for(const i of [-1,1]){
-      b.box(dark,9.3*i,3.55,z,.15,7.1,.15);
-      lit.box(0xffe6c6,9.3*i,7.1,z,.8,.32,.6);
-    }
-  }
-  const pixels=new Uint8Array(16*16*4).fill(255);
-  for(let i=0;i<256;i++)if(i%16>1&&i>31)pixels[4*i+3]=0;
-  const grid=new T.DataTexture(pixels,16,16);
-  grid.wrapS=grid.wrapT=T.RepeatWrapping;grid.needsUpdate=true;
-  const wire=new T.MeshBasicMaterial({map:grid,vertexColors:true,transparent:true,opacity:.66,side:T.DoubleSide,depthWrite:false});
-  mesh(group,'Padel și baschet',b,m.solid).castShadow=true;
-  mesh(group,'Fileuri',net,wire);
-  mesh(group,'Marcaje',lines,m.solid);
-  mesh(group,'Reflectoare',lit,m.lit);
-  return under;
-}
-
 export function create({root,rng,edit}){
   const m=materials(rng),courts=sport(root,m,edit);
   const group=new T.Group();root.add(group);edit('Alei între sectoare',group);
@@ -77,6 +14,7 @@ export function create({root,rng,edit}){
   function pave(l,r,n,s,level=.013){
     bed.floor(0xd9c4a4,(l+r)/2,level,(n+s)/2,r-l,s-n,5);
   }
+  pave(217,255,124,193,.029);
   pave(-205,-22,-45,-36);
   pave(-38,-23,-104,-45);
   pave(-39,-22,-36,49,.015);
@@ -115,36 +53,34 @@ export function create({root,rng,edit}){
     }
   }
   lane(-37.3,-17,0,7,10);
-  lane(-24.4,-95,0,8,7);
+  lane(-68,-46.5,0,4.8,1);
   lane(-14,62,0,6.85,19);
   lane(121.5,64,0,6.6,19);
   lane(19,51,-6,0,6);
   lane(70,50,6.5,0,27);
-  lane(-204,-42,7,0,26);
-  lane(-191,-101,7,0,23);
+  lane(-204,-41.5,7,0,6);
+  lane(-136,-41.5,7,0,16);
+  lane(-191,-101,7,0,18);
   lane(-84,-184,0,6,13);
   lane(166,-183,0,7,12);
   lane(-188,-189,7,0,13);
   lane(-160,-211,8,0,24);
-  const crown=new Batch();
-  crown.beam(0x4f3a29,[0,0,0],[0,3.4,0],.16,7,.09);
-  for(let i=0;i<5;i++){
-    const a=tau*i/5,x=Math.sin(a)*.95,z=Math.cos(a)*.95,y=3.62+rng()*.91;
-    crown.beam(0x745039,[0,2.4,0],[x,y,z],.085,5,.051);
-    const top=[x,y+1.6,z],bottom=[x,y-1.13,z];
-    const side=k=>[x+1.32*Math.sin(k*tau/6),y+.21*Math.cos(k*2),z+1.32*Math.cos(k*tau/6)];
-    for(let k=0;k<6;k++){
-      crown.face([0x405e24,0x405d2f,0x20391c],side(k),side(k+1),bottom);
-      crown.face([0x769442,0x617a35,i%2?0xaac75e:0x91b948],side(k),side(k+1),top);
-    }
-  }
-  repeat(group,'Aliniamente de arbori',crown,m.leaf,trees).castShadow=true;
+  const seasonal=boulevard(group,m,trees,shade);
+  lineTrees(group,m,trees);
   mesh(group,'Legături pavate',bed,m.paving);
   mesh(group,'Jardiniere și stâlpi',lamps,m.solid).castShadow=true;
   mesh(group,'Lămpi',light,m.lit);
   mesh(group,'Lumina aleilor',pools,m.glow);
   mesh(group,'Umbre la sol',shade,m.shade);
-  camp(root,m,rng,edit);pavilions(root,m,edit);
+  // În survolul de vară se vede teren deschis în spatele șirului comercial.
+  // Părintele de sezon menține neschimbat pivotul campingului pentru regie.
+  const july=new T.Group();root.add(july);
+  camp(july,m,rng,edit);pavilions(root,m,edit);
   const update=experiences(root,m,edit);
-  return (t,state)=>{update(t,state);m.light(state.night);courts.visible=!state.prop};
+  const terraces=storefronts(root,m,edit);
+  return (t,state)=>{
+    july.visible=state.edition==='festival';
+    update(t,state);m.light(state.night);m.glow.opacity*=T.MathUtils.smoothstep(state.night,.36,.63);
+    courts(state);seasonal(state);terraces(state);
+  };
 }
