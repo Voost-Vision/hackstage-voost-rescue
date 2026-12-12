@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Simulare locală · Voost Rescue Mesh</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="../web/mesh.js"></script>
+  <script defer src="network.js"></script>
+  <script defer src="experiment.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <div class="brand">
+        <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6">
+          <path d="M7 9 15 24 25 7M7 9l18-2" />
+          <circle cx="7" cy="9" r="4"/><circle cx="15" cy="24" r="4"/><circle cx="25" cy="7" r="4"/>
+        </svg>
+        Voost Rescue Mesh
+      </div>
+      <div class="notice"><b>Simulare</b> Date fictive · Fără trafic real</div>
+      <button id="restart" class="outline">Resetare</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <h1>Drumul unei alerte</h1>
+        <p>Trimite o alertă, apoi avansează timpul. Un salt durează o secundă virtuală.</p>
+      </div>
+      <div class="controls">
+        <strong id="clock" aria-label="Timp virtual">00:00</strong>
+        <button id="play" class="primary">Pornește</button>
+        <button data-steps="1">+1 s</button>
+        <button data-steps="6">+6 s</button>
+      </div>
+    </div>
+    <p id="warning" role="alert" hidden></p>
+    <noscript>Pentru acest exercițiu local, activează JavaScript.</noscript>
+
+    <div class="columns">
+      <div class="column">
+        <section class="panel map">
+          <div class="heading">
+            <h2>Traseul alertei</h2>
+            <div class="tabs" aria-label="Telefon urmărit">
+              <button data-focus="0" aria-pressed="true">A</button>
+              <button data-focus="1" aria-pressed="false">B</button>
+            </div>
+          </div>
+          <div id="lanes"></div>
+          <div id="metrics"></div>
+          <details>
+            <summary id="possibilities"></summary>
+            <div id="paths"></div>
+          </details>
+        </section>
+
+        <section class="panel settings">
+          <div class="heading">
+            <h2>Conexiuni</h2>
+            <select id="scenario" aria-label="Scenariu de conectare"></select>
+          </div>
+          <p>Schimbarea scenariului păstrează alertele și ceasul.</p>
+          <table>
+            <thead>
+              <tr><th>Dispozitiv</th><th>Internet</th><th>Wi-Fi</th><th>Rețea</th><th>Bluetooth</th></tr>
+            </thead>
+            <tbody id="devices"></tbody>
+          </table>
+          <p class="hint">A și B sunt participanți. R1 și R2 retransmit doar când sunt pornite. O este dispeceratul.</p>
+          <h3>Vecini Bluetooth</h3>
+          <div id="neighbors"></div>
+          <p class="hint">Ambele dispozitive au nevoie de Bluetooth. Prin Wi-Fi trebuie să fie în aceeași rețea.</p>
+          <div class="checks">
+            <label><input id="endpoint" type="checkbox"> Serviciu internet disponibil</label>
+            <label><input id="desk" type="checkbox"> Dispecerat conectat</label>
+          </div>
+          <p class="hint">Internetul cere serviciul activ și acces la ambele capete. Deconectarea dispeceratului oprește toate legăturile cu O.</p>
+          <div class="inputs">
+            <label>Pierdere (%) <input id="loss" type="number" step="1" min="0" max="100" required></label>
+            <label>Seed <input id="seed" type="number" step="1" min="0" max="4294967295" required></label>
+          </div>
+          <p class="hint">Pierdere pe fiecare salt. Schimbă seed-ul pentru altă succesiune de pierderi.</p>
+        </section>
+      </div>
+
+      <div class="column">
+        <section class="panel">
+          <h2>Ce văd participanții</h2>
+          <div id="phones" aria-live="polite"></div>
+          <p class="hint">Cât timp lipsește confirmarea, poți porni un releu sau restabili o legătură. După 120 s poți relua aceeași alertă.</p>
+        </section>
+        <section class="panel">
+          <div class="heading"><h2>Dispecerat</h2><strong id="count"></strong></div>
+          <div id="cases" aria-live="polite"></div>
+          <p class="hint">Numai operatorul preia cazul. Preluarea nu dovedește sosirea ajutorului.</p>
+        </section>
+        <section class="panel timing">
+          <h2 id="times-title"></h2>
+          <dl id="times"></dl>
+          <p class="hint" id="observation"></p>
+        </section>
+      </div>
+    </div>
+
+    <section class="panel journal">
+      <div class="heading"><h2>Jurnalul simulării</h2><span>Ultimele 150 de evenimente</span></div>
+      <div id="events" tabindex="0" aria-label="Evenimente, cele mai recente primele"></div>
+    </section>
+    <footer>Exercițiu local · Fără măsurători radio sau legături cu serviciile de urgență. <span id="storage"></span></footer>
+  </main>
+
+  <dialog id="reset">
+    <h2>Ștergi simularea locală?</h2>
+    <p>Se șterg alertele fictive, conexiunile alese și jurnalul. Ceasul revine la zero.</p>
+    <div class="controls">
+      <button id="cancel" autofocus>Renunță</button>
+      <button id="clear" class="primary">Resetează</button>
+    </div>
+  </dialog>
+</body>
+</html>
