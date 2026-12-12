@@ -9,7 +9,7 @@ BUILD = Path('build')
 FULL = BUILD / 'Voost-Rescue-Mesh-Studio-3D-decor-2026.zip'
 LITE = BUILD / 'Voost-Studio-3D-offline.zip'
 ARTIFACTS = """
-    comparatie.png decor.glb parc.glb geometry.json glb-validation.json glb-validation-parc.json
+    lumina.html comparatie.png decor.glb parc.glb geometry.json glb-validation.json glb-validation-parc.json
     reimport.json studio.jpg studio-panou.jpg studio-ansamblu.jpg mobil-ansamblu.jpg mobil.jpg
     mobil-panou.jpg festival.jpg vedere.jpg parc.jpg scena.jpg roata.jpg arena-noapte.jpg standuri.jpg
     test.webm test-cadru.png test-regie.json probe.json extins-sheet.jpg

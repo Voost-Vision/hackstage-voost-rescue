@@ -132,3 +132,9 @@ SOFTWARE_GL=1 node analiza/scene.mjs
 python3 -B analiza/scene.py
 node analiza/interfata.mjs
 ```
+
+### Planșa offline
+
+[Deschide comparația](../build/lumina.html) direct de pe disc. Selectează unghiul, glisează pe imagine și activează centrele măsurate ca să vezi pe ce suprafață au fost calculate abaterile. Ambele imagini sunt randări proprii. Pozițiile cercurilor sunt proiecții pe pardoseală ale centrelor celulelor de 30 × 30 cm. În fișier sunt incluse numai randări ale decorului, centrele de eșantionare și statistici sintetice. Deschiderea nu necesită internet sau WebGL.
+
+După [proba nocturnă](#cât-de-aproape-ajunge-iluminarea-nocturnă), în același mediu Python, rulează `python3 -B analiza/plansa.py` din festival, apoi `node analiza/plansa.test.mjs`. Generatorul verifică rezultatele numerice cu cele din Git. Diferențele dintre implementările grafice pot necesita o verificare nouă. Fișierul HTML autonom este inclus în arhiva integrală. Cod și material vizual create în acest proiect cu OpenAI Codex, folosind instrumentele documentate mai sus.
