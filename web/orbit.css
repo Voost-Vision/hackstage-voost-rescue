@@ -112,6 +112,7 @@
   touch-action: none;
   transition: transform .18s ease;
 }
+#sos > * { pointer-events: none }
 #sos strong {
   font-size: 3.25rem;
   font-size: 19cqw;
