@@ -3,15 +3,16 @@ package ro.voost.mesh;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.webkit.JsResult;
-import android.webkit.WebChromeClient;
-import java.util.ArrayList;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.JsResult;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
@@ -20,11 +21,16 @@ import android.webkit.WebViewClient;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 
 public final class MainActivity extends Activity implements RelayService.Observer {
     // Serve only the packaged files under a secure Web Crypto origin.
     private static final String ORIGIN = "https://mesh.invalid/";
+    private static final String INDEX = ORIGIN + "index.html";
     private WebView page;
+    private boolean localPage;
+    private PhoneFix fix;
+    private boolean deferredRadioRequest;
     private Central session;
     private NetworkRoute network;
     private String origin = "";
@@ -44,7 +50,9 @@ public final class MainActivity extends Activity implements RelayService.Observe
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setStatusBarColor(Color.rgb(17, 44, 43));
         page = new WebView(this);
+        fix = new PhoneFix(this);
         page.getSettings().setJavaScriptEnabled(true);
+        page.getSettings().setGeolocationEnabled(false);
         page.getSettings().setDomStorageEnabled(true);
         page.getSettings().setAllowFileAccess(false);
         page.getSettings().setAllowContentAccess(false);
@@ -66,7 +74,24 @@ public final class MainActivity extends Activity implements RelayService.Observe
         });
         page.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                return !url.equals(ORIGIN + "index.html");
+                return !INDEX.equals(url);
+            }
+
+            @Override public void onPageStarted(WebView view, String url, Bitmap icon) {
+                localPage = false;
+                fix.cancel();
+            }
+
+            @Override public void onPageFinished(WebView view, String url) {
+                localPage = INDEX.equals(url) && INDEX.equals(view.getUrl());
+                if (!localPage) fix.cancel();
+            }
+
+            @Override public void doUpdateVisitedHistory(WebView view, String url, boolean reload) {
+                if (!INDEX.equals(url)) {
+                    localPage = false;
+                    fix.cancel();
+                }
             }
 
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -77,7 +102,8 @@ public final class MainActivity extends Activity implements RelayService.Observe
                     if (name.equals("index.html")) type = "text/html";
                     if (name.equals("style.css") || name.equals("orbit.css") || name.equals("range.css"))
                         type = "text/css";
-                    if (name.equals("mesh.js") || name.equals("app.js") || name.equals("orbit.js") || name.equals("range.js"))
+                    if (name.equals("mesh.js") || name.equals("app.js") || name.equals("orbit.js") ||
+                            name.equals("range.js") || name.equals("trial-log.js") || name.equals("sos-fix.js"))
                         type = "application/javascript";
                     if (type != null) {
                         try {
@@ -91,10 +117,14 @@ public final class MainActivity extends Activity implements RelayService.Observe
         });
         page.addJavascriptInterface(new Bridge(), "Voost");
         setContentView(page);
-        page.loadUrl(ORIGIN + "index.html");
+        page.loadUrl(INDEX);
     }
 
     private final class Bridge {
+        @JavascriptInterface public void prepareFix(int slot) { fix.prepare(slot); }
+        @JavascriptInterface public String takeFix(int slot) { return fix.take(slot); }
+        @JavascriptInterface public void cancelFix() { fix.cancel(); }
+
         @JavascriptInterface public void configure(int requested) {
             configureRole(requested, "");
         }
@@ -107,6 +137,7 @@ public final class MainActivity extends Activity implements RelayService.Observe
 
         private void configureRole(int requested, String stamp) {
             if (requested < -1 || requested > Frame.COMBINED) return;
+            fix.cancel();
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 stopRadio();
@@ -127,6 +158,7 @@ public final class MainActivity extends Activity implements RelayService.Observe
         }
 
         @JavascriptInterface public void setActive(int slot, boolean enabled, double until) {
+            fix.cancel();
             runOnUiThread(() -> {
                 if (isDestroyed() || slot != role || slot < 0 || slot >= Frame.DESK) return;
                 activeUntil = enabled ? (long) until : 0;
@@ -152,6 +184,7 @@ public final class MainActivity extends Activity implements RelayService.Observe
         }
 
         @JavascriptInterface public void setRoute(String value) {
+            if (!"".equals(value)) fix.cancel();
             runOnUiThread(() -> {
                 if (value == null || value.length() > 255 || (!value.isEmpty() && !NetworkRoute.valid(value))) {
                     route("invalid");
@@ -182,6 +215,22 @@ public final class MainActivity extends Activity implements RelayService.Observe
 
     private void script(String js) {
         if (foreground && !isDestroyed()) page.evaluateJavascript("window." + js, null);
+    }
+
+    boolean canPrepareFix(int slot) {
+        return Build.VERSION.SDK_INT >= 31 && foreground && configured && !requesting &&
+                slot >= 0 && slot < Frame.DESK && role == slot && origin.isEmpty() && network == null &&
+                activeUntil <= System.currentTimeMillis() && localPage && !isFinishing() && !isDestroyed() &&
+                INDEX.equals(page.getUrl());
+    }
+
+    void checkFixGesture(ValueCallback<String> result) {
+        page.evaluateJavascript("window.top === window && !document.hidden && " +
+                "navigator.userActivation && navigator.userActivation.isActive", result);
+    }
+
+    void fixStatus(int slot, String state) {
+        if (localPage && role == slot) script("meshFix?.(" + slot + ",'" + state + "')");
     }
 
     @Override public void relay(boolean enabled, int mask, int count, String state) {
@@ -242,8 +291,15 @@ public final class MainActivity extends Activity implements RelayService.Observe
             if (requestedRelay && !granted(Manifest.permission.BLUETOOTH_ADVERTISE))
                 missing.add(Manifest.permission.BLUETOOTH_ADVERTISE);
         }
-        if (ask && requestedRelay && Build.VERSION.SDK_INT >= 33 && !askedForNotifications
-                && !granted(Manifest.permission.POST_NOTIFICATIONS)) {
+        boolean notify = ask && requestedRelay && Build.VERSION.SDK_INT >= 33 && !askedForNotifications
+                && !granted(Manifest.permission.POST_NOTIFICATIONS);
+        // Android accepts only one permission dialog at a time. With the radio
+        // permissions already granted, SOS can start immediately.
+        if (ask && (notify || !missing.isEmpty()) && fix.requestingPermission()) {
+            deferredRadioRequest = true;
+            return;
+        }
+        if (notify) {
             askedForNotifications = true;
             missing.add(Manifest.permission.POST_NOTIFICATIONS);
         }
@@ -293,9 +349,21 @@ public final class MainActivity extends Activity implements RelayService.Observe
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if (code == PhoneFix.REQUEST) {
+            fix.permissionResult();
+            resumeRadioRequest();
+            return;
+        }
         if (code != 10) return;
         requesting = false;
         startRadio(false);
+    }
+
+    private void resumeRadioRequest() {
+        if (deferredRadioRequest && foreground && !fix.requestingPermission()) {
+            deferredRadioRequest = false;
+            startRadio(true);
+        }
     }
 
     @Override protected void onStart() {
@@ -306,6 +374,17 @@ public final class MainActivity extends Activity implements RelayService.Observe
         startRadio(false);
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        fix.resume();
+        resumeRadioRequest();
+    }
+
+    @Override protected void onPause() {
+        fix.pause();
+        super.onPause();
+    }
+
     @Override protected void onStop() {
         foreground = false;
         RelayService.detach(this);
@@ -314,6 +393,8 @@ public final class MainActivity extends Activity implements RelayService.Observe
     }
 
     @Override protected void onDestroy() {
+        localPage = false;
+        fix.cancel();
         RelayService.detach(this);
         stopRadio();
         page.destroy();
