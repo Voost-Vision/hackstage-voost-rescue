@@ -21,3 +21,7 @@ Creează index.js ca modul ES cu import * as T from 'three' și export function 
 * edge · perimetru interior subțire pe X ±258, Z ±198, arbori, garduri, portaluri și alei perimetrale în spațiile libere, berărie nord-vest X [−251,−204] Z [−178,−107], parcări și mașini la nord X [−240,210] Z [−370,−222] pe teren plat. Decor comun ambelor variante. Evită sectoarele rezervate. Nu semnaliza rute sau servicii.
 
 În fiecare director scrie și NOTES.md cu matrice de surse, ediție, dimensiuni-cheie, incertitudini, licență, AI și o probă proprie. Testează independent înainte de commit. Pentru rezoluția three, dacă e necesar, instalează local doar în propriul director de sector cu npm install --prefix . --no-save --package-lock=false --ignore-scripts --no-audit --no-fund three@0.180.0 (node_modules ignorat, șterge numai acea instalare locală după teste). Fără randări grele. Comunică SHA și limitele.
+
+## Calibrare ulterioară a ansamblului
+
+După consultarea reperelor cadastrale, sistemul inițial a rămas grila de construcție a sectoarelor. Pentru **ansamblul geografic** se aplică [transformarea de ansamblu](geo.js). Axa −Z are azimutul de 22,81° față de nord. Estul și nordul corespund unei rotații față de grilă, iar centrul convențional al scenei este deplasat cu aproximativ 192 m spre vest și 303 m spre nord față de reperul din link. Detaliile și erorile posibile sunt în [matrice](SURSE.md). Lumina, busola, vederea Nord și metadatele GLB includ transformarea unghiulară. Editarea obiectelor și traseele folosesc metri în grila originală.
