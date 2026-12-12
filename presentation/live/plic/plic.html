@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>EXERCIȚIU · Plicul · Voost Rescue Mesh</title>
+  <style>
+    @page { size: A4 portrait; margin: 10mm; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #e8e5dc; color: #172f43; font: 1rem/1.5 Arial, sans-serif; }
+    header {
+      position: sticky; top: 0; padding: .8rem 1rem; text-align: center;
+      font-weight: bold; color: white; background: #172f43;
+    }
+    header strong { color: #ffce86; letter-spacing: .08em; }
+    main { max-width: 52rem; margin: 0 auto; padding: 1rem; }
+    h1 { font-size: 2.5rem; letter-spacing: -.04em; margin: .25rem 0; }
+    p { margin: 0 0 1rem; }
+    svg { display: block; width: 100%; height: auto; padding: 4%; background: white; }
+    @media print {
+      body { background: white; }
+      header, .instructions { display: none; }
+      main { max-width: none; margin: 0; padding: 0; }
+      svg { width: 188mm; height: 274mm; margin: 0 auto; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header><strong>EXERCIȚIU</strong> · Voost Rescue Mesh</header>
+  <main>
+    <div class="instructions">
+      <h1>Plicul</h1>
+      <p>Tipărește o singură față pe A4, portret, la 100%, fără antet și subsol.
+        Decupează cele cinci piese. Păstrează panoul <b>EXERCIȚIU</b> la vedere între A și B.</p>
+      <p>Întoarce plicul cu scrisul în jos. Îndoaie lateralele spre centru, pune lipici pe ele
+        și ridică spatele peste ele. Introdu biletul. Îndoaie clapa fără s-o lipești.
+        Scrisul răsturnat va sta drept după pliere.</p>
+    </div>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 188 274" role="img" aria-labelledby="titlu descriere">
+      <title id="titlu">EXERCIȚIU · Plicul pentru A</title>
+      <desc id="descriere">Sus sunt etichetele A și B și panoul de exercițiu. Doar în simulare apar iPhone și mulțimea.
+        La mijloc se decupează plicul cu două aripioare laterale și clapă. Jos este biletul de preluare pentru A.</desc>
+      <style>
+        text { font-family: Arial, sans-serif; font-weight: bold; fill: #172f43; }
+        .red { fill: #a73221; }
+        .cut, .fold, .ink, .seal { fill: none; stroke: #172f43; stroke-width: .4; }
+        .fold { stroke-width: .35; stroke-dasharray: 2 1.6; }
+        .ink { stroke-width: .8; }
+        .seal { stroke: #a73221; stroke-width: 1.1; }
+        .small { font-size: 3.6px; letter-spacing: .22px; }
+      </style>
+
+      <!-- Reperele palmelor și panoul care rămâne pe masă. -->
+      <g text-anchor="middle">
+        <rect class="cut" x="1" y="1" width="32" height="32"/>
+        <text x="17" y="22" font-size="26">A</text>
+        <text x="17" y="29" class="small red">EXERCIȚIU</text>
+        <rect class="cut" x="36" y="1" width="116" height="32"/>
+        <text x="94" y="17" font-size="16" letter-spacing=".5">EXERCIȚIU</text>
+        <path class="ink" d="M41 22H147"/>
+        <text x="94" y="29" font-size="4.6"><tspan class="red">DOAR ÎN SIMULARE</tspan> · iPhone și mulțime</text>
+        <rect class="cut" x="155" y="1" width="32" height="32"/>
+        <text x="171" y="22" font-size="26">B</text>
+        <text x="171" y="29" class="small red">EXERCIȚIU</text>
+      </g>
+
+      <!-- Față de 164 × 70 mm. Clapa și spatele se citesc după pliere. -->
+      <path class="cut" d="M12 59L26 36H162L176 59L187 63V125L176 129V199H12V129L1 125V63Z"/>
+      <path class="fold" d="M12 59H176V129H12Z"/>
+      <g text-anchor="middle">
+        <text transform="rotate(180 94 47.5)" x="94" y="50" font-size="6.4" letter-spacing=".8">DE LA STAȚIE</text>
+        <path class="seal" d="M32 46H60M32 49H60M128 46H156M128 49H156"/>
+        <text class="small" transform="translate(7.5 94) rotate(-90)">LIPICI</text>
+        <text class="small" transform="translate(180.5 94) rotate(90)">LIPICI</text>
+        <text x="45" y="71" font-size="5" letter-spacing="2">PENTRU</text>
+        <text x="45" y="119" font-size="60">A</text>
+        <path class="ink" d="M76 66V122"/>
+        <text x="126" y="78" font-size="12" letter-spacing=".5">EXERCIȚIU</text>
+        <text x="126" y="121" class="small">PLICUL · RECUZITĂ</text>
+      </g>
+      <!-- Ștampilă poștală cu pauză între cele două jumătăți ale undei. -->
+      <g class="seal">
+        <circle cx="126" cy="98" r="13.8"/>
+        <circle cx="126" cy="98" r="11"/>
+        <path stroke-width="4" d="M122.5 92V104M129.5 92V104"/>
+        <path d="M85 92q6 -4 12 0t12 0M85 98q6 -4 12 0t12 0M85 104q6 -4 12 0t12 0
+                 M143 92q6 -4 12 0t12 0M143 98q6 -4 12 0t12 0M143 104q6 -4 12 0t12 0"/>
+      </g>
+      <g transform="rotate(180 94 164)" text-anchor="middle">
+        <path class="ink" d="M18 157L42 173M170 157L146 173"/>
+        <text x="94" y="175" font-size="14">EXERCIȚIU</text>
+        <text x="94" y="188" font-size="4.5" letter-spacing=".8">VOOST RESCUE MESH · RECUZITĂ</text>
+      </g>
+
+      <!-- Ghidul dintre plic și bilet se aruncă. -->
+      <g class="small">
+        <text x="2" y="207" class="red">PLICUL · A4</text>
+        <path class="cut" d="M38 205.5H50"/>
+        <text x="53" y="207">Taie conturul</text>
+        <path class="fold" d="M90 205.5H102"/>
+        <text x="105" y="207">Îndoaie</text>
+        <text x="143" y="207">20 mm</text>
+        <path class="cut" d="M166 203V208M166 205.5H186M186 203V208"/>
+      </g>
+
+      <!-- Bilet de 154 × 61 mm. -->
+      <rect class="cut" x="17" y="212" width="154" height="61"/>
+      <text x="40" y="256" text-anchor="middle" font-size="42">A</text>
+      <path class="seal" d="M61 218V267"/>
+      <text x="67" y="224" font-size="6" letter-spacing=".5" class="red">EXERCIȚIU</text>
+      <text x="165" y="224" text-anchor="end" class="small">RECUZITĂ</text>
+      <text x="66" y="241" font-size="13">PRELUARE</text>
+      <text x="66" y="256" font-size="13">CONFIRMATĂ</text>
+      <text x="67" y="267" font-size="4.4">Sosirea ajutorului nu este confirmată.</text>
+    </svg>
+  </main>
+</body>
+</html>
