@@ -21,15 +21,4 @@ for asset in web/{index.html,style.css,mesh.js,app.js}; do test -s "$asset"; don
 "$tools/aapt2" link -I "$platform" --manifest android/AndroidManifest.xml -A web -o "$temp/base.apk"
 (cd "$temp" && zip -q base.apk classes.dex)
 "$tools/zipalign" -f 4 "$temp/base.apk" "$temp/aligned.apk"
-# Local demonstration signature only. Reuse it for upgrades from this checkout.
-umask 077
-if [[ ! -f .data/demo.jks ]]; then
-    openssl rand -hex 24 > .data/demo.pass
-    keytool -genkeypair -alias exercitiu -keyalg RSA -keysize 2048 -validity 3650 \
-        -keystore .data/demo.jks -storepass:file .data/demo.pass -dname "CN=Voost Exercitiu"
-fi
-"$tools/apksigner" sign --ks .data/demo.jks --ks-pass file:.data/demo.pass \
-    --out "$out/voost.apk" "$temp/aligned.apk"
-"$tools/apksigner" verify --verbose "$out/voost.apk"
-"$tools/aapt2" dump permissions "$out/voost.apk"
-sha256sum "$out/voost.apk"
+android/sign-demo.sh "$tools" "$temp/aligned.apk" "$out/voost.apk"

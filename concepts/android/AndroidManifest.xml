@@ -1,0 +1,14 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="ro.voost.galerie" android:versionCode="1" android:versionName="0.1">
+    <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="33" />
+    <application android:label="Voost · Variante" android:allowBackup="false"
+        android:icon="@drawable/gallery" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity android:name=".GalleryActivity" android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
