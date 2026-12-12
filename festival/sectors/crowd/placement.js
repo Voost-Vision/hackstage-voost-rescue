@@ -1,0 +1,114 @@
+// Coordonatele sunt relative la pivotul de pe sol. +Z este înaintea figurii.
+const tau = 2 * Math.PI
+
+function person(rng, x, z, yaw, style) {
+  const scale = 0.9 + (rng() + rng()) * 0.1
+  const shade = 0.69 + rng() * 0.46
+  return {
+    x, z, yaw, style, scale, width: scale * (0.9 + rng() * 0.22),
+    r: shade * (0.74 + rng() * 0.53), g: shade, b: shade * (0.78 + rng() * 0.47),
+    phase: tau * rng(), rate: (rng() < 0.25 ? 3.1 : 6.2) + rng() * 0.6,
+    track: null, near: false, distance: 0,
+  }
+}
+
+function audience(rng, width, depth, count, stageX, stageZ, main = false) {
+  const people = []
+  const gap = 0.65
+  const size = gap / Math.SQRT2
+  const stride = Math.ceil(width / size) + 4
+  const cells = new Array(stride * (Math.ceil(depth / size) + 4))
+  const columns = [-2, -1, 0, 1, 2]
+
+  // Mai mulți spectatori către rampă, cu margini neregulate și spații între grupuri.
+  candidates: for (let n = 0; n < count * 30 && people.length < count; n++) {
+    const x = (rng() - 0.5) * (width - 2)
+    const z = (rng() - 0.5) * (depth - 2)
+    if (main && (Math.abs(x) < 8 || (Math.abs(x) < 14 && z > -7 && z < 13))) continue
+    const front = 0.5 + Math.sign(stageZ) * z / depth
+    const center = 1 - (2 * x / width) ** 2
+    const pockets = 0.7 + 0.3 * Math.sin(x * 0.32 + z * 0.17) * Math.sin(z * 0.46)
+    if (rng() > (0.13 + front ** 1.5) * (0.35 + center) * pockets) continue
+    const cell = Math.floor((z + depth / 2) / size) * stride + Math.floor((x + width / 2) / size)
+    for (let i = cell - 2 * stride; i <= cell + 2 * stride; i += stride) {
+      for (const dx of columns) {
+        const p = cells[i + dx]
+        if (p && (p.x - x) ** 2 + (p.z - z) ** 2 < gap ** 2) continue candidates
+      }
+    }
+    const yaw = Math.atan2(stageX - x, stageZ - z) + (rng() - 0.5) * (rng() < 0.1 ? 3 : 0.7)
+    const cheers = rng() < 0.1 + front * 0.38
+    const p = person(rng, x, z, yaw, cheers ? 14 + Math.floor(rng() * 10) : Math.floor(rng() * 14))
+    people.push(p)
+    cells[cell] = p
+  }
+  return people
+}
+
+// Două circuite concentrice, întoarceri în semicerc și perechi oprite pe margini.
+function promenade(rng, sections, vertical) {
+  const people = []
+  for (const [start, end] of sections) {
+    for (const radius of [1.05, 2.85]) {
+      const length = end - start
+      const lap = 2 * length + tau * radius
+      const speed = radius === 1.05 ? 1.36 : 1.09
+      const slots = Math.floor(lap / 1.5)
+      for (let i = 0; i < slots; i++) {
+        if (rng() < 0.52) continue
+        const p = person(rng, 0, 0, 0, 24 + Math.floor(rng() * 6))
+        p.track = {start, end, radius, length, lap, speed, vertical, drift: rng() * 0.62 - 0.31, offset: (i + rng() * 0.43) * lap / slots}
+        p.rate = tau * speed / (1.36 * p.scale)
+        people.push(p)
+      }
+    }
+    for (const side of [-1, 1]) {
+      for (let a = start + 2; a < end - 2; a += 5 + rng() * 11) {
+        for (const sign of [-1, 1]) {
+          const u = a + sign * 0.52, v = side * (4.38 + rng() * 0.48)
+          const yaw = (vertical ? 0 : Math.PI / 2) + (sign > 0 ? Math.PI : 0) + (rng() - 0.5) * 0.68
+          people.push(person(rng, vertical ? v : u, vertical ? u : v, yaw, Math.floor(rng() * 8)))
+        }
+      }
+    }
+  }
+  // Amestecul păstrează ambele sensuri și ambele tronsoane la densitate mică.
+  for (let i = people.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1))
+    const tmp = people[i]
+    people[i] = people[j]
+    people[j] = tmp
+  }
+  return people
+}
+
+export function walk(p, time) {
+  const {start, end, radius, length, lap, speed, vertical, offset, drift} = p.track
+  const distance = ((offset + speed * time) % lap + lap) % lap
+  const back = distance >= lap / 2
+  const d = back ? distance - lap / 2 : distance
+  const angle = Math.max(0, d - length) / radius
+  const clearance = Math.min(1, Math.max(0, Math.min(d, length - d) / 2))
+  const lane = radius + clearance * (drift + 0.19 * Math.sin(time * 0.47 + p.phase))
+  const along = Math.min(d, length) + lane * Math.sin(angle)
+  const u = back ? end - along : start + along
+  const v = (back ? lane : -lane) * Math.cos(angle)
+  p.x = vertical ? v : u
+  p.z = vertical ? u : v
+  p.yaw = (vertical ? angle : Math.PI / 2 - angle) + (back ? Math.PI : 0)
+}
+
+export function zones(seed) {
+  // Un singur eșantion din secvența comună, independent de câte încercări cere plasarea.
+  let value = 1 + Math.floor(seed() * 2147483646)
+  const rng = () => (value = value * 16807 % 2147483647) / 2147483647
+  return [
+    {label: 'Publicul scenei principale', x: -140, z: 48, temporary: true,
+      people: audience(rng, 164, 156, 12200, 0, 94, true)},
+    {label: 'Publicul din Arenă', x: 54, z: 110.5, people: audience(rng, 74, 65, 2350, 0, 44.5)},
+    {label: 'Publicul scenei centrale', x: 195.5, z: -116, people: audience(rng, 37, 18, 320, 21, -22)},
+    {label: 'Pietoni pe promenada lungă', x: 105, z: -29, people: promenade(rng, [[-125, 125]], false)},
+    {label: 'Pietoni pe promenada transversală', x: 43.5, z: -51.5,
+      people: promenade(rng, [[-95.5, 11.5], [34.5, 95.5]], true)},
+  ]
+}
