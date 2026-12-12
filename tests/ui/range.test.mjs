@@ -55,6 +55,9 @@ async function setup(t) {
       window.probe = RangeProbe.mount({ root, send: (port, slot, packet) => tx.push({ port, slot, packet }) });
     };
     window.historyData = () => JSON.parse(localStorage.getItem("voost.range.1"));
+    window.historyGroups = () => [...document.querySelectorAll("#rp-history article")].map(e => e.innerText);
+    window.results = () => [...document.querySelectorAll("#rp-results li")].map(row =>
+      [row.querySelector("span").innerText, row.querySelector("b").innerText]);
     window.setDistance = value => {
       const field = document.querySelector("#rp-input");
       field.value = value;
@@ -73,17 +76,44 @@ function layout() {
     if (!e.checkVisibility()) continue;
     const box = e.getBoundingClientRect();
     if (box.left < 0 || box.right > innerWidth || e.clientWidth && e.scrollWidth > e.clientWidth + 1 ||
-        e.matches("button, input, summary") && (box.height < 44 || box.width < 44)) {
+        e.matches("button, input, summary") && (box.height < 44 || box.width < 44) ||
+        e.matches("[data-relays], #rp-input, .rp-actions button") && parseFloat(getComputedStyle(e).fontSize) < 16) {
       issues.push(e.id || e.innerText);
     }
   }
   return issues;
 }
 
+for (const viewport of [screen, { width: 390, height: 820, mobile: true }]) {
+  test(`${viewport.width} px · selectorul și pornirea sunt vizibile din ecranul de roluri`, async t => {
+    const { evaluate, click } = await openSimulator(t, viewport, undefined,
+      "window.Voost = { configure(role) { window.port = role; }, send() {} };");
+    const visible = selectors => evaluate(selectors => {
+      const top = document.querySelector("header").getBoundingClientRect().bottom;
+      return [...document.querySelectorAll(selectors)].filter(e => {
+        const box = e.getBoundingClientRect();
+        return box.height > 0 && box.top >= top && box.bottom <= innerHeight;
+      }).length;
+    }, selectors);
+    await click("[data-role=range]");
+    await evaluate(() => meshLink(7, 0, "ready"));
+    assert.equal(await evaluate(() => port), 4);
+    assert.deepEqual(await evaluate(layout), []);
+    assert.equal(await visible("[data-relays], #rp-input, #rp-table, #rp-five, #rp-ten"), 7);
+    await click('[data-relays="3"]');
+    await click("#rp-table");
+    await click("#rp-five");
+    assert.equal(await evaluate(() => document.querySelector("#rp-distance").innerText), "3 relee · Pe masă");
+    assert.equal(await visible("#rp-link, #rp-pause, #rp-stop"), 3);
+    assert.deepEqual(await evaluate(layout), []);
+    await click("#rp-stop");
+  });
+}
+
 test("320 px · distanță manuală, lipsă releu, pauză, oprire, persistență și ștergere", async t => {
   const { click, evaluate } = await setup(t);
   assert.deepEqual(await evaluate(layout), []);
-  await click(".rp summary");
+  await click("#rp-help summary");
   assert.deepEqual(await evaluate(layout), []);
   assert.equal(await evaluate(() => {
     probe.link(0, "permission");
@@ -102,7 +132,7 @@ test("320 px · distanță manuală, lipsă releu, pauză, oprire, persistență
     advance(1000);
     advance(20000);
     return [tx.length, historyData()];
-  }), [0, [{ m: 7.5, result: "offline", ms: 10000 }]]);
+  }), [0, [{ relays: 1, m: 7.5, result: "offline", ms: 10000 }]]);
   await click("#rp-pause");
   await evaluate(async () => {
     advance(0);
@@ -113,6 +143,9 @@ test("320 px · distanță manuală, lipsă releu, pauză, oprire, persistență
     advance(170);
   });
   await click("#rp-stop");
+  await click("#rp-attempts summary");
+  assert.deepEqual(await evaluate(() => results()), [["Expirată fără legătură", "10000 ms"], ["Oprită", "500 ms"]]);
+  assert.deepEqual(await evaluate(layout), []);
   const samples = await evaluate(async () => {
     await probe.frame(2, 0, tx[0].packet);
     advance(30000);
@@ -121,7 +154,7 @@ test("320 px · distanță manuală, lipsă releu, pauză, oprire, persistență
     return [tx.length, historyData()];
   });
   assert.deepEqual(samples, [1, [
-    { m: 7.5, result: "offline", ms: 10000 }, { m: 7.5, result: "stopped", ms: 500 }
+    { relays: 1, m: 7.5, result: "offline", ms: 10000 }, { relays: 1, m: 7.5, result: "stopped", ms: 500 }
   ]]);
   assert.match(await evaluate(() => document.querySelector("#rp-history").innerText), /7,5 m.*0%.*0\/1.*Oprite 1/s);
   assert.deepEqual(await evaluate(layout), []);
@@ -135,6 +168,7 @@ test("320 px · distanță manuală, lipsă releu, pauză, oprire, persistență
 
 test("10 probe · ambele sensuri obligatorii, mesaje distincte, dubluri, p50 și p95", async t => {
   const { evaluate, click } = await setup(t);
+  await click('[data-relays="3"]');
   await click('[data-metres="40"]');
   await evaluate(() => probe.link(7, "ready"));
   await click("#rp-ten");
@@ -178,8 +212,11 @@ test("10 probe · ambele sensuri obligatorii, mesaje distincte, dubluri, p50 și
   }, ms);
   assert.deepEqual(result.traffic, ms.flatMap(() => [[0, 0, 64], [2, 0, 64]]));
   assert.equal(result.count, 20);
-  assert.deepEqual(result.samples, ms.map(ms => ({ m: 40, result: "ok", ms })));
-  assert.match(result.text, /10 din 10.*100%.*10\/10.*207 ms.*p50.*896 ms.*p95/s);
+  assert.deepEqual(result.samples, ms.map(ms => ({ relays: 3, m: 40, result: "ok", ms })));
+  assert.match(result.text, /3 relee · 40 m.*10 din 10.*100%.*10\/10.*207 ms.*p50.*896 ms.*p95/s);
+  assert.equal(await evaluate(() => document.querySelector("#rp-attempts").open), false);
+  await click("#rp-attempts summary");
+  assert.deepEqual(await evaluate(() => results()), ms.map(ms => ["Primire confirmată", ms + " ms"]));
   assert.deepEqual(await evaluate(layout), []);
 });
 
@@ -222,6 +259,11 @@ test("5 probe · termen strict, răspuns întârziat, întrerupere și confirmă
   assert.deepEqual(samples.map(s => s.result), ["expired", "ok", "expired", "expired", "ok"]);
   assert.match(await evaluate(() => document.querySelector("#rp-run").innerText),
     /40%.*2\/5.*400 ms.*900 ms.*Expirate 3/s);
+  await click("#rp-attempts summary");
+  assert.deepEqual(await evaluate(() => results()), [
+    ["Timp expirat", "10000 ms"], ["Primire confirmată", "400 ms"], ["Timp expirat", "10000 ms"],
+    ["Timp expirat", "10000 ms"], ["Primire confirmată", "900 ms"]
+  ]);
   assert.deepEqual(await evaluate(layout), []);
 });
 
@@ -240,7 +282,7 @@ test("Închiderea în timpul autentificării la stație lasă noul ecran intact"
     await probe.frame(2, 0, tx[0].packet);
     advance(60000);
     return [tx.length, historyData(), document.querySelector("#app").textContent];
-  }), [1, [{ m: 2, result: "stopped", ms: 0 }], "Alege rolul"]);
+  }), [1, [{ relays: 1, m: 2, result: "stopped", ms: 0 }], "Alege rolul"]);
 });
 
 test("Istoricul separă distanțele și nu repornește seria când revii în prim-plan", async t => {
@@ -264,13 +306,114 @@ test("Istoricul separă distanțele și nu repornește seria când revii în pri
   const groups = await evaluate(() => {
     probe.close();
     mountProbe();
-    return [...document.querySelectorAll("#rp-history article")].map(e => e.innerText);
+    return historyGroups();
   });
   assert.equal(groups.length, 2);
-  assert.match(groups[0], /^5 m.*1\/1.*500 ms.*Oprite 0/s);
-  assert.match(groups[1], /^10 m.*2\/2.*1000 ms.*Oprite 0/s);
+  assert.match(groups[0], /^1 releu · 5 m.*1\/1.*500 ms.*Oprite 0/s);
+  assert.match(groups[1], /^1 releu · 10 m.*2\/2.*1000 ms.*Oprite 0/s);
   assert.equal(await evaluate(() => tx.length), 6);
   assert.deepEqual(await evaluate(layout), []);
+});
+
+test("1–3 relee · aceeași distanță și Pe masă dau șase grupuri distincte", async t => {
+  const { evaluate, click } = await setup(t);
+  const selected = () => evaluate(() => [...document.querySelectorAll('[data-relays][aria-pressed="true"]')]
+    .map(button => button.innerText));
+  assert.deepEqual(await selected(), ["1 releu"]);
+  assert.match(await evaluate(() => document.querySelector("#rp-setup").innerText), /declarate de tine.*ultimul releu/s);
+  assert.match(await evaluate(() => document.querySelector(".rp").innerText), /nu dovedește prin ce relee/);
+  await evaluate(() => probe.link(7, "ready"));
+  const expected = [];
+  for (const relays of [3, 1, 2]) {
+    await click(`[data-relays="${relays}"]`);
+    const label = relays === 1 ? "1 releu" : relays + " relee";
+    assert.deepEqual(await selected(), [label]);
+    for (const m of [null, 7.5]) {
+      if (m === null) await click("#rp-table");
+      else await evaluate(() => setDistance("7,5"));
+      await click("#rp-five");
+      const ms = relays * 100 + (m === null ? 0 : 50);
+      assert.deepEqual(await evaluate(async elapsed => {
+        await waitReady();
+        const run = [
+          document.querySelector("#rp-setup").hidden, document.querySelector("#rp-distance").innerText,
+          document.querySelector("#rp-attempts").open, results()
+        ];
+        await probe.frame(2, 0, tx.at(-1).packet);
+        advance(elapsed);
+        await probe.frame(0, 0, tx.at(-1).packet);
+        return run;
+      }, ms), [true, label + (m === null ? " · Pe masă" : " · 7,5 m"), false, []]);
+      await click("#rp-stop");
+      await click("#rp-attempts summary");
+      assert.deepEqual(await evaluate(() => results()), [["Primire confirmată", ms + " ms"]]);
+      expected.push({ relays, m, result: "ok", ms });
+    }
+  }
+  assert.deepEqual(await evaluate(() => historyData()), expected);
+  assert.equal(await evaluate(() => tx.length), 12);
+  const groups = await evaluate(() => {
+    probe.close();
+    mountProbe();
+    return historyGroups();
+  });
+  assert.deepEqual(await selected(), ["1 releu"]);
+  assert.equal(groups.length, 6);
+  for (const [i, label] of ["1 releu", "2 relee", "3 relee"].entries()) {
+    assert.match(groups[2 * i], new RegExp(`^${label} · Pe masă.*1/1.*${i + 1}00 ms`, "s"));
+    assert.match(groups[2 * i + 1], new RegExp(`^${label} · 7,5 m.*1/1.*${i + 1}50 ms`, "s"));
+  }
+  assert.deepEqual(await evaluate(layout), []);
+});
+
+test("Istoric vechi · păstrează ultimele 500 de probe și atribuie un releu doar în lipsa câmpului", async t => {
+  const { evaluate, click } = await setup(t);
+  const old = Array.from({ length: 500 }, (_, i) => ({ m: i === 499 ? null : 2, result: "ok", ms: i + 1 }));
+  const before = await evaluate(samples => {
+    probe.close();
+    localStorage.setItem("voost.range.1", JSON.stringify(samples));
+    mountProbe();
+    return [historyGroups(), historyData()];
+  }, old);
+  assert.deepEqual(before[1], old);
+  assert.match(before[0][0], /^1 releu · Pe masă.*1\/1.*500 ms/s);
+  assert.match(before[0][1], /^1 releu · 2 m.*499\/499/s);
+  await click('[data-relays="2"]');
+  await click("#rp-five");
+  await evaluate(async () => { await waitReady(); advance(10000); });
+  await click("#rp-stop");
+  const expected = old.slice(1).map(sample => ({ ...sample, relays: 1 }));
+  expected.push({ relays: 2, m: 2, result: "offline", ms: 10000 });
+  assert.deepEqual(await evaluate(() => historyData()), expected);
+  const groups = await evaluate(() => {
+    probe.close();
+    mountProbe();
+    return historyGroups();
+  });
+  assert.equal(groups.length, 3);
+  assert.match(groups[0], /^1 releu · Pe masă.*1\/1/s);
+  assert.match(groups[1], /^1 releu · 2 m.*498\/498/s);
+  assert.match(groups[2], /^2 relee · 2 m.*0\/1.*fără legătură 1/s);
+  await evaluate(() => { window.confirm = () => true; });
+  await click("#rp-clear");
+  assert.deepEqual(await evaluate(() => [historyData(), historyGroups(), results()]), [null, [], []]);
+});
+
+test("Istoric mixt · un număr de relee nevalid nu se confundă cu o probă veche", async t => {
+  const { evaluate } = await setup(t);
+  const groups = await evaluate(() => {
+    probe.close();
+    const sample = { m: null, result: "ok", ms: 530 };
+    localStorage.setItem("voost.range.1", JSON.stringify([
+      sample, ...[0, 1.5, 4, "2", null, 3].map(relays => ({ ...sample, relays }))
+    ]));
+    mountProbe();
+    return historyGroups();
+  });
+  assert.equal(groups.length, 2);
+  assert.match(groups[0], /^1 releu · Pe masă.*1\/1/s);
+  assert.match(groups[1], /^3 relee · Pe masă.*1\/1/s);
+  assert.match(await evaluate(() => document.querySelector("#rp-storage").innerText), /nevalide/);
 });
 
 test("Produs complet în simulare · operatorul preia doar B", async t => {
