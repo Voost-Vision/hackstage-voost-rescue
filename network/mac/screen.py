@@ -16,11 +16,10 @@ server = show.server
 # Publicăm întreaga rundă, inclusiv fișele preluate și pozițiile de la SOS.
 MAX_SCREEN_BYTES = 1 << 20
 MAX_CARDS = 4096
-POST_SECONDS = 1.4  # aceeași durată ca în screen.js
+POST_SECONDS = 1.4  # aceeași durată ca în exchange.js
 BOARD = {
     "/harta": ("board.html", "text/html"),
     "/board.css": ("board.css", "text/css"),
-    "/board.js": ("board.js", "text/javascript"),
     "/streets.js": ("maps/streets.js", "text/javascript"),
     "/streets.css": ("maps/streets.css", "text/css"),
 }
@@ -86,8 +85,12 @@ class Screen(server.Handler):
             if self.path == "/chrome":
                 page = re.sub(r'<script defer src="(?!/mentor\.js)[^"]+"></script>', '', page)
             return self.respond(200, page.replace('</head>', '<script defer src="/screen.js"></script></head>').encode(), "text/html")
-        if self.path == "/screen.js":
-            return self.respond(200, (server.HERE / "mac/screen.js").read_bytes(), "text/javascript")
+        if self.path in ("/screen.js", "/board.js"):
+            root = server.HERE / "mac"
+            # Același termen și aceeași anulare în ambele pagini, fără un
+            # al doilea schimb HTTP la pornire. Funcțiile rămân locale.
+            code = (root / "exchange.js").read_bytes() + b"\n" + (root / self.path[1:]).read_bytes()
+            return self.respond(200, b"(() => {\n" + code + b"\n})();", "text/javascript")
         return super().do_GET()
 
     def do_POST(self):

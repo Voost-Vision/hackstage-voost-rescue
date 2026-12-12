@@ -8,6 +8,9 @@
   const onlyBLE = location.hash === "#bluetooth";
   const time = ms => new Date(ms).toLocaleTimeString("ro-RO", { hour12: false });
   let station, displayed, relay, fast;
+  // Cazurile păstrate de Mesh au aceeași identitate până la preluare.
+  // Un nou SOS nu trebuie să invalideze butonul altui caz în tranzit.
+  const rows = new WeakMap();
   let busy = false;
   let resetRequested = false;
 
@@ -46,7 +49,14 @@
     // Keep case numbers stable while a new exercise reaches the top of the desk.
     if (onlyBLE) order.sort((a, b) => Number(a.c.taken !== null) - Number(b.c.taken !== null) || b.i - a.i);
     order.forEach(({c, i}) => {
+      const existing = rows.get(c);
+      if (existing) {
+        if (i !== cases.length - 1) delete existing.dataset.latest;
+        $("cases").append(existing);
+        return;
+      }
       const card = $("case").content.firstElementChild.cloneNode(true);
+      rows.set(c, card);
       if (i === cases.length - 1) card.dataset.latest = "true";
       const label = (c.slot ? "B" : "A") + " · #" + (i + 1);
       card.querySelector("h3").textContent = "Caz " + label;

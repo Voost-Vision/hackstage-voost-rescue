@@ -4,12 +4,19 @@
   const $ = id => document.getElementById(id);
   let entries = [], selected = "", previous = "", pending = "", pendingUntil = 0;
   let connected = false;
+  const age = ms => ms < 1000 ? "sub 1 s" : Math.ceil(ms / 1000) + " s";
+  const coordinates = f => f.lat.toFixed(6) + ", " + f.lon.toFixed(6);
+  const description = f => "La SOS · precizie estimată ±" +
+    Math.ceil(f.accuracy).toLocaleString("ro-RO") + " m · vechime la trimitere " + age(f.ageMs);
   function normalize([key, name, stamp, site, detail, reason, action, note, latest, geo]) {
     if (geo !== undefined) {
-      const fix = Streets.valid(geo) ? geo : null;
+      // /screen validează schema și limitele. Fișa și comanda de preluare
+      // rămân independente de codul de cartografie și de pachetul local.
+      const fix = geo && Number.isFinite(geo.lat) && Number.isFinite(geo.lon) &&
+        Number.isFinite(geo.accuracy) && Number.isFinite(geo.ageMs) ? geo : null;
       return {key, name, stamp, reason, action, note, latest, geographic: true, geo: fix,
         site: fix ? "Poziție la SOS" : "Fără locație",
-        detail: fix ? Streets.description(fix) : "Telefonul nu a trimis o poziție. Poți prelua cazul."};
+        detail: fix ? description(fix) : "Telefonul nu a trimis o poziție. Poți prelua cazul."};
     }
     // Older exercise cases contain a fictional landmark only. It never
     // becomes a coordinate or a marker on the operator's street map.
@@ -46,10 +53,9 @@
     document.querySelectorAll(".item").forEach(button => {
       button.setAttribute("aria-pressed", String(button.firstChild.firstChild.textContent === selected));
     });
-    Streets.show(c, entries);
     $("caseName").textContent = c ? c.name : "Recepție";
     $("stamp").textContent = c?.stamp || "";
-    $("landmark").textContent = c?.geo ? Streets.coordinates(c.geo) : c?.site || "Aștept o alertă";
+    $("landmark").textContent = c?.geo ? coordinates(c.geo) : c?.site || "Aștept o alertă";
     $("landmark").classList.toggle("coordinates", !!c?.geo);
     $("location").textContent = c ? c.detail.replace(/^Poziție fictivă · /, "") : "Locul trimiterii apare aici dacă telefonul transmite o poziție.";
     $("reason").textContent = c?.reason || "";
@@ -67,11 +73,22 @@
       action.disabled = true;
       action.textContent = "Se confirmă…";
       $("notice").hidden = true;
-      pending = c.name;
+      pending = c.key;
       pendingUntil = performance.now() + 2100;
       try { await exchange({take: c.key}); }
-      catch { if (pending === c.name) uncertain(); }
+      catch { if (pending === c.key) uncertain(); }
     };
+    try { Streets.show(c, entries); }
+    catch {
+      // Ne asigurăm că nu rămâne punctul cazului anterior pe ecran.
+      for (const id of ["streets", "geoMarker", "mapCredit", "geoTools"]) $(id).hidden = true;
+      $("mapHeading").textContent = "Hartă indisponibilă";
+      $("mapInfo").textContent = c?.name || "Recepție";
+      $("fallbackTitle").textContent = "Harta nu a putut fi afișată";
+      $("fallbackNote").textContent = c?.geo ? "Coordonatele de la SOS sunt afișate mai jos." :
+        "Poți primi alerte în continuare.";
+      $("geoFallback").hidden = false;
+    }
   }
 
   function uncertain() {
@@ -93,7 +110,7 @@
     const old = entries;
     entries = view.cards.map(normalize);
     const arrived = entries.find(c => c.latest && !old.some(e => e.name === c.name));
-    if (pending && entries.some(c => c.name === pending && !c.action)) {
+    if (entries.some(c => c.name === selected && !c.action)) {
       pending = "";
       $("notice").hidden = true;
     }
@@ -122,21 +139,12 @@
     }
   }
 
-  async function exchange(data) {
-    const response = await fetch("/screen", {
-      method: "POST", headers: {"Content-Type": "application/json", "X-Voost-View": "harta", "X-Voost-Format": "geo-1"},
-      body: JSON.stringify(data), signal: AbortSignal.timeout(1400)
-    });
-    if (!response.ok) throw Error();
-    return response.json();
-  }
-
   async function refresh() {
     try { display(await exchange({})); }
     catch {
       connected = false;
       previous = "";
-      $("radio").className = "";
+      $("radio").className = "offline";
       $("radio").textContent = "Stație indisponibilă · ultima stare";
       $("take").disabled = true;
       if (pending && performance.now() >= pendingUntil) uncertain();

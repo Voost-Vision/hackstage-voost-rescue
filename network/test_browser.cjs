@@ -339,6 +339,7 @@ for (const chosen of [0, 1]) test("Proiecția Mac BLE · preluare imediată " + 
   }
   const first = 'document.querySelector(".case h3").textContent';
   assert.equal(await evaluate(first), "Caz " + "AB"[chosen] + " · #2");
+  assert.equal(await evaluate('document.querySelectorAll(".latest").length'), 1);
   assert.equal(await evaluate("scrollY"), 0);
   assert.equal(await evaluate('byId("totals").textContent'), "2 cazuri · 0 preluate");
   assert.deepEqual(await action(), []);
@@ -349,6 +350,7 @@ for (const chosen of [0, 1]) test("Proiecția Mac BLE · preluare imediată " + 
   assert.notEqual(copy.state.taken, null);
   assert.equal(phones[chosen].state.taken, null);
   assert.equal(await evaluate(first), "Caz " + "AB"[other] + " · #1");
+  assert.equal(await evaluate('document.querySelectorAll(".latest").length'), 1);
   assert.equal(await evaluate('document.querySelector(".latest").closest(".case").querySelector("h3").textContent'),
     "Caz " + "AB"[chosen] + " · #2");
   for (const slot of [chosen, other]) {
