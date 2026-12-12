@@ -128,3 +128,30 @@ test("fictitious fixes cross the radio encrypted without changing its size or sl
   assert.equal(await a.send(0, 0, { x: 0, y: 0, quality: 4 }), false);
   assert.equal(a.outgoing(), null);
 });
+
+test("late receipt or take records the same timeout before and after the retry timer", async () => {
+  for (const received of [false, true]) {
+    for (const taken of [false, true]) {
+      if (received && !taken) continue;
+      for (const timerFirst of [true, false]) {
+        const { phones: [a], desk, advance } = trial();
+        await a.send(0, 0);
+        const packet = a.outgoing();
+        const receipt = await desk.receive(0, packet);
+        if (received) await a.confirm(receipt);
+        if (taken) desk.take(a.state.id, 0);
+        const late = taken ? await desk.receive(0, packet) : receipt;
+        advance(Mesh.windowMs + (taken ? 0 : 200));
+        if (timerFirst) assert.equal(a.outgoing(), null);
+        assert.equal(await a.confirm(late, () => assert.fail("route after deadline")), true);
+        assert.equal(a.state.until, null);
+        assert.equal(a.outgoing(), null);
+        assert.deepEqual(a.state.stops, [{ at: Mesh.windowMs, received }]);
+        assert.equal(a.state.received, received ? 0 : taken ? Mesh.windowMs : Mesh.windowMs + 200);
+        assert.equal(a.state.taken, taken ? Mesh.windowMs : null);
+        assert.equal(await a.confirm(late), false);
+        assert.equal(a.state.stops.length, 1);
+      }
+    }
+  }
+});

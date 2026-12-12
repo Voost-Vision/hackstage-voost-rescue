@@ -145,13 +145,17 @@ globalThis.Mesh = (() => {
       if (!s || !data || encode(data.slice(0, 16)) !== s.id || data[16] !== 1 || data[17] > 1) return false;
       // A repeated receipt can validate the current route after a reconnect.
       // This is independent of whether the participant learns anything new.
-      if (s.until !== null && this.now() < s.until) authenticated?.();
+      const now = this.now();
+      const elapsed = s.until !== null && now >= s.until;
+      if (s.until !== null && !elapsed) authenticated?.();
       if (s.taken !== null || (s.received !== null && !data[17])) return false;
       // A late reply can add evidence even after local retries have stopped.
-      const now = this.now();
+      // Record what was known at the deadline, even when a delayed callback
+      // reaches us before the timer. Publish both observations atomically.
+      const stops = elapsed ? [...s.stops, { at: s.until, received: s.received !== null }] : s.stops;
       this.commit({
-        ...s, received: s.received ?? now, taken: data[17] ? now : null,
-        until: data[17] ? null : s.until
+        ...s, stops, received: s.received ?? now, taken: data[17] ? now : null,
+        until: elapsed || data[17] ? null : s.until
       });
       return true;
     }
