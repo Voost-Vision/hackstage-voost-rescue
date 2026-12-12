@@ -185,6 +185,9 @@ class Server(socketserver.ThreadingTCPServer):
         self.box = box
         self.tls = tls
         self.workers = threading.BoundedSemaphore(16)
+        if not operator:
+            # Copiile pot sosi deodată. Coada TCP nu mărește numărul de fire active.
+            self.request_queue_size = 64
         host = LOCAL if operator or lan is None else private(lan)
         super().__init__((host, port), Handler)
         self.authority = "%s:%d" % self.server_address
@@ -199,8 +202,15 @@ class Server(socketserver.ThreadingTCPServer):
 
     def process_request(self, request, client_address):
         if not self.workers.acquire(blocking=False):
-            return self.shutdown_request(request)
-        super().process_request(request, client_address)
+            # Doar releele pot aștepta puțin să se elibereze un loc.
+            if self.operator or not self.workers.acquire(timeout=0.020):
+                return self.shutdown_request(request)
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            # Dacă firul nu a pornit, nu va putea elibera locul.
+            self.workers.release()
+            raise
 
     def process_request_thread(self, request, client_address):
         try:
@@ -211,8 +221,10 @@ class Server(socketserver.ThreadingTCPServer):
         except OSError:
             pass  # Deconectare, expirare sau negociere TLS întreruptă.
         finally:
-            self.shutdown_request(request)
-            self.workers.release()
+            try:
+                self.shutdown_request(request)
+            finally:
+                self.workers.release()
 
 
 def main():
