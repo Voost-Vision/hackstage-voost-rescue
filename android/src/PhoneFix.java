@@ -158,18 +158,20 @@ final class PhoneFix {
                     finish(-1, "unavailable");
                     return;
                 }
-                // Only GPS is actively requested. Passive updates and Android's
-                // existing caches can also supply approximate positions.
+                // Start both active providers immediately. Network is cache-only.
                 boolean listening = subscribe(LocationManager.GPS_PROVIDER, 1000);
+                listening |= subscribe(LocationManager.FUSED_PROVIDER, 1000);
                 listening |= subscribe(LocationManager.PASSIVE_PROVIDER, LocationRequest.PASSIVE_INTERVAL);
                 for (String provider : new String[]{LocationManager.GPS_PROVIDER, LocationManager.PASSIVE_PROVIDER,
                         LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER}) {
                     if (current.get() != this) return;
+                    Location cached;
                     try {
-                        update(manager.getLastKnownLocation(provider));
-                    } catch (IllegalArgumentException | SecurityException ignored) {
-                        // This provider may be missing or require precise permission.
+                        cached = manager.getLastKnownLocation(provider);
+                    } catch (RuntimeException unavailable) {
+                        continue;
                     }
+                    update(cached);
                 }
                 if (!listening && !"ready".equals(state)) finish(-1, "unavailable");
             } catch (RuntimeException unavailable) {
@@ -185,7 +187,8 @@ final class PhoneFix {
                         .setDurationMillis(deadline - SystemClock.elapsedRealtime()).build();
                 manager.requestLocationUpdates(provider, request, host.getMainExecutor(), this);
                 return true;
-            } catch (IllegalArgumentException | SecurityException ignored) {
+            } catch (RuntimeException unavailable) {
+                // A failed provider must not cancel the other subscriptions.
                 return false;
             }
         }

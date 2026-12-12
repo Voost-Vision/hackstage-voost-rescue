@@ -78,11 +78,15 @@ module.exports = dir => {
   }`);
   android("location", `class LocationRequest {
     public static final long PASSIVE_INTERVAL=Long.MAX_VALUE;
+    public final long interval, duration;
+    LocationRequest(long interval,long duration){this.interval=interval;this.duration=duration;}
     public static class Builder {
-      public Builder(long interval){}
+      final long interval;
+      long duration;
+      public Builder(long interval){this.interval=interval;}
       public Builder setMinUpdateIntervalMillis(long ms){return this;}
-      public Builder setDurationMillis(long ms){assert ms>0 && ms<=120_000;return this;}
-      public LocationRequest build(){return new LocationRequest();}
+      public Builder setDurationMillis(long ms){duration=ms;return this;}
+      public LocationRequest build(){return new LocationRequest(interval,duration);}
     }
   }`);
   android("location", `class LocationManager {
@@ -90,15 +94,26 @@ module.exports = dir => {
       FUSED_PROVIDER="fused", NETWORK_PROVIDER="network";
     public final Map<String,Location> cache=new HashMap<>();
     public final Map<String,LocationListener> listeners=new HashMap<>();
-    public boolean enabled=true, noGps;
+    public final Set<String> disabled=new HashSet<>();
+    public final Map<String,RuntimeException> failures=new HashMap<>();
+    public boolean enabled=true;
     public int accesses;
+    public long duration;
     public boolean isLocationEnabled(){return enabled;}
-    public boolean isProviderEnabled(String name){return enabled;}
-    public Location getLastKnownLocation(String name){accesses++;return cache.get(name);}
+    private void check(String operation,String name){
+      RuntimeException error=failures.get(operation+"."+name);
+      if(error!=null)throw error;
+    }
+    public boolean isProviderEnabled(String name){check("enabled",name);return enabled && !disabled.contains(name);}
+    public Location getLastKnownLocation(String name){accesses++;check("cache",name);return cache.get(name);}
     public void requestLocationUpdates(String name,LocationRequest request,Executor executor,LocationListener l){
       accesses++;
-      assert name.equals("gps") || name.equals("passive");
-      if(noGps && name.equals("gps"))throw new SecurityException();
+      assert name.equals("gps") || name.equals("passive") || name.equals("fused");
+      assert !disabled.contains(name);
+      assert request.interval==(name.equals("passive") ? LocationRequest.PASSIVE_INTERVAL : 1000);
+      assert request.duration>0 && request.duration<=120_000;
+      check("request",name);
+      if(name.equals("fused"))duration=request.duration;
       listeners.put(name,l);
     }
     public void removeUpdates(LocationListener listener){listeners.values().removeIf(l -> l==listener);}

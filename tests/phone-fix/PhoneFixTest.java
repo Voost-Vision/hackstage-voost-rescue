@@ -98,10 +98,11 @@ public final class PhoneFixTest {
         t.prepare();
         t.host.onPause();
         t.host.onStop();
-        t.host.gps.noGps = true;
+        t.host.gps.failures.put("request.gps", new SecurityException());
         Location approx = new Location();
         approx.accuracy = 2200;
         t.host.gps.cache.put("fused", approx);
+        SystemClock.advance(4000);
         t.answer("coarse");
         assert t.host.gps.accesses == 0;
         t.host.onStart();
@@ -109,7 +110,8 @@ public final class PhoneFixTest {
         t.host.onResume();
         t.state("ready");
         assert t.host.gps.listeners.containsKey("passive");
-        assert t.take().equals("{\"lat\":10.0,\"lon\":-20.0,\"accuracy\":2200.0,\"ageMs\":0}");
+        assert t.host.gps.listeners.containsKey("fused") && t.host.gps.duration == 116_000;
+        assert t.take().equals("{\"lat\":10.0,\"lon\":-20.0,\"accuracy\":2200.0,\"ageMs\":4000}");
         t.state("idle");
         t.empty();
 
@@ -124,6 +126,79 @@ public final class PhoneFixTest {
         after.empty();
         after.host.onResume();
         after.empty();
+    }
+
+    private static void fused() {
+        PhoneFixTest a = new PhoneFixTest(0);
+        a.host.grants.add("coarse");
+        a.prepare();
+        a.state("preparing");
+        assert a.host.gps.listeners.keySet().containsAll(Arrays.asList("gps", "passive", "fused"));
+        LocationListener fused = a.host.gps.listeners.get("fused");
+        fused.onLocationChanged(new Location()); // GPS has not delivered anything.
+        a.state("ready");
+        SystemClock.advance(30_000);
+        String point = a.take();
+        assert point.equals("{\"lat\":10.0,\"lon\":-20.0,\"accuracy\":25.0,\"ageMs\":30000}");
+        a.empty();
+
+        PhoneFixTest b = new PhoneFixTest(1);
+        b.host.grants.add("fine");
+        b.host.gps.failures.put("request.fused", new SecurityException());
+        b.prepare();
+        b.state("preparing");
+        assert b.host.gps.listeners.containsKey("gps") && b.host.gps.listeners.containsKey("passive");
+        String missing = b.take();
+        assert missing.isEmpty();
+        b.empty();
+        // Pass both synthetic bridge results to the in-memory Mesh exchange.
+        System.out.println("[" + point + "," + (missing.isEmpty() ? "null" : missing) + "]");
+
+        a.prepare();
+        fused.onLocationChanged(new Location());
+        a.state("preparing");
+        a.host.gps.listeners.get("fused").onLocationChanged(new Location());
+        SystemClock.now += 30_000_000_001L;
+        a.empty();
+        a.prepare();
+        a.host.gps.listeners.get("fused").onLocationChanged(new Location());
+        a.host.onPause();
+        assert a.host.gps.listeners.isEmpty();
+        a.host.onResume();
+        a.empty();
+        a.prepare();
+        a.host.gps.listeners.get("fused").onLocationChanged(new Location());
+        a.call("cancelFix");
+        assert a.host.gps.listeners.isEmpty();
+        a.empty();
+    }
+
+    private static void providerFailures() {
+        for (String failure : new String[]{"disabled", "enabled", "request", "cache"}) {
+            PhoneFixTest t = new PhoneFixTest(0);
+            t.host.grants.add("fine");
+            if (failure.equals("disabled")) t.host.gps.disabled.add("fused");
+            else t.host.gps.failures.put(failure + ".fused", new IllegalStateException());
+            t.host.gps.cache.put("network", new Location());
+            t.prepare();
+            t.state("ready");
+            assert t.host.gps.listeners.containsKey("passive");
+            Location gps = new Location();
+            gps.accuracy = 3;
+            t.host.gps.listeners.get("gps").onLocationChanged(gps);
+            assert t.take().contains("\"accuracy\":3.0");
+            t.empty();
+        }
+        PhoneFixTest t = new PhoneFixTest(1);
+        t.host.grants.add("coarse");
+        t.host.gps.failures.put("enabled.gps", new IllegalArgumentException());
+        t.host.gps.failures.put("cache.gps", new IllegalStateException());
+        t.host.gps.disabled.add("passive");
+        t.prepare();
+        t.state("preparing");
+        t.host.gps.listeners.get("fused").onLocationChanged(new Location());
+        assert !t.take().isEmpty();
+        t.empty();
     }
 
     private static void samples() {
@@ -291,9 +366,10 @@ public final class PhoneFixTest {
     public static void main(String[] args) {
         gate();
         dialog();
+        fused();
+        providerFailures();
         samples();
         cancel();
         radio();
-        System.out.println("OK · pagină, gest, roluri, refuz, precizie, consum unic, pauză, expirare și reluare BLE simulate");
     }
 }
