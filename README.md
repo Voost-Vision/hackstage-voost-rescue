@@ -28,3 +28,9 @@ Voost Rescue Mesh și [Voost X](https://github.com/Voost-Vision/hackstage-voost-
 1. Trimiteți o alertă fără legătură directă cu stația. Porniți releul și urmăriți confirmarea primirii pe telefonul participantului.
 2. Opriți releul după primire. Operatorul preia cazul. La reconectare, același participant află ce s-a întâmplat.
 3. Arătați și o încercare fără răspuns. Precizați ce a mers pe telefoane și ce a fost simulat.
+
+## Evaluare și contribuții
+
+[Metoda de măsurare și verificarea evaluatorului](bench/README.md). Exemplele verifică modul de calcul. Performanța produsului se raportează după o probă pe o versiune identificată.
+
+Echipa a stabilit scenariul și deciziile de produs. OpenAI Codex a asistat la redactarea documentației și a generat evaluatorul și testele sale. Acestea folosesc biblioteca standard Python și exemple fictive create pentru exercițiu. Până la această etapă nu s-au folosit seturi externe de date pentru evaluare.

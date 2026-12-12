@@ -16,6 +16,16 @@ Un singur om răspunde de proiect, de la experiența participantului până la d
 
 **Probă pentru întregul produs.** Operatorul preia doar una dintre două alerte. Verificați pe ambele telefoane cine primește confirmarea.
 
+## Limitele sarcinii
+
+- Lucrează într-o sesiune nouă, deschisă numai în acest repo. Primești de la responsabil cerința de produs și criteriile observabile. Dacă ai deja în context soluția unei alte implementări, lasă implementarea unei sesiuni independente.
+- Creează aici, în timpul concursului, codul, testele, datele de probă și materialele echipei. Nu transfera fișiere, fragmente, pseudocod, prompturi, setări sau rezultate din alte proiecte. Nu traduce o implementare în alt limbaj. Alege soluția independent.
+- Sunt permise documentația publică și componentele publice ale terților cu licență compatibilă. Consemnează sursa, versiunea și licența. Dacă originea unei contribuții e neclară, separ-o de produs și anunță responsabilul. Continuă numai cu partea independentă.
+- Verifică schimbările și sursele înainte de fiecare commit. Păstrează autorii, datele și istoricul reale. Actualizează în README contribuțiile AI, bibliotecile, componentele și datele folosite. Nu declara rezultate pe care nu le-ai măsurat.
+- Dezvoltă pe probe proprii. Evaluatorul păstrează separat cazurile de control, datele de referință și rezultatele. El măsoară o versiune fixă și comunică observațiile. Nu ajusta produsul pe răspunsurile de control.
+
+[Regulamentul HACKSTAGE](https://hackstage.ai/rules), art. 2.2 și 5.2–5.5. Intervalul publicat pentru construcție începe pe 12 decembrie 2026 la 10:00 și se încheie pe 13 decembrie 2026 la 10:00, ora Bucureștiului. Urmează eventualele modificări oficiale comunicate echipei.
+
 ## Ce intră într-un ADR
 
 Înregistrăm alegerile de produs care schimbă ce poate face, vedea sau înțelege un om și pe care ar fi costisitor să le inversăm. Scrie pentru un participant care a cerut ajutor. Păstrează în ADR doar experiența omului, motivul alegerii și consecința ei.

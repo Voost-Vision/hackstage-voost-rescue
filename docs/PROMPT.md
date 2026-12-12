@@ -19,6 +19,12 @@ Pe telefon trebuie să se vadă ce s-a schimbat după fiecare pas. Un telefon di
 - Dacă nu există un releu disponibil, omul vede că livrarea rămâne neconfirmată și ce opțiuni are în exercițiu. Dacă expiră încercarea de trimitere, un caz primit deja rămâne vizibil operatorului.
 - Nu afișa voluntarului conținutul privat al alertei. Nu cere poziția reală sau date personale. Etichetează permanent exercițiul și nu contacta servicii de urgență.
 
+## Cum verifici o îmbunătățire
+
+Pornește cu o versiune simplă. Într-un exercițiu cu alerte fictive, urmărește separat momentul trimiterii, primirea la stație, acțiunea operatorului și cele două confirmări văzute pe telefon. Notează dacă o confirmare ajunge la alt participant sau dacă o alertă creează mai multe cazuri. Include și încercările fără confirmare până la sfârșitul observației.
+
+Verifică dacă scurtezi așteptarea fără a crește numărul de cazuri dublate sau de confirmări greșite. Modifică un singur lucru odată. Repetă proba în aceleași condiții, apoi schimbă poziția releului ori întrerupe conexiunea. Separă timpul de reacție al operatorului de timpul de întoarcere al confirmării. Pentru măsurători între dispozitive folosește un reper de timp comun verificat sau un singur observator.
+
 ## Ce livrezi
 
 Măsoară separat timpul până la confirmarea primirii și până la confirmarea preluării pe telefon. Raportează și încercările fără răspuns, cu durata observării. Precizează pe ce dispozitive și pe ce cale ai demonstrat fiecare pas. Dacă nu ai acces la radio fizic, livrează o simulare verificabilă și explică ce probă Bluetooth mai lipsește. Nu deduce acoperirea unui festival dintr-o probă de cameră.
