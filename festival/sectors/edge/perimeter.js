@@ -91,9 +91,9 @@ function panels(group, m, bays) {
   // Nominal span of 3.6 m. The darker hem and canted pattern read from both sides.
   screen.beam(iron,[-1.8,0,0],[-1.8,2.24,0],0.07,3);
   screen.beam(iron,[-1.8,2.12,0],[1.8,2.12,0],0.05,3);
-  screen.face([0x293d54,0x354d60,0x59818c,0x53989b],
+  screen.face([0x1d2459,0x7d235c,0xb12e69,0x293778],
     [-1.8,0.13,0],[0.65,0.13,0],[1.56,2.085,0],[-1.8,2.085,0]);
-  screen.face([0x955357,0x494257,0x774e63,0xe68c62],
+  screen.face([0x7d235c,0x1d2459,0x293778,0xb12e69],
     [0.65,0.13,0],[1.8,0.13,0],[1.8,2.085,0],[1.56,2.085,0]);
   joints.box(0x675e55,-1.8,0.111,0,0.32,0.16,0.79,false);
   joints.beam(iron,[-1.8,0.14,0],[1.8,0.14,0],0.033);
