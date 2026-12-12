@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"/..
+./orbita/prepare
+export TMPDIR="/proc/$$/cwd/build/orbita/tmp" OPENBLAS_NUM_THREADS=1
+run_local() { nice -n 10 taskset -c 2-6 "$@"; }
+run_local node --test --test-concurrency=1 build/orbita/tests/ui/orbit.test.mjs
+run_local node orbita/ui.mjs
+./orbita/capture --stills --force
+./orbita/compose --stills
+if [ "${1:-}" = --stills ]; then exit 0; fi
+./orbita/capture --force
+./orbita/compose
+run_local python3 sound/score.py build/score.wav
+./orbita/encode
+run_local python3 orbita/check.py
+run_local python3 orbita/gallery.py
+run_local node orbita/playback.mjs

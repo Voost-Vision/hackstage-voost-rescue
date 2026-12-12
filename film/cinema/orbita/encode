@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"/..
+stem=build/voost-beach-please
+export TMPDIR="$PWD/build/orbita/tmp" OPENBLAS_NUM_THREADS=1
+if [ ! -f build/score.wav ]; then nice -n 10 python3 sound/score.py build/score.wav; fi
+nice -n 10 taskset -c 2-6 ffmpeg -y -hide_banner -loglevel error -xerror \
+  -threads 1 -filter_threads 1 -framerate 24 -start_number 0 -i 'build/orbita/frames/%d.jpg' \
+  -i build/score.wav -frames:v 1056 -vf 'scale=1920:1080:in_color_matrix=bt601:out_color_matrix=bt709:in_range=pc:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p' \
+  -colorspace bt709 -color_trc bt709 -color_primaries bt709 -c:v libx264 -profile:v high -level:v 4.1 \
+  -preset fast -crf 16 -g 48 -threads:v 3 -x264-params lookahead-threads=1 -c:a aac -b:a 256k \
+  -movflags +faststart -metadata title="Voost Rescue Mesh · Beach, Please! · Exercițiu · Simulare 3D" \
+  -metadata comment="Decor estimativ. Poziții fictive. Transport simulat, fără transmisii radio reale." \
+  "$stem.tmp.mp4"
+mv "$stem.tmp.mp4" "$stem.mp4"

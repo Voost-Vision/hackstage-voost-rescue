@@ -1,0 +1,5 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"/..
+export TMPDIR="/proc/$$/cwd/build/orbita/tmp" LP_NUM_THREADS=4 CHROME="$PWD/orbita/chrome"
+exec nice -n 10 taskset -c 2-6 xvfb-run -a -s '-screen 0 1920x1080x24 -nolisten tcp' node orbita/plates.mjs "$@"

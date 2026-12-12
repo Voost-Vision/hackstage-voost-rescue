@@ -1,5 +1,13 @@
 # Voost Rescue Mesh · A ajuns alerta mea?
 
+## Beach, Please! · filmul cu interfața Orbită
+
+[Film MP4, 44 s](build/voost-beach-please.mp4) · [Player local cu șase capitole](orbita/index.html) · [Poster](orbita/poster.jpg) · [12 cadre interactive](build/voost-beach-please-cadre.html)
+
+Propunerea nouă folosește reconstrucția 3D a festivalului din proiect și capturi ale aplicației Voost Rescue Mesh. Două persoane trimit alerte. Dispeceratul le primește pe ambele, apoi operatorul preia doar cazul A în timp ce releul este oprit. La reconectare, doar telefonul A afișează preluarea. [Scenariu, surse și reproducere](orbita/README.md).
+
+## Primele două variante · Festival și Nocturn
+
 Două propuneri de film pentru prezentarea lui Radu. Fiecare durează 44 s și poartă permanent marcajul „EXERCIȚIU · SIMULARE 3D”. Deschide unul dintre MP4-uri într-un player local cu sunet stereo. Textul și pictogramele spun aceeași poveste și cu sunetul oprit.
 
 | Propunere | Ce vezi | Fișier local după export |
@@ -9,7 +17,7 @@ Două propuneri de film pentru prezentarea lui Radu. Fiecare durează 44 s și p
 
 [Posterul](poster.jpg) este un cadru din Festival la 1,625 s. [Planșa interactivă](build/cadre.html) permite schimbarea variantei la același moment. Se deschide local, fără server. Cele două filme folosesc aceeași coloană sonoră și aceeași cronologie.
 
-## Ce arată filmul
+## Ce arată primele două variante
 
 | Secunde | Moment |
 | --- | --- |
@@ -22,7 +30,7 @@ Două propuneri de film pentru prezentarea lui Radu. Fiecare durează 44 s și p
 
 Toate personajele, alertele, scena și reperul sunt fictive. Imaginile sunt propuneri grafice. Traseul luminos reprezintă ordinea transmiterii. Distanțele și timpii sunt alegeri de regie. Preluarea confirmă acțiunea operatorului. Filmul nu atestă sosirea unei echipe, raza radio ori funcționarea pe dispozitive fizice. Nu se contactează servicii de urgență.
 
-## Reproducere pe HP Forge
+## Reproducerea primelor două variante pe HP Forge
 
 Din directorul `film/cinema/` din această copie, rulează în ordine. Fiecare comandă de randare compilează sursele, regenerează ecranele, le verifică și sintetizează muzica. Fișierele mari rămân în `build/`, ignorat de Git.
 

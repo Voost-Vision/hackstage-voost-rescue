@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"/../../..
+out="$PWD/film/cinema/build/orbita"
+mkdir -p "$out"/{ui,plates,frames,tmp}
+export TMPDIR="$out/tmp"
+git archive 6508d1054ba6dc8d86a5200db9070c71ec517dd9 festival | tar -xf - -C "$out"
+git archive bb1c137a8d0ab1f6c98a4e075e325e760084613b web tests | tar -xf - -C "$out"
+(cd "$out/festival" && npm ci --offline --no-audit --no-fund --ignore-scripts)
+(cd "$out" && node --test tests/mesh.test.cjs)
