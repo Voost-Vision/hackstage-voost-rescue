@@ -1,5 +1,26 @@
 # Rămân cu tine
 
+## Versiunea pentru juriu
+
+Deschide `Voost-Raman-cu-tine-60s.mp4` pentru proiecție Full HD cu sunet stereo și subtitrări selectabile. Dacă sala e zgomotoasă sau playerul nu afișează diacriticele corect, folosește `Voost-Raman-cu-tine-60s-subtitrat-720p.mp4`. Această copie are textul imprimat în imagine. Întrebarea de la început și replica de final sunt deja scrise în cadru.
+
+„Avea 15 ani.” Primele secunde spun pe scurt ce a povestit adolescentul în 2025. De la întrebarea „Dar dacă nu se putea ridica?” începe o situație imaginară. În ambele variante, prietenul din tricoul portocaliu poate cere ajutor fără să plece de lângă cel căzut. Ultimele cuvinte pe care i le spune sunt „Sunt aici. Rămân cu tine.”
+
+| Secundele | Ce se vede |
+| --- | --- |
+| 0–9,25 | Festivalul, sursa mărturiei și întrebarea care deschide ficțiunea |
+| 9,25–14,5 | Apropiere din aer până la cei doi prieteni |
+| 14,5–30 | Telefonul fără semnal, traseul prin voluntari, primirea, vocea operatorului și confirmarea preluării |
+| 30–40,5 | Varianta fără telefon, cu brațele în X deasupra capului și gestul menținut cel puțin 1,2 secunde |
+| 40,5–48,5 | Survol simulat și reluarea gestului pe laptopul operatorului, cu zonă și oră fictive |
+| 48,5–60 | Mulțimea văzută de pe scenă, revenirea la prieteni și finalul Voost |
+
+Pentru acest montaj am folosit [descrierea publicată de Alex pentru Voost X](https://github.com/Voost-Vision/hackstage-voost-x-alex/blob/a674b3dd02cb5be3269c1a786fccd4c563fc4408/README.md). Gestul poate fi făcut și la nivelul capului. În film apare una dintre pozițiile descrise. Reperul de 1,2 secunde privește durata gestului. Ora de pe monitor și timpul până la preluare sunt fictive. Operatorul trebuie să verifice semnalul. Aplicația nu identifică persoana și nu trimite automat o echipă. Documentația consultată nu confirmă o conexiune la dronă. Reluarea pe laptop arată imaginea camerei scenei. Am creat-o din cadrele aceleiași animații, fără filmări, detecții, interfețe sau cod luate de la Alex.
+
+Sunt valabile sursele și contribuțiile de mai jos. OpenAI Codex a realizat și regia montajului de un minut, expresiile și gesturile suplimentare, ecranul 3D, animația grafică, muzica, mixajul, coperta și subtitrările poziționate pentru proiecție. Cele patru replici noi ale naratoarei Antonia au consumat 144 de credite incluse ElevenLabs, modelul eleven_v3. Restul sunetelor ElevenLabs provin din dublele realizate pentru filmul extins. Pentru imprimarea subtitrărilor am folosit [libass](https://github.com/libass/libass) 0.17.1, ISC, și [Liberation Sans](https://github.com/liberation-fonts/liberation-fonts) 2.1.5, SIL OFL 1.1.
+
+## Versiunea extinsă
+
 Film pentru proiecție, în română. Durează 1 min 24 s. Deschide `Voost-Raman-cu-tine.mp4` cu sunet stereo. Subtitrarea în română e selectabilă în player. Pentru o sală unde playerul nu citește pistele interne, păstrează lângă film și fișierul `.ro.srt`.
 
 ## Povestea
@@ -61,3 +82,31 @@ node --test ../../tests/mesh.test.cjs ../../festival/exercitiu/releu.test.mjs ..
 Masterul MP4 are 216.049.674 octeți și amprenta SHA-256 `c9ded6ad947904e49b752fec995947f5989bafedbbedc99c489364411681ca03`. Am decodat integral imaginea H.264 și sunetul stereo AAC. Durata ambelor fluxuri este 84,000 s. Am verificat 2.016 cadre Full HD la 24 cadre/s, am inspectat o planșă de 24 de momente și am confruntat cele 25 de subtitrări din MP4 cu SRT-ul după normalizarea sfârșiturilor de linie. Măsurarea EBU R128 a indicat −15,2 LUFS integrat și vârf real de −1,7 dB. Am verificat și decodarea copiei 720p. Nu am probat instalația de proiecție sau sonorizarea sălii.
 
 Solicitările de voce și efecte pentru acest montaj, inclusiv dublele, au raportat în total 1.470 de credite ElevenLabs. Arhiva audio include doar dublele selectate, pistele separate și mixul. Fișierele mari rămân în livrarea locală, în afara Git.
+
+
+## Refacerea versiunii de 60 de secunde
+
+Din acest director, extrage `Sunet-Raman-cu-tine-60s.zip`. Conține vocile, efectele și mixajul, inclusiv `build/juriu/master.wav` și timpii replicilor. Folosește aceleași dependențe ca la filmul extins. Procesul de mai jos folosește cadrele din prima parte a filmului pentru reluarea de pe monitor. Păstrează ordinea randării. Variabila `JURIU` se aplică numai în subshell.
+
+```sh
+(
+  set -e
+  export JURIU=1
+  VULKAN_GL=1 node render.mjs 0 60
+  node montaj.mjs
+  node coperta.mjs build/juriu/Coperta-60s.png
+  python3 export.py build/juriu/livrare
+  python3 verifica.py build/juriu/livrare/Voost-Raman-cu-tine-60s.mp4
+)
+```
+
+Dacă dorești să refaci mixajul înainte de export, rulează `JURIU=1 python3 muzica.py`, apoi `ffmpeg -y -i build/juriu/mix.wav -af loudnorm=I=-15:LRA=9:TP=-1.8 -ar 48000 -c:a pcm_s24le build/juriu/master.wav`. [Scenariul replicilor noi](voci_juriu.py) este separat. Nu ai nevoie de contul de voce pentru a reface filmul din arhivă.
+
+## Verificarea montajului pentru juriu
+
+Pe 12 decembrie 2026 am decodat integral ambele fișiere video. Imaginea și sunetul durează 60,000 s în fiecare. Am verificat toate cele 1.440 de cadre Full HD la 24 cadre/s. Nu au apărut cadre negre sau blocate în interior. Am inspectat 24 de momente din master și 18 din copia subtitrată. Cele 23 de intrări ale pistei interne în română corespund SRT-ului. Sunetul stereo AAC la 48 kHz măsoară −15,2 LUFS integrat, cu vârf real la −1,8 dB. Cele 20 de teste de produs au trecut din nou, inclusiv preluarea selectivă pe două telefoane simulate. Nu am probat echipamente fizice sau sonorizarea sălii.
+
+| Fișier | SHA-256 |
+| --- | --- |
+| `Voost-Raman-cu-tine-60s.mp4` | `d088b4096749bb3a3c22bdd1c3aedcf405452db0488f950ebaa50926f87ce871` |
+| `Voost-Raman-cu-tine-60s-subtitrat-720p.mp4` | `d1d9018060b5f20c7d0118415036ab997b7d5a080054ff1ee43583432c279328` |

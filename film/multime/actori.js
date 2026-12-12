@@ -1,3 +1,4 @@
+import {operatorDisplay} from './monitor.js'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
@@ -24,7 +25,7 @@ function loft(root,color,rows,scale){
  const obj=item(root,new T.LatheGeometry(rows.map(([y,r])=>new T.Vector2(r,y)),36),color);obj.scale.z=scale;return obj
 }
 function face(parent,patient){
- const head=group(parent),s=patient?light:skin
+ const head=group(parent),s=patient?light:skin,eyes=[]
  ball(head,s,0,0,.01,.101,.132,.113)
  ball(head,s,0,-.045,.035,.086,.084,.093)
  ball(head,hair,0,.044,-.021,.113,.113,.128)
@@ -35,10 +36,16 @@ function face(parent,patient){
  for(const i of [-1,1]){
    ball(head,s,i*.099,-.016,0,.018,.032,.02)
    ball(head,hair,i*.039,.013,.118,.025,.004,.006).rotation.z=i*(patient?.04:-.32)
-   ball(head,dark,i*.04,-.006,.119,.012,patient?.0025:.007,.004)
+   eyes.push(ball(head,dark,i*.04,-.006,.119,.012,patient?.0025:.007,.004))
  }
  ball(head,s,0,-.027,.125,.014,.017,.014)
- ball(head,mat(0x6a2c2d),0,-.064,.122,.021,.003,.004)
+ const mouth=ball(head,mat(0x6a2c2d),0,-.064,.122,.021,.003,.004)
+ head.userData.expression=(blink,speech)=>{
+   for(const eye of eyes)eye.scale.y=.002+.006*(1-blink)
+   mouth.scale.y=.003+.0076*speech
+   mouth.scale.x=.021-.004*speech
+   mouth.position.y=-.064-.004*speech
+ }
  if(!patient){
    const cap=mat(0x212037)
    ball(head,cap,0,.094,-.006,.124,.086,.142)
@@ -94,7 +101,7 @@ function story(root){
  b.head.rotation.x=.52;b.head.rotation.z=.21
  b.legs[0](v(-.12,.025,.429),v(-.14,-.07,.86));b.legs[1](v(.126,.219,.352),v(.16,-.075,.705))
  for(const i of [-1,1])b.arms[(i+1)/2](v(i*.26,.215,.105),v(i*.267,-.048,.227),v(0,-.82,.35))
- return (t,start)=>{
+ return (t,start,second)=>{
    const kneel=start===24.5||start===72.5||start===20
    b.body.scale.y=1+.009*Math.sin(t*5)
    a.base.position.set(kneel?-.08:0,kneel?.462:.947,kneel?-.36:0)
@@ -105,6 +112,19 @@ function story(root){
    a.head.rotation.y=kneel?.365:.06*Math.sin(t*2.7)
    a.legs[0](kneel?v(-.28,.012,.39):v(-.15,-.412,.029),kneel?v(-.28,-.352,.24):v(-.18,-.823,.01))
    a.legs[1](kneel?v(.19,-.337,.189):v(.143,-.412,.059),kneel?v(.22,-.344,-.231):v(.171,-.823,.102))
+   if(window.jury){
+     const nod=ease(second,51.68,52.64)-ease(second,52.64,53.42)
+     const blink=twinkle(second,[12.6,35.65,38.9,52.25,54.86])
+     const voice=syllables(second,[[54.04,54.29],[54.34,54.61],[54.85,55.08],[55.08,55.31],[55.31,55.55]])
+     a.head.userData.expression(blink,voice)
+     a.head.rotation.x+=.12*nod
+     a.head.rotation.z=kneel?-.12+.041*breath:.018*breath
+     a.head.rotation.y+=kneel?.055*breath:0
+     if(kneel){
+       b.head.rotation.y=-.24-.15*ease(second,51.95,53.5)
+       b.head.rotation.z=.162+.027*breath
+     }
+   }
    if(kneel){
       a.arms[0](v(-.335,.194,.111),v(-.32,.031,.325),v(.38,-.3,1))
       a.arms[1](v(.334,.263,.156),v(.33,.171,.395),v(.35,-.3,.65))
@@ -197,6 +217,8 @@ function drone(root){
    rotors.forEach((g,i)=>g.rotation.y=t*167*(i%2?1:-1))
  }
 }
+const twinkle=(t,list)=>Math.max(0,...list.map(at=>1-ease(Math.abs(t-at),0,.12)))
+const syllables=(t,list)=>Math.max(0,...list.map(([a,b])=>t>a&&t<b?Math.sin((t-a)/(b-a)*pi):0))
 export function actors(scene,camera){
  const cast=group(scene,-102,0,83),phone=group(scene),air=group(scene)
  const desk=dispatch(scene),perform=story(cast),device=mobile(phone),fly=drone(air)
@@ -217,14 +239,14 @@ export function actors(scene,camera){
     const lamp=new T.PointLight(0xcdff65,4,4);lamp.position.set(0,1.3,-.17);a.base.add(lamp)
     return a
  })
- return (t,start,u)=>{
+ return (t,start,u,cut,second)=>{
    for(const a of relays)a.base.visible=t>=32.5&&t<40
    fill.intensity=start===72.5||start===24.5?1.32:0
-   desk(t);cast.visible=[20,24.5,32.5,37,52,56,64,72.5].includes(start)
+   desk(t,second,cut);cast.visible=[20,24.5,32.5,37,52,56,64,72.5].includes(start)
    phone.visible=start===28||start===44;air.visible=start===60
    key.intensity=0;edge.intensity=0
    if(cast.visible){
-     perform(t,start)
+     perform(t,start,second)
      key.position.set(-103.3,2.7,84.25);key.intensity=6+.6*Math.sin(t*4)
      edge.position.set(-100.6,2.8,81.4);edge.intensity=9
      if([24.5,52,56,72.5].includes(start))window.focal=camera.position.distanceTo(v(-102, start>=52&&start<70?1.8: .74,83.08))
@@ -262,13 +284,27 @@ function dispatch(root){
  const display=round(floor,mat(0x465269),.863,1.316,1.135,.425,.303,.017,.007)
  display.rotation.x=.12
  round(floor,white,.863,1.316,1.151,.064,.017,.006,.003)
+ const replay=window.jury?operatorDisplay(display):null
+ if(window.jury){
+   for(let j=0;j<5;j++)for(let i=0;i<14;i++){
+     round(floor,mat(0x394358,.08),.687+.027*i,1.177,.929+.038*j,.025,.004,.03,.001)
+   }
+ }
  const lamp=new T.PointLight(0x98f5ff,1.04,2.4)
  floor.add(lamp);lamp.position.set(.76,1.62,1.16)
  const lightTwo=new T.PointLight(0xffc7a6,1.45,3)
  floor.add(lightTwo);lightTwo.position.set(1.46,2.42,.84)
- return t=>{
+ return (t,second,cut)=>{
   floor.visible=t>=20&&t<49
   p.head.rotation.x=.21+.08*Math.sin(t*5)
   p.head.rotation.y=-.12+Math.sin(t*2.7)*.09
+  if(replay){
+    replay(second)
+    p.head.userData.expression(twinkle(second,[26.25,27.28,47.73]),syllables(second,[[26.23,26.49],[26.5,26.74],[26.76,26.93],[26.95,27.18],[27.18,27.47]]))
+    p.head.rotation.x=.25+.048*Math.sin(second*6)+.14*(ease(second,47.42,47.8)-ease(second,47.8,48.36))
+    p.head.rotation.y=-.084+.044*Math.cos(second*5)
+    const shift=ease(second,25.9,26.86)-ease(second,27.23,27.65)
+    p.arms[0](v(-.257,.22,.111),v(-.169+.061*shift,.097,.385+.03*shift),v(.27,-.11,1))
+  }
  }
 }

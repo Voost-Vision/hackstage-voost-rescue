@@ -8,7 +8,7 @@ Releu Bluetooth pentru alerte SOS la festival, în zone fără semnal mobil.
 
 ## [Rămân cu tine · film de prezentare](film/multime/README.md)
 
-În 84 de secunde, doi prieteni arată cum poți cere ajutor cu Voost Rescue Mesh și Voost X. Toate cadrele sunt simulate în [studioul 3D](festival/README.md). [Sursele și contribuțiile filmului](film/multime/README.md#surse-și-contribuții) includ mărturia din 2025, datele decorului 2026, animația și muzica realizate cu OpenAI Codex, vocile și efectele ElevenLabs și licențele componentelor.
+Doi prieteni arată cum poți cere ajutor cu Voost Rescue Mesh și Voost X. [Versiunea pentru juriu](film/multime/README.md#versiunea-pentru-juriu) durează 60 de secunde. Filmul extins durează 84 de secunde. Toate cadrele sunt simulate în [studioul 3D](festival/README.md). [Sursele și contribuțiile filmului](film/multime/README.md#surse-și-contribuții) includ mărturia din 2025, datele decorului 2026, animația și muzica realizate cu OpenAI Codex, vocile și efectele ElevenLabs și licențele componentelor.
 
 ## Scenariu de demo
 

@@ -11,6 +11,7 @@ import {create as rides} from '../../festival/sectors/rides/index.js'
 import {create as crowd} from '../../festival/sectors/crowd/index.js'
 import {create as commons} from '../../festival/commons.js'
 import {createTent} from '../../festival/exercitiu/corturi/index.js'
+import {juryShot} from './juriu.js'
 import {actors} from './actori.js'
 
 const canvas=document.querySelector('canvas'),renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance'})
@@ -51,15 +52,20 @@ const shots=[
  [84,.91,[[-70,144,65,-70,0,65.05,46],[-70,144,65,-70,0,65.05,46]]], [85]
 ]
 window.cadre=(t)=>{
- const j=shots.findLastIndex(([start])=>start<=t),[start,n,path]=shots[j],u=(t-start)/(shots[j+1][0]-start)
+ const j=shots.findLastIndex(([start])=>start<=t), base=shots[j]
+ const {start,n,path,u,actor=t,cut,monitor}=window.jury?juryShot(t,shots):{
+  start:base[0],n:base[1],path:base[2],u:(t-base[0])/(shots[j+1][0]-base[0])}
  const shot=pathAt(path,u*.7+.3*u*u*(3-2*u)),[x,y,z,tx,ty,tz,fov,roll=0]=shot
- const at=t+2.1
+ const at=actor+2.1
  state.night=n;state.haze=start===0?.85:.57
  camera.position.set(x,y,z);camera.near=Math.max(.025,Math.min(15,y*.018));camera.fov=fov;camera.updateProjectionMatrix()
  camera.lookAt(tx,ty,tz);camera.rotateZ(T.MathUtils.degToRad(roll));camera.updateMatrixWorld()
  tent.update(true,n)
  window.focal=0
- const markers=play(t,start,u)
+ const markers=play(actor,start,u,cut,t)
+ if(monitor)window.focal=camera.position.distanceTo(new V(tx,ty,tz))
+ if(cut===26||cut===47.25)window.focal=camera.position.distanceTo(new V(-30.98,1.88,46.84))
+ if(window.jury)state.exposure=monitor?1.07:1.16
  for(const fn of ticks)fn(at,state)
  draw(at,state)
  const project=([x,y,z])=>{const p=new V(x,y,z).project(camera);return [(p.x+1)*960,(1-p.y)*540]}

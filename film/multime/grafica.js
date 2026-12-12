@@ -46,8 +46,8 @@ function mark(x,y,color,label){
 function wave(x,y,r,u,c){
  ctx.save();ctx.globalAlpha*=1-u;dot(x,y,r*(.35+u),c,3);ctx.restore()
 }
-function route(t,m){
- const times=[32.69,33.94,35.65,37.78,39.46],c=lime
+function route(t,m,times=[32.69,33.94,35.65,37.78,39.46]){
+ const c=lime
  ctx.save();ctx.lineJoin='round';ctx.lineCap='round'
  for(let i=0;i<4;i++){
    const k=ramp(t,times[i],times[i+1])
@@ -67,7 +67,7 @@ function route(t,m){
    const [x,y]=m[i],color=i===0?orange:i===4?sea:c
    wave(x,y,63,(t-times[i])%.94/.94,color)
    glint(x,y,64,color,.38);dot(x,y,20,ink);dot(x,y,16,color,4);dot(x,y,7,color)
-   if(i===4||i===0&&t<34.36)mark(x,y-58,color,i?'Dispecerat':'SOS')
+   if(i===4||i===0&&t<times[1]+.42)mark(x,y-58,color,i?'Dispecerat':'SOS')
  }
  ctx.restore()
 }
