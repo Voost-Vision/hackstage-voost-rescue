@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d111b">
+  <title>Voost Rescue Mesh · Orbită · Exercițiu</title>
+  <link rel="stylesheet" href="orbita.css">
+  <script defer src="orbita.js"></script>
+</head>
+<body data-state="ready">
+  <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+      <symbol id="phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></symbol>
+      <symbol id="reset" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.64 7.36M3 4v7h7"/></symbol>
+      <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+      <symbol id="tap" viewBox="0 0 24 24">
+        <path d="M6.5 11a6 6 0 1 1 10-4M10 15V7.5a1.6 1.6 0 1 1 3.2 0V12l4.8 1.3a3 3 0 0 1 2 3.3L19 22h-9l-5-6a1.6 1.6 0 0 1 2.3-2.2L10 16"/>
+      </symbol>
+      <symbol id="radio" viewBox="0 0 48 48">
+        <circle cx="24" cy="24" r="3" fill="currentColor"/><path d="M15.5 15.5a12 12 0 0 0 0 17m17 0a12 12 0 0 0 0-17M10 10a20 20 0 0 0 0 28m28 0a20 20 0 0 0 0-28"/>
+      </symbol>
+      <symbol id="station" viewBox="0 0 48 48">
+        <path d="M6 38h36M14 38l10-25 10 25M18 29h12M16 7a11 11 0 0 0 0 14M32 7a11 11 0 0 1 0 14M10 2a18 18 0 0 0 0 24M38 2a18 18 0 0 1 0 24"/><circle cx="24" cy="13" r="3" fill="currentColor"/>
+      </symbol>
+      <symbol id="person" viewBox="0 0 48 48">
+        <circle cx="21" cy="15" r="9"/><path d="M24 41H5a16 16 0 0 1 21-14m2 8 5 5 11-13"/>
+      </symbol>
+      <symbol id="clock" viewBox="0 0 48 48">
+        <circle cx="24" cy="24" r="19"/><path d="M24 13v12l7 4"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <div class="shell">
+    <aside class="exercise" aria-label="Mod de exercițiu">
+      <strong>Exercițiu <span>•</span> Simulare</strong>
+      <button id="switch" aria-haspopup="dialog">
+        <svg aria-hidden="true"><use href="#phone"/></svg>Telefon <b id="device">A</b>
+        <svg aria-hidden="true"><use href="#chevron"/></svg>
+      </button>
+    </aside>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 38 32" aria-hidden="true"><path d="m3 9 8 14M11 5l12 21L35 5M21 5l3 5" stroke="currentColor" stroke-width="5.2"/></svg>
+        Voost Rescue Mesh
+      </div>
+      <button id="about" aria-label="Cum funcționează exercițiul?" aria-haspopup="dialog">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9a2.8 2.8 0 1 1 4.5 2.3c-1.6 1-1.8 1.6-1.8 2.7M12 17v.1"/></svg>
+      </button>
+    </header>
+    <main>
+      <div class="message" aria-live="polite" aria-atomic="true">
+        <h1 id="title" tabindex="-1">Ai nevoie de ajutor?</h1>
+        <p id="subtitle">Chiar și fără semnal mobil, telefoanele din jur pot transmite alerta ta.</p>
+      </div>
+
+      <div class="orb">
+        <svg class="dial" viewBox="0 0 340 340" aria-hidden="true">
+          <circle class="edge" cx="170" cy="170" r="164"/>
+          <circle class="ticks" cx="170" cy="170" r="152" pathLength="120" stroke-dasharray=".19 .81"/>
+          <circle class="notches" cx="170" cy="170" r="151" pathLength="24" stroke-dasharray=".058 .942"/>
+          <circle class="edge" cx="170" cy="170" r="135"/>
+          <path class="poles" d="M170 11v16m0 286v16M11 170h16m286 0h16"/>
+          <circle class="rim" cx="170" cy="170" r="119"/>
+          <circle class="progress" cx="170" cy="170" r="119" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" transform="rotate(-90 170 170)"/>
+        </svg>
+        <button id="sos" aria-label="Ține apăsat 2 secunde pentru SOS sau apasă Enter pentru confirmare">
+          <strong>SOS</strong><span id="hold">Ține apăsat 2 s</span>
+        </button>
+        <div class="badge" hidden aria-hidden="true"><svg><use id="status-icon" href="#radio"/></svg></div>
+      </div>
+
+      <button id="alternative" aria-haspopup="dialog">
+        <svg aria-hidden="true"><use href="#tap"/></svg>
+        Trimite în doi pași
+        <svg aria-hidden="true"><use href="#chevron"/></svg>
+      </button>
+      <div id="route" hidden>
+        <div><i></i><strong>Dispecerat</strong><span>Primire neconfirmată</span></div>
+        <div><i></i><strong>Operator</strong><span>Preluare neconfirmată</span></div>
+      </div>
+      <button data-action="retry" class="primary" hidden>Încearcă din nou</button>
+      <section class="position" aria-label="Locul inclus în alertă">
+        <div>
+          <small>Poziție fictivă</small>
+          <h2>Scena Lunei</h2>
+          <p>Precizie ±18 m <span>·</span> Acum 12 s</p>
+        </div>
+        <svg viewBox="0 0 150 106" aria-hidden="true">
+          <defs>
+            <linearGradient id="fade"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".46" stop-color="#fff"/></linearGradient>
+            <mask id="east"><rect width="150" height="106" fill="url(#fade)"/></mask>
+          </defs>
+          <g mask="url(#east)">
+            <path fill="#233248" d="M0 0h150v106H0z"/>
+            <g stroke="#354860" stroke-width="1.5">
+              <path d="m-4 14 46 12 23-38m-9 5-33 53-30-9m4 49 37-8 9 35m-35-10 5-19m2-59L17 4M4 33l52 23M37 24l48 32m-32 5 45 52m-4-38 29 38M79 16l12 12 16-9 36 42m-24-36 35-20m-16-8-20 15-6-10m4 48 40 36m-12-9 11-17m-36 1-11 20m11 10 34-1m-76-3-15 19"/>
+            </g>
+            <path d="M-20 63c46 4 53-4 86 0s43 11 68-15l28-28M38 121 62 37l27-43" stroke="#51647c" stroke-width="4"/>
+            <path d="m132 113-7-19c-6-13-3-36 18-51l15-9" stroke="#296896" stroke-width="7"/>
+            <circle cx="89" cy="59" r="35" stroke="#6bacff" stroke-opacity=".75" fill="#4899ff" fill-opacity=".2"/>
+            <circle cx="89" cy="59" r="17" fill="#66b6ff" fill-opacity=".25"/>
+            <circle cx="89" cy="59" r="9" stroke="white" stroke-width="3" fill="#459af8"/>
+          </g>
+        </svg>
+      </section>
+      <p class="note"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5 12 2l7 3v6q0 7-7 11-7-4-7-11Z"/><use href="#check"/></svg>Alerta rămâne în acest exercițiu.</p>
+      <section id="sim" hidden aria-label="Comenzi de simulare">
+        <div class="simhead">
+          <h2>Simulare <span id="case"></span></h2>
+          <button data-action="pause">Întrerupe returul</button>
+          <button data-action="resume">Reconectează</button>
+          <button data-action="reset"><svg aria-hidden="true"><use href="#reset"/></svg>Reset</button>
+        </div>
+        <div class="buttons">
+          <button data-action="receive">Confirmă primirea</button>
+          <button data-action="expire">Fără răspuns</button>
+          <span class="receipt">Primire confirmată</span>
+          <button data-action="take">Operatorul preia cazul</button>
+        </div>
+        <p id="pending" hidden></p>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="sheet" aria-labelledby="heading">
+    <div class="sheet-inner">
+      <small>Exercițiu · Simulare</small>
+      <h2 id="heading"></h2>
+      <section id="confirm">
+        <p>Alerta va include poziția fictivă de la Scena Lunei. Totul rămâne pe acest dispozitiv.</p>
+        <button class="primary" data-action="send">Trimite alerta SOS</button>
+      </section>
+      <section id="change">
+        <p>Încearcă două alerte din același loc. Comenzile de simulare se aplică doar telefonului ales.</p>
+        <button data-device="A">Telefon A<span></span></button>
+        <button data-device="B">Telefon B<span></span></button>
+        <button id="reset-both">Resetează ambele telefoane</button>
+      </section>
+      <section id="guide">
+        <p>Ține apăsat SOS timp de două secunde. Pentru a opri trimiterea, ridică degetul înainte să se umple cercul. Poți alege și două atingeri separate.</p>
+        <p>Simulează apoi primirea la dispecerat și, separat, preluarea de către un operator. Poți încerca și o alertă fără răspuns.</p>
+        <p>Din meniul de sus poți comuta între două telefoane fictive. Exercițiul nu contactează serviciile de urgență.</p>
+      </section>
+      <button id="close">Închide</button>
+    </div>
+  </dialog>
+</body>
+</html>

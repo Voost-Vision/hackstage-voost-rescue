@@ -1,0 +1,30 @@
+[
+  {
+    "id": "orbita",
+    "title": "Orbită",
+    "description": "Ține apăsat SOS sau trimite în doi pași.",
+    "path": "orbita/index.html",
+    "preview": "previews/orbita.png"
+  },
+  {
+    "id": "atlas",
+    "title": "Atlas",
+    "description": "Verifică reperul pe hartă și glisează pentru alertă.",
+    "path": "atlas/index.html",
+    "preview": "previews/atlas.png"
+  },
+  {
+    "id": "bilet",
+    "title": "Bilet",
+    "description": "Desprinde talonul și urmărește ștampilele.",
+    "path": "bilet/index.html",
+    "preview": "previews/bilet.png"
+  },
+  {
+    "id": "ecou",
+    "title": "Ecou",
+    "description": "Alege un răspuns rapid și urmărește conversația.",
+    "path": "ecou/index.html",
+    "preview": "previews/ecou.png"
+  }
+]
