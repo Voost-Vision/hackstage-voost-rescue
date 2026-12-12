@@ -190,7 +190,11 @@ final class Central extends BluetoothGattCallback implements Closeable {
                 if (probe) {
                     if (fresh) stopScan();
                 } else if (fresh) {
-                    connect(device);
+                    if (tablet && Build.VERSION.SDK_INT < 26) {
+                        stopScan();
+                        // Leave a gap for the old controller to stop scanning.
+                        worker.postDelayed(() -> { if (!closed && link == null) connect(device); }, 750);
+                    } else connect(device);
                 } else if (!waiting) {
                     // Allow another peer to advertise before reconnecting
                     // to the same one. Keep the original deadline as a cap.

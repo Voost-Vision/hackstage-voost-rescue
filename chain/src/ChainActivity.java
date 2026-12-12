@@ -229,6 +229,12 @@ public final class ChainActivity extends Activity implements ChainService.Observ
         running = ChainService.settings(this).getBoolean("active", false);
         update();
         ChainService.listen(this);
+        // A package replacement may have interrupted an active exercise.
+        if (running && !ChainService.running()) {
+            running = false;
+            update();
+            launch(false);
+        }
     }
     @Override protected void onStop() { ChainService.detach(this); super.onStop(); }
     private void state(TextView line, String peer, String value) {
@@ -236,6 +242,7 @@ public final class ChainActivity extends Activity implements ChainService.Observ
         switch (value) {
             case "loop": text = "retur local"; break;
             case "wait": text = "așteaptă o alertă"; break;
+            case "pending": text = "așteaptă traseul"; break;
             case "ready": text = "conectat"; break;
             case "listen": text = "așteaptă legătura"; break;
             case "disabled": text = "Bluetooth oprit"; break;

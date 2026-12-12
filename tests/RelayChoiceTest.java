@@ -52,6 +52,10 @@ public final class RelayChoiceTest implements Radio.Events {
         initial.onScanResult(1, new ScanResult(first));
         initial.onScanResult(1, new ScanResult(second)); // late result from stopped scan
         assert second.link == null;
+        if (Build.VERSION.SDK_INT < 26) {
+            assert first.link == null && scanner.active == null;
+            SystemClock.advance(750);
+        }
         register(first);
     }
 

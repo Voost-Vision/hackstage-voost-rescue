@@ -47,6 +47,8 @@ public final class ChainService extends Service {
         if (current != null) current.report();
     }
 
+    static boolean running() { return current != null; }
+
     static void detach(Observer target) {
         if (observer == target) observer = null;
     }
@@ -146,13 +148,19 @@ public final class ChainService extends Service {
             }
         }, LEVELS[position - 1]);
         if (position < size) {
+            lower = "pending";
             next = new Central(this, LEVELS[position], new Radio.Events() {
                 @Override public void trace(String event, String code, Frame frame) {
                     log.record("out", event, code, -1, frame);
                 }
                 @Override public void status(int mask, int count, String value) {
                     log.record("out", "status", value, -1, null);
-                    main.post(() -> { if (active(run)) { upper = value; report(); } });
+                    main.post(() -> {
+                        if (!active(run)) return;
+                        upper = value;
+                        if ("ready".equals(value)) local.start();
+                        report();
+                    });
                 }
                 @Override public void packet(int port, int slot, String packet) {
                     receive(run, port, slot, packet);
@@ -172,8 +180,8 @@ public final class ChainService extends Service {
             upper = "loop";
             log.record("app", "status", upper, -1, null);
         }
-        local.start();
         if (next != null) next.start();
+        else local.start();
         report();
         return START_STICKY;
     }
