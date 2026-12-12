@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10151c">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <title>Localizarea cazului · Dispecerat Voost Rescue Mesh · Exercițiu</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="../../../web/mesh.js"></script>
+  <script defer src="exercise.js"></script>
+  <script defer src="atlas.js"></script>
+  <script defer src="ui.js"></script>
+</head>
+<body>
+  <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="i-activity" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></symbol>
+      <symbol id="i-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.5 7.5a6.4 6.4 0 0 0 0 9m9-9a6.4 6.4 0 0 1 0 9M4.6 4.6a10.5 10.5 0 0 0 0 14.8M19.4 4.6a10.5 10.5 0 0 1 0 14.8"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l3.8 2.4"/></symbol>
+      <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 5v5h5M4 10a8.4 8.4 0 1 1 1 7"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+      <symbol id="i-center" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M2 12h4m12 0h4M12 2v4m0 12v4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></symbol>
+      <symbol id="i-focus" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 5v5h5m-5 0a9 9 0 1 1 1.5 7M12 7v5l3 2"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+      <symbol id="i-phone" viewBox="0 0 24 24"><rect x="5.5" y="2" width="13" height="20" rx="3"/><path d="M11 18.5h2"/></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" stroke="none" d="M12 23C10 20 3.5 14.2 3.5 9.5a8.5 8.5 0 1 1 17 0C20.5 14.2 14 20 12 23Zm0-17a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7Z"/></symbol>
+      <symbol id="i-latest" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5ZM3 12l9 4.5 9-4.5M3 16l9 4.5 9-4.5"/></symbol>
+      <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+      <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M12 21V3m-7 7 7-7 7 7"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+      <symbol id="i-cross" viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5m0-9v.3"/></symbol>
+    </defs>
+  </svg>
+
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 46 36" width="39" height="32" fill="currentColor" aria-hidden="true">
+        <path d="M0 5h9l8 14L28 1h9L17 34ZM23 34 41 4h5L30 34Z"/>
+      </svg>voost
+    </div>
+    <div class="product"><span>Rescue Mesh</span><svg><use href="#i-right"/></svg>Dispecerat</div>
+    <div class="exercise"><svg><use href="#i-activity"/></svg>Exercițiu <i></i> Simulare</div>
+    <button id="relay" role="switch" aria-label="Releu simulat" aria-checked="true" disabled>
+      <svg><use href="#i-radio"/></svg><span>Releu conectat</span><i></i>
+    </button>
+    <time id="clock" title="Ora simulată avansează la fiecare acțiune">21:14:36</time>
+    <button id="reset" class="square" title="Reia exercițiul" aria-label="Reia exercițiul" disabled><svg><use href="#i-reset"/></svg></button>
+  </header>
+  <div id="loading" role="status">Se pregătesc cele două telefoane simulate…</div>
+  <main hidden id="main">
+    <section id="map" aria-label="Localizarea cazului">
+      <canvas id="ground" aria-hidden="true"></canvas>
+      <div id="names" aria-hidden="true"></div>
+      <div class="shade"></div>
+      <div class="mapTitle">
+        <div class="eyebrow"><span id="caseLabel"></span> <i></i> <span id="kind"></span></div>
+        <h1 id="place"></h1>
+        <div id="where"></div>
+      </div>
+      <div class="mapTools">
+        <div class="north" title="Nord">N<svg viewBox="0 0 36 36" aria-hidden="true"><path fill="#fff" d="M18 1 31 33 18 26 5 33Z"/><path fill="#83919e" d="M18 1v25l13 7Z"/></svg></div>
+        <div class="zoom">
+          <button data-zoom="1" title="Apropie" aria-label="Apropie"><svg><use href="#i-plus"/></svg></button>
+          <button data-zoom="-1" title="Depărtează" aria-label="Depărtează"><svg><use href="#i-minus"/></svg></button>
+        </div>
+        <button data-zoom="0" title="Revino la scara inițială" aria-label="Revino la scara inițială"><svg><use href="#i-focus"/></svg></button>
+      </div>
+      <div id="fixes" aria-hidden="true"></div>
+      <div class="mapFoot">
+        <div id="notice" role="status" hidden></div>
+        <div class="scale"><div id="ruler"></div>10 m</div>
+        <div class="triggers">
+          <button id="next"><svg><use href="#i-plus"/></svg>Poziție nouă</button>
+          <button id="scenarios" aria-expanded="false" aria-controls="choices"><svg><use href="#i-layers"/></svg>Scenarii<svg><use href="#i-up"/></svg></button>
+        </div>
+        <p><svg><use href="#i-info"/></svg>Poziții simulate, fără urmărire în timp real.</p>
+        <div id="choices" hidden>
+          <h3 id="scenarioCase"></h3>
+          <button data-action="same">Aceeași poziție ca la SOS</button>
+          <button data-action="uncertain">Poziție fără precizie</button>
+          <button data-action="late">Raport întârziat</button>
+          <button data-action="old">Date vechi <span>+3 min</span></button>
+          <button data-action="relay"></button>
+          <button data-action="landmark">Fără poziție <span>Rundă nouă</span></button>
+        </div>
+      </div>
+      <div class="overview">
+        <canvas id="mini" role="img" aria-label="Plan de ansamblu al festivalului fictiv"></canvas>
+        <div>Ansamblu</div>
+      </div>
+    </section>
+    <aside aria-label="Dispecerat">
+      <section class="cases">
+        <div class="sectionHead">
+          <h2>Alerte <span id="count"></span></h2>
+          <span id="total"></span>
+        </div>
+        <div id="tabs" role="group" aria-label="Alege cazul">
+          <button data-slot="0"></button>
+          <button data-slot="1"></button>
+        </div>
+        <div id="case">
+          <div class="sectionHead"><h2 id="reason"></h2><span id="status"></span></div>
+          <div id="received"></div>
+          <button id="take"><svg><use href="#i-check"/></svg><span></span></button>
+          <div id="reaction" hidden></div>
+        </div>
+        <div id="empty" hidden>Nicio alertă la stație. Pornește releul pentru a primi alertele active.</div>
+      </section>
+      <section class="position">
+        <div class="sectionHead">
+          <h2>Localizare</h2>
+          <button id="history"><svg><use href="#i-history"/></svg>Jurnal<svg><use href="#i-right"/></svg></button>
+        </div>
+        <div id="timeline"></div>
+      </section>
+      <section class="phones">
+        <div class="sectionHead"><h2>Telefoane simulate</h2><span id="queue"></span></div>
+        <div id="phones" aria-live="polite"></div>
+      </section>
+    </aside>
+  </main>
+  <dialog id="modal" aria-labelledby="modalHeading">
+    <div class="sectionHead">
+      <div><div class="eyebrow">Exercițiu · Simulare</div><h2 id="modalHeading"></h2></div>
+      <button id="close" class="square" title="Închide" aria-label="Închide"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div id="modalBody"></div>
+  </dialog>
+</body>
+</html>
