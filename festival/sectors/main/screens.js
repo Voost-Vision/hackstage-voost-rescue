@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { portraits } from './facade.js';
 import { coal, ink } from './structure.js';
 
 // Imagine originală compusă direct în coordonatele panourilor.
@@ -6,6 +7,7 @@ import { coal, ink } from './structure.js';
 const fragmentShader = /* glsl */ `
   uniform float t;
   uniform float intensity;
+  uniform vec3 cue;
   varying vec2 v;
   varying vec2 panel;
 
@@ -64,7 +66,7 @@ const fragmentShader = /* glsl */ `
     color += light * (0.28*exp(-29.0*abs(p.y-horizon)) + thread(p.y-horizon,0.003));
     color *= 1.0 - step(0.0001,water) * (0.38 + 0.28*sin(208.0*water-3.0*t));
     // Pe aripile exterioare, panglici verticale preiau culorile orizontului.
-    if (wing > 1.5) {
+    if (wing > 1.5 && wing < 2.5) {
       vec2 uv = v - 0.5;
       if (panel.y < 0.0) uv.x *= -1.0;
       color = vec3(0.054,0.015,0.18) + 0.27*light*exp(-2.2*abs(uv.y));
@@ -75,6 +77,27 @@ const fragmentShader = /* glsl */ `
         color += mix(cyan,amber,h/3.1)*(thread(d,0.009)+0.29*exp(-24.0*abs(d)));
       }
     }
+    // Două benzi late la baza fiecărei aripi. Unde de apă desenate aici, fără însemne.
+    if (wing > 2.5) {
+      vec2 uv = v;
+      if (panel.y < 0.0) uv.x = 1.0 - uv.x;
+      float u = uv.x + wing - 3.0;
+      float swell = uv.y + 0.21*sin(10.0*u + 0.28*t) + 0.11*cos(17.0*u + 2.0*uv.y);
+      float crest = fract(swell*1.8);
+      color = mix(vec3(0.24,0.44,0.22), vec3(0.69,0.85,0.32), 0.65 + 0.32*sin(swell*5.0));
+      color *= 1.0 - 0.39*thread(crest-0.35,0.04);
+      color += vec3(0.28,0.32,0.28)*thread(crest-0.43,0.012);
+      color *= mix(1.0,0.28,smoothstep(0.66,1.48,intensity));
+    }
+    if (wing < 2.5) {
+      // La lumină naturală rămân contururi verzi, ca pe portaluri.
+      float level = dot(color,vec3(0.33,0.44,0.23));
+      vec3 day = vec3(0.10,0.12,0.14) + vec3(0.07,0.71,0.16)*smoothstep(0.3,1.05,level);
+      color = mix(day,color,smoothstep(0.66,1.35,intensity));
+      color = mix(color,vec3(1.0,0.95,0.88)*level*1.6,cue.x);
+      color = mix(color,vec3(1.0,0.46,0.075)*level*1.8,cue.y);
+    }
+    color *= 1.0-0.95*cue.z;
     float pitch = 210.0;
     float scan = 1.0-smoothstep(0.19,0.50,fwidth(v.y)*pitch);
     color *= 1.0 - scan * 0.19 * (1.0 + cos(6.283185*pitch*v.y));
@@ -86,24 +109,27 @@ const fragmentShader = /* glsl */ `
 export function screens({ group, box, strut }) {
   const pos = [], uv = [], panels = [], ids = [], tint = [];
   function panel(x, y, z, w, h, wing) {
-    box(x, y, z + 0.26, w + 0.52, h + 0.52, 0.5, ink);
+    const trim = Math.abs(wing) > 2.5 ? 0.18 : 0.52;
+    box(x, y, z + 0.26, w + trim, h + trim, 0.5, ink);
     const i = pos.length / 3;
     for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
       pos.push(x + (0.5 - u) * w, y + (v - 0.5) * h, z);
       uv.push(u, v);
       panels.push(w / h, wing);
-      tint.push(...new T.Color(v ? 0x113658 : 0xe44461).toArray());
+      const color = Math.abs(wing) > 2.5 ? (v ? 0x9abb52 : 0x548643) : (v ? 0x113658 : 0xe44461);
+      tint.push(...new T.Color(color).toArray());
     }
     ids.push(i, i + 1, i + 2, i, i + 2, i + 3);
     // Rigidizări vizibile din spatele scenei.
     for (let j = 0; j <= w; j += 2) strut([x-w/2+j, y-h/2, z+0.55], [x-w/2+j, y+h/2, z+0.55], 0.15, coal);
   }
 
-  panel(0, 12.9, 12, 32, 16, 0);
+  panel(0, 10.65, 21.5, 32, 16, 0);
   for (const s of [-1, 1]) {
-    panel(32*s, 14.3, 2.5, 10, 17, s);
-    panel(52*s, 12.1, 4, 8, 13, 2*s);
-    for (const x of [41, 63]) panel(s*x, 11, 3, 1, 12, 3*s);
+    portraits.forEach(({ x, y, z, width, height }, i) => panel(s*x, y, z, width, height, s*(i+1)));
+    // Redistribuim suprafața celor nouă panouri păstrând totalul de 1.108 m².
+    panel(s*19.9, 2.75, 0.27, 19.8, 5, 3*s);
+    panel(s*42.4, 2.15, 0.6, 24.7, 4, 4*s);
   }
   const main = new T.BufferGeometry();
   main.setIndex(ids);
@@ -118,7 +144,7 @@ export function screens({ group, box, strut }) {
   backing.name = 'Fond de scenă pentru export';
   group.add(backing);
   const program = new T.ShaderMaterial({
-    uniforms: { t: { value: 0 }, intensity: { value: 1 } },
+    uniforms: { t: { value: 0 }, intensity: { value: 1 }, cue: { value: new T.Vector3() } },
     vertexShader: /* glsl */ `
       attribute vec2 layoutUV;
       varying vec2 v;
@@ -139,7 +165,8 @@ export function screens({ group, box, strut }) {
   // Desenăm panourile animate înaintea fundalului opac.
   image.renderOrder = -1;
   group.add(image);
-  return (time, { night }) => {
+  return (time, { night }, cue) => {
+    program.uniforms.cue.value.copy(cue);
     program.uniforms.t.value = time;
     program.uniforms.intensity.value = 0.66 + 0.82 * night;
   };
