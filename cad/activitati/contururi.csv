@@ -1,0 +1,45 @@
+editie,id,nume,u,v,latime_px,adancime_px,unghi_grade
+nbmap,hp-cupola,Hype Play · cupolă geodezică,2880,1406,63,64,0
+nbmap,hp-poliedru,Hype Play · modul rotund cu fațete,2962,1393,43,43,0
+nbmap,hp-platforma,Hype Play · platformă comună de plecare,2852,1557,203,20,90
+nbmap,hp-cupa,Hype Play · cupă circulară,2935,1453,53,53,0
+nbmap,hp-canal-cupa,Hype Play · canal spre cupă,2886,1462,51,17,-14
+nbmap,hp-canal-damier,Hype Play · canal sinuos spre damier,2916,1487,110,19,0
+nbmap,hp-damier,Hype Play · capăt oblic în damier,2998,1468,60,37,-36
+nbmap,hp-dubla,Hype Play · două rampe cu capăt comun,2940,1527,156,36,0
+nbmap,hp-piste,Hype Play · piste paralele la nord de siglă,2946,1576,169,42,0
+nbmap,hp-rampe,Hype Play · rampe paralele la sud de siglă,2942,1619,160,34,0
+nbmap,hp-ondulat,Hype Play · parcurs ondulat în damier,2946,1664,169,52,0
+nbmap,hp-gonflabil,Hype Play · parcurs lung cu obstacole,3079,1524,166,56,82
+nbmap,hp-incinta-1,Hype Play · incintă mică vestică,3038,1738,39,32,-2
+nbmap,hp-incinta-2,Hype Play · incintă mică estică,3075,1714,34,28,-27
+nbmap,parc-pista,Parc · pistă de mașinuțe,2004,470,111,57,0
+nbmap,parc-carusel,Parc · carusel cu leagăne,2014,541,130,130,0
+nbmap,parc-disc,Parc · platformă circulară cu traversă,2117,488,64,64,0
+nbmap,parc-cruce,Parc · platformă dreptunghiulară cu brațe,2110,589,59,37,0
+nbmap,parc-benzi,Parc · modul oblic cu benzi,1921,586,99,27,-35
+nbmap,patinoar,Patinoar cu role,1752,988,84,84,0
+nbmap,tiroliana-est,Tiroliană est · ax între terminale,3188,793,502.7,32,50.2
+nbmap,tiroliana-vest,Tiroliană vest · ax între terminale,2302.5,1081.5,337.4,32,40.9
+bpmap,hp-cupola,Hype Play · cupolă geodezică,1059,942.5,25,26,0
+bpmap,hp-poliedru,Hype Play · modul rotund cu fațete,1091.5,950,17,18,0
+bpmap,hp-platforma,Hype Play · platformă comună de plecare,1026,999,85,8,112
+bpmap,hp-cupa,Hype Play · cupă circulară,1073,969.5,22,22,0
+bpmap,hp-canal-cupa,Hype Play · canal spre cupă,1053.5,964.5,20,7,8
+bpmap,hp-canal-damier,Hype Play · canal sinuos spre damier,1064,981,44,8,22
+bpmap,hp-damier,Hype Play · capăt oblic în damier,1094,985,24,15,-16
+bpmap,hp-dubla,Hype Play · două rampe cu capăt comun,1062,999,62,15,22
+bpmap,hp-piste,Hype Play · piste paralele la nord de siglă,1057,1018,67,18,22
+bpmap,hp-rampe,Hype Play · rampe paralele la sud de siglă,1051,1036,64,14,22
+bpmap,hp-ondulat,Hype Play · parcurs ondulat în damier,1047,1055.5,67,21,22
+bpmap,hp-gonflabil,Hype Play · parcurs lung cu obstacole,1115.5,1019,69,22,102
+bpmap,hp-incinta-1,Hype Play · incintă mică vestică,1069.5,1098,16,13,20
+bpmap,hp-incinta-2,Hype Play · incintă mică estică,1088,1091.5,14,12,-5
+bpmap,parc-pista,Parc · pistă de mașinuțe,872,437,43,23,22
+bpmap,parc-carusel,Parc · carusel cu leagăne,865.5,467,52,54,0
+bpmap,parc-disc,Parc · platformă circulară cu traversă,911.5,462,25,27,22
+bpmap,parc-cruce,Parc · platformă dreptunghiulară cu brațe,894,501,23,15,22
+bpmap,parc-benzi,Parc · modul oblic cu benzi,824.5,471,40,11,-14
+bpmap,patinoar,Patinoar cu role,703,604,34,35,0
+bpmap,tiroliana-est,Tiroliană est · ax între terminale,1263.5,748,211.6,13,72.7
+bpmap,tiroliana-vest,Tiroliană vest · ax între terminale,893.5,725.5,141.8,13,63.6
