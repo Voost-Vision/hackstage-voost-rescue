@@ -175,6 +175,19 @@ Radu a descris ordinea fizică de la calculator către telefon. În ambele depla
 
 În [istoricul comun](probe-ble/chain-spaced-history.png) apar 10 expirări, dintre care 4 fără legătură. Am calculat prima serie prin diferență față de [ultimele cinci probe](probe-ble/chain-spaced-second.png). În ultima serie, primele trei au avut o tentativă de trimitere. Primele două au fiecare câte o citire de la 1, −55 și −61 dBm. Ultimele două încercări nu au putut trimite. Fiecare expirare reprezintă 10 s de observație. Starea de sus din captură a fost citită la revenire. Conexiunea cu 1 sau acceptarea locală a cererii nu arată ce a ajuns la 2 sau la 3. Nu deducem o cauză radio din ordinea aparatelor.
 
+#### Ce a înregistrat prima Sunmi în sală
+
+Am exportat jurnalul de pe prima tabletă prin USB înaintea actualizării la 0.6. Toate cele 4467 de rânduri din copia anterioară se regăsesc identic la începutul celor 4701 de rânduri exportate. Am delimitat probele folosind secvențele în ordine din aceeași sesiune a tabletei, între cele două controale cu cinci primiri. Am corelat fiecare cadru doar în interiorul jurnalului. Nu am scăzut ceasurile telefonului și tabletei.
+
+| Amplasare | Primele două cereri complete la 1 | Eroare la scrierea către 2 | Refacerea legăturii 1 → 2 |
+| --- | --- | --- | --- |
+| 3, 1, 2 de la masă | 1545 și 1547 | 1549, după 14 846 ms de la prima recepție | 1585, la 49 255 ms de la eroare |
+| 3, 2, 1 de la masă | 1591 și 1593 | 1595, după 12 781 ms de la prima recepție | 1624, la 60 613 ms de la eroare |
+
+Pe fiecare rând, tableta 1 a înregistrat două cereri distincte de la participant, câte o ofertă de transmitere pentru fiecare și o singură eroare `write_133` la prima cerere pe ieșirea spre 2. Pentru niciuna dintre cele patru cereri nu există scriere confirmată, răspuns înregistrat sau retur pe 1. Pentru celelalte două tentative indicate de Motorola nu am găsit cadre complete la intrarea lui 1. Cele patru expirări fără legătură rămân separate.
+
+La prima amplasare, până la revenire au fost cinci deconectări cu `gatt_133`. La a doua, două scanări au expirat și au urmat două deconectări cu același cod. Ambele refaceri au durat mai mult decât cele 10 s ale unei încercări. Codul este generic. Avem un punct de întrerupere observat pe ieșirea 1 → 2. Pentru a afla dacă 2 sau 3 au primit totuși date trebuie comparate jurnalele lor. Distanța, orientarea și aglomerația nu pot fi izolate ca explicație din aceste observații.
+
 ### Control după întoarcere, căutare pornită odată cu seria
 
 Pe 12 decembrie 2026 în jurul orei 16:00 la București am actualizat prin USB Motorola edge 50 ultra cu Android 17 la `953d9b2`, SHA-256 `10fb41a8424c366d72597beed5994efcc4ec007d3fd531c098250f13074444b4`. Am verificat păstrarea celor zece expirări anterioare în istoric. Tabletele pe baterie au păstrat ordinea logică fixă, prima cu 0.4 și celelalte cu 0.2. Nu am măsurat pozițiile la acest control. IP a rămas în afara probei. Telefonul era conectat la MacBook doar pentru controlul interfeței.
@@ -189,6 +202,6 @@ Am ales **3 relee**, am lăsat ambele distanțe necunoscute și am activat **Cau
 | 4 | 0 ms | 1895 ms | 1469 ms | 3364 ms |
 | 5 | 0 ms | 2046 ms | 1526 ms | 3572 ms |
 
-Doar prima încercare include descoperirea releului de pe Motorola. Celelalte patru au folosit legătura deja deschisă. Stația de exercițiu de pe telefon a confirmat primirea. Nu am măsurat preluarea de către un operator în această serie. Cele cinci răspunsuri arată că legătura s-a refăcut la întoarcere. Ele nu explică cele două serii fără confirmare și nu validează o distanță, angajarea unui anumit număr de tablete sau modul automat.
+Doar prima încercare include descoperirea releului de pe Motorola. Celelalte patru au folosit legătura deja deschisă. Stația de exercițiu de pe telefon a confirmat primirea. Nu am măsurat preluarea de către un operator în această serie. Am regăsit pe 1 la secvențele 1636–1705 zece cadre distincte, fiecare cu recepție, ofertă, scriere, răspuns, punere în coadă și notificare. Cele cinci răspunsuri arată că legătura s-a refăcut la întoarcere. Ele nu explică cele două serii fără confirmare și nu validează o distanță, angajarea unui anumit număr de tablete sau modul automat.
 
 OpenAI Codex a operat ecranul prin ADB autorizat, a verificat și a decupat capturile din aplicație și a transcris timpii. Aceleași instrumente și licențe ca la [probele de distanță](RAZA.md). Date de exercițiu, fără identificatori ai aparatelor în imagini.
