@@ -87,6 +87,9 @@ class Part:
         if self.kind == "prism":
             points, h, height = self.args
             return points, h, h + height
+        if self.kind == "ring":
+            x, z, h, r, _inner, thickness = self.args
+            return (x, z, r), h, h + thickness
         if self.kind == "cylinder":
             x, z, h, r, height = self.args
             return (x, z, r), h, h + height
@@ -188,6 +191,10 @@ class Group:
             raise ValueError((a, b))
         positive(math.dist(a, b), radius)
         self.put("beam", color, tuple(a), tuple(b), radius)
+
+    def ring(self, x, z, h, outer, inner, thickness, color):
+        positive(outer - inner, inner, thickness)
+        self.put("ring", color, x, z, h, outer, inner, thickness)
 
     def hoop(self, center, radius, tube, normal, color):
         if len(center) != 3 or len(normal) != 3:

@@ -6,7 +6,12 @@ from pathlib import Path
 
 from OCP.Bnd import Bnd_Box
 from OCP.BRepBndLib import BRepBndLib
-from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakePolygon
+from OCP.BRepBuilderAPI import (
+    BRepBuilderAPI_MakeEdge,
+    BRepBuilderAPI_MakeFace,
+    BRepBuilderAPI_MakePolygon,
+    BRepBuilderAPI_MakeWire,
+)
 from OCP.BRepCheck import BRepCheck_Analyzer
 from OCP.BRepGProp import BRepGProp
 from OCP.BRepPrimAPI import (
@@ -16,7 +21,7 @@ from OCP.BRepPrimAPI import (
     BRepPrimAPI_MakeSphere,
     BRepPrimAPI_MakeTorus,
 )
-from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt, gp_Vec
+from OCP.gp import gp_Ax2, gp_Circ, gp_Dir, gp_Pnt, gp_Vec
 from OCP.GProp import GProp_GProps
 from OCP.IFSelect import IFSelect_RetDone
 from OCP.Quantity import Quantity_Color, Quantity_TOC_sRGB
@@ -61,6 +66,19 @@ def solid(p):
                     point(x - w / 2, z + d / 2, h), w * MM, d * MM, height * MM
                 ).Shape()
             return prism(box_corners(x, z, w, d, yaw), h, height)
+        case "ring":
+            x, z, h, outer, inner, thickness = p.args
+            plane = gp_Ax2(point(x, z, h), gp_Dir(0, 0, 1))
+
+            def loop(radius):
+                edge = BRepBuilderAPI_MakeEdge(gp_Circ(plane, radius * MM)).Edge()
+                return BRepBuilderAPI_MakeWire(edge).Wire()
+
+            face = BRepBuilderAPI_MakeFace(loop(outer))
+            hole = loop(inner)
+            hole.Reverse()
+            face.Add(hole)
+            return BRepPrimAPI_MakePrism(face.Face(), gp_Vec(0, 0, thickness * MM)).Shape()
         case "cylinder":
             x, z, h, r, height = p.args
             return BRepPrimAPI_MakeCylinder(

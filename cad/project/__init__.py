@@ -18,6 +18,10 @@ ROOT = Path(__file__).parent
 DJM = "https://djmct.anmap.gov.ro/wp-content/uploads/sites/27/2026/"
 SOURCES = {
     "memoriu": PDF,
+    "propunere": "https://primariacostinesti.ro/storage/2026/02/ANUNT-1.pdf#page=3",
+    "festival": "https://primariacostinesti.ro/storage/formidable/77/HCL-47-1.pdf#page=2",
+    "fantana": "https://www.bluconcept.ro/articol-lansare-nibiru-fantana-arteziana-bluconcept/",
+    "arena": "https://www.kran.ro/lucrari/montaj-arena-nibiru-costinesti",
     "decizie": DJM + "02/220-NIBIRU-REAL-ESTATE-SRL-20.07.2026.pdf",
     "urbanism": DJM + "01/NIBIRU-REAL-ESTATE.pdf",
     "magazin": DJM + "03/NIBIRU-REAL-ESTATE-SRL-LIDL-memoriu.pdf",

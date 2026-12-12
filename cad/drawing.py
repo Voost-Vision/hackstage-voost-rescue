@@ -119,6 +119,8 @@ def save_plan(path, scene, edition):
             if isinstance(profile, tuple):
                 a, b, r = profile
                 block.add_circle((a - cx, cz - b), r, dxfattribs=attrs)
+                if p.kind == "ring":
+                    block.add_circle((a - cx, cz - b), p.args[4], dxfattribs=attrs)
                 if p.kind == "hoop":
                     block.add_circle((a - cx, cz - b), p.args[1] - p.args[2], dxfattribs=attrs)
             else:

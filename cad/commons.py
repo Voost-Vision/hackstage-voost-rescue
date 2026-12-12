@@ -257,8 +257,15 @@ def pavilions(s):
     g.box(122.45, 11, 1.66, 1.08, 4.65, 0.08, LINE)
     for i in range(2):
         g.box(124.14 + i * 0.46, 11, 0.04, 0.46, 2.4, 0.38 - i * 0.19, STEEL)
+    from .project.plaza import pavement
+
+    pavement(s)
     g = s.group(
-        "com-fantana", "Fântână · sferă și bazin", "both", "photo", "OBSERVATII.md · sferă de 8,30 m estimată"
+        "com-fantana",
+        "Fântână · sferă și bazin",
+        "both",
+        "photo",
+        "bluConcept · 12 unități spumante. Sfera de 8,30 m, distribuția și înălțimile sunt estimări.",
     )
     x, z = 242, 172
     for h, r, height, c in [
@@ -282,8 +289,8 @@ def pavilions(s):
             (0, 0, 1),
             PINK if i != 0 else GOLD,
         )
-    for i in range(16):
-        a = tau * i / 16
+    for i in range(12):
+        a = tau * i / 12
         g.cylinder(x + 5.76 * cos(a), z + 5.76 * sin(a), 0.79, 0.052, 1.04 + 0.26 * cos(2.35 * i), "#ffe1ef")
     g = s.group(
         "com-copertine",

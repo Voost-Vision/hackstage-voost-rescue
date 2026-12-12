@@ -13,6 +13,9 @@ def footprint(p):
     pts, lo, hi = p.outline()
     if isinstance(pts, tuple):
         x, z, r = pts
+        if p.kind == "ring":
+            center = Point(x, -z)
+            return center.buffer(r, quad_segs=96).difference(center.buffer(p.args[4], quad_segs=96)), lo, hi
         return Point(x, -z).buffer(r, quad_segs=24), lo, hi
     return Polygon([(x, -z) for x, z in pts]), lo, hi
 
