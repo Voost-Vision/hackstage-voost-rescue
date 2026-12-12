@@ -4,6 +4,14 @@
 
 Propunere vizuală pentru Radu. Cele două variante reprezintă festivalul Beach, Please! din iulie 2026 și parcul de vară NIBIRU după festival. Toată figurația este simulată. Acest decor estimativ nu servește la orientare sau intervenții și nu constituie o hartă oficială.
 
+## Studioul public
+
+[Parc · 12 s](https://voost-rescue-studio.ioan-cristian427.workers.dev/) · [Festival · 16 s](https://voost-rescue-studio.ioan-cristian427.workers.dev/festival) · [Promenadă · 9 s](https://voost-rescue-studio.ioan-cristian427.workers.dev/promenada) · [Descarcă pentru utilizare offline](https://voost-rescue-studio.ioan-cristian427.workers.dev/descarca)
+
+Fiecare adresă încarcă direct traseul ales. Apasă **Spațiu** pentru redare sau trage pe imagine ca să explorezi liber. Varianta publică pornește în modul **Fluid**. Poți activa **Detaliu înalt** din **Lumină → Randare**. Pe Mac, deschide fișierul descărcat în Chrome. Pornește în parc și conține tot decorul. Salvează regia în JSON înainte să închizi fila.
+
+Accesul este public, fără autentificare. Cloudflare livrează doar studioul autonom. Editarea, importul și exportul se fac în browser. [Pachetul public și probele](publicare/README.md) sunt separate de filmări și de aplicația radio.
+
 ## Prima filmare
 
 Deschide [index.html](index.html) direct în Chrome cu WebGL 2 și accelerare grafică. Fișierul include codul, motorul, stilurile și generatoarele. Funcționează local, fără server, instalare sau internet. Dacă vezi textul sursă în editor, deschide fișierul cu browserul din sistem.
