@@ -1,0 +1,23 @@
+[
+  {
+    "id": "harta",
+    "title": "Harta festivalului",
+    "description": "Pornește de la reperul de pe hartă și alege una dintre cele două alerte din acel loc.",
+    "path": "harta/index.html",
+    "preview": "previews/harta.png"
+  },
+  {
+    "id": "lista",
+    "title": "Lista de alerte",
+    "description": "Compară cele două cazuri și preia o alertă prin atingere sau de la tastatură.",
+    "path": "lista/index.html",
+    "preview": "previews/lista.png"
+  },
+  {
+    "id": "pupitru",
+    "title": "Pupitru de semnal",
+    "description": "Selectează canalul A sau B și urmărește în istoric când ajunge confirmarea la telefon.",
+    "path": "pupitru/index.html",
+    "preview": "previews/pupitru.png"
+  }
+]
