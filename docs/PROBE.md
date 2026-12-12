@@ -275,3 +275,51 @@ Pe MacBook am verificat serviciul de afișare, străzile locale și redeschidere
 | --- | --- |
 | Sunmi 0.11 | `3209de46cb4738d0301ebea93a00c3df00750a21861a75ffc394f8281d1e7afc` |
 | Motorola 0.7 | `7d8f72831d92ec134b7f894e5871ab0f5694f8ba06f07cd65523b462d4408976` |
+
+### Contactul cu stația și primul SOS cu poziție reală · 12 decembrie 2026
+
+Sunt exerciții pe aparate. Ceasurile locale permit o comparație pe fiecare aparat separat. T1 este o Sunmi V2 pe Android 7.1.1. MacBook-ul a folosit CoreBluetooth, iar pagina din Chrome a citit cazurile local. Cablurile USB au permis instalarea și verificările. Nu am trecut alertele prin cablu. Nu am inclus coordonatele, referințele mesajelor, codurile sau identificatorii dispozitivelor în acest raport.
+
+La **20:24** am instalat pe Mac [verificarea portului în repaus](../network/mac/radio/resume/README.md). Căutarea nu a refăcut legătura deja pierdută cu T1 0.11. După verificări fără alerte deschise, am repornit manual Bluetooth doar pe T1. Aplicația a înregistrat `disabled` la 20:26:17,721, `listen` la 20:26:26,443 și `desk_ready` la 20:26:42,118. Mac-ul a raportat prima verificare reușită în 51 ms și 13 din 13 până la 20:29:02. Două deconectări observate apoi de T1, la 20:29:10 și 20:36:46, s-au încheiat fără intervenție după 6.627 și respectiv 4.605 ms pe ceasul T1.
+
+La **20:41** am actualizat doar T1 la 0.12 dedicat. Jurnalul a marcat un fragment refuzat la 20:41:23,820, înainte de înregistrarea stației la 20:41:32,018. Modul avion și Bluetooth erau active, Wi-Fi oprit. La 20:42:50 am activat pe ecran, cu acceptul lui Radu, [o singură încercare de repornire pe T1](../chain/tests/t1-recovery/README.md). Starea de contact verificat și opțiunea de anulare au devenit vizibile. După pierderea legăturii la 20:45:24,483, stația s-a înregistrat din nou pe T1 în 2.830 ms. Mac-ul a raportat 54 din 54 de verificări reușite până la 20:55:06. Nu a apărut `desk_cycle` în exportul până la 20:57:23. Am verificat pe dispozitiv activarea opțiunii. Nu am provocat un blocaj pentru a forța intervenția.
+
+| Caz | Prima cerere pe T1 | Recepții ale aceleiași cereri pe T1 | Răspunsuri pe T1 | Observații |
+| --- | --- | ---: | ---: | --- |
+| #15 | 20:39:05,327 | 3 | 3 | T1 0.11. Caz preluat pe Mac, fără poziție. Nu am verificat confirmarea pe telefon. |
+| #16 | 20:44:10,308 | 9 | 10 | T1 0.12. O cerere inițială și opt repetări. Un singur caz nou, fără poziție. Motorola a afișat primirea și preluarea. |
+| #17 | 20:56:22,761 | 38 | 39 | T1 0.12. Un singur caz nou cu poziție. La încheiere, pe Mac erau 17 cazuri și 17 preluări. Pe Motorola am verificat atât primirea cât și preluarea. |
+
+La **#17**, Motorola 0.7 a primit permisiunea de poziție precisă în prim-plan după alegerea **Include locația**. La 20:56:21 a inițiat SOS. Am verificat prin ADB mesajele **Locație inclusă la SOS**, **Primire confirmată**, **Preluare confirmată** și **Alertă preluată**. Bluetooth era pornit, Wi-Fi și modul avion oprite. La stație am verificat că punctul se afla în zona hărții offline și că serviciul a putut furniza sectorul stradal local. Precizia estimată de telefon a fost **±8 m**, iar vechimea punctului la trimitere **1.973 ms**. Nu am măsurat abaterea față de un reper topografic și nici timpul radio din această vechime. Am probat un punct unic la SOS. Nu am urmărit deplasarea ulterioară.
+
+Nu deducem din aceste observații o garanție de livrare, lipsa internetului pe toate aparatele sau numărul de POS-uri intermediare. Actualizările de continuitate a afișării și de reluare WebKit au fost testate separat, fără a înlocui consola folosită pentru aceste cazuri.
+
+| Componentă din probă | SHA-256 |
+| --- | --- |
+| Executabil Mac cu verificarea legăturii, `772600e` | `163213a0bc93c695e354e0e00e5a1c3b4d6e22624560457815d0f27bb0246d03` |
+| APK Sunmi 0.12 dedicat T1 | `5f56fb800f5cffb24e2422405c323e58ea13609e04dc493aca064fe32930d5fa` |
+| APK Sunmi 0.12 obișnuit pentru T2 și T3 | `866ac6536ccd56527e4a168e5b30b9c713fd0e36acc2074e47c57f6f17f3d406` |
+
+### Două relee automate și confirmarea pe Motorola
+
+Pe 12 decembrie 2026 am actualizat T2 de la 0.9 și T3 de la 0.10 la același APK 0.12 obișnuit. Am verificat pe fiecare tabletă pachetul instalat, rolul **Releu automat → Dispecerat**, semnalul luminos, modul avion activ, Bluetooth pornit și Wi-Fi oprit. Pachetul obișnuit nu poate reporni automat Bluetooth. În exporturile vechi de pe T2 și T3 nu am găsit cererile #16 și #17 văzute pe T1. Absența unei înregistrări nu reconstituie traseul.
+
+După o căutare expirată pe T3, a doua a găsit serviciul la 21:12:06,520. La 21:12:14,292 aplicația a înregistrat o cale de un pas spre capăt, cu prima citire de −32 dBm. T2 continua să caute. În această perioadă MacBook-ul a primit trei cazuri noi, toate preluate, fără locație.
+
+| Caz | Primire pe Mac | Ce am putut verifica separat |
+| --- | --- | --- |
+| #18 | 21:12:50 | Între 21:12:49,595 și 21:13:04,085 T3 a înregistrat zece recepții ale aceleiași cereri și unsprezece răspunsuri transmise către intrare. Orele corespund probei, fără dovada afișării pe telefon. |
+| #19 | 21:13:21 | Am verificat cazul și preluarea la stație. Nu am citit confirmarea pe telefon. |
+| #20 | 21:13:48 | Motorola a inițiat SOS la 21:13:45. A afișat **Primire confirmată** după **2,8 s** și **Preluare confirmată** după **6,3 s**, ambele de la inițiere. Al doilea interval include reacția operatorului. |
+
+La citirea ecranului după #20, Motorola indica **Alertă preluată** și **SOS fără locație**. Modul avion și Bluetooth erau active, Wi-Fi oprit. Nu am înregistrat continuu setările radio. Nu atribuim acestei probe și poziția reală măsurată separat la #17.
+
+### T2 regăsește traseul și trece de la doi pași la unul
+
+În aceeași seară, pe T2 au expirat 33 de căutări înainte de repornirea aplicației și alte 44 în sesiunea următoare. Ultima dintre ele s-a încheiat în timpul opririi manuale a radioului. La verificarea de la 21:16, serviciul era activ, permisiunea de scanare acordată și ultimele cinci căutări ale aplicației aveau zero rezultate în raportul Android. Pe Mac, 69 din 69 de verificări ale legăturii cu T1 reușiseră de la ultima înregistrare.
+
+Cu acordul lui Radu, am oprit și reactivat **o singură dată Bluetooth pe T2**, din setările Android prin USB. Am păstrat modul avion activ și Wi-Fi oprit. După reactivare, prima căutare a început la 21:20:23,701. T2 a găsit serviciul în **137 ms** și a înregistrat ruta în **6,413 s** de la începutul căutării. Pe ecran apărea **Spre capăt · 2 pași · conectat**, cu −36 dBm.
+
+La 21:25:38,104 T2 a înregistrat o deconectare. La 21:25:42,420, după **4,316 s**, a obținut automat o rută de **un pas**, cu −61 dBm. Nu am mai intervenit. Până la citirea de la 21:26 nu exista o cerere SOS nouă pe T2. Am observat schimbarea traseului disponibil, fără a proba livrarea prin toate cele trei tablete în acest interval.
+
+Am folosit jurnalele locale [Voost · Lanț](../chain/README.md#raport-cu-un-singur-cablu), stările Android citite prin ADB, pagina operatorului și ecranul participantului. Duratele de descoperire și de reconectare provin din timpul monoton al T2. Radu a operat alertele și preluările. OpenAI Codex (GPT-6.3 Astra) a făcut actualizările, verificările și analiza evenimentelor. O revenire după repornire nu identifică singură cauza celor 77 de expirări.

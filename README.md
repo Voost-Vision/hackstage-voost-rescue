@@ -10,7 +10,7 @@ Cu **Voost Rescue Mesh**, ții apăsat **SOS** două secunde. Telefoanele volunt
 
 **[Încearcă simularea 3D în browser](https://voost-rescue-studio.ioan-cristian427.workers.dev/festival#sos)** · [Probe pe aparate reale](#ce-am-verificat-pe-aparate-reale) · [Demonstrație offline](#încearcă-offline-într-un-minut)
 
-**Dacă nu poți folosi telefonul**, poți ridica brațele în X deasupra capului. [Voost X](https://github.com/Voost-Vision/hackstage-voost-x), al doilea prototip al echipei, folosește AI pentru a semnala personalului unde și când apare gestul în imaginile camerelor, fără recunoaștere facială.
+**Dacă nu poți folosi telefonul**, poți ridica brațele în X deasupra capului. **Voost X**, al doilea prototip al echipei, folosește AI pentru a semnala personalului unde și când apare gestul în imaginile camerelor, fără recunoaștere facială. [Codul Voost X](https://github.com/Voost-Vision/hackstage-voost-x) are acces separat. Poți încerca Rescue Mesh direct din linkul de mai sus.
 
 <!-- Video de prezentare · adaugă aici linkul final după publicare. -->
 
@@ -57,11 +57,13 @@ Dacă legătura se întrerupe, telefonul păstrează [ultima stare confirmată](
 
 | Probe din 12 decembrie 2026 | Rezultate observate |
 | --- | --- |
+| [Confirmarea pe Motorola](docs/PROBE.md#două-relee-automate-și-confirmarea-pe-motorola) | În cazul nr. 20, telefonul a afișat primirea după **2,8 s** și preluarea după **6,3 s** de la SOS. Al doilea timp include reacția operatorului. Mesajul a plecat fără locație. |
+| [Poziție reală la SOS](docs/PROBE.md#contactul-cu-stația-și-primul-sos-cu-poziție-reală--12-decembrie-2026) | În cazul nr. 17, dispeceratul a primit punctul de pe Motorola, cu o precizie estimată de telefon de **±8 m**. Harta stradală a fost disponibilă local. Telefonul a confirmat și preluarea. |
 | [Motorola → trei relee Sunmi → MacBook](docs/PROBE.md#traseu-impus-și-retur-demonstrat) | În cazul nr. 3, telefonul a confirmat primirea după **3,4 s** și preluarea după **294,1 s** de la trimitere. Al doilea timp include pauza, reacția operatorului și reluarea. |
 | [Mod avion, Wi-Fi oprit, Bluetooth reactivat](docs/PROBE.md#modul-avion-pe-participant-și-la-capăt) | În cazul nr. 7, cu aceste setări pe Motorola și pe ultimul releu, primirea s-a confirmat în **2,1 s**. Operatorul nu a preluat cazul în cele 120 s de observație. |
 | [Două dispozitive, un singur caz preluat](docs/PROBE.md#două-alerte-de-pe-două-aparate-o-singură-preluare-pe-calculator) | A a transmis prin Bluetooth către B. B a trimis ambele alerte la calculator prin HTTP pe USB. După reconectare, [A a primit preluarea](docs/probe-ble/after-A.png), [B doar primirea](docs/probe-ble/final-B.png). [Stația a păstrat două cazuri](docs/probe-ble/station.png). |
 
-Într-o [probă fără răspuns](docs/PROBE.md#alegerea-automată-și-proba-fără-răspuns), ultima tabletă indica o conexiune, deși Mac-ul căuta releul. Acoperirea într-o mulțime reală rămâne de măsurat. Pe iPhone am verificat fluxul [în simulator](docs/PROBE.md#ios-în-simulator).
+Într-o [probă fără răspuns](docs/PROBE.md#alegerea-automată-și-proba-fără-răspuns), ultima tabletă indica o conexiune, deși Mac-ul căuta releul. În [altă probă](docs/PROBE.md#t2-regăsește-traseul-și-trece-de-la-doi-pași-la-unul), un releu a găsit o rută după repornirea manuală a Bluetooth. La următoarea întrerupere a trecut singur de la doi pași la unul. Acoperirea într-o mulțime reală rămâne de măsurat. Pe iPhone am verificat fluxul [în simulator](docs/PROBE.md#ios-în-simulator).
 
 Pentru un [prim pilot](docs/FEZABILITATE-FESTIVAL.md) propunem o zonă delimitată, cu participanți înscriși, relee Android verificate de organizator și un operator la stație. Am măsura câte alerte ajung și câte răspunsuri se întorc după întreruperi.
 
