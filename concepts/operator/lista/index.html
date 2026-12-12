@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Lista de alerte · Dispecerat · Voost Rescue Mesh</title>
+  <link rel="stylesheet" href="lista.css">
+  <script defer src="lista.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="flask" viewBox="0 0 24 24">
+      <path d="M8.5 3h7M10 3v6L4.1 18a2 2 0 0 0 1.7 3h12.4a2 2 0 0 0 1.7-3L14 9V3M7 14c3-2 7 2 10 0"/>
+    </symbol>
+    <symbol id="again" viewBox="0 0 24 24">
+      <path d="M3 4v6h6M3.3 10a9 9 0 1 1 1.5 7"/>
+    </symbol>
+    <symbol id="pin" viewBox="0 0 24 24">
+      <path d="M20 10c0 5.4-8 12-8 12S4 15.4 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/>
+    </symbol>
+    <symbol id="clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+    </symbol>
+    <symbol id="done" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/><path d="m8 12 2.8 2.8L16 9.5"/>
+    </symbol>
+    <symbol id="received" viewBox="0 0 24 24">
+      <path d="m3 13 3.5 3.5L15 8m-3 7 1.5 1.5L22 8"/>
+    </symbol>
+    <symbol id="pause" viewBox="0 0 24 24">
+      <path stroke-width="4" d="M8 5v14m8-14v14"/>
+    </symbol>
+    <symbol id="play" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M6 4v16l13-8Z"/>
+    </symbol>
+    <symbol id="arrow" viewBox="0 0 24 24">
+      <path d="M4 12h16M13 5l7 7-7 7"/>
+    </symbol>
+    <symbol id="info" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/><path d="M11 11h1v5h1M12 7.5v.1"/>
+    </symbol>
+    <symbol id="keyboard" viewBox="0 0 24 24">
+      <rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M9 15h6"/>
+    </symbol>
+  </svg>
+
+  <header class="masthead">
+    <div class="wrap bar">
+      <div class="product">
+        <svg class="logo" viewBox="0 0 44 44" aria-hidden="true">
+          <rect width="44" height="44" rx="13" fill="#204edb"/>
+          <path d="m9 15 9 17 10-19" fill="none" stroke="white" stroke-width="5.2" stroke-linejoin="round" stroke-linecap="round"/>
+          <path d="m26 31 8-15" stroke="#90d5ff" stroke-width="5.2" stroke-linecap="round"/>
+          <circle cx="9" cy="15" r="3.3" fill="white"/>
+        </svg>
+        <span><b>Voost</b> Rescue Mesh</span>
+      </div>
+      <span class="desk">Dispecerat</span>
+      <div class="exercise">
+        <svg class="icon" aria-hidden="true"><use href="#flask"/></svg>
+        EXERCIȚIU <span aria-hidden="true"></span> SIMULARE
+      </div>
+      <button type="button" class="secondary" id="reset" aria-label="Resetează simularea">
+        <svg class="icon" aria-hidden="true"><use href="#again"/></svg>
+        <span>Resetează</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="queue" aria-labelledby="title">
+      <div class="title-row">
+        <h1 id="title">Lista de alerte</h1>
+        <div class="counts">
+          <span><i></i><strong id="open-count"></strong> de preluat</span>
+          <span><i></i><strong id="taken-count"></strong> <span id="taken-label"></span></span>
+        </div>
+      </div>
+      <noscript>Activează JavaScript pentru a porni simularea locală.</noscript>
+      <div id="alerts"></div>
+    </section>
+
+    <aside aria-label="Simularea legăturii cu participanții">
+      <section id="link" aria-labelledby="relay-title">
+        <h2 id="relay-title"></h2>
+        <p id="relay-detail"></p>
+        <button id="relay" class="secondary" type="button" aria-describedby="relay-detail">
+          <svg class="icon" aria-hidden="true"><use/></svg>
+          <span></span>
+        </button>
+      </section>
+
+      <section class="participants" aria-labelledby="phone-title">
+        <h2 id="phone-title">Pe telefoane</h2>
+        <p>Ultima confirmare primită de fiecare participant</p>
+        <div id="phones"></div>
+        <div class="notice">
+          <svg class="icon" aria-hidden="true"><use href="#info"/></svg>
+          Preluarea nu confirmă sosirea ajutorului.
+        </div>
+      </section>
+    </aside>
+    <div class="sr-only" role="status" id="announcement" aria-atomic="true"></div>
+  </main>
+
+  <footer class="wrap">
+    <div class="keys">
+      <label>
+        <svg class="icon" aria-hidden="true"><use href="#keyboard"/></svg>
+        Taste rapide
+        <input type="checkbox" role="switch" id="shortcuts" checked>
+      </label>
+      <span><kbd>A</kbd><kbd>B</kbd> Selectează alerta</span>
+      <span><kbd>R</kbd> Selectează releul</span>
+      <span><kbd>Enter</kbd> Activează</span>
+    </div>
+    <a href="../index.html"><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg> Galerie</a>
+  </footer>
+
+  <template id="alert-template">
+    <article class="alert" tabindex="-1">
+      <div class="summary">
+        <div class="badge" aria-hidden="true"></div>
+        <div>
+          <h2></h2>
+          <p>Primită la <time></time></p>
+        </div>
+        <div class="state">
+          <svg class="icon" aria-hidden="true"><use/></svg>
+          <span></span>
+        </div>
+      </div>
+      <p class="message"></p>
+      <div class="action-row">
+        <div class="place">
+          <svg class="icon" aria-hidden="true"><use href="#pin"/></svg>
+          <b></b><span></span>
+        </div>
+        <button type="button" class="take">
+          <span></span>
+          <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>
+        </button>
+        <div class="delivery" hidden>
+          <svg class="icon" aria-hidden="true"><use/></svg>
+          <span></span>
+        </div>
+      </div>
+    </article>
+  </template>
+
+  <template id="phone-template">
+    <section class="phone">
+      <div class="device" aria-hidden="true"></div>
+      <div>
+        <h3></h3>
+        <p><svg class="icon" aria-hidden="true"><use/></svg><span></span></p>
+      </div>
+    </section>
+  </template>
+</body>
+</html>
