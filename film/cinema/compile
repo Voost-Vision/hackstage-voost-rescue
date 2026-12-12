@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+mkdir -p build
+export TMPDIR="$PWD/build"
+g++ -std=c++17 -Wall -Wextra -O3 movie.cpp -o build/movie -l:libEGL.so.1 -l:libGLESv2.so.2
+python3 glass/screens.py build/screens
+python3 glass/check.py
+python3 artwork.py

@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+mkdir -p build
+export TMPDIR="$PWD/build" OPENBLAS_NUM_THREADS=1 LP_NUM_THREADS=2
+unset VOOST_NOCTURNE
+nice -n 10 ./compile
+case "${1:-film}" in
+  rushes) width=1280; count=144; target=ouverture; audio=(-an); widthout=1280 ;;
+  draft) width=960; count=1056; target=schita; audio=(-i build/score.wav -c:a aac -b:a 192k); widthout=960 ;;
+  nocturne) export VOOST_NOCTURNE=1; width=1920; count=1056; target=voost-nocturn; audio=(-i build/score.wav -c:a aac -b:a 256k); widthout=1920 ;;
+  film) width=2560; count=1056; target=voost-festival; audio=(-i build/score.wav -c:a aac -b:a 256k); widthout=1920 ;;
+  *) exit 2 ;;
+esac
+if [[ "$count" = 1056 ]]; then python3 sound/score.py build/score.wav; fi
+nice -n 10 build/movie "$width" 0 "$count" |
+nice -n 10 ffmpeg -y -loglevel warning -filter_threads 1 -f rawvideo -pix_fmt rgba -s "${width}x$((width*9/16))" -r 24 -i - \
+ "${audio[@]}" -vf "scale=$widthout:-2:flags=lanczos:out_color_matrix=bt709,format=yuv420p" \
+ -colorspace bt709 -color_trc bt709 -color_primaries bt709 -c:v libx264 -preset fast -crf 16 -threads 3 -x264-params lookahead-threads=1 -movflags +faststart \
+ -metadata title="Voost Rescue Mesh · Exercițiu · Simulare 3D" "build/$target.tmp.mp4"
+mv "build/$target.tmp.mp4" "build/$target.mp4"
