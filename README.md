@@ -39,7 +39,7 @@ Pentru traseul offline, activează Bluetooth fără asociere, acordă permisiuni
 
 În [proba cu A și B pe aparate distincte](docs/PROBE.md#două-alerte-de-pe-două-aparate-o-singură-preluare-pe-calculator), A a transmis prin Bluetooth către B. B a trimis ambele alerte prin HTTP pe USB la calculator. Doar A a văzut preluarea.
 
-Pentru probele în sală, [Voost · Lanț](chain/README.md) oferă ordine fixă și alegerea automată a vecinului pe tablete de test. Modul automat este în probă locală. [Seriile individuale](docs/RAZA-SERII.md) păstrează distanța declarată și ultima corecție.
+Pentru probele în sală, [Voost · Lanț](chain/README.md) oferă ordine fixă și alegerea automată a vecinului pe tablete de test. Modul automat este în probă locală. [Seriile individuale](docs/RAZA-SERII.md) păstrează distanța declarată și ultima corecție. [Diagnosticul opțional prin Motorola](chain/wireless/README.md) are propria probă Wi-Fi, separată de transmisia alertei.
 
 [Ce rămâne de verificat](docs/ROADMAP.md) · [Contract de transport](docs/TRANSPORT.md) · [Probe locale A/B](tests/OFFLINE.md)
 

@@ -6,6 +6,7 @@ import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Binder;
+import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -15,6 +16,19 @@ import java.io.OutputStream;
 // No directory traversal, browsing, remote control or general application access.
 public final class LogProvider extends ContentProvider {
     @Override public boolean onCreate() { return true; }
+    @Override public Bundle call(String method, String arg, Bundle extras) {
+        if (Binder.getCallingUid() != android.os.Process.SHELL_UID) throw new SecurityException();
+        Bundle reply = new Bundle();
+        String value = "FAILED";
+        long original = Binder.clearCallingIdentity();
+        try {
+            value = DiagnosticService.command(getContext(), method, arg);
+        } catch (java.security.GeneralSecurityException | RuntimeException ignored) {
+            // Fixed response only. No configuration or transport details.
+        } finally { Binder.restoreCallingIdentity(original); }
+        reply.putString("voost", value);
+        return reply;
+    }
     @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
         if (Binder.getCallingUid() != android.os.Process.SHELL_UID
                 || !"r".equals(mode) || !"content://ro.voost.chain.logs/events".equals(uri.toString())) {

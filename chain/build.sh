@@ -12,8 +12,9 @@ temp=$(mktemp -d "$out/chain.XXXXXX")
 trap 'rm -rf "$temp"' EXIT
 mkdir "$temp/classes"
 javac -encoding UTF-8 --release 8 -classpath "$platform" -d "$temp/classes" \
-    android/src/{Frame,Radio,CentralChannel,Central,RelayChoice,BleRelayProtocol,BleRelay,NetworkRoute}.java chain/src/*.java
-"$tools/d8" --min-api 24 --lib "$platform" --output "$temp" "$temp"/classes/ro/voost/mesh/*.class
+    android/src/{Frame,Radio,CentralChannel,Central,RelayChoice,BleRelayProtocol,BleRelay,NetworkRoute}.java chain/src/*.java \
+    chain/wireless/{client,shared,sunmiwifi/src}/*.java
+"$tools/d8" --min-api 24 --lib "$platform" --output "$temp" "$temp"/classes/ro/voost/{diagnostic,mesh}/*.class
 "$tools/aapt2" link -I "$platform" --manifest chain/AndroidManifest.xml -o "$temp/base.apk"
 (cd "$temp" && zip -q base.apk classes.dex)
 "$tools/zipalign" -f 4 "$temp/base.apk" "$temp/aligned.apk"

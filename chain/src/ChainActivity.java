@@ -32,7 +32,19 @@ public final class ChainActivity extends Activity implements ChainService.Observ
     private final Button[] topology = new Button[2], roles = new Button[2], targets = new Button[2];
     private TextView heading, detail, ledIn, ledOut, counts, hint, signal;
     private EditText endpoint;
-    private Button action;
+    private Button action, endDiagnostic;
+    private TextView diagnostic;
+    private final Runnable refreshDiagnostic = new Runnable() {
+        @Override public void run() {
+            String status = DiagnosticService.display(ChainActivity.this);
+            if (!status.contentEquals(diagnostic.getText())) {
+                diagnostic.setText(status);
+                diagnostic.setVisibility(status.isEmpty() ? View.GONE : View.VISIBLE);
+                endDiagnostic.setVisibility(diagnostic.getVisibility());
+            }
+            diagnostic.postDelayed(this, 1500);
+        }
+    };
     private LinearLayout config, live, modeArea;
     private final Button[] levels = new Button[3], lengths = new Button[3], modes = new Button[3];
 
@@ -156,6 +168,12 @@ public final class ChainActivity extends Activity implements ChainService.Observ
         signal.setVisibility(View.GONE);
         label(live, "Contorul arată pachete criptate. Doar telefonul poate confirma primirea.", 15, SOFT, false);
         hint = label(body, "", 15, SOFT, false);
+        diagnostic = label(body, "", 15, INK, true);
+        diagnostic.setVisibility(View.GONE);
+        endDiagnostic = button(body, "Oprește diagnosticul Wi-Fi", false);
+        endDiagnostic.setVisibility(View.GONE);
+        style(endDiagnostic, Color.WHITE, RED);
+        endDiagnostic.setOnClickListener(v -> DiagnosticService.stopFromScreen(this));
         Button logs = button(body, "Jurnal pe tabletă", false);
         style(logs, Color.WHITE, INK);
         logs.setOnClickListener(v -> showLog());
@@ -269,6 +287,7 @@ public final class ChainActivity extends Activity implements ChainService.Observ
         running = ChainService.settings(this).getBoolean("active", false);
         update();
         ChainService.listen(this);
+        if (DiagnosticService.supported()) refreshDiagnostic.run();
         // A package replacement may have interrupted an active exercise.
         if (running && !ChainService.running()) {
             running = false;
@@ -276,7 +295,11 @@ public final class ChainActivity extends Activity implements ChainService.Observ
             launch(false);
         }
     }
-    @Override protected void onStop() { ChainService.detach(this); super.onStop(); }
+    @Override protected void onStop() {
+        diagnostic.removeCallbacks(refreshDiagnostic);
+        ChainService.detach(this);
+        super.onStop();
+    }
     private void state(TextView line, String peer, String value) {
         String text;
         switch (value) {

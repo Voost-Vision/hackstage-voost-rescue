@@ -46,8 +46,11 @@ final class Hotspot extends WifiManager.LocalOnlyHotspotCallback {
                     finish("Wi-Fi indisponibil pe acest dispozitiv.");
                     return;
                 }
+                HubServer.prepare(context);
                 worker.postDelayed(timeout, 30_000);
                 wifi.startLocalOnlyHotspot(this, worker);
+            } catch (IOException e) {
+                finish("Nu putem distinge rețeaua locală de celelalte conexiuni.");
             } catch (SecurityException e) {
                 finish("Android a refuzat accesul Wi-Fi. Verifică permisiunea Dispozitive din apropiere.");
             } catch (IllegalStateException e) {

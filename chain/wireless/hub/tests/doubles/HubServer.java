@@ -10,6 +10,10 @@ final class HubServer {
     static String nodes;
     static Context expected;
 
+    static void prepare(Context context) throws IOException {
+        if (context != expected) throw new AssertionError();
+    }
+
     static void reset(Context context) {
         expected = context;
         starts = checks = stops = 0;

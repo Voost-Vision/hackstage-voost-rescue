@@ -137,9 +137,17 @@ class Device:
             raise Later
         if "ServiceRecord{" not in report and "(nothing)" in report:
             return False
-        if (re.search(r"ServiceRecord\{[^ ]+ u0 ro\.voost\.chain/ro\.voost\.mesh\.ChainService\}", report)
-                and re.search(r"\bisForeground=true\b", report)):
-            return True
+        # A separate foreground service may export logs even while the BLE relay
+        # is stopped. A foreground marker must belong to the relay's own block.
+        records = re.split(r"(?m)^[ \t]*\*[ \t]*ServiceRecord\{", report)[1:]
+        names = [re.match(r"[^ \n]+ u0 ro\.voost\.chain/ro\.voost\.mesh\.(ChainService|DiagnosticService)\}", r)
+                 for r in records]
+        if records and all(names):
+            active = [r for r, match in zip(records, names) if match[1] == "ChainService"]
+            if not active and ".ChainService" not in report and len(records) == 1:
+                return False
+            if len(active) == 1 and re.search(r"\bisForeground=true\b", active[0]):
+                return True
         raise Later
 
 

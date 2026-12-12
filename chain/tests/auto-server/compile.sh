@@ -15,12 +15,13 @@ compile() {
     local output="$temp/$name"
     mkdir -p "$output/classes"
     javac --release 8 -encoding UTF-8 -classpath "$platform" -d "$output/classes" "$@"
-    "$tools/d8" --min-api "$minimum" --lib "$platform" --output "$output" "$output"/classes/ro/voost/mesh/*.class
+    "$tools/d8" --min-api "$minimum" --lib "$platform" --output "$output" "$output"/classes/ro/voost/*/*.class
     test -s "$output/classes.dex"
     echo "OK · $name · Java 8 + DEX · min API $minimum"
 }
 
-compile chain 24 android/src/{Frame,Radio,CentralChannel,Central,RelayChoice,BleRelayProtocol,BleRelay,NetworkRoute}.java chain/src/*.java
+compile chain 24 android/src/{Frame,Radio,CentralChannel,Central,RelayChoice,BleRelayProtocol,BleRelay,NetworkRoute}.java chain/src/*.java \
+    chain/wireless/{client,shared,sunmiwifi/src}/*.java
 compile android 23 android/src/*.java
 javac -encoding UTF-8 -classpath "$temp/android/classes" -d "$temp/tests" tests/{Frames,Combined,BleRelayTest}.java
 for probe in Frames Combined BleRelayTest; do

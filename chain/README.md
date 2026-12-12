@@ -40,6 +40,8 @@ Jurnalul JSONL v1 stă în spațiul privat al aplicației. Păstrăm fișierul c
 
 Datele includ sesiune aleatoare, poziție, mod, număr de ordine, ora aparatului în milisecunde de la epoca Unix, timp monoton, starea bateriei citită la primul eveniment și apoi cel mult o dată pe minut, coduri tehnice, port, slot și primele 16 cifre hexazecimale SHA-256 ale cadrului cifrat. Această referință permite corelarea. Nu se scriu conținutul, cheia, pachetul, numele, identificatorii ADB, adresele radio sau IP ori coordonatele. Ține exporturile și rapoartele locale.
 
+Pentru o rundă de diagnostic separată, vezi [citirea simultană prin Motorola](wireless/README.md). Lasă această opțiune oprită când testezi doar Bluetooth.
+
 ## Raport cu un singur cablu
 
 După probă, conectează pe rând câte o V2 la calculatorul autorizat. Rulează prima comandă o dată pentru fiecare tabletă. A doua generează un [raport HTML offline](report/README.md) în `build/chain/collect/`. În lipsa unui marcaj inițial se include istoricul complet disponibil. Pentru a separa seriile, vezi [colectorul](collect/README.md).

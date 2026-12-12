@@ -18,6 +18,7 @@ Se folosesc [manifestul](AndroidManifest.xml) și numai `src/*.java` din acest d
 În pachetul `ro.voost.hub`, [Hotspot](src/Hotspot.java) folosește direct următoarele metode statice din `HubServer` pe un singur fir separat de interfață.
 
 ```java
+static void prepare(android.content.Context context) throws java.io.IOException
 static void start(android.content.Context context, android.net.wifi.SoftApConfiguration ap)
         throws java.io.IOException
 static boolean alive()
@@ -25,6 +26,7 @@ static String state(int node)
 static void stop()
 ```
 
+- `prepare` reține adresele locale dinaintea cererii de rețea. [Serverul integrat](../server/HubServer.java) acceptă o singură adresă nouă. Vezi [procedura completă](../README.md).
 - O rezervare validă WPA2 sau WPA2/WPA3 în mod de tranziție permite apelul sincron `start` cu contextul aplicației. Configurația ajunge la server exclusiv în memorie. Aplicația de aici nu distribuie accesul la rețea și nu transferă date.
 - După revenirea din `start`, serviciul verifică `alive()` și citește `state(1)`, `state(2)`, `state(3)` imediat, apoi aproximativ o dată pe secundă. Fiecare stare este un text scurt în română, fără numărul tabletei, date de conectare sau detalii interne. Metodele trebuie să revină prompt. Un apel blocat întârzie și oprirea.
 - Oprirea, pierderea rețelei sau a serverului și erorile duc la `stop()` și eliberarea rezervării. `stop()` trebuie să fie sigur și la o pornire eșuată ori incompletă.

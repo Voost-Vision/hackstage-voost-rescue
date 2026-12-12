@@ -181,6 +181,10 @@ class Fixture:
             data = "Physical size: " + ("1220x2712" if phone else "720x1440")
         elif cmd == ["shell", "dumpsys", "activity", "services", "ro.voost.chain"] and not phone:
             data = SERVICE + (RECORD if self.running or self.stale(self.stopped_at) else "  (nothing)\n")
+            if self.behavior in ("parallel_logs", "missing_ble_foreground"):
+                second = RECORD.replace("ChainService", "DiagnosticService")
+                ble = RECORD if self.behavior == "parallel_logs" else RECORD.replace("true", "false")
+                data = SERVICE + (ble if self.running else "") + second
             if self.behavior == "unknown_service" and not self.running:
                 data = PRIVATE
         elif cmd == ["exec-out", "uiautomator", "dump", "/dev/tty"]:
@@ -264,6 +268,18 @@ class Tests(unittest.TestCase):
         report = self.run_probe(f, expected=1)
         self.assertIn("alt participant", report)
         self.assertNotIn("Timp depășit", report)
+
+    def test_independent_log_service_does_not_invalidate_a_cut(self):
+        f = Fixture()
+        f.behavior = "parallel_logs"
+        self.run_probe(f)
+        self.assertEqual(f.actions, ["send A", "send B", "stop", "take A", "start"])
+
+    def test_other_foreground_service_is_not_the_ble_relay(self):
+        f = Fixture()
+        f.behavior = "missing_ble_foreground"
+        self.run_probe(f, expected=1)
+        self.assertNotIn("take A", f.actions)
 
     def test_unknown_service_state_cannot_prove_a_cut_or_authorize_a_tap(self):
         f = Fixture()
