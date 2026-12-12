@@ -28,6 +28,7 @@ def reference(space, info, key="local", numbers=False):
 
 def cartography(space, osm, key):
     for k, color in (
+        ("paving", 32),
         ("green", 83),
         ("walk", 34),
         ("venue", 151),
@@ -105,3 +106,55 @@ def check(space, info=None, key="local"):
     if not contour.closed or delta > 1e-7:
         raise ValueError("Contur DTAC diferit")
     return {"dtac_vertices": len(contour), "dtac_max_delta_m": delta}
+
+
+def paving_plan(path, info, osm):
+    from shapely import Polygon
+
+    from .osm import pavement
+
+    doc = document()
+    space = doc.modelspace()
+    poly = pavement(osm, "stereo")
+    x, y, xmax, ymax = poly.bounds
+    for layer, color in [("OSM-PAVAJ", 32), ("OSM-INSULE", 83), ("OSM-SUPRAFATA", 42)]:
+        doc.layers.add(layer, color=color)
+    hatch = space.add_hatch(color=42, dxfattribs={"layer": "OSM-SUPRAFATA"})
+    hatch.dxf.hatch_style = 0
+    for i, loop in enumerate([poly.exterior, *poly.interiors]):
+        vertices = list(loop.coords)[:-1]
+        hatch.paths.add_polyline_path(vertices, is_closed=True, flags=0 if i else 1)
+        space.add_lwpolyline(vertices, close=True, dxfattribs={"layer": "OSM-INSULE" if i else "OSM-PAVAJ"})
+    reference(space, info, "stereo")
+    note(
+        space, "PAVAJ PIETONAL   /   STEREO 70   /   EPSG 3844    /    EST, NORD ÎN METRI", x, ymax + 55, 4.0
+    )
+    note(
+        space,
+        "© OpenStreetMap contributors  /  ODbL 1.0  /  www.openstreetmap.org/relation/21157604  /  28.07.2026",
+        x,
+        ymax + 44,
+        3.0,
+    )
+    note(
+        space,
+        "Limita DTAC este în verde. Conturul pietonal comunitar este o observație distinctă de bilanțul proiectantului.",
+        x,
+        ymax + 36,
+        2.7,
+    )
+    note(space, DISCLAIMER, x, ymax + 28, 2.7)
+    doc.set_modelspace_vport(780, center=((x + xmax) / 2, (y + ymax) / 2 - 12))
+    doc.saveas(path)
+    doc = ezdxf.readfile(path)
+    issues = doc.audit()
+    if issues.has_errors or issues.has_fixes or doc.units != units.M:
+        raise ValueError(path)
+    space = doc.modelspace()
+    (outer,) = space.query('LWPOLYLINE[layer=="OSM-PAVAJ"]')
+    holes = space.query('LWPOLYLINE[layer=="OSM-INSULE"]')
+    (fill,) = space.query("HATCH")
+    restored = Polygon(outer.get_points("xy"), [ring.get_points("xy") for ring in holes])
+    if not restored.is_valid or not restored.equals(poly) or len(fill.paths) != len(holes) + 1:
+        raise ValueError("Pavaj modificat la reimport")
+    return dict(**check(space, info, "stereo"), area_m2=restored.area, islands=len(holes))

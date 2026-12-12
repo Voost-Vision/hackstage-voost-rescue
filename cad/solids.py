@@ -44,12 +44,16 @@ def point(x, z, h):
     return gp_Pnt(x * MM, -z * MM, h * MM)
 
 
-def slab(points, height):
+def polygon_wire(points):
     wire = BRepBuilderAPI_MakePolygon()
     for xyz in points:
         wire.Add(point(*xyz))
     wire.Close()
-    face = BRepBuilderAPI_MakeFace(wire.Wire()).Face()
+    return wire.Wire()
+
+
+def slab(points, height):
+    face = BRepBuilderAPI_MakeFace(polygon_wire(points)).Face()
     return BRepPrimAPI_MakePrism(face, gp_Vec(0, 0, height * MM)).Shape()
 
 
@@ -90,6 +94,16 @@ def solid(p):
             return BRepPrimAPI_MakeCylinder(axis, r * MM, dist(a, b) * MM).Shape()
         case "panel":
             return slab(*p.args)
+        case "perforated":
+            outer, holes, h, depth = p.args
+
+            def horizontal(loop):
+                return polygon_wire((x, z, h) for x, z in loop)
+
+            face = BRepBuilderAPI_MakeFace(horizontal(outer))
+            for hole in holes:
+                face.Add(horizontal(hole))
+            return BRepPrimAPI_MakePrism(face.Face(), gp_Vec(0, 0, depth * MM)).Shape()
         case "prism":
             return prism(*p.args)
         case "sphere":

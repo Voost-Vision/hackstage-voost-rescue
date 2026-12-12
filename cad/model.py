@@ -84,6 +84,9 @@ class Part:
         if self.kind == "panel":
             pts, thickness = self.args
             return [q[:2] for q in pts], min(q[2] for q in pts), max(q[2] for q in pts) + thickness
+        if self.kind == "perforated":
+            outer, _, base, height = self.args
+            return outer, base, base + height
         if self.kind == "prism":
             points, h, height = self.args
             return points, h, h + height
@@ -179,6 +182,23 @@ class Group:
         ):
             raise ValueError(f"Poligon invalid {self.id} {pts[:4]}")
         self.put("prism", color, pts, h, height)
+
+    def perforated(self, outer, holes, base, depth, color):
+        from shapely import orient_polygons
+
+        positive(depth)
+        poly = orient_polygons(Polygon(outer, holes), exterior_cw=True)
+        if not poly.is_valid or poly.minimum_clearance < 1e-6 or not poly.interiors:
+            raise ValueError(f"Placă perforată invalidă {self.id}")
+        # Inversarea Z la trecerea în CAD face conturul exterior trigonometric.
+        self.put(
+            "perforated",
+            color,
+            list(poly.exterior.coords)[:-1],
+            [list(h.coords)[:-1] for h in poly.interiors],
+            base,
+            depth,
+        )
 
     def panel(self, pts, thickness, color):
         positive(thickness)

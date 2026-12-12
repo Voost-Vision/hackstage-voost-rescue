@@ -2,6 +2,8 @@
 
 **Conturul descrie un singur imobil înainte de alipire.** Perimetrele Beach, Please! și NIBIRU rămân necunoscute din această sursă. Suprapunerea peste decor este convențională. Nu folosi planșa pentru trasare în teren, navigație sau intervenții.
 
+**Actualizare pentru atlas.** La exportul WGS84 utilizăm [operația EPSG 15995 și verificarea în plan](../project/README.md). Cifra de 0,1524 m de mai jos măsoară acordul intern al aproximării vechi. Conversia corectată deplasează referința geografică cu circa 38 m. Coordonatele Stereo 70 rămân identice.
+
 ## Utilizare
 
 Din rădăcina proiectului, cu Python 3.12 și biblioteca standard, fără rețea sau instalare de pachete, rulează

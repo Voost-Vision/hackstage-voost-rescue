@@ -24,15 +24,28 @@ META = {
 def extract(path):
     root = ET.parse(path)
     coords = {w.get("id"): [float(w.get(k)) for k in ("lon", "lat")] for w in root.findall("node")}
+    paving = root.find("relation[@id='21157604']")
+    if paving is None or paving.find("tag[@k='surface'][@v='paving_stones']") is None:
+        raise ValueError("Lipsește relația OSM a pavajului")
+    (shell,) = [int(m.get("ref")) for m in paving.findall("member[@role='outer']")]
+    relation = {
+        "id": int(paving.get("id")),
+        "version": int(paving.get("version")),
+        "date": paving.get("timestamp")[:10],
+        "outer": shell,
+        "inner": [int(m.get("ref")) for m in paving.findall("member[@role='inner']")],
+        "surface": "paving_stones",
+    }
     result = []
     for w in root.findall("way"):
         i = int(w.get("id"))
-        if i not in (1366545872, 1300278469, 398720943, 497767600, 223104038, 250114705) and not (
+        if i not in (shell, 1366545872, 1300278469, 398720943, 497767600, 223104038, 250114705) and not (
             1545451079 <= i <= 1545451109 or 1539057598 <= i <= 1539057623
         ):
             continue
         tags = {t.get("k"): t.get("v") for t in w.findall("tag")}
         layer = {
+            shell: "paving",
             1366545872: "venue",
             1300278469: "camp",
             398720943: "rail",
@@ -60,7 +73,17 @@ def extract(path):
                 "lonlat": pts,
             }
         )
-    return dict(**META, ways=result)
+    return dict(**META, ways=result, paving=relation)
+
+
+def pavement(data, key="local"):
+    rel = data["paving"]
+    by_id = {row["id"]: row[key] for row in data["ways"]}
+    rings = [by_id[i] for i in [rel["outer"], *rel["inner"]]]
+    poly = Polygon(rings[0], rings[1:])
+    if not poly.is_valid or any(loop[0] != loop[-1] for loop in rings):
+        raise ValueError("Contur pietonal invalid")
+    return poly
 
 
 def reference(info=None):
@@ -84,7 +107,12 @@ def reference(info=None):
             if key == "venue":
                 venue = pg
     plot = Polygon(info["local"])
+    paved = pavement(data)
     data["control"] = {
+        "paved_m2": paved.area,
+        "paved_in_dtac_m2": paved.intersection(plot).area,
+        "paved_outside_dtac_m2": paved.difference(plot).area,
+        "paved_islands": len(paved.interiors),
         "features": stats,
         "green_union_m2": unary_union(greens).area,
         "venue_m2": venue.area,
@@ -100,3 +128,49 @@ if __name__ == "__main__":
     cli.add_argument("out", type=Path)
     args = cli.parse_args()
     dump(args.out, extract(args.xml))
+
+
+def paving_data(directory, info):
+    """Contur în coordonatele originale WGS84 și secțiuni pe grila locală."""
+    import csv
+
+    from shapely import LineString, get_parts, orient_polygons
+    from shapely.geometry import mapping
+
+    data = read(ROOT / "osm.json")
+    geo = orient_polygons(pavement(data, "lonlat"))
+    local_data = reference(info)
+    surface = pavement(local_data)
+    meta = local_data["paving"]
+    c = local_data["control"]
+    dump(
+        directory / "Pavaj-OSM.geojson",
+        {
+            "type": "FeatureCollection",
+            "features": [
+                {
+                    "type": "Feature",
+                    "properties": {
+                        "attribution": META["attribution"],
+                        "license": META["license"],
+                        "source": "https://www.openstreetmap.org/relation/" + str(meta["id"]),
+                        "version": meta["version"],
+                        "date": meta["date"],
+                        "area_EPSG3844_m2": c["paved_m2"],
+                        "interior_rings": c["paved_islands"],
+                        "in_DTAC_m2": c["paved_in_dtac_m2"],
+                    },
+                    "geometry": mapping(geo),
+                }
+            ],
+        },
+    )
+    with (directory / "sectiuni-pavaj.csv").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["Y_local_m", "X_local_start_m", "X_local_end_m", "lungime_pe_X_m"])
+        for y in range(-205, 192, 5):
+            segments = LineString([(-400, y), (400, y)]).intersection(surface)
+            for segment in get_parts(segments):
+                if segment.length > 0.001:
+                    start, _, end, _ = segment.bounds
+                    writer.writerow([y, f"{start:.4f}", f"{end:.4f}", f"{end - start:.4f}"])

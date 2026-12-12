@@ -85,3 +85,69 @@ class Control(unittest.TestCase):
     def test_twelve_fountain_units(self):
         parts = self.scene.groups["com-fantana"].parts
         self.assertEqual(sum(p.kind == "cylinder" and p.args[3] == 0.052 for p in parts), 12)
+
+    def test_pierced_promenade(self):
+        import csv
+        import tempfile
+        from pathlib import Path
+
+        from OCP.BRepGProp import BRepGProp
+        from OCP.GProp import GProp_GProps
+        from shapely.geometry import shape
+
+        from cad.project.context import promenade
+        from cad.project.maps import paving_plan
+        from cad.project.osm import pavement, paving_data
+        from cad.solids import solid
+
+        osm = reference()
+        plan = pavement(osm)
+        self.assertEqual(len(plan.interiors), 18)
+        self.assertAlmostEqual(plan.area, 41992.9245058, 5)
+        self.assertAlmostEqual(plan.area, pavement(osm, "stereo").area, 5)
+        self.assertAlmostEqual(
+            plan.area, osm["control"]["paved_in_dtac_m2"] + osm["control"]["paved_outside_dtac_m2"], 5
+        )
+        original = promenade(osm).groups["osm-pavaj"].parts[0]
+        props = GProp_GProps()
+        BRepGProp.VolumeProperties_s(solid(original), props)
+        self.assertAlmostEqual(props.Mass() / 1e7, plan.area, 5)
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td)
+            paving_data(out, project())
+            dxf = paving_plan(out / "pavaj.dxf", project(), osm)
+            self.assertEqual(dxf["islands"], 18)
+            self.assertAlmostEqual(dxf["area_m2"], plan.area, 5)
+            poly = shape(read(out / "Pavaj-OSM.geojson")["features"][0]["geometry"])
+            self.assertTrue(poly.is_valid and poly.exterior.is_ccw)
+            self.assertEqual(len(poly.interiors), 18)
+            with (out / "sectiuni-pavaj.csv").open() as fp:
+                rows = list(csv.DictReader(fp))
+                sect = [row for row in rows if row["Y_local_m"] == "0"]
+                self.assertEqual(len(sect), 5)
+                self.assertAlmostEqual(float(sect[-1]["lungime_pe_X_m"]), 24.6, 1)
+
+    def test_commercial_area_multiples(self):
+        from cad.project import commercial_rows
+
+        rows = list(commercial_rows(project()))
+        self.assertEqual(len(rows), 57)
+        compatible = [r for r in rows if r["echivalent_aritmetic_3x6_m"]]
+        self.assertEqual(len(compatible), 20)
+        for row in compatible:
+            self.assertEqual(row["echivalent_aritmetic_3x6_m"] * 18, float(row["AC_m2"]))
+
+    def test_garden_views(self):
+        from math import dist
+
+        from cad.project.garden import controls, garden
+
+        audit = controls()
+        self.assertAlmostEqual(audit["lawn_spacing_m"][0], 30.0972, 3)
+        self.assertAlmostEqual(audit["lawn_spacing_m"][1], 30.2769, 3)
+        self.assertGreater(audit["deltas_m"]["cupola-dreapta"], 9)
+        groups = garden().groups
+        left, right = groups["gradina-ronduri"].parts
+        self.assertAlmostEqual(dist(left.args[:2], right.args[:2]), audit["lawn_spacing_m"][0])
+        for name in ("gradina-est", "gradina-vest"):
+            self.assertEqual(sum(p.kind == "beam" for p in groups[name].parts), 65)

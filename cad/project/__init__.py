@@ -18,6 +18,10 @@ ROOT = Path(__file__).parent
 DJM = "https://djmct.anmap.gov.ro/wp-content/uploads/sites/27/2026/"
 SOURCES = {
     "memoriu": PDF,
+    "bpmap": "https://beachpleaseapp.b-cdn.net/site/camping/festival-map-2026.webp",
+    "nbmap": "https://nibiru.net/harta/harta-oficiala-2026-v2.webp",
+    "pavaj_osm": "https://www.openstreetmap.org/relation/21157604",
+    "pavaj": "https://www.proidea.ro/referinte-7/elis-pavaje-a-livrat-materialele-de-pavare-pentru-complexul-nibiru-din-costinesti-25922.shtml",
     "propunere": "https://primariacostinesti.ro/storage/2026/02/ANUNT-1.pdf#page=3",
     "festival": "https://primariacostinesti.ro/storage/formidable/77/HCL-47-1.pdf#page=2",
     "fantana": "https://www.bluconcept.ro/articol-lansare-nibiru-fantana-arteziana-bluconcept/",
@@ -113,6 +117,11 @@ def write_files(directory, info):
     for f in ["contur.csv", "corpuri.csv", "bilant.csv", "README.md"]:
         copyfile(ROOT / f, d / f)
     dump(d / "control.json", info)
+    with (d / "verificare-module.csv").open("w", encoding="utf-8", newline="") as fp:
+        rows = list(commercial_rows(info))
+        writer = csv.DictWriter(fp, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
     for key, prefix in [("stereo", "Stereo70"), ("local", "local")]:
         (d / (prefix + ".wkt")).write_text(
             "POLYGON ((" + ", ".join(f"{e:.9f} {n:.9f}" for e, n in info[key]) + "))\n"
@@ -124,3 +133,19 @@ def write_files(directory, info):
         )
         for i, ((e, n), (x, y)) in enumerate(zip(info["stereo"][:-1], info["local"][:-1], strict=True), 1):
             w.writerow([i, f"{e:.4f}", f"{n:.4f}", f"{x:.7f}", f"{y:.7f}", f"{x:.7f}", f"{-y:.7f}"])
+
+
+def commercial_rows(info):
+    for row in info["buildings"]:
+        if row["functiune"] != "Comerț/Servicii":
+            continue
+        area = Decimal(row["AC_m2"])
+        n, remainder = divmod(area, Decimal(18))
+        yield {
+            "corp": row["corp"],
+            "pagina": row["pagina"],
+            "AC_m2": row["AC_m2"],
+            "Hmax_m": row["Hmax_m"],
+            "multiplu_exact_de_18_m2": "da" if remainder == 0 else "nu",
+            "echivalent_aritmetic_3x6_m": int(n) if remainder == 0 else "",
+        }

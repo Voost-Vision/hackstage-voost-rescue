@@ -107,26 +107,7 @@ def save_plan(path, scene, edition):
     doc.layers.get("R-NUMERE").off()
     doc.layers.get("R-PUNCTE").off()
     doc.layers.get("A-ETICHETE").off()
-    # Coordonate locale ale blocului. Mutarea și rotirea se fac în jurul centrului grupului.
-    for g in scene.visible(edition):
-        x, z, _, u, v, _ = g.bounds()
-        cx, cz = (x + u) / 2, (z + v) / 2
-        block = doc.blocks.new(g.id)
-        block.block_record.dxf.units = units.M
-        for p in g.parts:
-            attrs = {"true_color": rgb2int(bytes.fromhex(p.color[1:]))}
-            profile, _, _ = p.outline()
-            if isinstance(profile, tuple):
-                a, b, r = profile
-                block.add_circle((a - cx, cz - b), r, dxfattribs=attrs)
-                if p.kind == "ring":
-                    block.add_circle((a - cx, cz - b), p.args[4], dxfattribs=attrs)
-                if p.kind == "hoop":
-                    block.add_circle((a - cx, cz - b), p.args[1] - p.args[2], dxfattribs=attrs)
-            else:
-                block.add_lwpolyline([(a - cx, cz - b) for a, b in profile], close=True, dxfattribs=attrs)
-        space.add_blockref(g.id, (cx, -cz), dxfattribs={"layer": LAYER[g.sector]})
-        note(space, g.name, cx, -cz, 1.5, "A-ETICHETE", True)
+    insert_groups(doc, scene.visible(edition), LAYER)
     from .project import project
     from .project.maps import reference as project_reference
 
@@ -204,3 +185,71 @@ def schedule(scene, path):
                     *(round(q, 5) for q in (x, -v, h, u, -z, k)),
                 ]
             )
+
+
+def insert_groups(doc, groups, layers):
+    space = doc.modelspace()
+    # Coordonate locale ale blocului. Mutarea și rotirea se fac în jurul centrului grupului.
+    for g in groups:
+        x, z, _, u, v, _ = g.bounds()
+        cx, cz = (x + u) / 2, (z + v) / 2
+        block = doc.blocks.new(g.id)
+        block.block_record.dxf.units = units.M
+        for p in g.parts:
+            attrs = {"true_color": rgb2int(bytes.fromhex(p.color[1:]))}
+            profile, _, _ = p.outline()
+            if isinstance(profile, tuple):
+                a, b, r = profile
+                block.add_circle((a - cx, cz - b), r, dxfattribs=attrs)
+                if p.kind == "ring":
+                    block.add_circle((a - cx, cz - b), p.args[4], dxfattribs=attrs)
+                if p.kind == "hoop":
+                    block.add_circle((a - cx, cz - b), p.args[1] - p.args[2], dxfattribs=attrs)
+            else:
+                block.add_lwpolyline([(a - cx, cz - b) for a, b in profile], close=True, dxfattribs=attrs)
+                if p.kind == "perforated":
+                    for ring in p.args[1]:
+                        block.add_lwpolyline(
+                            [(a - cx, cz - b) for a, b in ring], close=True, dxfattribs=attrs
+                        )
+        space.add_blockref(g.id, (cx, -cz), dxfattribs={"layer": layers[g.sector]})
+        note(space, g.name, cx, -cz, 1.5, "A-ETICHETE", True)
+
+
+def study_plan(path, scene, title):
+    groups = scene.visible("festival")
+    doc = document()
+    mapping = {g.sector: "ST-" + g.sector.upper() for g in groups}
+    for i, layer in enumerate(mapping.values()):
+        doc.layers.add(layer, color=3 + i)
+    insert_groups(doc, groups, mapping)
+    bounds = [g.bounds() for g in groups]
+    left, right = min(t[0] for t in bounds), max(t[3] for t in bounds)
+    bottom, top = -max(t[4] for t in bounds), -min(t[1] for t in bounds)
+    span = max(top - bottom, right - left)
+    size = span / 100
+    note(doc.modelspace(), title, left, top + size * 10, size * 1.5)
+    note(doc.modelspace(), "Studiu în metri, în grilă proprie. " + DISCLAIMER, left, top + size * 6, size)
+    if "mapping" in mapping:
+        note(
+            doc.modelspace(),
+            "© OpenStreetMap contributors  /  ODbL 1.0  /  www.openstreetmap.org/copyright   /   Poziții ilustrative",
+            left,
+            top + size * 2,
+            size * 0.8,
+        )
+    if "catalog" not in mapping:
+        doc.layers.get("A-ETICHETE").off()
+    doc.set_modelspace_vport(span * 1.3, center=((left + right) / 2, (bottom + top) / 2 + 4 * size))
+    doc.saveas(path)
+    doc = ezdxf.readfile(path)
+    audit = doc.audit()
+    rows = doc.modelspace().query("INSERT")
+    if (
+        audit.has_errors
+        or audit.has_fixes
+        or doc.units != units.M
+        or [r.dxf.name for r in rows] != [g.id for g in groups]
+    ):
+        raise ValueError(f"Studiu DXF {path}")
+    return {"blocks": len(rows), "units": "m"}

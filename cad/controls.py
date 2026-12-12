@@ -3,7 +3,7 @@
 from collections import defaultdict
 from math import hypot
 
-from shapely import LineString, Point, Polygon, STRtree, union_all
+from shapely import LineString, Point, Polygon, STRtree, get_parts, union_all
 
 from .model import EDITIONS
 from .project import project
@@ -11,6 +11,8 @@ from .project import project
 
 def footprint(p):
     pts, lo, hi = p.outline()
+    if p.kind == "perforated":
+        return Polygon([(x, -z) for x, z in pts], [[(x, -z) for x, z in h] for h in p.args[1]]), lo, hi
     if isinstance(pts, tuple):
         x, z, r = pts
         if p.kind == "ring":
@@ -58,16 +60,29 @@ def compare(scene):
     )
 
 
-def placement(scene):
+def placement(scene, display=None):
     p = project()
     site = Polygon(p["local"])
     rows = []
     for g in scene.groups.values():
-        if g.sector == "coast":
+        if g.sector in ("coast", "mapping", "project", "markers"):
             continue
         outlines = [footprint(part)[0] for part in g.parts]
         shape = union_all(outlines)
-        outside = shape.difference(site).area
+        exterior = shape.difference(site)
+        outside = exterior.area
+        if display is not None:
+            geometry = []
+            for polygon in get_parts(exterior.simplify(0.025)):
+                if polygon.geom_type != "Polygon" or polygon.area < 0.0001:
+                    continue
+                geometry.append(
+                    [
+                        [[round(x, 3), round(y, 3)] for x, y in ring.coords]
+                        for ring in [polygon.exterior, *polygon.interiors]
+                    ]
+                )
+            display[g.id] = {"fraction": outside / shape.area, "outline": geometry}
         rows.append(
             {
                 "group": g.id,
@@ -96,16 +111,24 @@ def sections(info, osm):
     }
 
 
-def write_checks(scene, model, directory):
+def write_checks(scene, model, directory, layouts):
     import csv
 
     from .model import dump
 
-    rows = placement(scene)
+    model["placement"] = {}
+    rows = placement(scene, model["placement"])
     with (directory / "suprapuneri.csv").open("w", encoding="utf-8", newline="") as out:
         w = csv.DictWriter(out, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
+    with (directory / "suprapuneri-amplasare.csv").open("w", encoding="utf-8", newline="") as out:
+        w = csv.DictWriter(out, fieldnames=list(rows[0]))
+        w.writeheader()
+        for key, layout in layouts.items():
+            for record in placement(layout, model["placement"]):
+                record["edition"] = key
+                w.writerow(record)
     dump(
         directory / "compatibilitate.json",
         {

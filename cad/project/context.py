@@ -3,7 +3,7 @@
 from shapely import LineString, Polygon, box, constrained_delaunay_triangles, get_parts
 
 from ..model import Scene
-from .osm import reference
+from .osm import pavement, reference
 from .studies import site_model
 
 
@@ -18,6 +18,29 @@ def lay(g, shape, h, depth, color):
         g.prism([(x, -y) for x, y in coords], h, depth, color)
 
 
+def promenade(data=None):
+    data = data or reference()
+    s = Scene()
+    s.sector = "mapping"
+    shape = pavement(data)
+    group = s.group(
+        "osm-pavaj",
+        "Pavaj pietonal · 18 insule",
+        "both",
+        "estimate",
+        f"OpenStreetMap · relation 21157604 v1 · 28 iulie 2026 · {shape.area:,.2f} m²".replace(
+            ",", " "
+        ).replace(".", ",")
+        + " · grosime grafică de 10 mm",
+    )
+
+    def flip(ring):
+        return [(x, -y) for x, y in ring.coords]
+
+    group.perforated(flip(shape.exterior), [flip(r) for r in shape.interiors], 0.001, 0.010, "#e6b476")
+    return s
+
+
 def context():
     # Pe verticală sunt foi distanțate grafic, nu un profil de teren măsurat.
     s = Scene()
@@ -27,9 +50,11 @@ def context():
     s.groups[base.id] = base
     groups = {}
     viewport = box(-410, -360, 360, 485)
-    for way in reference()["ways"]:
+    data = reference()
+    s.groups.update(promenade(data).groups)
+    for way in data["ways"]:
         layer = way["layer"]
-        if layer == "venue":
+        if layer in ("venue", "paving"):
             continue
         coords = way["local"]
         i = way["id"]

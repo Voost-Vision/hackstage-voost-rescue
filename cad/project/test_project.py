@@ -91,7 +91,7 @@ class ProjectTest(unittest.TestCase):
         m = reference()
         self.assertEqual(m["control"]["features"]["walk"], 19)
         self.assertTrue(0.94 < m["control"]["overlap_fraction"] < 0.95)
-        self.assertEqual(len(context().groups), 8)
+        self.assertEqual(len(context().groups), 9)
         with tempfile.TemporaryDirectory() as d:
             for name, key, ref in [("ref", "local", m), ("official", "stereo", None)]:
                 report = source_plan(Path(d) / (name + ".dxf"), self.p, ref, key)

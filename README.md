@@ -11,6 +11,8 @@ La festival, fără semnal mobil, poți trimite o alertă prin Bluetooth. Telefo
 
 **Este un exercițiu.** Folosește doar date fictive. Aplicația nu contactează serviciile de urgență.
 
+[Atlasul CAD Beach, Please! × NIBIRU](cad/README.md) permite compararea decorului cu documentațiile publicate pentru Costinești. Este un studiu separat pentru vizualizare și măsurarea modelului.
+
 ## Încearcă offline într-un minut
 
 În Chrome, deschide [web/index.html](web/index.html) direct din copia locală a proiectului. Pe mobil, alege **Simulare locală** în aplicație. Sub marcajul **Simulare** găsești două telefoane, releul și dispeceratul pe același ecran. Mesajele circulă în memorie, fără internet sau Bluetooth.
@@ -59,6 +61,7 @@ Echipa a stabilit scenariul și deciziile de produs. OpenAI Codex (GPT-6.3 Astra
 - [Orbită](docs/ORBITA-ACCES.md#surse-și-contribuții), [clientul Android](android/CENTRAL.md#surse-și-contribuții), [releul BLE](android/BLE.md#surse-și-contribuții), [lanțul Sunmi](chain/README.md) și [aplicația iOS](ios/README.md#surse-și-contribuții) folosesc API-urile browserului, Android SDK 33 și Apple SDK pentru iOS 16+.
 - [Stația IP](network/README.md#surse-și-contribuții) a fost testată cu biblioteca standard Python 3.12.3 (PSF License Version 2) și OpenSSL 3.0.13 (Apache-2.0) pentru TLS. Vezi și [consola exclusiv BLE](desktop/README.md#surse-și-contribuții), [laboratorul de mulțime](lab/README.md#limite-și-surse), [fișa de teren](hall/README.md#surse-și-contribuții) și [instrumentele de test](tests/OFFLINE.md#surse-și-contribuții).
 - Propunerile pentru [participant](concepts/mobile/README.md#surse-și-limite) și [operator](concepts/operator/README.md#surse-și-contribuții), [galeria](presentation/kit/README.md#surse-și-contribuții), [prezentarea live](presentation/live/README.md#proveniență-și-contribuții), [filmul probei fizice](film/proba/SURSE.md), [Atlas](film/atlas/README.md#surse-versiuni-licențe-și-contribuții) și [Cinema](film/cinema/README.md#proveniență-și-contribuții) au inventare separate.
+- [Atlasul CAD](cad/README.md#surse-licențe-și-contribuții) folosește datele [documentațiilor publice](cad/project/README.md), hărțile ilustrate, OpenStreetMap și Copernicus. Include analize și reconstrucții realizate în proiect cu OpenAI Codex, Open CASCADE, ezdxf și Three.js.
 - [Studioul 3D](festival/README.md#origine-licențe-și-ai) folosește Three.js 0.180.0 (MIT). [Sursele decorului](festival/SURSE.md) includ observații din filmări publice, ESA WorldCover 2021 v200 (CC BY 4.0), Copernicus Sentinel și repere OpenStreetMap (ODbL 1.0).
 
 </details>

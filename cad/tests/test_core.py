@@ -29,6 +29,10 @@ class GeometryTests(unittest.TestCase):
             self.g.prism([(1, 1), (-1, -1), (0, 1), (0, -1)], 0, 2, "#112233")
         with self.assertRaises(ValueError):
             self.g.hoop((0, 0, 0), 1, 2, (0, 1, 0), "#112233")
+        with self.assertRaises(ValueError):
+            self.g.ring(0, 0, 0, 1.1, 1.1, 0.01, "#112233")
+        with self.assertRaises(ValueError):
+            self.g.perforated([(0, 0), (2, 0), (2, 2), (0, 2)], [[(1, 1), (3, 1), (3, 3)]], 0, 1, "#112233")
 
     def test_axes_and_rotation(self):
         self.g.box(10, 30, -5, 2, 6, 9, "#f93161", 90)
