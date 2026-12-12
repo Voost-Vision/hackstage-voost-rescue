@@ -50,7 +50,7 @@ export function create({root, edit, rng}) {
     const central = Math.hypot(eye.x - 180, eye.z - 2110) < 1210
     rocks.visible = eye.z < 1750
     shore(power, detail && eye.x > -180)
-    walk(power, near || eye.z > 250, detail && central)
+    walk(power, near || eye.z > 250, central && eye.y < 540)
     park(power)
     suburbs(power, eye, quality === 'high')
     buildings(power, detail && close)

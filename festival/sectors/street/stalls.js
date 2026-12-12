@@ -1,5 +1,5 @@
 import { art, finish, ink, sign } from './atlas.js'
-import { cafe, fashion, market } from './market.js'
+import { cafe, fashion, food, market } from './market.js'
 
 const {wood,plaster,flute,linen,brick,window:glass,honey}=finish
 const W=0xffffff, iron=0x203142, cream=0xffe6bf, oak=0xb46a44
@@ -43,6 +43,21 @@ function service({base:b,detail:d},{width:w,kind,trim,neon,number}) {
         d.trunk(u,1.24,-.17,.126,u,1.38,-.17,.083,[0xfecd6c,0xed7550,0x9eb954][i+1],5)
       }
     }
+  }
+  // La punctul 17 din legenda de vară, un pupitru mic sprijinit pe tejghea.
+  // Păstrăm mobilierul și în decorul din iulie, fără spectacol separat.
+  if(kind===food && number===17){
+    b.box(0,1.35,.17,3.54,.54,.79,iron)
+    for(const s of [-1,1]){
+      b.post(s*.91,1.62,.16,.31,.06,iron,10)
+      b.post(s*.91,1.69,.16,.18,.04,W,8)
+      for(let j=0;j<2;j++){
+        b.box(s*2.47,1.48+.76*j,.19,.81,.74,.72,iron)
+        b.panel(s*2.47,1.48+.76*j,.56,.47,.33,W,neon)
+      }
+    }
+    for(let i=-6;i<=6;i++)b.panel(.24*i,1.36,.573,.16,.16+.28*Math.sin(i*.77)**2,W,honey)
+    return
   }
   if(bar) {
     d.box(0,1.17,-.37,1.61,.14,.53,iron)

@@ -26,7 +26,7 @@ root.updateMatrixWorld(true)
 
 const ground = root.getObjectByName('Platou și parcare')
 const farms = root.getObjectByName('Sole și coline')
-const reserves = [[-260, 260, -200, 200], [-520, 300, -460, -195], [-465, -333, -250, 180]]
+const reserves = [[-260, 260, -200, 200], [-260, 260, -380, -195], [-465, -333, -357, -250], [-465, -333, -250, 180]]
 assert.ok(ground.receiveShadow)
 
 // Sample the resting waterline on the five calibrated transects in NOTES.md.
@@ -124,6 +124,10 @@ const downward = (x,z,objects) => {
   ray.ray.origin.set(x, 80, z)
   ray.ray.direction.set(0, -1, 0)
   return ray.intersectObjects(objects)[0]
+}
+for(const z of [-470,-410,-300,-243,-193]) {
+  const bed=downward(-285,z,[root.getObjectByName('Balast și traverse')])
+  assert.ok(bed && bed.point.y>.24)
 }
 for (const z of rows.filter(z => z > 1900 && z < 2400)) {
   const center = (section(lagoon,z) + section(lagoon,z,2)) / 2

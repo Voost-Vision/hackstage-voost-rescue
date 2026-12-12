@@ -15,7 +15,7 @@ export async function makeGLB(roots) {
   const scene=new T.Scene();
   scene.name='Voost Rescue Mesh · Exercițiu · Reconstrucție 3D';
   scene.userData={unitate:'metru',azimutAxaMinusZ: bearing,scop:'Decor estimativ, fără date radio',
-    atribuire:'Țărm generalizat. © ESA WorldCover project 2021 (CC BY 4.0, doi:10.5281/zenodo.7254221). Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. Contains modified Copernicus Sentinel data (2026).'};
+    atribuire:'Țărm generalizat. © ESA WorldCover project 2021 (CC BY 4.0, doi:10.5281/zenodo.7254221). Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. Contains modified Copernicus Sentinel data (2026). Două repere prin Mapcarta, © contributorii OpenStreetMap, ODbL 1.0, openstreetmap.org/copyright.'};
   const materials=new Map(),geometries=new Map();
   function safeGeometry(geo){
     if(geometries.has(geo))return geometries.get(geo);

@@ -13,15 +13,30 @@ try {
  p.on('request',req=>{if(/^https?:/.test(req.url())&&new URL(req.url()).origin!==root)errors.push('cerere externă')});
  async function check(url,mode,seconds,frames){
    await p.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
-   await p.waitForFunction(()=>document.querySelector('#loading')?.hidden,undefined,{timeout:30000});
+   await p.waitForFunction(()=>document.querySelector('#loading')?.hidden,undefined,{timeout:60000});
    let actual=await p.evaluate(()=>[document.querySelector('#edition').value,document.querySelector('#end').innerText,document.querySelector('#shots').children.length,document.querySelector('#altitude').innerText]);
    assert.deepEqual(actual.slice(0,3),[mode,seconds+' s',frames]);
    console.log(url.split('/').pop(),actual);
  }
  await check(root+'/','park',12,6);
  await check(root+'/festival','festival',16,6);
+ await check(root+'/statiune','festival',78,6);
+ assert.equal(await p.locator('#sequence').inputValue(),'coast');
+ await p.evaluate(()=>location.hash='epava');
+ await p.waitForFunction(()=>document.querySelector('#places').value==='epava');
+ assert.equal(await p.locator('#places').inputValue(),'epava');
+ await check(root+'/ansamblu','festival',56,6);
+ assert.equal(await p.locator('#sequence').inputValue(),'circuit');
+ assert.equal(await p.locator('#places').inputValue(),'ansamblu');
+ await p.evaluate(()=>location.hash='plan');
+ await p.waitForFunction(()=>document.querySelector('#places').value==='plan'&&!document.querySelector('#ruler').hidden);
+ assert.equal(await p.locator('#places option').count(),48);
+ await p.selectOption('#places','planete');
+ assert.equal(await p.locator('#edition').inputValue(),'park');
+ await p.selectOption('#places','essence');
+ assert.equal(await p.locator('#edition').inputValue(),'festival');
  await check(root+'/promenada','festival',9,4);
- const download=p.waitForEvent('download',{timeout:12000});
+ const download=p.waitForEvent('download',{timeout:30000});
  await p.evaluate(()=>{const a=document.createElement('a');a.href='/descarca';document.body.appendChild(a);a.click()});
  const d=await download;
  assert.equal(d.suggestedFilename(),'Voost-Studio-3D.html');

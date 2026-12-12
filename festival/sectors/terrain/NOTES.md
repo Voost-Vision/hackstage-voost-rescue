@@ -75,11 +75,11 @@ Am eșantionat în memorie clasa 6 din același SCL Sentinel-2B din 10 iulie 202
 
 ## Integrare și filmare
 
-Se păstrează cele șase grupuri editabile, denumirile și pivoții. Apa, lacul și epava țin de teren. Obeliscul, promenada, parcul și clădirile țin de stațiune. Mutarea separată a grupurilor poate desface îmbinările. Niciun obiect nou nu ocupă platoul de 520 × 400 m, parcarea vestică sau rezerva X [−520, 300], Z [−460, −195]. În dreptul acestei rezerve se întrerup și terasamentul de la X = −285 și drumurile vestice. Cele două peroane și curbura căii ferate spre sud sunt schematice.
+Se păstrează cele șase grupuri editabile, denumirile și pivoții. Apa, lacul și epava țin de teren. Obeliscul, promenada, parcul și clădirile țin de stațiune. Mutarea separată a grupurilor poate desface îmbinările. Platoul de 520 × 400 m, campingul X [−260, 260], Z [−380, −195], parcarea și platforma din vest X [−465, −333], Z [−357, 180] rămân libere în sectorul de teren. După integrare, calea ferată de la X = −285 continuă între aceste zone. Cinci raze de control intersectează terasamentul între Z = −470 și −193. Cele două peroane și curbura căii ferate spre sud sunt schematice.
 
 Grupurile de vile, copaci și terase folosesc instanțe și praguri de distanță. Dinspre festival rămân siluetele principale. La altitudine mare reapar cartierele. Schimbarea nivelului de detaliu este discretă și se poate vedea la traversarea pragului. Materialele ferestrelor, felinarelor, caruselelor și monumentului reacționează la lumina studioului. GLB va include detaliile vizibile la momentul exportului. Valurile și petele aditive sunt excluse, cu un strat static de apă păstrat.
 
-[Șase cadre în formatul studioului](shots.js), fără înregistrare automată în interfață. Pozițiile și țintele sunt în metri X, Y, Z în scena nemodificată. Unghiurile sunt verticale.
+[Șase cadre în formatul studioului](shots.js), incluse în meniul „Costinești și Schitu”. Pozițiile și țintele sunt în metri X, Y, Z în scena nemodificată. Unghiurile sunt verticale.
 
 | Cadru | Cameră | Țintă | Unghi |
 | --- | --- | --- | ---: |
@@ -96,6 +96,6 @@ OpenAI Codex a extins geometria, texturile procedurale, iluminatul, verificăril
 
 În directorul sectorului, cu Three.js instalat, rulează pe rând `nice -n 17 taskset -c 6,7 node verify.mjs`, apoi aceeași comandă cu argumentele `0`, `0.5` și `0.999`, separat. Proba standard pornește de la 4325. Celelalte trei fixează toate extragerile.
 
-În Node 26.14.0 au trecut cele patru probe. Am verificat 561 de raze verticale în zonele rezervate, limitele triunghiurilor și instanțelor, profilul apei, cotele lacului și podului, calibrarea a șase puncte, revenirea animației, ambele ediții și păstrarea editărilor. Pentru fiecare cadru, la ambele niveluri de detaliu, raza centrală intersectează întâi reperul dorit dintre suprafețele opace vizibile. Am parcurs și axa Z din 45 în 45 m cu camera la X = 150, Y = 14.
+În Node 26.14.0 au trecut cele patru probe. Am verificat 748 de raze verticale în zonele rezervate, limitele triunghiurilor și instanțelor, profilul apei, cotele lacului și podului, calibrarea a șase puncte, revenirea animației, ambele ediții și păstrarea editărilor. Pentru fiecare cadru, la ambele niveluri de detaliu, raza centrală intersectează întâi reperul dorit dintre suprafețele opace vizibile. Am parcurs și axa Z din 45 în 45 m cu camera la X = 150, Y = 14.
 
-Pe sămânța standard, la festival, noaptea, Y = 1,67, sunt 45 de loturi și 69 060 de triunghiuri. La lac sunt 52 de loturi și 79 496 de triunghiuri. Maximele în cele patru serii sunt 54 de loturi și 87 370 de triunghiuri, înainte de eliminarea obiectelor din afara cadrului. Nu sunt măsurători de timp sau cadre pe secundă. Nu am randat această extensie, exportat GLB, integrat celelalte sectoare sau probat alertele pe telefoane.
+Pe sămânța standard, la festival, noaptea, Y = 1,67, sunt 45 de loturi și 69 042 de triunghiuri. La lac sunt 52 de loturi și 79 478 de triunghiuri. Maximele în cele patru serii sunt 54 de loturi și 87 352 de triunghiuri, înainte de eliminarea obiectelor din afara cadrului. Nu sunt măsurători de timp sau cadre pe secundă. Probele vizuale și rezultatele exporturilor întregului decor sunt în [ghidul studioului](../../README.md#probe-efectuate).

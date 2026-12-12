@@ -19,7 +19,7 @@ Consultare publică la 12 decembrie 2026. Paginile se pot schimba. Informațiile
 
 - În ambele ediții, roata este la (−141, −71) în planul X, Z. Ax la Y = 21,4 m, rază până la suspensii de 18,15 m, vârf fizic de aproximativ 39,8 m și 24 de cabine. O rotație durează 144 s. Pentru un prim-plan de peron, camera la (−132, 1,7, −59) privește spre (−141, 4, −71). Se văd treptele, montanții geamurilor, mânerele, buloanele și benzile luminoase.
 - În nord, pendulul are axul la 19 m și brațul de 15,5 m. Caruselul are 16 scaune, suspensii de 7,3 m și înclinare calculată pentru rotație uniformă. Pe pista de 33 × 21 m, 12 mașinuțe parcurg două elipse. În sud-est, opt cești se rotesc între două pavilioane. Mișcările sunt prescrise, fără simularea impacturilor.
-- Numai în varianta `park`, grupul de globuri are centrul la (−140, 23), cu raze între 2,85 și 12 m. Cortul la (−181, 134) are streașina de 71,6 m în diametru și catargul de circa 32,6 m. La integrare cortul a devenit opțional și inițial ascuns, întrucât apare numai în ilustrația consultată. Cu el activ, un cadru la (−110, 39, −42) către (−142, 4, 50) surprinde ambele instalații. Pajiștea, muzeul și cortul dispar împreună în `festival`.
+- Numai în varianta `park`, grupul de globuri are centrul la (−140, 23), cu raze între 2,85 și 8,5 m. Cortul la (−181, 134) are streașina de 71,6 m în diametru și catargul de circa 32,6 m. La integrare cortul a devenit opțional și inițial ascuns, întrucât apare numai în ilustrația consultată. Cu el activ, un cadru la (−110, 39, −42) către (−142, 4, 50) surprinde ambele instalații. Pajiștea, muzeul și cortul dispar împreună în `festival`.
 - Cele nouă grupuri editabile au pivotul la sol. Pozițiile implicite respectă zonele rezervate. După o mutare manuală, editorul trebuie să verifice din nou distanțele. Efectele folosesc materiale luminoase și pete transparente fără scriere în adâncime, excluse din export prin `noExport`. Cadrele depind de lumina globală și tratamentul de culoare al integratorului.
 
 ## Probă locală
@@ -28,8 +28,8 @@ Cu Three.js instalat în proiect, din acest director rulează `node --test rides
 
 | Ediție | Triunghiuri, maxim observat | Apeluri de desenare estimate, maxim observat |
 | --- | ---: | ---: |
-| Festival | 68 022 | 51 |
-| Parc | 78 650 | 66 |
+| Festival | 65 980 | 51 |
+| Parc | 76 608 | 66 |
 
 Grilă de 5 248 poziții per ediție, pas de 6 m la Y = 5 m, timp 12 s, noapte și calitate înaltă. Testul numără geometria vizibilă după selecția detaliilor, inclusiv instanțele, înainte de eliminarea obiectelor din afara cadrului. Maximele sunt independente. Numără o trecere de culoare, fără umbre sau postprocesare. Nu măsoară durata cadrului.
 

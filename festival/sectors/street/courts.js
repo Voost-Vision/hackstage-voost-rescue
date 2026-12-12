@@ -111,5 +111,5 @@ export function gardens(block,rng) {
   tables(block,[9,15,22,28],31)
   tables(block,[127,145,151,157,164,177],12)
   tables(block,[149,156,163,177],4)
-  for(const x of [123,177]) grove(block,x,21,rng,false)
+  grove(block,177,21,rng,false)
 }

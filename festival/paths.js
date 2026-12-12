@@ -1,10 +1,11 @@
+import {shots as coastShots} from './sectors/terrain/shots.js';
 import {bearing} from './geo.js';
 import {Vector3,CatmullRomCurve3,MathUtils} from 'three';
 export const views={
   'Survol':[-341,172,-301,-15,2,7,49],
   'Scenă':[-190,17,-6,-137,14,140,48],
   'Arenă':[29,8,66,56,11,152,50],
-  'Roată':[-68,14,-37,-149,18,-77,46],
+  'Roată':[-68,14,-47,-149,18,-77,46],
   'Alee':[95,1.7,-28,78,2.47,-37.4,53],
   'Sport':[-31,18,-48,-51,0,-72,54],
   'Portal':[-60.5,2.1,-102,-50,5,-83,54],
@@ -35,3 +36,95 @@ export function pathAt(steps,t) {
   p[1]=Math.max(.5,p[1]);
   return [...p,...part(3),MathUtils.lerp(steps[i][6],steps[i+1][6],q*(steps.length-1)-i)];
 }
+
+// Selecția unei scene sezoniere deschide configurația în care ea există.
+// Coordonate locale XYZ, punct vizat XYZ și unghi vertical, în grade.
+export const places=[
+  ['Ansamblu și scară',[
+    ['ansamblu','Întregul ansamblu',[-620,516,-445,-82,0,-66,50]],
+    ['festival','Beach, Please! · vedere aeriană',views.Survol,'festival'],
+    ['parc','NIBIRU · vedere aeriană',[-290,166,235,-18,2,-23,54],'park'],
+    ['plan','Incinta de sus · 520 × 400 m',[0,545,1,0,0,0,53]],
+    ['nord','Nord geografic',views.Nord]
+  ]],
+  ['Scene',[
+    ['main','Beach, Please! Stage',views['Scenă'],'festival'],
+    ['essence','Essence Stage · iulie',[174,9,-104,221,7,-142,49],'festival'],
+    ['central','Scena Centrală · vară',[189,6,-107,221,6,-142,51],'park'],
+    ['arena','NIBIRU Arena',views['Arenă']],
+    ['comedie','The Fool · comedie',[145,8.5,14,155,4.2,42,45]],
+    ['berarie','Berăria · scena în aer liber',[-234,4.5,-152,-226,4,-117,50]]
+  ]],
+  ['Muzică și promenadă',[
+    ['eclipse','Eclipse Music Spot',[224,3.2,-84,229,3.8,-97,51]],
+    ['mitroi','Domeniile Mitroi',[-89,3.2,-139,-92,2.7,-152,47]],
+    ['bus','The Bus',[-103,4.2,-20,-111,3.67,-33,45]],
+    ['piateta','Piațeta Nibiru',[151,4.7,10.5,131.35,2.375,6,51]],
+    ['pizzerie','Punct muzical · nr. 17',[90,2.1,-130,85,2,-124,51],'park'],
+    ['food','Food Corner',[67,2.1,-145,78,3.535,-163.048,54]],
+    ['moda','Fashion Street',[122,2,-72.6,113.5,3.535,-57.552,52]],
+    ['terase','Terasele de pe arc',[180,42,5,222,2,-24,61]],
+    ['promenada','La pas · 1,70 m',views.Alee]
+  ]],
+  ['Atracții și sport',[
+    ['roata','Roata panoramică',views['Roată']],
+    ['carusel','Leagăne și pendul',[-139,21,-88,-138,11,-147,52]],
+    ['planete','Muzeul Planetelor',[-101,23,110,-145,9,38,53],'park'],
+    ['jocuri','Hype Play · jocuri și cupolă',[253,47,181,190,2,109,57]],
+    ['fantana','Fântâna sferică',[250,6,188,239,4.5,169,50]],
+    ['cupola','Sub cupola de jocuri',[233,2.1,87,232,1.1,80,74]],
+    ['cinema','Space Theater · ecran de 33 m',[153,13,16,121,5.1,10,46]],
+    ['ateliere','Jocuri, terarii și ateliere',[-197,6,-9,-175,2.6,-33,51]],
+    ['tiroliana','Tiroliana de pe peluză',[-38,26,-67,-57,8,-9,55]],
+    ['sport','Padel și baschet',views.Sport],
+    ['role','Pista cu role',[-205,12,4,-224,0,-18,52],'park'],
+    ['fotbal','Minifotbal',[-108,17,150,-90,0,127,53],'park']
+  ]],
+  ['Costinești și Schitu',[
+    ['statiune','Costinești din aer',[945,505,2675,103,0,1957,56]],
+    ...coastShots.map(([,shot,label],i)=>[['epava','obelisc','lac','pod','carusele','forum'][i],label,shot]),
+    ['schitu','Schitu · sudul stațiunii',[1061,265,3666,464,0,3265,55]],
+    ['sud','Capătul sudic · două turle',[1193,55,4585,1099,9,4498,47]],
+    ['coasta','De la epavă la lac',[1627,1140,1551,146,0,1303,58]]
+  ]],
+  ['Dincolo de incintă',[
+    ['camping','Camping',[-168,36,-388,-43,0,-279,53]],
+    ['parcare','Parcarea de vest',[-488,92,155,-403,0,-84,52]],
+    ['autocare','Autocare și platformă',[-333,48,-250,-405,0,-310,55]],
+    ['magazin','Magazinul sezonier',[278,14,-72,260,5,-122,48]],
+    ['litoral','Spre mare',views.Litoral]
+  ]]
+];
+
+export const circuit=[
+  places[0][1][0][2],
+  [-472,198,-311,-220,2,-257,56],
+  [-264,107,-387,-78,2,-192,57],
+  [-110,75,-250,-112,10,-87,54],
+  [41,61,-178,127,6,-6,57],
+  [192,56,-93,150,8,47,61],
+  [172,42,29,60,8,146,58],
+  [70,23,82,52,15,155,59],
+  [33,52,64,-106,12,93,61],
+  [-98,39,17,-141,13,143,53]
+];
+
+// Turul pornește din sud. Pozițiile dintre cadre sunt interpolate în spațiu,
+// iar privirea înaintează spre următorul reper fără a teleporta camera.
+export const coast=[
+  [1380,218,4675,1014,0,4260,51],
+  [1170,289,4120,624,0,3670,51],
+  [935,228,3570,480,0,3070,53],
+  [852,165,2940,474,6,2510,53],
+  [688,136,2500,221,4,2163,53],
+  [368,155,2275,117,6,2017,57],
+  [175,155,2060,274,1,1676,54],
+  [459,180,1670,53,4,1245,52],
+  [606,202,1190,130,0,705,52],
+  [772,165,704,493,0,254,51],
+  [816,112,313,530,2,114,52],
+  [626,171,44,74,0,16,50],
+  [284,113,-146,-102,11,52,55],
+  [1,88,-73,-123,15,113,53],
+  [-110,45,2,-140,16,144,55]
+];

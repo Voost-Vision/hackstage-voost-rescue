@@ -156,11 +156,11 @@ export function districts(town, streets, grove, rng) {
     const aerial = eye.y > 485
     const near = eye.z > 420 || aerial || eye.x < -365
     streetsMesh.visible = gardens.visible = near
-    water.visible = shade.visible = near && high && !aerial
+    water.visible = shade.visible = near && eye.y < 540
     for (const {villas, trees, stems, from, to} of groups) {
       const dz = Math.max(from - eye.z, 0, eye.z - to)
       villas.visible = aerial || dz < 830
-      trees.visible = stems.visible = high && dz < 365 && !aerial
+      trees.visible = stems.visible = dz < 365 && eye.y < 540
     }
     shade.material.opacity = .54 - .25 * power
   }

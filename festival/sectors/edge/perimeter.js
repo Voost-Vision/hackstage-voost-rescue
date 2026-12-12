@@ -88,6 +88,7 @@ export function perimeter(group, m) {
       const n = Math.round((end - start)/3.6), width = (end - start)/n;
       for (let i = 0; i < n; i++) {
         const u = start + width * (i+0.5);
+        if (x===258 && u > -169 && u < -98) continue; // corpul magazinului sezonier
         bays.push(at(u,width/3.6));
         shadows.floor(0xffffff,u,0.034,0,6.6,1.46);
         if (i%7 !== 3) continue;

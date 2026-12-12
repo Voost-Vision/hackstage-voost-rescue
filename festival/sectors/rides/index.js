@@ -47,11 +47,12 @@ export function create({ root, edit, rng }) {
   const games = plaza(place('Pavilioanele de jocuri', 188.5, 121.5), mat)
   for (const s of sides) {
     games.arcade(34*s, 0)
-    games.stalls(0, 42*s, -s, s > 0 ? 9 : 10)
-    games.festoon(-42, 30*s, 14, 0, 6)
-    games.festoon(17*s, -30, 0, 15, 4)
+    // Lăsăm libere toboganele, cupola albă și fântâna de la est.
+    games.stalls(s > 0 ? 0 : -14, 42*s, -s, s > 0 ? 9 : 7)
+    games.festoon(-42, 30*s, 14, 0, s > 0 ? 6 : 4)
+    games.festoon(15*s, -24, 0, 12, 4)
     for (const k of sides) {
-      games.planter(44*s, 42*k)
+      if(s<0 || k>0) games.planter(44*s, 42*k)
       games.planter(22*s, 18*k)
       games.umbrella(9*s, 21*k, s === k ? amber : teal)
     }

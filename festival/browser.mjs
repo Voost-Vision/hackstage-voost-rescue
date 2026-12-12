@@ -5,7 +5,7 @@ import {resolve} from 'node:path';
 export async function openSet(width=1280, height=720, file='index.html',capture=true) {
   const browser = await chromium.launch({
     executablePath:process.env.CHROME || (process.platform==='win32'?'C:/Program Files/Google/Chrome/Application/chrome.exe':'/usr/bin/google-chrome'),
-    headless:true, args:['--enable-gpu',...(process.platform==='win32'?['--use-angle=d3d11','--disable-direct-composition','--disable-gpu-compositing','--disable-features=DirectComposition,CalculateNativeWinOcclusion']:[]),'--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader',
+    headless:true, args:['--enable-gpu',...(process.platform==='win32'?['--use-angle=d3d11','--disable-direct-composition','--disable-gpu-compositing','--disable-features=DirectComposition,CalculateNativeWinOcclusion']:process.env.SOFTWARE_GL?['--use-angle=swiftshader']:[]),'--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader',
       '--disable-background-networking','--disable-extensions','--disable-sync','--no-first-run']
   });
   const page=await browser.newPage({viewport:{width,height},offline:true});

@@ -19,7 +19,7 @@ export function create({ root, edit, rng }) {
     areas.push({ group, update, eye: new T.Vector3() });
   }
   area('Gard, alei și portaluri',0,0,perimeter);
-  area('Berăria de nord-vest',-227.5,-142.5,brewery);
+  area('Berăria de nord-vest',-227.5,-142.5,brewery,Math.PI);
   area('Parcare dinspre câmp',-399,-35,parking,Math.PI/2);
   area('Vegetația de pe contur',0,0,garden);
 

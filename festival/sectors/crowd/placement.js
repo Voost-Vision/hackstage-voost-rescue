@@ -121,5 +121,11 @@ export function zones(seed) {
     {label: 'Pietoni pe promenada lungă', x: 105, z: -29, people: promenade(rng, [[-125, 125]], false)},
     {label: 'Pietoni pe promenada transversală', x: 43.5, z: -51.5,
       people: promenade(rng, [[-95.5, 11.5], [34.5, 95.5]], true)},
+    {label: 'Publicul de la Eclipse', x:229, z:-87, people:audience(rng, 13, 9.5, 65, 0, -10)},
+    {label: 'Publicul pergolei', x:-92, z:-143, people:audience(rng, 8, 10, 35, 0, -9)},
+    {label: 'Publicul berăriei', x:-227.5, z:-122, people:audience(rng, 19, 5, 39, 0, 7)},
+    {label: 'Publicul de la piațetă', x:145, z:5.4, people:audience(rng, 8, 9, 33, -12, 0)},
+    {label: 'Pietoni între curțile de nord', x:35, z:-143,
+      people:promenade(rng,[[-84,-62],[-30,-5],[17,63],[78,88]],false)},
   ]
 }

@@ -1,3 +1,4 @@
+import {experiences} from './spots.js';
 import {camp,pavilions} from './details.js';
 import * as T from 'three';
 import {Batch,mesh,materials,repeat,pose,tau} from './sectors/edge/geometry.js';
@@ -144,5 +145,6 @@ export function create({root,rng,edit}){
   mesh(group,'Lumina aleilor',pools,m.glow);
   mesh(group,'Umbre la sol',shade,m.shade);
   camp(root,m,rng,edit);pavilions(root,m,edit);
-  return (_,state)=>{m.light(state.night);courts.visible=!state.prop};
+  const update=experiences(root,m,edit);
+  return (t,state)=>{update(t,state);m.light(state.night);courts.visible=!state.prop};
 }

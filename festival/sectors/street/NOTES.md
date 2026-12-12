@@ -23,6 +23,8 @@ Am verificat în geometria sectorului șase raze spre firma „CAISĂ” și câ
 
 [Inventarul](market.js) alocă fiecare număr o singură dată în categoria lui. Sunt 48 de puncte de mâncare (1–48), opt cafenele sau baruri (49–56) și 27 de magazine de modă (1–27). Numărul din legendă ajută la verificarea acoperirii. Asocierea lui cu o vitrină din decor este convențională. Repetările aceluiași număr pe desen, partenerii, serviciile și alte categorii ale parcului nu intră în total.
 
+La integrare, standul 17 de mâncare a primit un mic pupitru cu două platane după legenda muzicală de vară. Mobilierul rămâne și în iulie, fără a-l număra printre scenele festivalului.
+
 Primele 18 standuri rămân editabile individual, cu aceleași ID-uri, în aceeași ordine. „NISIP FIN” are acum pragul la (17, −73), iar „FOC DOMOL” la (19, 16), în coordonate X, Z. Am retras inclusiv pavajul și efectele din X < 1 pentru Z > −100, unde se află cinematograful și cupolele. Culoarele de 12 și 13 m rămân libere. Dalele de 80 × 40 cm sunt la Y = 0,025 m. Rostul dintre sectoare la Z între −102 și −100 rămâne teren.
 
 După cele 18 standuri sunt înregistrate șase grupuri. Cele 65 de vitrine suplimentare se mută în grup, împreună cu mobilierul propriei curți. Pavajul comun, grădinile laterale și terasele vechi rămân fixe. Verifică din nou limitele după mutări manuale.
@@ -57,9 +59,9 @@ Geometriile sunt comasate pe material și pivot, cu o planșă comună pentru fi
 
 | Probă geometrică la noapte, sector izolat | Rezultat calculat |
 | --- | --- |
-| Grilă la Y = 1,66 m, pas 1 m, calitate înaltă, inclusiv în spatele camerei | 82 de plase construite, maximum 67 de apeluri active și 88.979 de triunghiuri, vârful de triunghiuri la X = 170, Z = −39 |
-| Cadrul inițial, după filtrarea volumului camerei, calitate înaltă | 30 de apeluri și 55.497 de triunghiuri |
-| Cadrul inițial, fără filtrarea camerei | 80.152 de triunghiuri la calitate înaltă, 74.060 la calitate redusă |
-| Plonjon de la 250 m, fără filtrarea camerei | 65.840 de triunghiuri |
+| Grilă la Y = 1,66 m, pas 1 m, calitate înaltă, inclusiv în spatele camerei | 82 de plase construite, maximum 67 de apeluri active și 88.957 de triunghiuri, vârful de triunghiuri la X = 170, Z = −39 |
+| Cadrul inițial, după filtrarea volumului camerei, calitate înaltă | 30 de apeluri și 55.475 de triunghiuri |
+| Cadrul inițial, fără filtrarea camerei | 80.130 de triunghiuri la calitate înaltă, 74.038 la calitate redusă |
+| Plonjon de la 250 m, fără filtrarea camerei | 65.864 de triunghiuri |
 
-Valorile sunt calculate din plasele active și intervalele de indici. Nu includ umbrele globale și postprocesarea. Nu s-au făcut randări ale extinderii sau măsurători GPU. Nu am probat filmul integrat, exportul GLB, alte dispozitive sau confirmarea selectivă a alertelor.
+Valorile sunt calculate din plasele active și intervalele de indici. Nu includ umbrele globale și postprocesarea. Probele vizuale și rezultatele exporturilor întregului decor sunt în [ghidul studioului](../../README.md#probe-efectuate).

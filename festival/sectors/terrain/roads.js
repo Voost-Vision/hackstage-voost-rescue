@@ -11,7 +11,7 @@ const route = [
 ]
 
 export const boulevard = z => section(route, z)
-const railLine = [[-190, -285], [1400, -285], [1580, -270], [1790, -220], [2020, -154],
+const railLine = [[-1550, -285], [1400, -285], [1580, -270], [1790, -220], [2020, -154],
   [2140, -142], [2260, -177], [2430, -217], [2750, -217], [3150, -180], [3720, -60]]
 export const trackX = z => section(railLine, z)
 
@@ -40,15 +40,13 @@ export function rail(parent, rng) {
   })
   const cross = [[-2.55, .01], [-1.76, .27], [1.76, .27], [2.55, .01]]
   const lines = new Surface()
-  // Nu folosim rezerva extinsă a campingului, nici pentru balast.
-  for (const part of [[[-1550, -285], [-465, -285]], railLine]) {
-    track.grid(part, 4, ([z, x], i) => [x + cross[i][0], cross[i][1], z, 0xffffff,
-      (cross[i][0] + 2.55) / 5.1, z / 4.8])
-    for (const offset of [-.7525, .7525]) {
-      const railProfile = [[-.042, .27], [-.042, .465], [.042, .465], [.042, .27]]
-      lines.grid(part, 4, ([z, x], i) => [x + offset + railProfile[i][0], railProfile[i][1],
-        z, (i === 0 || i === 3) ? 0x69544b : 0xbeb9ad])
-    }
+  // După integrare, calea ferată continuă între parcare și camping.
+  track.grid(railLine, 4, ([z, x], i) => [x + cross[i][0], cross[i][1], z, 0xffffff,
+    (cross[i][0] + 2.55) / 5.1, z / 4.8])
+  for (const offset of [-.7525, .7525]) {
+    const railProfile = [[-.042, .27], [-.042, .465], [.042, .465], [.042, .27]]
+    lines.grid(railLine, 4, ([z, x], i) => [x + offset + railProfile[i][0], railProfile[i][1],
+      z, (i === 0 || i === 3) ? 0x69544b : 0xbeb9ad])
   }
   track.mesh(parent, 'Balast și traverse', new T.MeshLambertMaterial({map: bed})).receiveShadow = true
   lines.mesh(parent, 'Șine', new T.MeshStandardMaterial({vertexColors: true, metalness: .36, roughness: .5}))
@@ -64,9 +62,9 @@ export function streets(parent, rng) {
     })
   }
   lane(route.map(([z, x]) => [x, z]), 12, .095)
-  lane([[-316, -1550], [-316, -465]], 11, .069)
-  lane([[-316, -190], [-316, 1510]], 11, .069)
-  lane([[-268, -190], [-268, 213]], 8.5, .046)
+  lane([[-316, -1550], [-316, 1510]], 11, .069)
+  lane([[-268, -392], [-268, 213]], 8.5, .046)
+  lane([[-272, -392], [308, -392]], 10, .061, true)
   for (const z of blocks) {
     lane([[-271, z], [boulevard(z) - 4.7, z]], z === 213 ? 10 : 8, .061, true)
   }

@@ -112,6 +112,7 @@ export function garden(group, m, rng) {
     for (let i=0; i<24; i++) {
       const z = -184+i*16+rng()*3;
       if (Math.abs(z-(side < 0 ? -73 : -29))<12) continue;
+      if (side > 0 && z > -175 && z < -98) continue;
       const x = side*255.58;
       if (i%4 !== 0) {
         pit(x,z);

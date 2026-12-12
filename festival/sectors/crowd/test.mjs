@@ -12,6 +12,8 @@ test('publicul rămâne în zonele rezervate, cu loc între corpuri și în juru
   const limits = [
     [-222, -58, -30, 126], [17, 91, 78, 143], [177, 214, -125, -107],
     [-25, 235, -35, -23], [37, 50, -152, 49],
+    [222.5,235.5,-91.75,-82.25],[-96,-88,-148,-138],[-237,-218,-124.5,-119.5],
+    [141,149, .9,9.9],[-55,129,-149,-137],
   ]
   for (const [index, area] of layout.entries()) {
     const [west, east, north, south] = limits[index]
@@ -53,7 +55,7 @@ function fixture() {
     groups.push(group)
   }
   const update = create({root, rng, edit})
-  assert.equal(new Set(groups.map(g => g.name)).size, 5)
+  assert.equal(new Set(groups.map(g => g.name)).size, layout.length)
   const camera = new T.PerspectiveCamera(54, 16 / 9, 0.05, 1400)
   function view(x, y, z, tx, ty, tz) {
     camera.position.set(x, y, z)
@@ -87,7 +89,7 @@ function fixture() {
 
 test('plan general, densitate proporțională, scoaterea scenei temporare și editarea', () => {
   const {groups, view, frame} = fixture()
-  view(0, 440, 60, 0, 0, 0)
+  view(0, 550, 60, 0, 0, 0)
   for (const edition of ['festival', 'park']) {
     for (const crowd of [1, 0.5, 0.1, 0]) {
       const areas = layout.filter(a => edition === 'festival' || !a.temporary)
@@ -102,11 +104,11 @@ test('plan general, densitate proporțională, scoaterea scenei temporare și ed
   groups[0].rotation.y = 0.25
   groups[0].visible = false
   frame(2, {edition: 'park'})
-  assert.equal(frame(2).calls, 4)
+  assert.equal(frame(2).calls, layout.length-1)
   assert.equal(groups[0].position.x, -137)
   assert.equal(groups[0].rotation.y, 0.25)
   assert.equal(groups[0].visible, false)
-  view(0, 440, 60, 0, 800, 61)
+  view(0, 550, 60, 0, 800, 61)
   assert.equal(frame(2).calls, 0)
 })
 
@@ -120,7 +122,7 @@ test('prim-plan, trecere între niveluri, noapte și derulare înapoi', () => {
   view(25, 2, -29, 66, 1, -29)
   const walkers = frame(-2.5, {edition: 'park', night: 0.45})
   assert(walkers.bodies > 0)
-  view(0, 440, 60, 0, 0, 0)
+  view(0, 550, 60, 0, 0, 0)
   assert.equal(frame(126).bodies, 0)
   view(25, 2, -29, 66, 1, -29)
   assert.deepEqual(frame(-2.5, {edition: 'park', night: 0.45}), walkers)
