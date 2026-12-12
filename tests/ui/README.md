@@ -1,0 +1,46 @@
+# Probe în Chrome pentru simulatorul local
+
+Din rădăcina proiectului, rulează comanda de mai jos. Ai nevoie de Node.js și Google Chrome instalate local. Dacă executabilul are alt nume, setează variabila de mediu `CHROME` la calea lui.
+
+```sh
+node --test tests/ui/simulator.test.mjs
+```
+
+Comanda deschide [simulatorul](../../web/index.html) direct prin `file://` în Chrome headless. Node comunică prin două fluxuri cu procesul Chrome, fără port de ascultare, server de conținut sau pachete npm. Fiecare probă folosește un profil temporar separat în acest director și îl șterge la final. Un eșec produce cod de ieșire nenul.
+
+## Ce verifică probele
+
+Aceeași rundă rulează cu atingere simulată la 320 × 640 și cu mouse la 1366 × 768, în pixeli CSS. Probele apasă controalele, citesc pagina și răspund la dialogul de resetare. Probele verifică persistența prin reîncărcarea paginii, fără acces direct la starea internă sau la datele salvate de aplicație.
+
+1. Cu releul oprit, A trimite și oprește încercarea. Durata fără răspuns rămâne vizibilă după reîncărcare. A reia alerta, releul pornește și apare primirea.
+2. B trimite din același loc. Cu răspunsurile blocate, dispeceratul are două cazuri. B oprește încercarea. Copia confirmării lui A ajunge la B înainte de confirmarea proprie. B trebuie să arate în continuare „Livrare neconfirmată”. După reluare, B vede primirea.
+3. Cu releul din nou oprit, operatorul preia doar A. Ambele telefoane rămân la primire. După reconectare, numai A vede preluarea.
+4. După oprirea reîncercărilor lui B, proba urmărește contorul de pachete pentru retransmiterea lui A. Verifică separat alerta duplicată, prima confirmare redată târziu pe A și copia trimisă din nou spre B. Cazurile, orele și confirmările trebuie să rămână identice.
+5. Reîncărcarea și anularea resetării păstrează runda. Acceptarea resetării readuce două formulare și zero cazuri inclusiv după o nouă reîncărcare.
+
+La fiecare etapă verificată, proba caută depășiri ale lățimii paginii și ale spațiului elementelor vizibile, cu toleranță de un pixel pentru rotunjiri. Verifică minimum 16 px pentru mesajele de stare și selectoare, 14 px pentru detaliile cronologiei, total și butoane, 44 px înălțime pentru butoane și selectoare. Verifică și dacă centrul fiecărui control apăsat poate fi atins după derulare. Aceste praguri sunt criterii locale de probă. Contrastul, lizibilitatea percepută și accesibilitatea completă cer verificări separate.
+
+## Cum citești timpii
+
+Node folosește un singur ceas monoton, de la începutul acțiunii de trimitere până la prima observare a fiecărei stări în pagină. Recitește starea la aproximativ 20 ms în timpul așteptării, cu o limită de 5 s pe schimbare. Timpii includ automatizarea, opririle, reîncărcarea și pauzele deliberate. Intervalul de la apariția cazului până la preluarea la dispecerat include acțiunile de test și o pauză de 2 s. Releul rămâne oprit încă cel puțin 1,7 s după preluare. Raportul separă întoarcerea confirmării după reconectare și păstrează duratele observațiilor fără răspuns.
+
+Exemplu observat pe versiunea `adb93992a79add44e025a1d5a23c7cfbb28ef3f7`, în milisecunde, într-o singură rulare din 12 decembrie 2026.
+
+| Interval observat | 320 × 640 | 1366 × 768 |
+| --- | ---: | ---: |
+| A până la oprirea fără răspuns | 1126 | 987 |
+| A de la trimiterea inițială până la dispecerat | 1373 | 1168 |
+| A de la trimiterea inițială până la primirea pe telefon | 1523 | 1315 |
+| A de la trimiterea inițială până la preluarea pe telefon | 6767 | 6246 |
+| A de la apariția cazului până la acțiunea operatorului | 3368 | 3072 |
+| A de la acțiunea operatorului până la confirmarea pe telefon | 2026 | 2006 |
+| A de la reconectare până la confirmarea pe telefon | 321 | 302 |
+| B până la oprirea cu răspuns blocat | 616 | 587 |
+| B de la trimitere până la primirea pe telefon | 1080 | 901 |
+| B fără preluare până la finalul observației | 6156 | 5770 |
+
+Ambele telefoane, releul și dispeceratul sunt simulate într-o singură pagină. Oprirea încercării este manuală. Expirarea automată, persistența după repornirea dispozitivului, telefoanele fizice, Bluetooth și acoperirea radio rămân neverificate aici.
+
+## Surse și contribuții
+
+OpenAI Codex a scris în acest proiect probele, controlul Chrome și acest ghid, pornind de la scenariul proiectului, deciziile din [docs/adr](../../docs/adr/), [cerințele demonstrației](../../docs/PROMPT.md) și interfața din [web](../../web/). Datele sunt opțiunile fictive din simulator. Rularea documentată a folosit biblioteca standard Node.js 26.14.0 (MIT, cu licențele componentelor incluse) și Google Chrome 158.0.8127.107 instalat local (licența Google Chrome). Niciunul dintre executabile nu este redistribuit.
