@@ -40,6 +40,22 @@ export class Surface {
       this.add(x, y + height, z, color, u, v + floors))
   }
 
+  // [x, y, z, width, depth] from the foot to the top of a tapered solid.
+  loft(levels, color) {
+    let rim
+    for (const [x, y, z, w, d] of levels) {
+      const corners = [[x-w/2, y, z+d/2], [x+w/2, y, z+d/2], [x+w/2, y, z-d/2], [x-w/2, y, z-d/2]]
+      if (rim) {
+        for (let i = 0; i < 4; i++) {
+          const j = (i + 1) % 4
+          this.quad(...[rim[i], rim[j], corners[j], corners[i]].map(p => this.add(...p, color)))
+        }
+      }
+      rim = corners
+    }
+    this.quad(...rim.map(p => this.add(...p, color)))
+  }
+
   // Boxes seated on a surface need no underside.
   box(x, y, z, w, h, d, color) {
     const corners = [

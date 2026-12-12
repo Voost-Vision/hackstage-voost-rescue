@@ -4,7 +4,7 @@ Propunere de decor comun pentru festivalul din 8–12 iulie 2026 și parcul de v
 
 ## Repere și surse
 
-Consultare la 12 decembrie 2026. Geometria, materialele, texturile și animația sunt create procedural în acest sector. Datele geografice au servit doar la estimarea direcției și curburii țărmului. Vizionarea nu încarcă fișiere externe.
+Consultare la 12 decembrie 2026. Geometria, materialele, texturile și animația sunt create procedural în acest sector. Datele geografice susțin pozițiile unor repere și estimarea profilului litoral. Vizionarea nu încarcă fișiere externe.
 
 | Sursă și ediție | Ce am reținut | Drepturi și limite |
 | --- | --- | --- |
@@ -30,20 +30,72 @@ Am aplicat calibrarea din 47b0244 doar pentru verificarea geografică. Pentru fi
 | 200 | 470 | 495 | 479 |
 | 400 | 345 | 415 | 379 |
 
-Am trasat manual o curbă prin banda estimată și am netezit promontoriile. În grila calibrată, la Z = 0 apa începe în decor la aproximativ 265 m de limita estică a incintei. A lua destinația din link drept centrul scenei și a citi +X ca est geografic ar plasa în mod eronat apa pe platou. Diferențele dintre cele două clasificări nu măsoară eroziunea. La distanțe mari am continuat profilul liber pentru orizont, simplificând golfurile și omițând apele interioare.
+Am trasat manual o curbă prin banda estimată și am netezit promontoriile. În grila calibrată, la Z = 0 apa începe în decor la aproximativ 265 m de limita estică a incintei. A lua destinația din link drept centrul scenei și a citi +X ca est geografic ar plasa în mod eronat apa pe platou. Diferențele dintre cele două clasificări nu măsoară eroziunea. La nord de aceste secțiuni continuarea spre orizont este artistică.
 
-## Dimensiuni și filmare
+## Costinești și Schitu în vara 2026
 
-- Platoul de 520 × 400 m, rezerva nordică de camping de 450 × 148 m și parcarea vestică de 132 × 430 m sunt la Y = 0, primesc umbre și rămân libere. Sectorul edge adaugă mașinile și gardul.
-- Calea ferată este la X = −285 m. Șoseaua de est trece la X = 278 m în dreptul platoului. Stațiunea începe după strada de la Z = 213 m. Pe lângă ea, camera vede loturi construite discontinuu între mare și șosea după indicațiile F1 din [fișa video](../evidence/NOTES.md). Silozurile nordice, clădirile, parcelele, drumurile, arborii și relieful sunt fictive.
-- Profilul falezei începe cu 65 m înaintea malului. Marea este la Y = −7 m. Cota, nisipul, stâncile și valurile sunt alegeri vizuale. Scânteierea depinde de direcția camerei, cu o reflexie stilizată pe direcția +X a decorului. Ceața scenei se aplică și apei. Cerul și iluminatul global aparțin integratorului.
-- Pentru un cadru cu reflexii, camera la (515, 45, 158) poate privi spre (585, −11, 75). Pentru ansamblul la apus, (210, 145, −365) spre (320, −12, 146). Pentru fațade noaptea, (−18, 1.6, 168) spre (−110, 7, 441).
-- Cele șase grupuri se pot edita independent. Solul și apa au pivot comun pentru a păstra îmbinarea. În calitate ridicată, copertinele și balcoanele apar sub 380 m, iar ierburile de acostament sub 60 m. Schimbarea de detaliu este discretă. Exportul fără efecte păstrează o suprafață albastră statică sub valuri. Spuma, reflexiile și petele de lumină sau umbră au marcajul de excludere din GLB.
+[Strategia de dezvoltare locală 2021–2027 a Primăriei Costinești](https://primariacostinesti.ro/storage/2026/04/SDL2021_2027-Comuna-Costinesti_Judetul-Constanta.pdf) documentează cele două opriri feroviare și parcul la sud de Costinești Tabără (p. 31), apoi Obeliscul de 18,5 m, epava, lacul, Golful Francezului și mănăstirea (p. 115). [Apele Române, reducerea eroziunii, faza II](https://rowater.ro/activitatea-institutiei/proiecte/proiecte-in-curs-de-implementare/reducerea-si-reabilitarea-zonei-costiere/) descrie proiectul cu diguri și înnisipări, iar [Apele Române, licitațiile din 2026](https://rowater.ro/activitatea-institutiei/licitatii/plaje/) identifică sectoare de plajă la Costinești. Aceste documente confirmă tipurile de zone. Nu stabilesc inventarul instalațiilor sau ce porțiuni erau deschise în fiecare zi din iulie.
 
-## Probă proprie
+### Repere punctuale
 
-Din directorul sectorului, cu Three.js instalat în proiect, rulează `node verify.mjs`. Generatorul pornește de la 4325. Pentru cazurile limită, rulează aceeași comandă cu argumentul `0`, `0.5` sau `0.999`, care fixează toate extragerile la valoarea dată.
+Punctele sunt în ordinea latitudine N, longitudine E. Pentru a obține X și Z am inversat rotația și translația din [geo.js](../../geo.js), cu centrul la aproximativ 43,964539 N, 28,643226 E. [Proba](verify.mjs) verifică revenirea la coordonatele publice după rotunjirea la metru. Această verificare măsoară doar calculul. Sursele de mai jos sunt fișe publice secundare consultate pe 12 decembrie 2026. Pot indica un punct convenabil din vecinătate, la zeci de metri de obiect. Nu sunt ridicări topografice.
 
-Am verificat 561 de raze verticale, limitele fiecărui triunghi inclusiv în instanțe, datele geometriei, revenirea animației, ferestrele, ambele variante și păstrarea transformărilor editate. Proba standard a numărat 24 de loturi vizibile și 77 802 de triunghiuri la apus și noaptea în detaliu ridicat, respectiv 20 și 69 866 ziua în detaliu redus. Maximul celor trei variante constante a fost 89 308 triunghiuri. Acestea sunt totaluri geometrice înaintea eliminării obiectelor din afara cadrului.
+| Reper și sursă | N, E în grade | X, Z în metri | Ce apare în model |
+| --- | --- | --- | --- |
+| [Epava Evangelia](https://mapcarta.com/W31137490) | 43.96068, 28.65068 | 718, 163 | Două fragmente pe o lungime de aproximativ 131 m, bordaj și punți parțiale. Unghiul și degradarea sunt estimate. |
+| [Reperul de la dig](https://constanta.guide/costinesti/ce-explorez/epava-evangelia/) | 43.96135, 28.64755 | 457, 192 | Fișa descrie țărmul, lungimea inițială de 131,5 m și ruptura. Punctul e la circa 263 m de cel al epavei. Am folosit poziția din larg pentru corpul navei. |
+| [Obeliscul](https://constanta.guide/costinesti/ce-explorez/obeliscul/) | 43.94667, 28.63746 | 343, 2010 | Siluetă albă cu arce desenate aici, de 18,5 m, pe plaja dintre lac și mare. |
+| [Lacul Costinești](https://constanta.guide/costinesti/ce-explorez/lacul-costinesti/) | 43.94627, 28.63451 | 142, 2142 | Oglindă de apă de circa 7,23 ha în decor, canal de 20 m lățime, pod și pontoane. Fișa indică circa 7 ha, canalul, terasele, vilele și teatrul. |
+| [Parcul de distracții](https://mapcarta.com/W226370787) | 43.94638, 28.63086 | −133, 2245 | Un carusel în acest punct. Parcul de 96 × 88 m, jocurile și culorile sunt recuzită. Prezența fiecărei atracții în 2026 este neconfirmată. |
+| [Terasa de lângă teatru](https://constanta.guide/costinesti/unde-mananc/terasa-for-you/) | 43.94476, 28.63416 | 181, 2308 | Terasă generică, teatru în evantai la circa 48 m spre sud-vestul grilei. Poziția teatrului este estimată. |
+| [Zona Forum](https://amfostacolo.ro/hotel9.php?d=forum-hotel--costinesti&id=702) | 43.941407, 28.637155 | 547, 2558 | Front în trepte cu balcoane și bazin. Trei volume de 6–8 etaje alese pentru siluetă, fără firme. |
+| [Sfânta Elena de la Mare](https://constanta.guide/costinesti/ce-explorez/manastirea-sfanta-elena-de-la-mare/) | 43.92339, 28.63413 | 1099, 4498 | Siluetă cu două turle pe marginea sudică a decorului. Amprenta curții și proporțiile sunt estimări. |
 
-Am inspectat local opt cadre de 640 × 360 px cu Chrome 158 și WebGL prin SwiftShader, de la nivelul ochilor până la 410 m, cu fundal, ceață și iluminat de probă. Nu am măsurat viteza pe dispozitive, exportul GLB, integrarea cu celelalte sectoare sau fluxul de alerte pe telefoane.
+Coordonatele de pe Mapcarta sunt atribuite © [contributorilor OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0. Am consultat două puncte descriptive, fără contururi, hărți, trasee sau baze de date importate. Pentru paginile editoriale, municipale și ale administrațiilor de apă, drepturile rămân ale titularilor. Am folosit fapte și dimensiuni publice. Nu se redistribuie materialele lor.
+
+### Controlul litoralului din sud
+
+Am eșantionat în memorie clasa 6 din același SCL Sentinel-2B din 10 iulie 2026, cu pas de 5 m pe X. Pentru o repetare aproximativă, originea grilei este la E 631823, N 4869247 în UTM 35N, unghiul local corectat pentru convergență fiind circa 21,66°. X-ul din tabel indică începutul intervalului marin dominant, ignorând apa izolată din lac și întreruperile de la diguri. Pixelii de 20 m pot rata plaje înguste, canalul sau apa puțin adâncă. Datele au ghidat o linie simplificată, cu malul lagunei desenat separat. Nu se deduc cote din clasificare.
+
+| Z local (m) | X apă marină în SCL (m) | X decor (m) |
+| ---: | ---: | ---: |
+| 1000 | 245 | 233 |
+| 1600 | 290 | 295 |
+| 1800 | 390 | 391 |
+| 2000 | 460 | 459 |
+| 2200 | 550 | 555 |
+| 2500 | 670 | 671 |
+| 2700 | 750 | 732 |
+| 3100 | 585 | 587 |
+| 3600 | 655 | 653 |
+| 4200 | 1110 | 1100 |
+| 4500 | 1225 | 1225 |
+
+[Secțiunile comune](sections.js) aliniază faleza, nisipul, apa, promenada și podul. Marea și lacul sunt la Y = −7 m. Profilul central se aplatizează sub Obelisc. În zona golfului din sud, faleza urcă până la aproximativ 13 m față de apă. Aceste cote, cele cinci diguri, treptele, vegetația și lățimile plajelor sunt interpretări. Străzile, parcelele, iluminatul și clădirile comune sunt procedurale. Densitatea scade în Schitu. Nu s-au verificat individual clădirile, starea din fiecare zi sau toate instalațiile sezoniere.
+
+## Integrare și filmare
+
+Se păstrează cele șase grupuri editabile, denumirile și pivoții. Apa, lacul și epava țin de teren. Obeliscul, promenada, parcul și clădirile țin de stațiune. Mutarea separată a grupurilor poate desface îmbinările. Niciun obiect nou nu ocupă platoul de 520 × 400 m, parcarea vestică sau rezerva X [−520, 300], Z [−460, −195]. În dreptul acestei rezerve se întrerup și terasamentul de la X = −285 și drumurile vestice. Cele două peroane și curbura căii ferate spre sud sunt schematice.
+
+Grupurile de vile, copaci și terase folosesc instanțe și praguri de distanță. Dinspre festival rămân siluetele principale. La altitudine mare reapar cartierele. Schimbarea nivelului de detaliu este discretă și se poate vedea la traversarea pragului. Materialele ferestrelor, felinarelor, caruselelor și monumentului reacționează la lumina studioului. GLB va include detaliile vizibile la momentul exportului. Valurile și petele aditive sunt excluse, cu un strat static de apă păstrat.
+
+[Șase cadre în formatul studioului](shots.js), fără înregistrare automată în interfață. Pozițiile și țintele sunt în metri X, Y, Z în scena nemodificată. Unghiurile sunt verticale.
+
+| Cadru | Cameră | Țintă | Unghi |
+| --- | --- | --- | ---: |
+| Epava | 829, 37, 235 | 713, 1, 179 | 42° |
+| Obeliscul | 405, 24, 1971 | 343, 8, 2010 | 34° |
+| Lacul | 391, 186, 2263 | 142, −7, 2142 | 55° |
+| Podul | 325, 6.5, 2094 | 302, 2.4, 1992 | 52° |
+| Caruselele | −20, 54, 2331 | −133, 6, 2245 | 43° |
+| Faleza sudică | 674, 68, 2630 | 547, 12, 2558 | 40° |
+
+## Probă proprie și contribuții
+
+OpenAI Codex a extins geometria, texturile procedurale, iluminatul, verificările, documentația și calculul pozițiilor în acest sector. Three.js 0.180.0, MIT, rămâne singura bibliotecă în execuție. Eșantionarea suplimentară a folosit Python, Requests și Pillow, fără raster salvat în proiect. Contains modified Copernicus Sentinel data (2026).
+
+În directorul sectorului, cu Three.js instalat, rulează pe rând `nice -n 17 taskset -c 6,7 node verify.mjs`, apoi aceeași comandă cu argumentele `0`, `0.5` și `0.999`, separat. Proba standard pornește de la 4325. Celelalte trei fixează toate extragerile.
+
+În Node 26.14.0 au trecut cele patru probe. Am verificat 561 de raze verticale în zonele rezervate, limitele triunghiurilor și instanțelor, profilul apei, cotele lacului și podului, calibrarea a șase puncte, revenirea animației, ambele ediții și păstrarea editărilor. Pentru fiecare cadru, la ambele niveluri de detaliu, raza centrală intersectează întâi reperul dorit dintre suprafețele opace vizibile. Am parcurs și axa Z din 45 în 45 m cu camera la X = 150, Y = 14.
+
+Pe sămânța standard, la festival, noaptea, Y = 1,67, sunt 45 de loturi și 69 060 de triunghiuri. La lac sunt 52 de loturi și 79 496 de triunghiuri. Maximele în cele patru serii sunt 54 de loturi și 87 370 de triunghiuri, înainte de eliminarea obiectelor din afara cadrului. Nu sunt măsurători de timp sau cadre pe secundă. Nu am randat această extensie, exportat GLB, integrat celelalte sectoare sau probat alertele pe telefoane.

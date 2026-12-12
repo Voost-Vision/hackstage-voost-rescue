@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {coast} from './land.js'
+import {coast} from './sections.js'
 import {boulevard, blocks} from './roads.js'
 import {Surface, instance, patches} from './mesh.js'
 
@@ -7,6 +7,8 @@ export function grove(parent, rng) {
   const foliage = [], branches = [], trunks = [], shadows = []
   const tones = [0x6d783a, 0x576933, 0x8c9042, 0x76804d, 0x4c643e, 0x61714c]
   function tree(x, z, size, tall = false) {
+    if (z >= -480 && z <= -175 && x < 320) return
+    if (x < -286 && z > 655 && z < 795) return
     const radius = size * (tall ? .12 : .38)
     const color = tall ? 0x455b3b : tones[Math.floor(rng() * tones.length)]
     const trunk = size * (tall ? .10 : .28)
@@ -33,7 +35,7 @@ export function grove(parent, rng) {
     }
   }
   for (let x = -258; x < 264; x += 8 + rng() * 7) {
-    if (rng() < .8) tree(x, -408 - 2 * rng(), 6 + rng() * 9, rng() > .6)
+    if (rng() < .8) tree(x, -486 - 2 * rng(), 6 + rng() * 9, rng() > .6)
     if (rng() < .68) tree(x, 222, 4 + 3 * rng())
   }
   for (const z of blocks.slice(1)) {
@@ -68,7 +70,7 @@ export function grove(parent, rng) {
     for (let i = 0; i < foliage.length; i++) if (!trim.has(i)) foliage[out++] = foliage[i]
     foliage.length = out
   }
-  const crown = new T.IcosahedronGeometry(1)
+  const crown = new T.OctahedronGeometry(1)
   const rgb = []
   const points = crown.getAttribute('position')
   for (let i = 0; i < points.count; i++) {
@@ -79,16 +81,23 @@ export function grove(parent, rng) {
   }
   crown.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
   crown.computeVertexNormals()
-  instance(parent, 'Frunziș', crown, new T.MeshLambertMaterial({vertexColors: true}), foliage)
-  instance(parent, 'Trunchiuri', new T.CylinderGeometry(.63, 1, 1, 3, 1, true),
-    new T.MeshLambertMaterial(), trunks)
-  patches(parent, 'Umbră sub coroane', shadows)
+  const trees = []
+  const wood = new T.MeshLambertMaterial(), leaves = new T.MeshLambertMaterial({vertexColors: true})
+  const trunk = new T.CylinderGeometry(.63, 1, 1, 3, 1, true)
+  for (const [label, min, max] of [['nord', -1600, 0], ['litoral', 0, 720], ['stațiune', 720, 1550]]) {
+    const within = ([x, y, z]) => z >= min && z < max
+    const canopy = instance(parent, 'Frunziș · ' + label, crown, leaves, foliage.filter(within))
+    const stems = instance(parent, 'Trunchiuri · ' + label, trunk, wood, trunks.filter(within))
+    trees.push({canopy, stems, min, max})
+  }
+  const shade = patches(parent, 'Umbră sub coroane', shadows)
 
   // Windblown tufts: three blades per clump, never on a reserved surface.
   const tufts = new Surface()
   for (let i = 0; i < 960; i++) {
     const z = rng() * 900 - 450
     const x = i % 2 ? -281 + rng() * 7 : boulevard(z) + 7 + rng() * 10
+    if (z < -194 && x < 301) continue
     for (let j = 0; j < 3; j++) {
       const px = x + rng() * .2, pz = z + rng() * .4
       const w = .017 + rng() * .051
@@ -96,6 +105,13 @@ export function grove(parent, rng) {
         tufts.add(px + rng() * .25 - .055, .2 + rng() * .57, pz + rng() * .24, 0xf6d88c))
     }
   }
-  return tufts.mesh(parent, 'Ierburi de acostament',
+  const blades = tufts.mesh(parent, 'Ierburi de acostament',
     new T.MeshLambertMaterial({vertexColors: true, side: T.DoubleSide}))
+  return (z, detail) => {
+    blades.visible = detail && z < 630
+    shade.visible = z < 1050
+    for (const {canopy, stems, min, max} of trees) {
+      canopy.visible = stems.visible = z >= min - 970 && z <= max + 800
+    }
+  }
 }

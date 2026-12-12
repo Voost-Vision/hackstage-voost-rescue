@@ -1,20 +1,19 @@
 import * as T from 'three'
 import {Surface, texture, patches} from './mesh.js'
+import {section} from './sections.js'
 
 export const blocks = [213, 321, 429, 537, 675, 813, 951, 1089, 1227, 1365, 1510]
 export const avenues = [-268, -162, -56, 50, 156]
 const route = [
-  [-1550, 332], [-800, 408], [-550, 316], [-392, 278], [213, 278], [321, 295],
+  [-1550, 332], [-800, 408], [-550, 332], [-190, 322], [-134, 278], [213, 278], [321, 295],
   [429, 245], [537, 182], [675, 150], [813, 132], [951, 118], [1089, 126],
-  [1227, 147], [1365, 159], [1550, 188]
+  [1227, 147], [1365, 159], [1510, 179], [1650, 186], [1780, 207], [1860, 235], [1900, 280]
 ]
 
-export function boulevard(z) {
-  const i = route.findIndex(p => p[0] >= z)
-  if (i <= 0) return route[0][1]
-  const [a, x] = route[i - 1], [b, y] = route[i]
-  return x + (y - x) * ((z - a) / (b - a))
-}
+export const boulevard = z => section(route, z)
+const railLine = [[-190, -285], [1400, -285], [1580, -270], [1790, -220], [2020, -154],
+  [2140, -142], [2260, -177], [2430, -217], [2750, -217], [3150, -180], [3720, -60]]
+export const trackX = z => section(railLine, z)
 
 function asphalt(rng) {
   return texture(256, (i, j, u, v) => {
@@ -40,14 +39,18 @@ export function rail(parent, rng) {
     return [l + 12, l + 5, l]
   })
   const cross = [[-2.55, .01], [-1.76, .27], [1.76, .27], [2.55, .01]]
-  track.grid([-2100, 2100], 4, (z, i) => [-285 + cross[i][0], cross[i][1], z, 0xffffff,
-    (cross[i][0] + 2.55) / 5.1, z / 4.8])
-  track.mesh(parent, 'Balast și traverse', new T.MeshLambertMaterial({map: bed})).receiveShadow = true
   const lines = new Surface()
-  for (const x of [-285.7525, -284.2475]) {
-    lines.box(x, .27, 0, .07, .16, 4200, 0x69544b)
-    lines.box(x, .43, 0, .083, .035, 4200, 0xbeb9ad)
+  // Nu folosim rezerva extinsă a campingului, nici pentru balast.
+  for (const part of [[[-1550, -285], [-465, -285]], railLine]) {
+    track.grid(part, 4, ([z, x], i) => [x + cross[i][0], cross[i][1], z, 0xffffff,
+      (cross[i][0] + 2.55) / 5.1, z / 4.8])
+    for (const offset of [-.7525, .7525]) {
+      const railProfile = [[-.042, .27], [-.042, .465], [.042, .465], [.042, .27]]
+      lines.grid(part, 4, ([z, x], i) => [x + offset + railProfile[i][0], railProfile[i][1],
+        z, (i === 0 || i === 3) ? 0x69544b : 0xbeb9ad])
+    }
   }
+  track.mesh(parent, 'Balast și traverse', new T.MeshLambertMaterial({map: bed})).receiveShadow = true
   lines.mesh(parent, 'Șine', new T.MeshStandardMaterial({vertexColors: true, metalness: .36, roughness: .5}))
 }
 
@@ -61,9 +64,9 @@ export function streets(parent, rng) {
     })
   }
   lane(route.map(([z, x]) => [x, z]), 12, .095)
-  lane([[-316, -1550], [-316, 1550]], 11, .069)
-  lane([[-268, -392], [-268, 213]], 8.5, .046)
-  lane([[-272, -392], [274, -392]], 10, .061, true)
+  lane([[-316, -1550], [-316, -465]], 11, .069)
+  lane([[-316, -190], [-316, 1510]], 11, .069)
+  lane([[-268, -190], [-268, 213]], 8.5, .046)
   for (const z of blocks) {
     lane([[-271, z], [boulevard(z) - 4.7, z]], z === 213 ? 10 : 8, .061, true)
   }
@@ -86,9 +89,9 @@ export function streets(parent, rng) {
   }
   for (let z = -745; z < 1480; z += 37) {
     light(boulevard(z) - 5.4, z)
-    if (z > -398 && z < 205) light(-272.6, z)
+    if (z > -180 && z < 205) light(-272.6, z)
   }
-  for (const z of [-392, 213, 429, 675, 951, 1227]) {
+  for (const z of [213, 429, 675, 951, 1227]) {
     for (let x = -245; x < boulevard(z) - 18; x += 44) light(x, z - 4.6, true)
   }
   masts.mesh(parent, 'Stâlpi de iluminat')
