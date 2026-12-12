@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/console.css">
   <script defer src="/mesh.js"></script>
   <script defer src="/desk.js"></script>
+  <script defer src="/desktop/transport.js"></script>
   <script defer src="/console.js"></script>
 </head>
 <body>
@@ -38,10 +39,15 @@
         </div>
       </section>
       <aside class="card stack">
+        <h2>Legături</h2>
+        <p id="status" role="status" class="neutral">IP · Se verifică serviciul local…</p>
+        <div class="stack radio">
+          <p id="bluetooth" role="status" class="neutral">Bluetooth opțional · Deconectat</p>
+          <button id="relay" hidden>Conectează releul</button>
+        </div>
         <h2>Telefoane de probă</h2>
-        <p id="status" role="status" class="neutral">Se verifică legătura cu serviciul local…</p>
         <div>
-          <p>Arată fiecărui participant doar codul său de 16 cifre.</p>
+          <p>Arată fiecărui participant doar codul său de 16 cifre. Același cod funcționează pe ambele căi.</p>
           <details name="codes"><summary>Cod pentru A</summary><p class="codes" id="code0"></p></details>
           <details name="codes"><summary>Cod pentru B</summary><p class="codes" id="code1"></p></details>
         </div>
@@ -53,7 +59,7 @@
   <template id="case">
     <article class="case stack">
       <div class="row"><h3></h3><span class="fine"></span></div>
-      <div><strong></strong><p></p></div>
+      <div><strong></strong><div class="location fine"></div><p></p></div>
       <button class="main"></button>
       <div class="good" hidden></div>
     </article>

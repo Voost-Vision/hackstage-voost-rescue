@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const key = "voost.network.1";
   const time = ms => new Date(ms).toLocaleTimeString("ro-RO", { hour12: false });
-  let station, displayed;
+  let station, displayed, relay;
   let busy = false;
   let resetRequested = false;
 
@@ -24,6 +24,12 @@
     $("error").textContent = message;
   }
 
+  function save(data) {
+    // O decriptare începută înainte de oprirea releului se poate încheia în timpul resetării.
+    if (resetRequested) throw new Error("Resetare în curs");
+    localStorage.setItem(key, JSON.stringify(data));
+  }
+
   function draw() {
     const cases = station.desk.state;
     if (displayed === cases) return;
@@ -39,6 +45,7 @@
       card.querySelector("h3").textContent = "Caz " + label;
       card.querySelector(".fine").textContent = "Primit la " + time(c.received);
       card.querySelector("strong").textContent = Mesh.places[c.place];
+      card.querySelector(".location").textContent = Mesh.locationLabel?.(c) ?? "";
       card.querySelector("p").textContent = Mesh.reasons[c.reason];
       const button = card.querySelector("button");
       if (c.taken === null) {
@@ -64,6 +71,59 @@
     });
   }
 
+  async function receiveRadio(slot, packet) {
+    if (resetRequested) return null;
+    try {
+      const reply = await station.desk.receive(slot, packet);
+      draw();
+      return reply;
+    } catch {
+      if (!resetRequested) relay.stop("storage");
+      return null;
+    }
+  }
+
+  function radioStatus(state, delay) {
+    const messages = {
+      idle: "Bluetooth opțional · Deconectat",
+      selecting: "Alege releul Bluetooth în fereastra browserului.",
+      cancelled: "Nu ai selectat un releu Bluetooth.",
+      denied: "Acces refuzat. Verifică permisiunile Bluetooth.",
+      unsupported: "Bluetooth indisponibil în acest browser.",
+      connecting: "Se conectează releul Bluetooth…",
+      connected: "Bluetooth · Releu conectat",
+      retrying: `Bluetooth întrerupt. Reîncercăm în ${delay} s.`,
+      storage: "Releu oprit. Verifică stocarea locală și reconectează releul."
+    };
+    const status = $("bluetooth");
+    status.textContent = messages[state];
+    status.className = state === "connected" ? "good" :
+      ["denied", "retrying", "storage"].includes(state) ? "hint" : "neutral";
+    const button = $("relay");
+    const stop = {
+      connecting: "Anulează conectarea",
+      connected: "Deconectează releul",
+      retrying: "Oprește reconectarea"
+    }[state];
+    button.hidden = state === "unsupported";
+    button.disabled = button.hidden || resetRequested || state === "selecting";
+    button.textContent = stop || "Conectează releul";
+    button.onclick = stop ? () => relay.stop() : () => relay.choose();
+  }
+
+  function setupRadio() {
+    try {
+      if (!navigator.bluetooth?.requestDevice || !globalThis.DesktopBLE?.Relay) {
+        return radioStatus("unsupported");
+      }
+      relay = new DesktopBLE.Relay(navigator.bluetooth, receiveRadio, radioStatus);
+      radioStatus("idle");
+      window.addEventListener("pagehide", () => relay.stop());
+    } catch {
+      radioStatus("unsupported");
+    }
+  }
+
   async function sync() {
     if (busy) return;
     busy = true;
@@ -76,6 +136,7 @@
         } catch {
           resetRequested = false;
           $("reset").disabled = false;
+          if (relay) radioStatus("idle");
           error("Resetarea a eșuat. Verifică serviciul și stocarea locală, apoi reîncearcă.");
         }
         return;
@@ -83,11 +144,11 @@
       await station.sync();
       if ($("status").className !== "good") {
         $("status").className = "good";
-        $("status").textContent = "Serviciu local conectat";
+        $("status").textContent = "IP · Serviciu local conectat";
       }
     } catch {
       $("status").className = "hint";
-      $("status").textContent = "Răspunsuri suspendate. Verifică serviciul și stocarea locală. Reîncercăm automat.";
+      $("status").textContent = "Răspunsuri IP suspendate. Verifică serviciul și stocarea locală. Reîncercăm automat.";
     } finally {
       draw();
       busy = false;
@@ -98,7 +159,7 @@
     if (!lock) return error("Consola este deschisă deja. Închide cealaltă filă și reîncarcă pagina.");
     if (!crypto.subtle || !AbortSignal.timeout) throw new Error();
     const previous = JSON.parse(localStorage.getItem(key) || "null");
-    station = new Station(previous, data => localStorage.setItem(key, JSON.stringify(data)), post);
+    station = new Station(previous, save, post);
     await Promise.all(station.desk.keys);
     station.codes.forEach((code, slot) => {
       $("code" + slot).textContent = code.match(/.{4}/g).join(" ");
@@ -107,11 +168,13 @@
     $("reset").onclick = () => {
       if (!confirm("Ștergi cazurile, codurile și pachetele acestei runde? Resetează și telefoanele.")) return;
       $("reset").disabled = resetRequested = true;
+      relay?.stop();
       sync();
     };
     draw();
     sync();
     setInterval(sync, 500);
+    setupRadio();
     return new Promise(() => {}); // Păstrăm exclusivitatea până la închiderea filei.
   }
 
