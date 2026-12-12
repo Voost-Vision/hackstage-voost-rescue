@@ -24,7 +24,7 @@
   border-radius: 12px;
 }
 .rp-link.rp-ready { background: var(--mint); color: #005344 }
-.rp-link small, #rp-results small { display: block; color: inherit; font-weight: 500 }
+.rp-link small, .rp-results small { display: block; color: inherit; font-weight: 500 }
 #rp-signal { text-align: right; flex: none; align-self: end }
 #rp-dbm { font-size: 1.125rem }
 #rp-link::before {
@@ -42,9 +42,10 @@
   border-radius: 16px;
   padding: 16px;
 }
-.rp label { font-size: 1rem }
-.rp label small { display: block; font-weight: 500 }
-#rp-input {
+#rp-setup { scroll-margin-top: inherit }
+#rp-setup[hidden] + #rp-hint { display: none }
+.rp label { font-size: 1rem; line-height: 1.25 }
+.rp input {
   flex: none;
   width: 5.3em;
   padding: 6px;
@@ -54,7 +55,8 @@
   letter-spacing: 0;
   border-color: #78918b;
 }
-#rp-input[aria-invalid=true] { border-color: #a52e16 }
+.rp input::placeholder { font-size: 1rem; font-weight: 500; color: var(--muted) }
+.rp input[aria-invalid=true] { border-color: #a52e16 }
 #rp-invalid, #rp-storage { color: #92250f }
 .rp-relays, .rp-presets, .rp-actions {
   display: grid;
@@ -76,11 +78,12 @@
 .rp-rule { color: var(--ink); text-align: center; font-weight: 680 }
 #rp-run { color: white; background: var(--ink) }
 #rp-run .rp-heading:first-child { flex-wrap: wrap; row-gap: 4px }
-#rp-distance { font-size: 1.35rem; line-height: 1.2 }
+#rp-distance, .rp article h3 { white-space: pre-line }
+#rp-distance { font-size: 1.15rem; line-height: 1.3 }
 #rp-bar { width: 100%; height: 12px; accent-color: #7eedbb }
 #rp-phase { font-weight: 650 }
 #rp-time { color: var(--sun); flex: none; font-size: 1.1rem }
-#rp-stop { background: var(--sun); border-color: var(--sun) }
+#rp-stop, #rp-repeat { background: var(--sun); border-color: var(--sun) }
 .rp-numbers {
   display: grid;
   grid-template-columns: 1.2fr 1fr 1fr;
@@ -110,6 +113,10 @@
 .rp details { margin: 0; padding-block: 4px }
 .rp summary { display: list-item; padding: 12px 0 }
 .rp details p { margin: 0 0 12px }
+.rp article details { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 0 }
+.rp article summary { color: var(--teal) }
+.rp article summary small { display: block; font-weight: 500; margin-top: 4px }
+.rp article details .fine { margin-top: 6px }
 #rp-attempts {
   color: #d3eee3;
   background: transparent;
@@ -118,9 +125,10 @@
   border-radius: 0;
   padding: 0;
 }
-#rp-results { margin: 0; font-size: .9rem; padding-left: 1.7em }
-#rp-results div { display: flex; justify-content: space-between; gap: 8px }
-#rp-results b { white-space: nowrap; color: white }
+.rp-results { margin: 0; font-size: .95rem; padding-left: 1.7em }
+.rp-results div { display: flex; justify-content: space-between; gap: 8px }
+.rp-results b { white-space: nowrap }
+#rp-results b { color: white }
 @media (max-width: 695px) {
   .rp { scroll-margin-top: calc(70px + env(safe-area-inset-top)) }
 }
@@ -129,7 +137,8 @@
   .rp-link { padding: 6px 9px; font-size: .92rem }
   #rp-dbm { font-size: 1rem }
   #rp-setup, #rp-run, .rp article { padding: 12px; gap: 10px }
-  #rp-setup { row-gap: 8px }
+  #rp-setup { row-gap: 6px }
+  #rp-distance { font-size: 1.03rem }
   .rp-numbers strong { font-size: 1.65rem }
   .rp-numbers b { font-size: 1rem }
   .rp-rule { font-size: .95rem }

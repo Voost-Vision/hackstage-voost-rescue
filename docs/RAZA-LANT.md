@@ -1,36 +1,54 @@
-# Cum compar probele cu unul, două sau trei relee?
+# Cât de departe e telefonul de fiecare capăt al lanțului?
 
-În **Măsoară distanța BLE**, pe Motorola, tu declari câte relee ai pregătit și distanța. Aplicația folosește aceste date pentru a grupa rezultatele locale. **Configurația este o ipoteză.** O primire confirmată arată că participantul a primit răspunsul verificat al stației de probă. Din ea nu poți afla prin ce tablete a trecut alerta.
+În **Măsoară distanța BLE**, declară pe Motorola câte relee ai pregătit și ce distanțe cunoști. **Măsoară sau estimează în linie dreaptă, de la telefon.** De exemplu, poți fi la 5 m de prima Sunmi fără să știi cât e până la ultima. Nu aduna distanțele dintre tablete.
+
+O primire confirmată arată că pe telefon a ajuns răspunsul verificat al stației de probă. Configurația declarată nu dovedește traseul alertei. [Semnalul RSSI](RAZA-SEMNAL.md) descrie doar prima legătură.
 
 ## O serie de aproximativ un minut
 
-1. Pregătește [un releu](RAZA.md) sau [lanțul Sunmi](../chain/README.md). Pentru trei tablete, alege același total pe toate. Pornește de la **3 din 3** în modul **Măsoară**, apoi pornește **2 din 3** și **1 din 3**. Oprește celelalte relee Voost din apropiere.
-2. Pe Motorola alege **Măsoară distanța BLE**. La fiecare deschidere este selectat **1 releu**. Apasă **2 relee** sau **3 relee** după caz. Alegerea etichetează seria și lasă setările tabletelor neschimbate.
-3. La **Distanță manuală (m)** treci distanța în linie dreaptă dintre telefon și ultimul releu. De exemplu, dacă telefonul și tabletele se află pe aceeași linie la reperele 0, 3, 6 și 9 m, alege **3 relee** și scrie **9**. Pentru orice număr de relee, alege **Pe masă** când distanța rămâne nemăsurată.
-4. Apasă **Pornește 5 probe** și ține aplicația deschisă. Fiecare încercare are 10 s pentru confirmare, cu 1 s pauză între încercări. Participantul și stația de probă rulează pe Motorola, fără IP și fără preluare de către operator. Folosește **Oprește** ca să închei seria mai devreme.
+1. Pregătește [un releu](RAZA.md) sau [lanțul Sunmi](../chain/README.md). Pentru trei tablete alege același total pe toate. Pornește **3 din 3** în modul **Măsoară**, apoi **2 din 3** și **1 din 3**. Oprește celelalte relee Voost din apropiere.
+2. Pe Motorola alege **Măsoară distanța BLE**. Verifică numărul de relee. La prima folosire este selectat **1 releu**. La redeschidere vezi configurația ultimei probe salvate în formatul nou. Nicio serie nu pornește singură.
+3. Scrie distanțele în metri, de la 0,1 la 999,9, cu cel mult o zecimală. Sunt acceptate virgula și punctul. Butoanele în metri aleg distanța până la **prima Sunmi**. Pentru două sau trei relee, completează separat **Telefon → ultima Sunmi** dacă o cunoști. Schimbarea numărului de relee golește acest al doilea câmp.
+4. Apasă **Pornește 5 probe** și ține aplicația deschisă. Fiecare încercare are 10 s pentru confirmare, cu 1 s pauză între încercări. Participantul și stația de probă rulează pe Motorola, fără IP și fără preluare de către operator. **Oprește** încheie seria mai devreme.
+5. Pentru aceeași configurație apasă o dată **Repetă 5 probe** sau **Repetă 10 probe**, după lungimea seriei precedente. La alt reper, **Altă distanță** te duce la formular. După alegerea distanței, o apăsare pe **Pornește 5 probe** sau **Pornește 10 probe** începe seria. Verifică și celălalt câmp dacă ai mutat telefonul.
 
-## Ce vezi pe telefon
+| Montaj | Ce alegi pe telefon | Ce apare în rezultat |
+| --- | --- | --- |
+| O tabletă la circa 7,5 m | 1 releu, 7,5 | 1 releu · 7,5 m. Prima și ultima sunt aceeași tabletă. |
+| Trei tablete, cunoști doar primul reper | 3 relee, 5 în primul câmp, al doilea gol | Prima Sunmi · 5 m, ultima Sunmi · necunoscută |
+| Trei tablete, cunoști ambele repere | 3 relee, 5 și 16 | Prima Sunmi · 5 m, ultima Sunmi · 16 m |
+| Cunoști doar ultimul reper | 3 relee, primul câmp gol, 16 în al doilea | Prima Sunmi · necunoscută, ultima Sunmi · 16 m |
 
-Deschide **Detalii pe probe** pentru starea și durata în milisecunde ale fiecărei încercări încheiate din ultima serie. „Expirată fără legătură” indică o probă rămasă fără legătură până la termen. „Timp expirat” indică o trimitere fără confirmare validă la timp. În ambele situații primirea rămâne neconfirmată. O probă oprită înainte de termen apare separat. La pornirea altei serii sau la ieșirea din acest rol, lista se închide și se golește.
+Dacă nu cunoști o distanță, lasă câmpul gol. Poți lăsa ambele câmpuri goale. În ele vei vedea **Nu știu**. Selectează **Pe masă** doar pentru un montaj pe masă fără distanțe declarate. Butonul golește câmpurile. O nouă apăsare sau introducerea unei distanțe dezactivează opțiunea.
 
-**Istoric local** păstrează ultimele 500 de încercări în total. Grupele **1 releu · Pe masă**, **3 relee · Pe masă** și **3 relee · 9 m** au statistici separate. Seriile cu același număr de relee și aceeași distanță se cumulează chiar dacă muți releele intermediare. Notează rezultatele seriei înainte să schimbi amplasarea. **Resetare** păstrează istoricul. **Șterge istoricul** elimină toate grupele după confirmare.
+## Cum citesc rezultatele?
 
-În `voost.range.1` se salvează doar numărul declarat de relee, distanța sau valoarea nulă, rezultatul și durata. Nu se păstrează acolo coduri, pachete, identificatori sau date personale. Probele vechi fără câmpul `relays` apar la un releu. Prima salvare ulterioară completează câmpul. Un număr nevalid de relee duce la omiterea probei cu avertisment.
+**Detalii pe probe** arată fiecare încercare încheiată din seria curentă. Durata totală include așteptarea legăturii. Când există un răspuns verificat, vezi separat timpul până la trimitere, timpul de la trimitere până când stația pregătește răspunsul și timpul până la verificarea returului. Toate sunt măsurate pe telefon, în milisecunde. Includ procesarea în aplicație.
 
-## Verificare locală
+- **Expirată fără legătură** înseamnă că alerta nu a putut fi trimisă în cele 10 s.
+- **Timp expirat** înseamnă că după trimitere a lipsit confirmarea validă la termen. Detaliile indică dacă stația a pregătit răspunsul și dacă s-a întrerupt legătura.
+- **Oprită** marchează o încercare întreruptă înainte de termen. Oprirea între probe nu adaugă o încercare.
 
-Am rulat următoarea comandă din rădăcina proiectului pe versiunea `8cdc4513a9f856e028a66843aa965dd262d186aa`.
+**Istoric local** grupează încercările după numărul de relee, cele două distanțe și opțiunea **Pe masă**. Procentul de primiri include expirările și exclude încercările oprite. Timpii p50 și p95 folosesc doar primirile confirmate. Deschide o serie pentru rezultatele ei, chiar dacă ai repetat aceeași configurație. În fiecare grupă, seria cea mai recentă este prima. Pozițiile releelor intermediare nu sunt înregistrate.
+
+## Ce rămâne după redeschidere?
+
+Telefonul salvează fiecare încercare încheiată. Lista **Serii anterioare** se actualizează la încheierea seriei curente. Păstrăm cel mult 500 de încercări în total. Dacă limita elimină primele încercări ale unei serii, vezi **început șters**, iar cifrele folosesc numai încercările păstrate. **Resetare** păstrează istoricul. **Șterge istoricul** îl elimină după confirmare.
+
+În `voost.range.1`, câmpul vechi `m` rămâne distanța până la ultima Sunmi. Fără câmpul `relays`, proba veche aparține unui singur releu. La mai multe relee distanța veche până la prima Sunmi rămâne necunoscută. Vechiul `m` nul putea însemna și o distanță nemăsurată în sală. Aceste probe apar separat cu mențiunea **format vechi**. Vezi rezultatele și duratele disponibile sub **Probe vechi**, fără a deduce limitele seriilor sau semnalul.
+
+Formatul nou adaugă distanța până la prima Sunmi, opțiunea pentru masă, numărul încercării în serie, lungimea aleasă, momentele relative ale trimiterii și pregătirii răspunsului, întreruperea legăturii și frecvențele RSSI. Istoricul nu conține identificatori, ore calendaristice, coduri, pachete, date personale sau GPS. Probele nevalide sunt omise cu avertisment. Dacă întregul istoric este ilizibil, aplicația îl lasă intact și avertizează că probele noi rămân doar pe ecran.
+
+## Verificare locală și surse
+
+Pe versiunea `fc5d42c4922430adf6b7c334cc986983626104c6` au trecut 24 de teste locale cu date fictive.
 
 ```sh
-node --test tests/ui/range.test.mjs tests/ui/simulator.test.mjs tests/ui/orbit.test.mjs chain/tests/protocol/chain.test.cjs
+node --test tests/ui/range*.test.mjs tests/ui/simulator.test.mjs tests/ui/orbit.test.mjs
 ```
 
-Au trecut 31 de teste cu date fictive. În Chrome la 320 × 640 și 390 × 820 px, selectorul și ambele butoane de pornire au încăput pe primul ecran. [Probele de distanță](../tests/ui/range.test.mjs) verifică inclusiv șase grupe pentru două opțiuni de distanță, cele patru stări, migrarea, înlocuirea celei mai vechi probe la adăugarea probei 501 și ștergerea.
+[Probele de distanță](../tests/ui/range.test.mjs) verifică la 320 × 640 și 390 × 820 px vizibilitatea ambelor câmpuri și a butoanelor de pornire. Au trecut și combinațiile de distanțe lipsă, repetarea unei serii, reîncărcarea paginii, compatibilitatea cu ambele formate vechi, limita de 500, ștergerea și cazul unui istoric ilizibil.
 
-În [simulator](../tests/ui/simulator.test.mjs) și în [lanțurile simulate](../chain/tests/protocol/README.md) au rămas două cazuri. Când operatorul a preluat doar A, numai A a văzut preluarea și B a rămas la primire. Am verificat și cazul invers. Proba A/B este separată de măsurarea distanței. Aceste rulări nu verifică APK-ul pe dispozitive, traseul fizic, raza sau timpii radio.
+În proba A/B, după o serie oprită și schimbarea rolului, operatorul a preluat doar B. B a văzut preluarea, A a rămas la primire, inclusiv după reîncărcare. Au rămas două cazuri, unul preluat. Istoricul distanțelor a rămas intact. [Simulatorul](../tests/ui/simulator.test.mjs) a verificat și cazul invers după reconectare. Nu am testat dispozitive fizice, APK-ul, traseul BLE sau acoperirea radio în această verificare.
 
-## Surse și contribuții
-
-OpenAI Codex a scris în acest proiect selectorul, gruparea, detaliile, modificările de stil, testele noi și acest ghid, după cerințele lui Radu. Baza este versiunea `7387a54` a proiectului, cu [modulul de măsurare](../web/range.js), [terminalele Mesh](../web/mesh.js), [integrarea](../web/app.js), [controlul Chrome](../tests/ui/chrome.mjs) și ghidurile de mai sus. Nu am adăugat biblioteci sau date externe.
-
-Testele folosesc Node.js 26.14.0 (MIT și licențele componentelor incluse), Google Chrome 158.0.8127.107 (licența Google Chrome) și Eclipse Temurin OpenJDK 17.0.21+9 (GPLv2 cu Classpath Exception), instalate local și fără redistribuire.
+OpenAI Codex a implementat aici separarea distanțelor, istoricul pe serii, stilurile, testele noi și actualizarea ghidurilor după cerințele lui Radu. Baza este versiunea `bb1c137` a proiectului, cu [modulul de măsurare](../web/range.js), [stilurile](../web/range.css), [terminalele Mesh](../web/mesh.js), [aplicația](../web/app.js) și [controlul Chrome](../tests/ui/chrome.mjs). Am folosit Node.js 26.14.0 (MIT și licențele componentelor incluse) și Google Chrome 158.0.8127.107 (licența Google Chrome), instalate local, fără redistribuire. Fără biblioteci sau date externe adăugate.
