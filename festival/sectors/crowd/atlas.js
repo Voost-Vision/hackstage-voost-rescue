@@ -52,6 +52,21 @@ function project(pose, azimuth, pitch, data, depth, offset) {
   }
 }
 
+// Filtrarea liniară amestecă și culoarea texelilor transparenți. Extindem
+// doar RGB cu un pixel, ca să evităm o margine neagră pe umeri sau pe șapcă.
+function softenEdges(data) {
+  const line = columns * width * 4
+  for (let i = line; i < data.length - line; i += 4) {
+    if (data[i + 3]) continue
+    const source = data[i - 1] ? i - 4 : data[i + 7] ? i + 4 :
+      data[i - line + 3] ? i - line : data[i + line + 3] ? i + line : -1
+    if (source < 0) continue
+    data[i] = data[source]
+    data[i + 1] = data[source + 1]
+    data[i + 2] = data[source + 2]
+  }
+}
+
 export function atlas(figures) {
   const data = new Uint8ClampedArray(columns * width * rows * height * 4)
   const depth = new Float32Array(width * height)
@@ -62,6 +77,7 @@ export function atlas(figures) {
       project(pose, (column % views) * angle, Math.floor(column / views) * pitchStep, data, depth, offset)
     }
   }
+  softenEdges(data)
   const map = new T.DataTexture(new Uint8Array(data.buffer), columns * width, rows * height)
   map.minFilter = T.LinearMipmapLinearFilter
   map.magFilter = T.LinearFilter
