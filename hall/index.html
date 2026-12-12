@@ -158,17 +158,16 @@ summary{cursor:pointer;color:var(--accent);font-weight:650}
 .entry h3{color:var(--accent);font-size:1.13rem}
 .entry label{display:flex;flex-direction:column;justify-content:end;font-size:.9rem;font-weight:600;gap:5px}
 .entry input{width:100%;font-size:16px;border:1px solid #ccd7d2;border-radius:10px;min-height:44px;padding:8px 10px}
-.entry .distances{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
-.entry .total{width:min(100%,290px)}
-.entry .setup,.entry .results,.segments{display:grid;gap:12px;grid-template-columns:repeat(4,1fr)}
-.entry .setup{grid-template-columns:1fr 1fr 1fr 1.6fr}
+.entry .setup,.entry .results,.segments{display:grid;gap:12px}
+.entry .setup{grid-template-columns:1fr 1fr 1.3fr minmax(230px,2.2fr) minmax(254px,2.4fr)}
 .entry .results{grid-template-columns:repeat(6,1fr)}
-.segments{grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr))}
+.segments{grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr))}
 .segment{background:var(--pale);border-radius:11px;padding:12px;display:grid;gap:8px;align-content:start}
-.segment b{grid-column:1/-1;color:var(--accent)}
-@media(min-width:380px) and (max-width:575px),(min-width:1100px){
-  .segment:has(input:enabled){grid-template-columns:1fr 1.65fr}
-}
+.segment b{color:var(--accent)}
+.entry .distance{display:grid;grid-template-columns:1fr minmax(121px,1.14fr);gap:8px}
+.entry .total{max-width:450px}
+.entry select:disabled{background:#edf1ef}
+.entry input::placeholder{color:var(--sub)}
 .segment.interrupted{background:#fff0df}
 .segment.interrupted b{color:var(--warn)}
 .entry .notice{margin:0;font-size:.95rem}
@@ -224,8 +223,7 @@ footer{color:var(--sub);font-size:.85rem}
   #position .choice button{padding:4px;gap:2px}#position .choice svg{display:none}
   #phoneStatus{font-size:.87rem}.entry{padding:10px}
   .entry .setup,.entry .results{grid-template-columns:1fr 1fr;gap:10px}
-  .setup label:last-child,.setup label:nth-child(2){grid-column:1/-1}
-  .setup label:nth-child(3){grid-column:2;grid-row:1}
+  .setup label:nth-child(n+3){grid-column:1/-1}
   .entry .remove{padding:7px}
   .sheet-actions button{flex-grow:1}
   #sheet>summary,.sheet-body{padding:15px}.sheet-body{padding-top:0}
@@ -393,16 +391,16 @@ footer{color:var(--sub);font-size:.85rem}
   <details class="panel" id="sheet">
     <summary><svg class="icon"><use href="#i-sheet"/></svg>Fișă de teren · Motorola și 1–3 Sunmi</summary>
     <div class="sheet-body">
-      <p><strong>Copiază ultima serie de pe Motorola înainte de următoarea.</strong> Istoricul cumulează serii cu amplasări diferite.
-        Adaugă câte o serie pentru fiecare probă de 5 sau 10 încercări. Planul rămâne separat.</p>
-      <p class="notice warn">Avem un lanț fix de cel mult 3 Sunmi pe masă, fără distanțe măsurate.
-        O întrerupere pe oricare segment poate bloca întregul retur. O expirare singură nu arată unde s-a rupt legătura. Notează separat seria de după repornire, chiar dacă legătura nu revine.</p>
+      <p><strong>Copiază câte o serie de 5 sau 10 probe de pe Motorola.</strong> În „Istoric local”, deschide seria individuală.
+        Separă pornirile de la distanță de seriile cu conexiune pregătită. Planul rămâne separat.</p>
+      <p class="notice warn">Știi doar distanța până la prima Sunmi? Alege „În teren” și lasă restul distanțelor goale.
+        La o corecție, păstrează eticheta inițială și scrie separat distanța măsurată.</p>
       <details><summary>Cum citesc rezultatele?</summary>
         <ol id="protocol">
-          <li>În „Măsoară distanța BLE”, participantul și stația sunt pe Motorola, fără IP. Alege același număr de Sunmi ca pe telefon. S1 este tableta de lângă telefon. Ultima întoarce mesajele în modul „Măsoară”.</li>
-          <li>Pe masă, distanțele rămân nemăsurate. În linie, notează totalul până la ultima tabletă și fiecare segment în ordine. Repetă seria schimbând o singură condiție.</li>
+          <li>În „Măsoară distanța BLE”, participantul și stația sunt pe Motorola, fără IP. S1 este prima Sunmi. Ultima întoarce mesajele. Notează dacă legătura era deja pregătită, ai pornit de la distanță sau starea e necunoscută.</li>
+          <li>La fiecare distanță cunoscută indică estimare (E) sau măsurare (M). Păstrează separat eticheta inițială pentru S1. Totalul este distanța directă de la Motorola la ultima Sunmi. Lasă gol ce nu știi. Pe masă, distanțele rămân nemăsurate.</li>
           <li>O reușită înseamnă primire confirmată înainte de 10 s. Numără expirările fără legătură o singură dată. Procentul exclude opririle. p50 și p95 se referă doar la reușite.</li>
-          <li>O întrerupere pe orice segment poate bloca returul. Rezultatul privește întreaga rută declarată. Nu dovedește ce tablete a traversat mesajul, raza unei perechi sau acoperirea sălii. Verifică separat IP-ul și preluarea cu două alerte. Dacă operatorul preia doar A, după reconectare B trebuie să rămână la primire.</li>
+          <li>O expirare nu localizează întreruperea. Rezultatul privește întreaga rută declarată. Nu dovedește traseul, raza sau acoperirea sălii. Verifică separat preluarea. Dacă operatorul preia doar A, după reconectare A vede preluarea, B doar primirea.</li>
         </ol>
       </details>
       <p class="info">Fără nume, GPS sau date personale. Tipărește sau salvează ca PDF înainte de reîncărcare ori închidere. Pagina nu păstrează seriile.</p>
@@ -754,7 +752,7 @@ function report(p) {
     math=base+"Cercul arată raza ipotetică pentru legătura telefon–Sunmi. Tableta urmează telefonul pe plan. Nu se dimensionează acoperirea sălii sau a rețelei IP.";
   } else if(C) {
     gap=metres(p.step);detail="maxim "+metres(r)+" între tablete";
-    why="Exercițiu strict teoretic. În practică avem un lanț fix de cel mult 3 Sunmi pe masă, fără distanțe măsurate. Fără IP, presupunem câte o tabletă chiar la telefon și la operator, legături locale la capete și retransmisie BLE dus-întors între vecini.";
+    why="Exercițiu strict teoretic. Distanța de la Motorola la prima Sunmi nu stabilește distanța între tablete. Fără IP, presupunem câte o tabletă chiar la telefon și la operator, legături locale la capete și retransmisie BLE dus-întors între vecini.";
     math=base+`Traseu drept de ${metres(p.D)}. Rotunjim în sus distanța împărțită la pasul maxim și adăugăm un capăt. Rezultă ${fmt(need-1)} intervale și ${fmt(need)} tablete, inclusiv capetele. Dacă se suprapun capetele, ajunge geometric o singură tabletă. Fiecare pas este cel mult distanța utilă Sunmi–Sunmi, chiar dacă cercurile se intersectează. Stocul se așază de la telefon. Nu presupunem ocolire.`;
   } else {
     if(line) {
@@ -842,7 +840,7 @@ function chooseMode(next) {
   mode=next;move="phone";edits={};
   press("mode",mode);press("scope",floor?"floor":"line");
   $("scope").hidden=mode!=="B";$("scopeInfo").hidden=mode==="B";
-  set("scopeInfo",mode==="C"?"Model teoretic. Proba pe masă se limitează la 1–3 Sunmi în ordine fixă, fără distanțe măsurate.":"O Sunmi stă la telefon. Are nevoie de IP local spre operator.");
+  set("scopeInfo",mode==="C"?"Model teoretic. Fișa de teren pentru 1–3 Sunmi nu stabilește pasul dintre tablete în acest plan.":"O Sunmi stă la telefon. Are nevoie de IP local spre operator.");
   $("scopeInfo").classList.toggle("warn",mode==="C");
   $("ipLabel").hidden=mode==="C";$("ip").checked=mode==="A";
   set("radiusLabel",mode==="C"?"Distanță Sunmi–Sunmi":"Rază telefon–Sunmi");
@@ -919,26 +917,40 @@ let seriesNumber=0;
 
 function describeSeries(form) {
   const values=Object.fromEntries(new FormData(form));
-  const {relays,layout,size,cut,success,expired,offline,stopped,p50,p95}=values;
-  const line=layout==="line", table=layout==="table";
+  const {relays,layout,size,start,cut,original,success,expired,offline,stopped,p50,p95}=values;
+  const table=layout==="table";
   const result={};
-  // Keep the decimal entered on the phone and compare the sum in decimetres.
-  const tenths=value=>Math.round(Number(value?.replace(",","."))*10);
-  const lengths=links.slice(0,+relays).map((_,i)=>relays==="1"?values.distance:values["step"+i]);
-  const missingLength=line&&(!values.distance||lengths.some(v=>!v));
-  const badLength=line&&[values.distance,...lengths].some(v=>v&&(!/^\d{1,3}([.,]\d)?$/.test(v)||tenths(v)<1));
-  if(badLength) result.geometry="Scrie distanțe de la 0,1 la 999,9 m, cu cel mult o zecimală.";
-  else if(table) result.geometry="Pe masă · distanțe nemăsurate.";
-  else if(!layout||!relays) result.geometry="Alege așezarea și numărul de tablete.";
-  else if(missingLength) result.geometry="Completează distanțele măsurate în metri, în ordinea tabletelor.";
-  else {
-    const sum=lengths.reduce((total,v)=>total+tenths(v),0);
-    const matches=sum===tenths(values.distance);
-    result.geometry="Segmente însumate · "+metres(sum/10)+(matches?"":" · Verifică totalul până la S"+relays+".");
-    result.mismatch=!matches;
+  const steps=links.slice(0,+relays).map((_,i)=>"step"+i);
+  const total=relays==="1"?"step0":"distance";
+  const distances=relays==="1"?steps:[...steps,total];
+  const tenths=v=>Math.round(Number(v.replace(",","."))*10);
+  const valid=v=>/^\d{1,3}([.,]\d)?$/.test(v)&&tenths(v)>0;
+  const format=v=>valid(v)?v.replace(".",",")+" m":"?";
+  function distanceText(name,isTotal=false) {
+    if(table) return isTotal?"nemăsurat":"nemăsurată";
+    if(!values[name]) return isTotal?"necunoscut":"necunoscută";
+    const source=values[name+"Source"];
+    return format(values[name])+" ("+(source?source.toLowerCase():"sursă lipsă")+")";
   }
-  result.badGeometry=badLength||result.mismatch;
-  const setup=relays&&layout&&size&&cut&&lengths.every((_,i)=>values["condition"+i])&&!missingLength&&!result.badGeometry;
+  result.segments=steps.map(name=>distanceText(name));
+  result.total=distanceText(total,true);
+  result.label=original?"Etichetă inițială "+format(original):"";
+  let geometryError="";
+  if([original,...distances.map(name=>values[name])].some(v=>v&&!valid(v)))
+    geometryError="Scrie distanțe de la 0,1 la 999,9 m, cu cel mult o zecimală.";
+  else if(distances.some(name=>values[name]&&!values[name+"Source"]))
+    geometryError="Alege estimare sau măsurare pentru fiecare distanță completată.";
+  // Only check a declared straight line with every distance supplied. Never fill gaps.
+  else if(layout==="line"&&steps.length>1&&distances.every(name=>values[name])&&
+      steps.reduce((sum,name)=>sum+tenths(values[name]),0)!==tenths(values.distance))
+    geometryError="Verifică totalul până la S"+relays+" și distanțele dintre reperele în linie.";
+  result.badGeometry=!!geometryError;
+  if(geometryError) result.geometry=geometryError;
+  else if(!layout||!relays) result.geometry="Alege așezarea și numărul de tablete.";
+  else if(table) result.geometry="Pe masă · distanțe nemăsurate.";
+  else result.geometry=[result.label, ...result.segments.map((v,i)=>links[i]+" · "+v),
+    relays==="1"?"S1 este și ultima Sunmi":"Total "+result.total].filter(Boolean).join(". ")+".";
+  const setup=relays&&layout&&size&&cut&&steps.every((_,i)=>values["condition"+i]);
   const counts=[success,expired,offline,stopped];
   const n=Number(success)+Number(expired), attempts=n+Number(stopped);
   const times=[p50,p95];
@@ -951,12 +963,23 @@ function describeSeries(form) {
   else if(+success===0&&times.some(Boolean)) problem="Lasă timpii goi când nu ai reușite.";
   else if(+success>0&&times.some(v=>!/^\d{1,4}$/.test(v))) problem="Pentru reușite, copiază ambii timpi în ms întregi, de la 0 la 9999.";
   else if(+p95<+p50||(+success===1&&+p50!==+p95)) problem="p95 trebuie să fie cel puțin p50. La o singură reușită timpii sunt egali.";
-  else if(!setup) problem="Verifică așezarea, distanțele, întreruperile și condițiile fiecărui segment.";
+  else if(geometryError) problem=geometryError;
+  else if(!start) problem="Alege starea conexiunii la pornire. Dacă nu o știi, alege „Necunoscută”.";
+  else if(!setup) problem="Verifică așezarea, întreruperile și condițiile fiecărui segment.";
   result.complete=!problem;
   const rate=n?`${success}/${n} confirmate (${fmt(+success/n*100,1)}%)`:"Procent indisponibil";
   result.summary=problem?"Serie incompletă · "+problem:
     `${rate} · ${attempts} din ${size} probe · Oprite ${stopped}. Rezultat pentru întreaga rută declarată.`;
   return result;
+}
+
+function distanceFields(name,link) {
+  return `<div class="distance">
+    <label>Distanță (m)<input name="${name}" inputmode="decimal" placeholder="Nu știu" aria-label="Distanță ${link} (m)"></label>
+    <label>Sursă<select name="${name}Source" aria-label="Sursă ${link}">
+      <option value="">Alege</option><option>Estimare</option><option>Măsurare</option>
+    </select></label>
+  </div>`;
 }
 
 function addRow() {
@@ -972,8 +995,11 @@ function addRow() {
       <button type="button" class="remove" aria-label="Șterge seria ${number}">Șterge</button></div>
     <div class="setup">
       <label>Sunmi<select name="relays"><option value="">Alege</option><option>1</option><option>2</option><option>3</option></select></label>
-      <label>Așezare<select name="layout"><option value="">Alege</option><option value="table">Pe masă</option><option value="line">În linie</option></select></label>
       <label>Probe alese<select name="size"><option value="">Alege</option><option>5</option><option>10</option></select></label>
+      <label>Așezare<select name="layout"><option value="">Alege</option><option value="field">În teren</option><option value="table">Pe masă</option><option value="line">În linie</option></select></label>
+      <label>Conexiune la pornire<select name="start"><option value="">Alege</option>
+        <option value="ready">Conexiune pregătită</option><option value="remote">Pornire de la distanță</option><option value="unknown">Necunoscută</option>
+      </select></label>
       <label>Starea traseului<select name="cut"><option value="">Alege</option><option value="none">Fără întreruperi observate</option>
         <option value="unknown">Întrerupere nelocalizată</option><option value="na">Neverificată</option>
         ${links.map((link,i)=>`<optgroup label="Sunmi ${i+1}">
@@ -982,20 +1008,22 @@ function addRow() {
           <option value="restart${i}">După repornirea S${i+1}</option>
         </optgroup>`).join("")}</select></label>
     </div>
-    <div class="distances">
-      <label class="total">Total Motorola – ultima Sunmi (m)<input name="distance" inputmode="decimal"></label>
-      <p class="route"></p>
-    </div>
     <div class="segments">${links.map((link,i)=>`
       <div class="segment" role="group" aria-label="${link}">
         <b>${link}</b>
-        <label>Separare (m)<input name="step${i}" inputmode="decimal" aria-label="Separare ${link} (m)"></label>
+        ${i===0?'<label>Etichetă inițială (m)<input name="original" inputmode="decimal" placeholder="Opțional"></label>':""}
+        ${distanceFields("step"+i,link)}
         <label>Condiții<select name="condition${i}" aria-label="Condiții ${link}">
           <option value="">Alege</option><option>Liber</option><option>Printre oameni</option>
           <option>Mobilier</option><option>Perete</option><option>Mixte</option><option>Necunoscute</option>
         </select></label>
       </div>`).join("")}
     </div>
+    <div class="total" role="group" aria-label="Total Motorola – ultima Sunmi">
+      <b>Total Motorola – ultima Sunmi</b>
+      ${distanceFields("distance","Motorola – ultima Sunmi")}
+    </div>
+    <p class="route" aria-live="polite"></p>
     <div><h3>Primire pe toată ruta · 10 s pe probă</h3>
       <p class="journey"></p>
       <p class="info">„Fără legătură” intră deja în „Expirate”. Lasă p50 și p95 goale dacă ai zero reușite.</p></div>
@@ -1011,13 +1039,24 @@ function addRow() {
   const fields=row.elements;
   const segments=row.querySelectorAll(".segment");
   const status=row.querySelector("[role=status]");
-  function refresh() {
-    const count=+fields.relays.value, line=fields.layout.value==="line";
+  function refresh(event) {
+    const count=+fields.relays.value, show=fields.layout.value==="field"||fields.layout.value==="line";
     const toggle=(input,visible)=>{
       input.closest("label").hidden=input.disabled=!visible;
       if(!visible) input.value="";
     };
-    toggle(fields.distance,line&&count>0);
+    const toggleDistance=(name,visible)=>{
+      const input=fields[name], source=fields[name+"Source"];
+      input.closest(".distance").hidden=input.disabled=!visible;
+      if(!visible) input.value="";
+      source.disabled=!input.value;
+      source.options[0].text=source.disabled?"—":"Alege";
+      if(source.disabled) source.value="";
+    };
+    if(event?.target===fields.relays) fields.distance.value="";
+    row.querySelector(".total").hidden=!show||count<2;
+    toggleDistance("distance",show&&count>1);
+    toggle(fields.original,show&&count>0);
     segments.forEach((segment,i)=>{
       const group=fields.cut.querySelectorAll("optgroup")[i];
       group.hidden=group.disabled=segment.hidden=i>=count;
@@ -1026,7 +1065,7 @@ function addRow() {
       const interrupted=cut===String(i)||cut==="off"+i||(i>0&&cut==="off"+(i-1));
       segment.classList.toggle("interrupted",interrupted);
       segment.querySelector("b").textContent=links[i]+(interrupted?" · întrerupere":"");
-      toggle(fields["step"+i],i<count&&count>1&&line);
+      toggleDistance("step"+i,show&&i<count);
       toggle(fields["condition"+i],i<count);
     });
     row.querySelector(".journey").textContent=count?
@@ -1067,15 +1106,21 @@ function printSeries(form) {
     if(field.tagName==="SELECT") return field.selectedOptions[0].text;
     return /^\d{1,4}([.,]\d)?$/.test(field.value)?field.value.replace(".",","):"?";
   };
-  const table=fields?.layout.value==="table";
+  const data=form&&describeSeries(form);
   const withoutTimes=fields?.success.value==="0"&&!fields.p50.value&&!fields.p95.value;
   const count=Number(fields?.relays.value);
-  const length=name=>table?"nemăsurat":text(name)+" m";
-  line(`EXERCIȚIU · Seria ${form?.dataset.number||blank} · ${text("relays")} Sunmi · ${form?text("layout"):"Pe masă / În linie"} · Total ${length("distance")} · ${text("size")} probe`,"b");
-  line("Starea traseului · "+(form?text("cut"):"__________________")+" · Condiții și separare pe segment");
-  for(let i=0;i<(count||3);i++) line(`${links[i]} · ${length(count===1?"distance":"step"+i)} · ${form?text("condition"+i):"________________________"}`);
+  const space="_____ m (E / M)";
+  const layout=form?text("layout"):"În teren / Pe masă / În linie";
+  line(`EXERCIȚIU · Seria ${form?.dataset.number||blank} · ${text("relays")} Sunmi · ${layout} · Total ${data?.total||space} · ${text("size")} probe`,"b");
+  const start=form?text("start"):"pregătită / de la distanță / necunoscută";
+  line(`Stare inițială · ${start} · Starea traseului · ${form?text("cut"):"________________________"}`);
+  for(let i=0;i<(count||3);i++) {
+    const label=i===0&&(form?data.label:"Etichetă inițială _____ m");
+    const condition=form?text("condition"+i):"_____________________";
+    line([links[i],label,"Distanță "+(data?.segments[i]||space),"Condiții",condition].filter(Boolean).join(" · "));
+  }
   line(`Reușite ${text("success")} · Expirate ${text("expired")} (fără legătură ${text("offline")}) · Oprite ${text("stopped")} · p50 ${withoutTimes?"—":text("p50")} ms · p95 ${withoutTimes?"—":text("p95")} ms`);
-  line(form?describeSeries(form).summary:"Primiri confirmate ______ / ______ · ______ % pe întreaga rută");
+  line(form?data.summary:"Primiri confirmate ______ / ______ · ______ % pe întreaga rută");
   return article;
 }
 function preparePrint() {
