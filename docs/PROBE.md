@@ -65,3 +65,9 @@ Duratele fiecărui participant sunt calculate pe propriul dispozitiv, iar timpul
 ## iOS în simulator
 
 Pe aceeași versiune `fe19b40` au trecut probele Swift pentru client, releu și IP și [scenariul XCUITest](../ios/UITests/README.md) pe Mac Mini, Xcode 27.2, iPhone 17 virtual cu iOS 27.2. Rezultat Xcode de o probă trecută, zero eșecuri, 18 capturi din WKWebView. După reconectare, numai A a confirmat preluarea. B a rămas la primire. Redeschiderea și resetarea au fost verificate. Transportul în acest scenariu este simulat. Nu am avut iPhone fizic pentru a verifica BLE, permisiunile radio sau repausul.
+
+## Zece confirmări pe masă cu un singur releu
+
+Pe 12 decembrie 2026 am instalat APK-ul din `608295a` (SHA-256 `591423d671eb4bf63f03c189ac82a361dd417a6b18bb3485c36dd73d7096ad0d`) pe Motorola edge 50 ultra și pe prima Sunmi V2. În [proba de distanță](RAZA.md) am selectat **Pe masă**, fără o distanță declarată. Legătura BLE era deja stabilită, fără asociere, cu un singur releu și IP oprit în aplicație. Ambele aparate erau conectate la USB pentru controlul prin ADB. Pe Motorola se aflau participantul și stația de măsurare. Fiecare încercare a folosit o alertă fictivă distinctă și patru treceri BLE.
+
+[Telefonul](probe-ble/range-moto.png) a confirmat **10 din 10** primiri, cu p50 de 760 ms și p95 de 799 ms, zero expirări și zero opriri. [Releul](probe-ble/range-relay.png) a procesat 20 de pachete criptate. Acesta este un timp dus-întors cu legătura pregătită. Nu am măsurat aici descoperirea, distanța, preluarea de către o persoană, funcționarea pe baterie sau acoperirea în mulțime.

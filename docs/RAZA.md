@@ -40,6 +40,6 @@ node --test tests/ui/range.test.mjs tests/ui/simulator.test.mjs tests/mesh.test.
 bash android/build.sh --java-only
 ~~~
 
-Proba Java verifică separat porturile grupate și ambele direcții cu fragmente BLE în memorie. **Rămân de verificat după integrare** legătura fizică Motorola–Sunmi, oprirea radioului aplicației la resetare și măsurătorile în sală. Timpii din teste sunt fictivi.
+Proba Java verifică separat porturile grupate și ambele direcții cu fragmente BLE în memorie. Timpii testelor automate sunt fictivi. [Proba fizică pe masă](PROBE.md#zece-confirmări-pe-masă-cu-un-singur-releu) a obținut 10 primiri din 10 pe Motorola și Sunmi V2, cu legătura deja stabilită. Acea serie lasă deschise distanța în mulțime și oprirea radioului aplicației la resetare.
 
 OpenAI Codex a scris [modulul](../web/range.js), [stilurile](../web/range.css), testele noi și acest ghid în proiect, pe baza cerințelor lui Radu, a [contractului de transport](TRANSPORT.md), a terminalelor Mesh și a [controlului local Chrome](../tests/ui/chrome.mjs) din versiunea e64e8ef. Fără biblioteci sau date externe adăugate. Testele interfeței folosesc biblioteca standard Node.js 26.14.0 (MIT și licențele componentelor incluse) și Google Chrome 158.0.8127.107 (licența Google Chrome), instalate local.
