@@ -5,6 +5,7 @@ import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from itertools import chain
+from statistics import median
 from typing import Optional
 
 STEPS = ("receive", "send", "reply", "return")
@@ -13,6 +14,8 @@ GATT = {"scan", "found", "connect", "discover", "subscribe", "register",
         "write", "notify", "disconnect"}
 MAX_LINE = 64 * 1024
 LONG_MAX = (1 << 63) - 1
+V1_FIELDS = frozenset("v session node size mode seq wall t event side code ms ref port slot battery".split())
+RSSI_CODE = r"rssi_-(?:[1-9][0-9]?|1[01][0-9]|12[0-7])"
 
 
 @dataclass(frozen=True)
@@ -95,6 +98,18 @@ def parse(data, source, warnings):
         data["ref"] = ""
     if not data["ref"] and data["event"] in STEPS and "ref" not in missing:
         missing.append("ref")
+    # Un câmp înlocuit cu -1 sau "" la import nu dovedește lipsa cadrului.
+    # Aceste două observații apar numai pe un releu cu ieșire BLE.
+    signal = data["event"] == "signal"
+    pending = data["event"] == "status" and data["code"] == "pending"
+    if signal or pending:
+        if (missing or data.keys() != V1_FIELDS or data["mode"] != "hop" or data["node"] >= data["size"]
+                or data["ref"] or data["port"] != -1 or data["slot"] != -1 or data["ms"] > data["t"]):
+            raise ValueError("date incompatibile cu măsurarea RSSI sau pauza de intrare")
+        if signal and (data["side"] != "out" or data["ms"] != -1 or not re.fullmatch(RSSI_CODE, data["code"])):
+            raise ValueError("măsurare RSSI invalidă")
+        if pending and data["side"] != "in":
+            raise ValueError("pauză pe altă legătură decât intrarea")
     if missing:
         warnings.append(f"{source} · câmpuri lipsă sau invalide — {', '.join(missing)}")
     return Event(data["session"], data["node"], data["size"], data["mode"],
@@ -227,6 +242,61 @@ def time_sections(events):
             section += 1
         sections[b.seq] = section
     return sections
+
+
+@dataclass(frozen=True)
+class Signal:
+    count: int
+    latest: Event
+    last_dbm: int
+    low: int
+    high: int
+    median: float
+    age_ms: Optional[int]
+
+
+def signal_stats(events, sections):
+    """Probele unei singure ieșiri, în ordine locală, după eliminarea copiilor."""
+    samples = [e for e in events if e.event == "signal"]
+    if not samples:
+        return None
+    values = [int(e.code[len("rssi_"):]) for e in samples]
+    latest, end = samples[-1], events[-1]
+    age = end.t - latest.t if sections[latest.seq] == sections[end.seq] else None
+    return Signal(len(values), latest, values[-1], min(values), max(values), median(values), age)
+
+
+@dataclass
+class Intervals:
+    complete: int = 0
+    elapsed_ms: int = 0
+    incomplete: int = 0
+
+
+def link_intervals(events, sections, side):
+    """Un retry poate apărea fără disconnect. Nu numărăm de două ori aceeași așteptare."""
+    resume = ("ready",) if side == "out" else ("listen", "ready")
+    result = Intervals()
+    start = None
+    for e in events:
+        if e.side != side:
+            continue
+        if start is not None and sections[start.seq] != sections[e.seq]:
+            result.incomplete += 1
+            start = None
+        if side == "out":
+            begins = e.event == "disconnect" or (e.event == "status" and e.code == "retry")
+        else:
+            begins = e.event == "status" and e.code == "pending"
+        if begins and start is None:
+            start = e
+        elif start is not None and e.event == "status" and e.code in resume:
+            result.elapsed_ms += e.t - start.t
+            result.complete += 1
+            start = None
+    if start is not None:
+        result.incomplete += 1
+    return result
 
 
 def durations(attempt, sections):

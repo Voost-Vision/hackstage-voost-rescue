@@ -15,7 +15,7 @@ import report
 
 # TraceLog rotește după 4 MiB, cu cel mult o ultimă linie peste prag.
 MAX_EXPORT = 2 * (4 * 1024 * 1024 + diagnostic.MAX_LINE)
-FIELDS = set("v session node size mode seq wall t event side code ms ref port slot battery".split())
+FIELDS = diagnostic.V1_FIELDS
 
 # Numai valorile emise de ChainService, BleRelay, Central și NetworkRoute.
 # Un șir doar „printabil” poate conține date private.
@@ -24,8 +24,9 @@ CODES = {
     ("app", "start"): "ok",
     ("app", "status"): "loop",
     ("app", "stop"): "service",
-    ("in", "status"): "listen|ready|permission|unsupported|disabled|retry",
+    ("in", "status"): "listen|ready|pending|permission|unsupported|disabled|retry",
     ("out", "status"): "dial|ready|permission|unsupported|disabled|retry",
+    ("out", "signal"): diagnostic.RSSI_CODE,
     ("net", "status"): "wait|ready|retry",
     ("in", "receive"): "ok",
     ("in", "return"): "queued",

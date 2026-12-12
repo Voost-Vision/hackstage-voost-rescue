@@ -55,6 +55,15 @@ button.pick { margin-left:auto; border:0; padding:5px 8px; min-height:36px }
 .lilac { background:#efe8ff; color:#624299 }
 .warn { color:var(--rust); margin:10px 0 0!important; font-size:.87rem!important }
 .grid { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,276px),1fr)) }
+.links { grid-template-columns:repeat(auto-fit,minmax(min(100%,328px),1fr)) }
+.link h4 { border-top:1px solid var(--edge); padding-top:14px; margin:16px 0 0 }
+.link dl { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) }
+.reading,.no-signal { background:var(--pale); padding:12px 15px; border-radius:9px; margin-top:14px }
+.reading { font-size:.8rem; color:var(--muted) }
+.reading strong { font-size:1.55rem; color:var(--ink) }
+.scale { height:6px; border-radius:4px; background:#ccdcdf; margin:12px 4px 7px; position:relative }
+.scale span,.scale i { position:absolute; height:100%; background:var(--teal); border-radius:4px }
+.scale i { top:-5px; width:16px; height:16px; transform:translateX(-50%); background:var(--ink); border:2px solid white; border-radius:50% }
 .trace { background:var(--pale); padding:12px 14px; border-radius:9px; font-size:.9rem; min-width:0 }
 .absent { border:1px dashed #b5c8ca; background:transparent; color:var(--muted) }
 .trace ol,.sources ul { margin:0; padding:0; list-style:none }
@@ -108,11 +117,21 @@ footer { border-top:1px solid var(--edge); padding:18px 0 36px }
 <div class="metrics">$metrics</div>
 </div></header>
 <main class="wrap">
-<nav aria-label="Secțiunile raportului"><a href="#trasee">Trasee</a><a href="#sesiuni">Tablete</a>
+<nav aria-label="Secțiunile raportului"><a href="#semnal">Semnal BLE</a><a href="#trasee">Trasee</a><a href="#sesiuni">Tablete</a>
 <a href="#incidente">Incidente</a><a href="#jurnal">Jurnal</a><a href="#surse">Surse</a></nav>
 <aside><strong>Ce dovedește un retur?</strong> Tableta a pus răspunsul în coadă. În modul <code>loop</code> se întoarce un ecou de probă. Din jurnalele releelor nu putem confirma primirea la dispecerat, preluarea de către operator sau afișarea pe telefon.</aside>
+<section id="semnal">
+<div class="eyebrow">01 · Semnal BLE</div>
+<h2>Ce semnal a măsurat fiecare tabletă?</h2>
+<p class="hint">Săgeata indică legătura spre următoarea tabletă. Punctul arată ultima probă RSSI, iar banda arată intervalul observat. Mai aproape de zero înseamnă un semnal mai puternic la acea citire. Vârsta probei se raportează la ultimul eveniment din jurnalul sesiunii (S).</p>
+<div class="grid links">$links</div>
+<p class="hint">În pauză, releul și-a închis intrarea cât timp aștepta ieșirea. Lipsa unei probe nu indică pierderea legăturii. Din RSSI nu putem afla distanța, acoperirea, cauza unei întreruperi sau dacă s-a livrat un pachet.</p>
+<details class="hint"><summary>Cum se calculează variația, vârsta și pauzele?</summary>
+<p>Variația este diferența dintre maxim și minim. Folosim numai ceasul tabletei care a măsurat semnalul. Dacă lipsesc evenimente sau timpul scade între ultima probă și finalul jurnalului sesiunii, vârsta rămâne necunoscută.</p>
+<p>La ieșire măsurăm de la primul <code>disconnect</code> sau <code>retry</code> până la starea <code>ready</code>. La intrare măsurăm de la <code>pending</code> până la <code>listen</code> sau <code>ready</code>. Se însumează doar intervalele complete pe fiecare sens. Ele se pot suprapune. Liniuța indică lipsa unui început observat.</p></details>
+</section>
 <section id="trasee">
-<div class="eyebrow">01 · Pachete</div>
+<div class="eyebrow">02 · Pachete</div>
 <h2>Unde s-a oprit traseul?</h2>
 <p class="hint">Mai întâi apar pachetele fără retur la prima tabletă. Etapele urmează ordinea logică a traseului. Un pas absent poate însemna și un jurnal incomplet. R indică o rundă locală, S o sesiune.</p>
 <details class="hint"><summary>Cum citesc etapele?</summary>
@@ -131,13 +150,13 @@ $empty
 <div id="paths">$packets</div>
 </section>
 <section id="sesiuni">
-<div class="eyebrow">02 · Sesiuni locale</div>
+<div class="eyebrow">03 · Sesiuni locale</div>
 <h2>Ce a înregistrat fiecare tabletă?</h2>
 <p class="hint">T este poziția în lanț. La repornire începe o nouă sesiune. Două sesiuni de pe aceeași poziție pot proveni de pe aparate diferite.</p>
 <div class="grid">$tablets</div>$missing
 </section>
 <section id="incidente">
-<div class="eyebrow">03 · Întreruperi și erori</div>
+<div class="eyebrow">04 · Întreruperi și erori</div>
 <h2>Ce merită verificat?</h2>
 <p class="hint">O deconectare poate fi intenționată. Verifică în jurnal codul GATT brut și evenimentele din aceeași sesiune. Fără referință comună, nu putem atribui incidentul unui pachet.</p>
 <div class="sheet" tabindex="0" role="region" aria-label="Incidente grupate, fără filtre">
@@ -145,7 +164,7 @@ $empty
 <tbody>$incidents</tbody></table></div>
 </section>
 <section id="jurnal">
-<div class="eyebrow">04 · Dovezi locale</div>
+<div class="eyebrow">05 · Dovezi locale</div>
 <h2>Jurnal pe sesiuni</h2>
 <p class="hint">În fiecare sesiune, # este ordinea locală, t este timpul monoton de la pornire, iar ms este durata operației. Ceasul local (wall) apare doar ca reper brut. Toate valorile de timp sunt în milisecunde. Liniuța indică date indisponibile.</p>
 <div class="filters" hidden>
@@ -161,13 +180,13 @@ $empty
 <tbody id="events">$rows</tbody></table></div>
 </section>
 <section id="surse">
-<div class="eyebrow">05 · Calitatea datelor</div>
+<div class="eyebrow">06 · Calitatea datelor</div>
 <h2>Fișiere și avertismente</h2>
 <div class="sources"><ul>$sources</ul>
 <p>Copii identice ignorate la import · $duplicates</p>
 <details><summary>Avertismente la import · $warning_count</summary><ul>$warnings</ul></details>
 </div>
-<p class="hint">Filtrele restrâng doar traseele și jurnalul. Totalurile, tabletele și incidentele descriu întregul export. Fiecare traseu grupează aceeași referință și lungime de lanț. Rundele de pe tablete diferite nu au un identificator comun.</p>
+<p class="hint">Filtrele restrâng doar traseele și jurnalul. Totalurile, semnalul, tabletele și incidentele descriu întregul export. Fiecare traseu grupează aceeași referință și lungime de lanț. Rundele de pe tablete diferite nu au un identificator comun.</p>
 </section>
 <footer class="line"><span class="brand">Voost Rescue Mesh · Exercițiu</span><a href="#sus">Înapoi sus ↑</a></footer>
 </main>
