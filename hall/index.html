@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f6f2">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<title>Plan de acoperire · Sunmi V2 · Voost Rescue Mesh</title>
+<style>
+:root{
+  --paper:#f4f5f1;--ink:#172e2d;--sub:#516563;--line:#dde4df;--accent:#006856;--mint:#c9f8df;
+  --sea:#102f35;--pale:#e8f5ee;--amber:#9d4c12;--warn:#a83828;--radius:19px;
+  font:15px/1.48 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  color:var(--ink);background:var(--paper);font-variant-numeric:tabular-nums;
+}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,fieldset{margin:0}
+form,section,article,aside,fieldset,div,main,label{min-width:0}
+body{padding-bottom:36px}
+[hidden]{display:none!important}
+a{color:inherit;text-underline-offset:3px}
+button,input,select{font:inherit;color:inherit;min-width:0}
+button,select,input[type=range],input[type=checkbox],summary{cursor:pointer;accent-color:var(--accent)}
+button,.button{border:1px solid var(--line);border-radius:11px;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;background:white;padding:8px 14px;font-weight:650;font-size:.92rem;text-decoration:none}
+button:hover,.button:hover{background:#edf4ef;border-color:#95b9a9}
+:focus-visible{outline:3px solid #e9832a;outline-offset:3px}
+button:disabled{opacity:.5;cursor:default}
+.primary{background:var(--accent);border-color:var(--accent);color:white}
+.primary:hover{background:#024e44}
+svg.icon{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.defs{position:absolute;height:0;width:0;overflow:hidden}
+.shell{width:min(1376px,94%);margin:auto}
+header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:3}
+nav,.flex,.brand,.controls,.choice,.choice button,.legend,.legend span,.checks,.topline{display:flex;align-items:center;gap:10px}
+nav,.spread,.topline{justify-content:space-between}
+nav{min-height:72px}
+.brand{font-size:1.07rem;letter-spacing:-.04em;font-weight:710;line-height:1.05}
+.brand svg{height:36px;width:36px;flex-shrink:0}
+.brand b{font-weight:850}
+.pill{display:inline-flex;align-items:center;border-radius:7px;letter-spacing:.075em;font-weight:750;font-size:.71rem;text-transform:uppercase;line-height:1.35;padding:6px 9px;white-space:nowrap;gap:6px}
+.exercise{color:#8f420d;background:#fff0d6;margin-left:10px}
+.exercise:before{content:'';height:7px;width:7px;border-radius:50%;background:#c66c1f}
+.controls{gap:8px}
+.square{width:44px;padding:0}
+.topline{padding:27px 0 21px;align-items:flex-end}
+h1{font-size:clamp(1.95rem,3vw,2.7rem);line-height:1.15;letter-spacing:-.055em;font-weight:730}
+.topline p{margin-top:7px;color:var(--sub)}
+.offline{color:#3f6660;white-space:nowrap;font-size:.87rem;font-weight:620;gap:7px;margin-bottom:3px}
+.choice{background:#ecf0ed;padding:4px;border-radius:12px;gap:4px}
+.choice button{flex:1;background:transparent;border-color:transparent;padding:5px 8px;line-height:1.2;color:var(--sub);min-height:40px}
+.choice button:hover{background:#ffffff80}
+.choice button[aria-pressed=true]{background:white;border-color:#dbe4dd;color:var(--accent);box-shadow:0 2px 4px #163c3012}
+.modes{background:none;padding:0;gap:13px;margin-bottom:18px}
+.modes button{justify-content:flex-start;gap:13px;background:white;border-color:var(--line);border-radius:15px;text-align:left;padding:13px 17px;font-size:1rem;color:var(--ink)}
+.modes button[aria-pressed=true]{background:#e2f5e9;border-color:var(--accent);color:#075b50;box-shadow:inset 0 0 0 .55px var(--accent)}
+.letter{font-weight:750;color:var(--sub);background:#ecf0ed;border-radius:10px;display:grid;place-items:center;flex:none;width:36px;height:36px}
+.modes button[aria-pressed=true] .letter{background:var(--accent);color:white}
+.modes small{display:block;color:var(--sub);font-size:.84rem;margin-top:3px;font-weight:480}
+.modes .check{margin-left:auto;visibility:hidden}
+.modes [aria-pressed=true] .check{visibility:visible}
+.workspace{display:grid;grid-template-columns:clamp(304px,25.5vw,350px) minmax(0,1fr);align-items:start;gap:18px}
+.panel{border-radius:var(--radius);background:white;box-shadow:0 2px 5px #1a402605;border:1px solid var(--line)}
+.jump{display:none}
+.settings{padding:21px}
+h2,h3{letter-spacing:-.033em;line-height:1.24;font-size:1.2rem}
+h3{font-size:1.03rem}
+.settings h2 .icon,summary .icon,.accent{color:var(--accent)}
+fieldset{padding:0;border:0}
+.split,.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field,.settings label,.label{font-weight:610;font-size:.9rem;display:block}
+.field{margin-top:16px}
+.settings .choice{margin-top:17px}
+input[type=number],select{width:100%;font-size:16px;border:1px solid #ccd7d2;border-radius:10px;min-height:44px;background:white;padding:8px 10px;font-weight:560}
+input[type=number]{appearance:textfield;-moz-appearance:textfield}
+input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+input:read-only:not([type=checkbox]){background:#edf1ef}
+input:invalid{background:#fff4ea;border-color:#bc4a23}
+.box{display:block;position:relative;margin-top:6px}
+.box input{padding-right:36px}
+.unit{position:absolute;right:13px;top:50%;transform:translateY(-50%);color:var(--sub);pointer-events:none;font-weight:480;font-size:.94rem}
+.info{font-weight:450;font-size:.83rem;color:var(--sub);line-height:1.5}
+.hint{font-weight:600;color:var(--amber);font-size:.8rem}
+#radiusInput{margin-top:19px}
+#marginOut{background:var(--pale);color:var(--accent);padding:3px 8px;border-radius:6px;font-size:.91rem;font-weight:710}
+#margin{margin:2px 0;width:100%;height:30px}
+#radiusNote{display:flex;justify-content:space-between;align-items:center;font-size:.88rem;color:var(--sub)}
+#radiusNote strong{color:var(--accent);font-size:1.02rem}
+hr{margin:18px 0;border:none;border-top:1px solid var(--line)}
+.link{border:none;background:none;min-height:36px;color:var(--accent);padding:3px;font-size:.87rem}
+.stepper{display:flex;align-items:center;gap:6px}
+.stepper input{text-align:center}
+.stepper button{flex-shrink:0}
+.switch{display:flex!important;align-items:center;gap:9px;cursor:pointer;min-height:44px}
+.switch input{margin:0;appearance:none;border:1px solid #aebfba;width:36px;height:21px;border-radius:19px;background:#d3dcd8;padding:2px;flex-shrink:0}
+.switch input:before{content:"";display:block;width:15px;height:15px;background:white;box-shadow:0 1px 3px #162b2844;border-radius:50%}
+.switch input:checked{background:var(--warn);border-color:var(--warn)}
+.switch input:checked:before{transform:translateX(15px)}
+#cut{margin-top:9px;flex-wrap:wrap}
+#cutIndexBox{width:102px}
+#cutIndexBox input{padding:8px 4px 8px 25px}
+#cutIndexBox .unit{left:10px;right:auto}
+#supplyInfo,.notice{margin-top:9px;border-radius:10px;padding:10px 12px;color:#245942;background:#edf7ef;font-size:.86rem}
+#supplyInfo.warn,.notice.warn{color:#8c4021;background:#fff2e4}
+#errors{padding:13px 16px;background:#fff2df;border:1px solid #cb835d;border-radius:13px;color:#8f381a;margin-bottom:14px}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);padding:21px 0}
+.stat{padding:0 24px}
+.stat+.stat{border-left:1px solid var(--line)}
+.stat span,.kicker{display:block;text-transform:uppercase;font-size:.74rem;letter-spacing:.09em;color:var(--sub);font-weight:680}
+.stat strong{display:block;font-size:clamp(1.85rem,2.6vw,2.55rem);font-weight:720;letter-spacing:-.055em;line-height:1.12;margin:5px 0 4px;overflow-wrap:anywhere}
+.stat:first-child strong{color:var(--accent)}
+.risk{color:var(--warn)}
+.stat small{font-size:.85rem;display:block;color:var(--sub);line-height:1.35}
+.plot{margin:0 12px;padding:15px 19px 16px;background:var(--sea);border-radius:14px;overflow:hidden;color:#f0fffa;position:relative}
+.plot h2{color:#f5fffb;font-size:1rem;letter-spacing:-.015em}
+.plot h2 .icon{color:#8aebc8}
+.wrap{flex-wrap:wrap}
+.checks{gap:15px}
+.checks label{cursor:pointer;font-size:.81rem;display:inline-flex;gap:6px;align-items:center;color:#e3f2ef;min-height:32px}
+.checks input{width:15px;height:15px;accent-color:#69e8bf;margin:0}
+#map{display:block;width:100%;cursor:crosshair;height:clamp(315px,26vw,385px);touch-action:manipulation;user-select:none;overflow:visible}
+.legend{gap:10px 20px;flex-wrap:wrap;color:#daece8;font-size:.82rem;padding-top:13px;border-top:1px solid #ffffff24}
+.legend span{gap:7px}
+.legend i{display:inline-block;width:13px;height:13px;border-radius:4px;background:var(--tone)}
+.legend .empty{background:transparent;border:1.5px dashed #d1e4e6}
+.legend .gap{background:repeating-linear-gradient(130deg,#d78370 0 1px,#694543 1px 4px);border:1px solid #e18b7d}
+.legend .cross{position:relative;color:#ff9c86;font-weight:800;font-style:normal;line-height:13px;font-size:19px}
+.legend .route{height:0;width:16px;border-top:2px dashed #b6b5ff}
+#dense{color:#ffeea8;margin:0 auto 10px;font-size:.85rem}
+.moving{padding:15px 23px 18px}
+#position{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
+#position .choice{flex:1}
+#position .choice button{font-size:.85rem;gap:5px}
+#position .box{width:93px;margin:0}
+#position .box input{padding-left:28px;padding-right:4px;font-size:15px}
+#position .unit{left:10px;right:auto;font-size:.82rem}
+#tabletIndexBlock{width:90px}
+#positionInfo{margin:8px 0 0}
+#phoneStatus{display:flex;align-items:center;gap:8px;margin-bottom:13px;font-weight:570;font-size:.94rem}
+#phoneStatus .icon{color:var(--accent)}
+#phoneStatus.risk .icon{color:var(--warn)}
+#explain{margin-top:14px;padding:18px 22px;display:grid;gap:7px;font-size:.94rem}
+#explain p,#explain li{color:var(--sub)}
+#explain strong{font-weight:650}
+details,section[id],aside{scroll-margin-top:85px}
+summary{cursor:pointer;color:var(--accent);font-weight:650}
+#mathText{padding:8px 0 0}
+#sheet{margin:18px 0}
+#sheet>summary{list-style:none;padding:21px 24px;display:flex;align-items:center;gap:10px;color:var(--ink);font-size:1.12rem;letter-spacing:-.025em}
+#sheet>summary::-webkit-details-marker{display:none}
+#sheet>summary:after{content:"+";margin-left:auto;font-size:1.45rem;color:var(--accent);line-height:1}
+#sheet[open]>summary:after{content:"−"}
+.sheet-body{padding:0 24px 23px}
+.sheet-body ol{margin:0 0 20px;padding:0 0 0 20px;max-width:92ch}
+.sheet-body li{margin:7px 0}
+.entry{display:grid;grid-template-columns:1.8fr repeat(5,1fr) 1.35fr 45px;gap:9px;align-items:end;padding:14px 0;border-top:1px solid var(--line)}
+.entry label{font-size:.83rem;color:var(--sub);font-weight:590}
+.entry select,.entry input{margin-top:6px}
+.entry .info{grid-column:1/-1}
+.entry .apply{color:var(--accent)}
+#rows:empty:after{content:'Fișă goală. Adaugă o serie după probă sau tipărește formularul.';display:block;padding:18px 0}
+footer{color:var(--sub);font-size:.85rem}
+#printData,#printSheet{display:none}
+@media(min-width:1600px){#map{height:410px}}
+@media(max-width:1120px){
+  .shell{width:96%}.workspace{gap:13px}.settings{padding:17px}
+  .modes button{padding:13px;gap:9px}.modes .check{display:none}
+  .stat{padding:0 17px}.moving{padding:14px 17px}.plot{padding:13px}
+  #position{gap:7px}#position .box{width:81px}
+}
+@media(max-width:950px){
+  .entry{grid-template-columns:1.6fr repeat(3,1fr)}
+  .workspace{grid-template-columns:1fr}
+  .jump{display:inline-flex;font-size:.85rem;font-weight:650;margin-left:auto;color:var(--accent);letter-spacing:0;padding:7px 0}
+  .settings{display:grid;grid-template-columns:1fr 1fr;gap:0 22px}
+  .settings h2{grid-column:1/-1}.settings hr{display:none}
+  .settings .supply{margin-top:10px}
+  .settings .dims{grid-column:1;grid-row:2}.settings .radio{grid-row:2;grid-column:2}
+  .settings .supply{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:4px 22px}
+  #supplyInfo{grid-column:1/-1}
+  #map{height:clamp(290px,40vw,360px)}.offline,.modes small{display:none}
+}
+@media(max-width:690px){
+  .shell{width:calc(100% - 24px)}
+  nav{min-height:60px}.brand{gap:7px;font-size:.95rem}.brand svg{width:30px;height:30px}
+  .exercise{margin:0;font-size:.62rem;padding:5px;letter-spacing:.04em}
+  .controls{gap:4px}.controls span,.brand .mesh{display:none}.controls>*{width:40px;min-height:42px;padding:0}
+  .topline{padding:19px 3px 16px}.topline p{font-size:.88rem;margin-top:5px}
+  h1{font-size:1.83rem}.modes{gap:6px;margin-bottom:12px}.modes button{padding:8px 3px;flex-direction:column;justify-content:center;align-self:stretch;text-align:center;gap:6px;font-size:.81rem;border-radius:12px}
+  .letter{width:26px;height:26px;border-radius:7px}
+  .settings{padding:13px;display:block}.settings h2{font-size:1.04rem}
+  .choice{gap:3px}.settings .choice,.field,#radiusInput{margin-top:11px}
+  .settings .supply{display:block}.settings hr{display:block;margin:10px 0}
+  .settings .radio{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;align-items:end}
+  .settings .radio .field>.flex{flex-wrap:wrap;gap:2px}
+  .settings .radio .field label{font-size:.83rem}.hint{font-size:.72rem}
+  #margin{height:38px;margin:0}#radiusNote{grid-column:1/-1;margin-top:5px}
+  #marginOut{padding:2px 5px;font-size:.8rem}
+  #cut{margin-top:3px}#supplyInfo{margin-top:4px}
+  .stat{padding:0 10px}.stat span{font-size:.65rem;letter-spacing:.035em}
+  .stat strong{font-size:clamp(1.32rem,6.2vw,1.87rem)}.stat small{font-size:.74rem}
+  .summary{padding:15px 0}.plot{margin:0 5px;padding:11px}
+  .plot .top{gap:4px}.checks{gap:10px}.checks label{min-height:30px;font-size:.78rem}
+  #map{height:clamp(222px,58vw,303px)}
+  .legend{gap:8px 12px;font-size:.74rem}.legend span{gap:5px}
+  .moving,#explain{padding:13px}#position .choice{flex-basis:100%}#position .box{width:auto;flex:1}
+  #position .choice button{padding:4px;gap:2px}#position .choice svg{display:none}
+  #phoneStatus{font-size:.87rem}.entry{grid-template-columns:1fr 1fr;gap:10px}
+  .entry label:first-child{grid-column:1/-1}
+  #sheet>summary,.sheet-body{padding:15px}.sheet-body{padding-top:0}
+  .entry .apply{width:100%}#sheet>summary{font-size:1rem}
+  footer{flex-direction:column;align-items:flex-start!important;gap:4px!important}
+}
+@media(max-width:400px){.brand .rescue{display:none}.stat{padding:0 7px}.settings .radio .field label{font-size:.79rem}.settings .radio{align-items:stretch}.settings .radio .field{display:flex;flex-direction:column;justify-content:end}.settings .radio .field>.flex{align-items:start;flex-direction:column}}
+@media print{
+  @page{size:A4 portrait;margin:13mm}
+  :root{font-size:12px;background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .shell{width:100%}nav{min-height:45px}header{position:static}.brand .rescue,.brand .mesh{display:inline}
+  .controls,.modes,.settings,.jump,#position,#positionInfo,.checks,#sheet,.offline,footer,.topline p,#math summary{display:none!important}
+  .workspace,.sheet-body,#printData,#printSheet,.topline{display:block}
+  #printData{margin:0 0 12px;font-size:1.05rem}
+  .topline{padding:12px 0 6px}h1{font-size:2rem}.summary{padding:12px 0}
+  .panel{border:0}.plot{margin:0;padding:13px}#map{height:295px}
+  .moving,#explain{margin:0;padding:10px 0 0}#phoneStatus{margin:0}
+  #printSheet{break-before:page}#printSheet table{border-collapse:collapse;width:100%}
+  #printSheet h2{margin-bottom:14px}#printSheet ol{padding-left:16px}
+  #printSheet th,#printSheet td{padding:6px;height:33px;border:1px solid #829d95;text-align:left}tr{break-inside:avoid}
+  #printSheet p{margin-top:14px}
+}
+</style>
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H3V9h18v9h-3M6 14h12v7H6zM17 11.5h1"/></symbol>
+ <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></symbol>
+ <symbol id="i-sheet" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="18" rx="3"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M8 11h8m-8 5h5"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
+ <symbol id="i-settings" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+ <symbol id="i-line" viewBox="0 0 24 24"><path d="M2 5h20M2 19h20M2 12h3m5 0h4m5 0h3"/></symbol>
+ <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18M12 3v18"/></symbol>
+ <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3zM9 2v17M15 5v17"/></symbol>
+ <symbol id="i-mobile" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></symbol>
+ <symbol id="i-desk" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M8 21h8"/></symbol>
+ <symbol id="i-tablet" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M11 18h2"/></symbol>
+ <symbol id="i-offline" viewBox="0 0 24 24"><path d="M3 3l18 18M2 8q2-2 4-2m4-1q6-1 12 3m-17 4q2-2 5-2m5 0q2 0 4 2m-11 4q4-3 8 0M12 20h.1"/></symbol>
+ <symbol id="i-plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+ <symbol id="i-minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+</svg>
+<header><nav class="shell">
+  <div class="brand">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#006856"/><path d="m8 13 10 16 13-20M19 11l4 6" fill="none" stroke="#adf5ce" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="30" cy="26" r="3" fill="white"/></svg>
+    <div><b>Voost</b><span class="rescue"> Rescue</span><span class="mesh"> Mesh</span></div>
+    <span class="pill exercise">Exercițiu</span>
+  </div>
+  <div class="controls">
+    <button class="square" id="reset" title="Resetează planul" aria-label="Resetează planul"><svg class="icon"><use href="#i-reset"/></svg></button>
+    <button id="openSheet" aria-label="Fișă de probă" title="Fișă de probă"><svg class="icon"><use href="#i-sheet"/></svg><span>Fișă de probă</span></button>
+    <button class="primary" id="print" aria-label="Tipărește planul și fișa" title="Tipărește planul și fișa"><svg class="icon"><use href="#i-print"/></svg><span>Tipărește</span></button>
+  </div>
+</nav></header>
+<main class="shell">
+  <div class="topline">
+    <div><h1>Plan de acoperire</h1>
+    <p>Sunmi V2 într-o sală aglomerată. Valorile inițiale sunt ipoteze de calcul.</p></div>
+    <div class="flex offline"><svg class="icon"><use href="#i-offline"/></svg>Simulare offline</div>
+  </div>
+  <div class="choice modes" role="group" aria-label="Scenariu">
+    <button id="modeA" data-mode="A" aria-pressed="false"><span class="letter">A</span><span>O tabletă<small>Lângă telefon · IP local</small></span><svg class="icon check"><use href="#i-check"/></svg></button>
+    <button id="modeB" data-mode="B" aria-pressed="true"><span class="letter">B</span><span>Puncte cu IP<small>Fiecare cu acces la dispecerat</small></span><svg class="icon check"><use href="#i-check"/></svg></button>
+    <button id="modeC" data-mode="C" aria-pressed="false"><span class="letter">C</span><span>Lanț BLE<small>Doar teoretic · fără IP</small></span><svg class="icon check"><use href="#i-check"/></svg></button>
+  </div>
+  <div id="errors" role="alert" hidden></div>
+  <div id="printData"></div>
+  <div class="workspace">
+    <aside class="panel settings" id="settings">
+      <h2 class="flex"><svg class="icon"><use href="#i-settings"/></svg>Date de calcul<a class="jump" href="#result">Vezi planul ↓</a></h2>
+      <div class="dims">
+        <div class="choice" role="group" id="scope" aria-label="Ce acoperim">
+          <button data-scope="line" aria-pressed="true"><svg class="icon"><use href="#i-line"/></svg>Un culoar</button>
+          <button data-scope="floor" aria-pressed="false"><svg class="icon"><use href="#i-grid"/></svg>Toată sala</button>
+        </div>
+        <p class="notice" id="scopeInfo" hidden></p>
+        <div class="two">
+          <label class="field">Lungime<span class="box"><input type="number" inputmode="decimal" id="length" min="1" max="1000" step="0.1" value="320" required><span class="unit">m</span></span></label>
+          <label class="field">Lățime<span class="box"><input type="number" inputmode="decimal" id="width" min="1" max="1000" step="0.1" value="120" required><span class="unit">m</span></span></label>
+        </div>
+      </div>
+      <div class="radio">
+        <div class="field" id="radiusInput">
+          <div class="flex spread"><label for="radius" id="radiusLabel">Rază telefon–Sunmi</label><span id="source" class="hint">Ipoteză</span></div>
+          <div class="box"><input type="number" inputmode="decimal" id="radius" aria-describedby="source" min="1" max="500" step=".1" value="25" required><span class="unit">m</span></div>
+        </div>
+        <div class="field">
+          <div class="flex spread"><label for="margin">Marjă de rezervă</label><output id="marginOut" for="margin"></output></div>
+          <input type="range" id="margin" min="0" max="75" step="1" value="20">
+        </div>
+        <div id="radiusNote"><span id="radiusCaption">Rază de calcul</span><strong id="effective"></strong></div>
+      </div>
+      <hr>
+      <div class="supply">
+        <div>
+          <div class="flex spread"><label for="stock">Tablete disponibile</label><button class="link" id="fill">Potrivește stocul</button></div>
+          <div class="stepper">
+            <button id="minus" class="square" aria-label="Scoate o tabletă"><svg class="icon"><use href="#i-minus"/></svg></button>
+            <input id="stock" type="number" min="0" max="10000000" inputmode="numeric" step="1" value="6" required>
+            <button id="plus" class="square" aria-label="Adaugă o tabletă"><svg class="icon"><use href="#i-plus"/></svg></button>
+          </div>
+        </div>
+        <div class="flex spread" id="cut">
+          <label class="switch"><input type="checkbox" id="failure">Oprește o tabletă</label>
+          <div id="cutIndexBox" hidden><label class="box"><span class="unit">T</span><input aria-label="Numărul tabletei oprite" type="number" inputmode="numeric" id="cutIndex" min="1" value="2" required></label></div>
+        </div>
+        <p id="supplyInfo"></p>
+      </div>
+    </aside>
+    <div>
+      <section id="result" aria-label="Rezultatul simulării">
+        <div class="panel">
+          <div class="summary" aria-live="polite">
+            <div class="stat"><span>Plan Sunmi V2</span><strong id="need"></strong><small id="needNote"></small></div>
+            <div class="stat"><span>Active</span><strong id="live"></strong><small id="liveNote"></small></div>
+            <div class="stat"><span id="gapTitle"></span><strong id="gap"></strong><small id="gapNote"></small></div>
+          </div>
+          <div class="plot">
+            <div class="flex spread wrap top">
+              <h2 class="flex"><svg class="icon"><use href="#i-map"/></svg>Plan la scară</h2>
+              <div class="checks">
+                <label><input id="crowd" type="checkbox" checked>Mese și oameni</label>
+                <label><input id="rings" type="checkbox" checked>Raze</label>
+                <label id="ipLabel"><input id="ip" type="checkbox">Traseu IP</label>
+              </div>
+            </div>
+            <svg id="map" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sala simulată"></svg>
+            <p id="dense" hidden></p>
+            <div class="legend">
+              <span><i style="--tone:#7ff2cc"></i>Sunmi V2</span>
+              <span><i style="--tone:#ffd070"></i>Telefon</span>
+              <span><i style="--tone:#bdb8ff"></i>Operator</span>
+              <span id="gapKey"><i class="gap"></i><b style="font-weight:inherit" id="gapKeyText">Gol</b></span>
+              <span id="emptyKey"><i class="empty"></i>Lipsă</span>
+              <span id="cutKey"><i class="cross">×</i>Oprită</span>
+              <span id="routeKey"><i class="route"></i>IP presupus</span>
+            </div>
+          </div>
+          <div class="moving">
+            <p id="phoneStatus"><svg class="icon"><use href="#i-mobile"/></svg><span id="phoneText"></span></p>
+            <div id="position">
+              <div class="choice" role="group" aria-label="Mută pe plan">
+                <button data-move="phone" aria-pressed="true"><svg class="icon"><use href="#i-mobile"/></svg>Telefon</button>
+                <button data-move="desk" aria-pressed="false"><svg class="icon"><use href="#i-desk"/></svg>Operator</button>
+                <button data-move="tablet" aria-pressed="false"><svg class="icon"><use href="#i-tablet"/></svg>Tabletă</button>
+              </div>
+              <div id="tabletIndexBlock" hidden><label class="box"><span class="unit">T</span><input aria-label="Numărul tabletei de mutat" id="tabletIndex" inputmode="numeric" type="number" min="1" value="1" required></label></div>
+              <label class="box"><span class="unit">X</span><input id="posX" aria-label="Poziția X în metri" type="number" min="0" step=".1" inputmode="decimal" required></label>
+              <label class="box"><span class="unit">Y</span><input id="posY" aria-label="Poziția Y în metri" type="number" min="0" step=".1" inputmode="decimal" required></label>
+              <button class="link" id="realign" hidden>Refă grila</button>
+            </div>
+            <p class="info" id="positionInfo">Alege ce muți, apoi atinge sala sau scrie coordonatele în metri din colțul stânga sus.</p>
+            <a class="jump" href="#settings">↑ Date de calcul</a>
+          </div>
+        </div>
+        <article class="panel" id="explain">
+          <h3 id="whyTitle"></h3><p id="why"></p>
+          <details id="math"><summary>Cum se calculează</summary><p id="mathText"></p></details>
+        </article>
+      </section>
+    </div>
+  </div>
+  <details class="panel" id="sheet">
+    <summary><svg class="icon"><use href="#i-sheet"/></svg>Fișă de măsurători în aglomerație</summary>
+    <div class="sheet-body">
+      <ol id="protocol">
+        <li>În „Măsoară distanța BLE”, folosește un singur releu și oprește IP-ul. Declară distanța în metri. Lasă separat rezultatele „Pe masă”. Repetă serii de 5 sau 10 probe printre mese și oameni, schimbând pe rând distanța și orientarea.</li>
+        <li>Contează schimbul criptat dus-întors cu confirmarea primirii pentru alerta corectă, verificată înainte de 10 s. Intensitatea semnalului (RSSI) nu confirmă livrarea. Notează câte probe s-au confirmat, câte au expirat și câte au fost oprite. Procentul exclude probele oprite și include expirările fără legătură.</li>
+        <li>Stația de probă este pe telefon. Verifică separat IP-ul către dispecerat. Pentru C ai nevoie de o probă distinctă Sunmi–Sunmi, fără a reutiliza raza telefonului.</li>
+        <li>Verifică separat preluarea cu două alerte. Operatorul preia doar A. După reconectare, A vede preluarea, B doar primirea. Niciuna nu promite sosirea ajutorului.</li>
+        <li>Alege prudent o distanță repetabilă în condițiile cele mai dificile. „Folosește” copiază distanța unei serii cu toate probele confirmate în scenariul corespunzător. O serie singură nu validează raza.</li>
+      </ol>
+      <div id="rows"></div>
+      <div class="flex spread wrap"><button id="add"><svg class="icon"><use href="#i-plus"/></svg>Adaugă serie</button><button class="link" id="clearRows">Golește fișa</button></div>
+      <p class="info">Fără identificatori sau date personale. Fișa și planul rămân doar în această pagină. Tipărește înainte de a o închide sau reîncărca.</p>
+    </div>
+  </details>
+  <section id="printSheet"></section>
+  <footer class="flex spread wrap">
+    <span>Exercițiu Voost Rescue Mesh · fără alerte reale sau măsurători automate</span>
+    <span>Obstacolele sunt ilustrative. Verifică pe teren fiecare legătură.</span>
+  </footer>
+</main>
+<noscript>Activează JavaScript local pentru a calcula și desena planul.</noscript>
+<script id="geometry">
+"use strict";
+const geometry = (() => {
+  const EPS = 1e-9;
+  const ceil = x => Math.ceil(x - 1e-10);
+  const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
+  const clamp = (v,lo,hi) => Math.min(hi,Math.max(lo,v));
+
+  // Equal cells with a relay in each centre. Search only grids that can
+  // improve the initial square-cell construction. The radius is inclusive.
+  function grid(L,W,r) {
+    const d = 2*r;
+    let cols = ceil(L/(r*Math.SQRT2)), rows = ceil(W/(r*Math.SQRT2));
+    const minRows = ceil(W/d);
+    for(let n=ceil(L/d); n*minRows < cols*rows; n++) {
+      const room = d*d - (L/n)**2;
+      if(room<=0) continue;
+      const m = ceil(W/Math.sqrt(room));
+      if(m*n < cols*rows) { cols=n; rows=m; }
+    }
+    return {cols, rows};
+  }
+
+  // Subtract the union of closed intervals from [0,limit].
+  function holes(intervals,limit) {
+    intervals.sort((a,b) => a[0]-b[0]);
+    const gaps=[];
+    let end=0;
+    for(const [a,b] of intervals) {
+      if(a>end+EPS) gaps.push([end,a]);
+      end=Math.max(end,b);
+      if(end>=limit-EPS) break;
+    }
+    if(end<limit-EPS) gaps.push([end,limit]);
+    return gaps;
+  }
+  const span = intervals => intervals.reduce((s,[a,b]) => s+b-a,0);
+  function lineGaps(nodes,L,y,r) {
+    const intervals=[];
+    for(const p of nodes) {
+      const half2=r*r-(p.y-y)**2;
+      if(half2<=0) continue;
+      const h=Math.sqrt(half2);
+      intervals.push([Math.max(0,p.x-h),Math.min(L,p.x+h)]);
+    }
+    return holes(intervals,L);
+  }
+  // Estimate area by vertical cross-sections. The SVG uses actual circles.
+  function emptyArea(nodes,L,W,r) {
+    const count=1024, step=L/count;
+    let total=0;
+    for(let i=0;i<count;i++) {
+      const x=(i+.5)*step, intervals=[];
+      for(const p of nodes) {
+        const half2=r*r-(p.x-x)**2;
+        if(half2<=0) continue;
+        const h=Math.sqrt(half2);
+        intervals.push([Math.max(0,p.y-h),Math.min(W,p.y+h)]);
+      }
+      total+=span(holes(intervals,W));
+    }
+    return total*step;
+  }
+
+  // Split a contiguous block of column-major indices into at most three
+  // rectangles. Even millions of proposed places stay cheap to inspect.
+  function rectangles(first,last,rows) {
+    const out=[];
+    while(first<last) {
+      const col=Math.floor(first/rows), row=first%rows;
+      const cols=row===0 ? Math.floor((last-first)/rows) : 0;
+      const height=cols ? rows : Math.min(last-first,rows-row);
+      out.push({col,row,cols:cols||1,rows:height});
+      first+=height*(cols||1);
+    }
+    return out;
+  }
+
+  function layout({mode,floor,L,W,range,margin,phone,desk}) {
+    const r=range*(100-margin)/100;
+    const D=distance(phone,desk);
+    const {cols,rows}=mode==='A' ? {cols:1,rows:1}
+      : mode==='C' ? {cols:1+ceil(D/r),rows:1}
+      : floor ? grid(L,W,r) : {cols:ceil(L/(2*r)),rows:1};
+    return {r,D,cols,rows,need:cols*rows};
+  }
+  function plan(options) {
+    const {mode,floor,L,W,range,margin,stock,cut,phone,desk,edits={}}=options;
+    const {r,D,cols,rows,need}=layout(options);
+    const count=Math.min(stock,need);
+    const failed=cut>=1 && cut<=count ? cut : 0;
+    const active=count-Number(!!failed);
+    const dx=L/cols, dy=W/rows;
+    const dense=mode==='B' && floor && need>800;
+    const editable=mode==='B' && !dense;
+    const step=mode==='C' ? D/Math.max(1,need-1) : dx;
+    function spot(id) {
+      if(mode==='A') return phone;
+      if(mode==='C') {
+        const t=(id-1)/Math.max(1,need-1);
+        return {x:phone.x+t*(desk.x-phone.x),y:phone.y+t*(desk.y-phone.y)};
+      }
+      if(editable && edits[id]) return edits[id];
+      return {x:(.5+Math.floor((id-1)/rows))*dx,y:(.5+(id-1)%rows)*dy};
+    }
+    const blocks=failed ? rectangles(0,failed-1,rows).concat(rectangles(failed,count,rows))
+                       : rectangles(0,count,rows);
+    const nodes=[];
+    let nearest=null;
+    function consider(id,p) {
+      const dist=distance(phone,p);
+      if(!nearest || dist<nearest.dist) nearest={id,dist};
+    }
+    if(dense) {
+      for(const b of blocks) {
+        const c=clamp(Math.floor(phone.x/dx),b.col,b.col+b.cols-1);
+        const j=clamp(Math.floor(phone.y/dy),b.row,b.row+b.rows-1);
+        const id=c*rows+j+1;
+        consider(id,spot(id));
+      }
+    } else {
+      for(let id=1; id<=need; id++) {
+        const p=spot(id), on=id<=count && id!==failed;
+        nodes.push({...p,id,on});
+        if(on) consider(id,p);
+      }
+    }
+    const moved=editable && Object.keys(edits).some(k=>Number(k)<=count);
+    const live=nodes.filter(p=>p.on);
+    const gaps=mode==='B' && !floor ? lineGaps(live,L,W/2,r) : [];
+    const area=mode!=='B'||!floor||dense ? null : active===0 ? L*W :
+      active===need && !moved ? 0 : emptyArea(live,L,W,r);
+    const connected=mode==='C' ? active===need : !!nearest && nearest.dist<=r+EPS;
+    return {mode,floor,L,W,range,margin,stock,phone,desk,r,D,cols,rows,dx,dy,step,
+      need,count,active,failed,dense,editable,moved,spot,blocks,nodes,nearest,
+      connected,gaps,gapLength:span(gaps),area};
+  }
+  return {plan,layout,grid,clamp,distance,emptyArea};
+})();
+</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const set=(id,value)=>$(id).textContent=value;
+const fmt=(x,n=2)=>x.toLocaleString("ro-RO",{maximumFractionDigits:n});
+const metres=x=>fmt(x,3)+" m";
+const round=x=>Math.round(x*10)/10;
+const titleOf={A:"O tabletă lângă telefon",B:"Puncte cu IP individual",C:"Lanț BLE strict teoretic"};
+let current=null, projection=null;
+
+// Map units are CSS pixels. Coordinates, distances and circle radii all
+// share one conversion factor, even in portrait and print layouts.
+function draw(p) {
+  const svg=$("map"), w=svg.clientWidth, h=svg.clientHeight;
+  if(!w||!h) return;
+  const small=w<510, padX=small?29:46, padY=small?39:45;
+  const k=Math.min((w-2*padX)/p.L,(h-2*padY)/p.W);
+  if(k<=0) return;
+  const a=p.L*k, b=p.W*k, left=(w-a)/2, top=(h-b)/2;
+  const cy=h/2, cx=w/2, bottom=top+b, right=left+a, r=p.r*k;
+  projection={k,left,top};
+  const X=x=>left+k*x,Y=y=>top+k*y;
+  const line=p.mode==="B"&&!p.floor,chain=p.mode==="C";
+  const mint="#7ff2cc", red="#ff9e86", violet="#bdb8ff", yellow="#ffd070";
+  const rect=(x,y,width,height,attrs)=>`<rect x="${x}" y="${y}" width="${width}" height="${height}" ${attrs}/>`;
+  const circle=(x,y,r,attrs)=>`<circle cx="${x}" cy="${y}" r="${r}" ${attrs}/>`;
+  const path=(d,stroke,attrs="")=>`<path d="${d}" stroke="${stroke}" fill="none" ${attrs}/>`;
+  const label=(x,y,t,c="#d0e6e2",size=12,weight=570)=>`<text x="${x}" y="${y}" fill="${c}" font-weight="${weight}" font-size="${size}" text-anchor="middle" dominant-baseline="central">${t}</text>`;
+  const room=attrs=>rect(left,top,a,b,attrs);
+  const markerGap=p.mode==="B" ? Math.min(p.dx*k,p.floor?p.dy*k:Infinity) : chain?p.step*k:Infinity;
+  const iconSize=Math.max(2,Math.min(small?17:24,markerGap*.68));
+  const live=p.nodes.filter(n=>n.on);
+  const grid=10**Math.round(Math.log10(30/k))*k;
+  const seats=[[-7,-9],[6,-9],[7,9],[-6,9],[-15,0],[15,0]];
+  const area=p.floor&&p.mode==="B";
+  const showIP=$("ip").checked&&!chain&&p.active>0;
+  let out=`<defs>
+    <clipPath id="inside">${room("")}</clipPath>
+    <pattern id="grid" patternUnits="userSpaceOnUse" x="${left}" y="${top}" width="${grid}" height="${grid}">
+      ${path("M0 "+grid+"V0H"+grid,"#c7ece8",'opacity=".17"')}
+    </pattern>
+    <pattern id="stripes" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(36)">
+      <rect width="8" height="8" fill="#ad5146" opacity=".34"/><path d="M0 0V8" stroke="#fd8e74" stroke-width="2.3" opacity=".73"/>
+    </pattern>
+    <pattern id="tables" patternUnits="userSpaceOnUse" width="48" height="36" x="${cx-24}" y="${cy}">
+      <g transform="translate(24 18)" fill="#b9d9cf">
+        <rect x="-11" y="-5" width="22" height="10" rx="3" opacity=".22"/>
+        ${seats.map(([x,y])=>circle(x,y,2.4,'opacity=".36"')).join("")}
+        <circle cx="20" cy="12" r="2" opacity=".24"/><circle cx="-16" cy="-13" r="2" opacity=".29"/>
+      </g>
+    </pattern>
+    <radialGradient id="halo">
+      <stop offset="0" stop-color="${mint}" stop-opacity=".33"/><stop offset="1" stop-color="${mint}" stop-opacity=".08"/>
+    </radialGradient>
+    <mask id="blank" maskUnits="userSpaceOnUse" x="${left}" y="${top}" width="${a}" height="${b}">
+      ${room('fill="white"')}${area&&!p.dense?live.map(n=>circle(X(n.x),Y(n.y),r,'fill="black"')).join(""):""}
+    </mask>
+  </defs>`;
+  // Dimension lines use the same end points as the hall walls.
+  function dimension(len,text) {
+    const gap=(text.length*(small?5.8:7.1)+12)/2;
+    return path(`M0 -4V4M${len} -4V4`,"#87aba7")+
+      (gap<len/2 ? path(`M0 0H${len/2-gap}M${len/2+gap} 0H${len}`,"#769c98"):"")+
+      label(len/2,0,text,"#d4e5e3",small?11:12);
+  }
+  out+=`<g transform="translate(${left} ${top-(small?17:22)})">${dimension(a,metres(p.L))}</g>
+    <g transform="translate(${left-(small?17:23)} ${bottom}) rotate(-90)">${dimension(b,metres(p.W))}</g>`;
+  out+='<g clip-path="url(#inside)">'+room('fill="#1b4248"')+room('fill="url(#grid)"');
+  if($("crowd").checked) {
+    out+=room('fill="url(#tables)"');
+    if(!area) out+=rect(left,cy-16,a,32,'fill="#193c42" opacity=".93"');
+  }
+  if(p.dense) {
+    out+=room('fill="url(#stripes)"');
+    for(const z of p.blocks) out+=rect(X(z.col*p.dx),Y(z.row*p.dy),z.cols*p.dx*k,z.rows*p.dy*k,'fill="#206257"');
+  } else {
+    if(area) out+=room('fill="url(#stripes)" mask="url(#blank)"');
+    if($("rings").checked && live.length<801) {
+      for(const n of live) out+=circle(X(n.x),Y(n.y),r,`fill="url(#halo)" stroke="${mint}" stroke-opacity=".79" stroke-width="1.25" stroke-dasharray="4 3"`);
+    }
+  }
+  if(line) {
+    const thickness=Math.min(18,b*.55);
+    out+=rect(left,cy-thickness/2,a,thickness,'fill="#36c19b" opacity=".23"');
+    out+=path(`M${left} ${cy}H${right}`,mint,'stroke-width="2.6"');
+    for(const [x0,x1] of p.gaps) {
+      out+=rect(X(x0),cy-thickness/2,(x1-x0)*k,thickness,'fill="#4e3a38"');
+      out+=rect(X(x0),cy-thickness/2,(x1-x0)*k,thickness,'fill="url(#stripes)"');
+      out+=path(`M${X(x0)} ${cy}H${X(x1)}`,red,'stroke-width="2.5" stroke-dasharray="5 4"');
+    }
+  }
+  if(chain) {
+    for(let i=1;i<p.nodes.length;i++) {
+      const prev=p.nodes[i-1],next=p.nodes[i],up=prev.on&&next.on;
+      out+=path(`M${X(prev.x)} ${Y(prev.y)}L${X(next.x)} ${Y(next.y)}`,up?mint:red,up?'stroke-width="3"':'stroke-width="3" stroke-dasharray="4 3"');
+    }
+  }
+  if(showIP && p.nearest) {
+    const via=p.spot(p.nearest.id), x=X(via.x), y=Y(via.y), u=X(p.desk.x), v=Y(p.desk.y);
+    const mid=y>b/2+top?top+b*.2:bottom-b*.2;
+    out+=path(`M${x} ${y}V${mid}H${u}V${v}`,violet,'stroke-width="2" stroke-dasharray="5 5"');
+  }
+  out+='</g>'+room('fill="none" stroke="#9ebfb9" stroke-width="1.4"');
+  for(const n of p.nodes) {
+    if(n.id===p.failed) continue;
+    const x=X(n.x),y=Y(n.y),s=iconSize;
+    if(s<11) {
+      out+=circle(x,y,s*.45,n.on?'fill="#7ff2cc"':'fill="none" stroke="#baced1" stroke-dasharray="2 1"');
+      continue;
+    }
+    const selected=move==="tablet"&&n.id===+$("tabletIndex").value;
+    if(selected) out+=circle(x,y,s*.78,'stroke="white" stroke-width="2" fill="none"');
+    out+=rect(x-s/2,y-s/2,s,s,n.on?`rx="${s*.24}" fill="${mint}" stroke="#144d45" stroke-width="1.2"`:`rx="${s*.24}" fill="#284248" stroke="#d7e1e4" stroke-dasharray="3 2" stroke-width="1.5"`);
+    if(n.on) {
+      out+=`<svg x="${x-s*.36}" y="${y-s*.36}" width="${s*.72}" height="${s*.72}" viewBox="0 0 24 24" fill="none" stroke="#10483d" stroke-width="2.2"><use href="#i-tablet"/></svg>`;
+    }
+    if(!area && markerGap>33 && !p.moved && p.mode==="B" && b>80) {
+      const away=Math.abs(x-X(p.desk.x))<14 && Math.abs(y-Y(p.desk.y))<34;
+      out+=label(x,y+(away?-1:1)*(s/2+13),"T"+n.id,n.on?mint:"#d4e4e6",11);
+    }
+  }
+  if(p.failed) {
+    const n=p.spot(p.failed), x=X(n.x),y=Y(n.y);
+    out+=circle(x,y,11,'fill="#813c38" stroke="#ffae95" stroke-width="1.5"')+
+      path(`M${x-4} ${y-4}l8 8m-8 0l8 -8`,"#ffe7df",'stroke-width="2.5" stroke-linecap="round"');
+  }
+  // The coloured pin tip, not the floating label, gives the position.
+  function pin(pos,phone) {
+    const x=X(pos.x),y=Y(pos.y),tone=phone?yellow:violet;
+    const s=small?24:28, labelWidth=small?s:phone?87:96;
+    const projected=area?(phone?top-21:bottom+21):y+(phone?-1:1)*(small?39:53);
+    const v=geometry.clamp(projected,s/2+1,h-s/2-1);
+    let u=geometry.clamp(x,labelWidth/2+1,w-labelWidth/2-1);
+    const clearance=labelWidth/2+35;
+    if(Math.abs(v-(top-(small?17:22)))<s/2+8&&Math.abs(u-cx)<clearance) {
+      u=cx+(u<cx?-clearance:clearance);
+    }
+    const l=u-labelWidth/2;
+    return path(`M${x} ${y}L${u} ${v}`,tone,'stroke-width="1.7"')+
+      circle(x,y,3.8,`fill="${tone}" stroke="#102f35" stroke-width="1.5"`)+
+      rect(l,v-s/2,labelWidth,s,`rx="8" fill="${tone}"`)+
+      `<svg x="${l+(small?4:7)}" y="${v-8}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#142f33" stroke-width="2"><use href="#i-${phone?"mobile":"desk"}"/></svg>`+
+      (small?"":label(u+10,v,phone?"Telefon":"Operator","#152e32",12,680));
+  }
+  out+=pin(p.phone,true)+pin(p.desk,false);
+  svg.setAttribute("viewBox",`0 0 ${w} ${h}`);
+  svg.setAttribute("aria-label",`Sală ${metres(p.L)} pe ${metres(p.W)}, ${p.active} tablete active. Telefon la ${metres(p.phone.x)}, ${metres(p.phone.y)}. Operator la ${metres(p.desk.x)}, ${metres(p.desk.y)}.`);
+  svg.innerHTML=out;
+  $("dense").hidden=!p.dense && live.length<801;
+  set("dense",p.dense?"Grilă densă. Se văd celulele cu și fără tablete, fără contururi radio sau mutare individuală.":"Plan dens. Contururile individuale sunt ascunse.");
+  $("gapKey").hidden=p.mode==="A"||chain;
+  set("gapKeyText",p.dense?"Celulă liberă":"Gol");
+  $("cutKey").hidden=!p.failed;
+  $("emptyKey").hidden=p.dense||p.count===p.need;
+  $("routeKey").hidden=!showIP;
+}
+
+let mode="B", floor=false, move="phone", edits={}, phone, desk, ranges;
+const controls=["length","width","radius","margin","stock"];
+function positionInHall({x,y}) {return {x:round(x*+$("length").value),y:round(y*+$("width").value)}}
+const kind=()=>mode==="C"?"pair":"handset";
+const press=(attr,value)=>document.querySelectorAll("[data-"+attr+"]").forEach(button=>{
+  button.setAttribute("aria-pressed",button.dataset[attr]===value);
+});
+function scenario(p) {
+  const role=p.mode==="C"?"Sunmi–Sunmi":"telefon–Sunmi";
+  return `${p.mode} · ${titleOf[p.mode]}${p.mode==="B" ? p.floor?" · toată sala":" · axul culoarului":""}. Sală ${metres(p.L)} × ${metres(p.W)}. Distanță ${role} ${metres(p.range)} (${ranges[kind()].source.toLowerCase()}). Marjă ${p.margin}%. Distanță de calcul ${metres(p.r)}. Stoc ${fmt(p.stock)}.`;
+}
+function report(p) {
+  const {need,active,count,failed,stock,r,nearest,connected}=p;
+  const A=p.mode==="A", C=p.mode==="C", line=!A&&!C&&!p.floor;
+  const inactive=need-active, spare=stock-count, missing=need-count;
+  set("need",fmt(need));
+  set("needNote",A?"lângă telefon":C?"inclusiv capetele":line?"de-a lungul axului":fmt(p.cols)+" coloane × "+fmt(p.rows)+" rânduri");
+  set("live",fmt(active));
+  set("liveNote",failed?"T"+failed+" oprită":spare?fmt(spare)+" în rezervă":"din "+fmt(stock)+" disponibile");
+  let summary=[];
+  if(missing) summary.push(missing===1?"Lipsește o tabletă.":`Lipsesc ${fmt(missing)} tablete.`);
+  if(failed) summary.push(`T${failed} este oprită. Planul rămâne fix.`);
+  if(spare) summary.push(`${fmt(spare)} în rezervă, fără înlocuire automată.`);
+  if(!inactive&&!spare) summary.push("Toate pozițiile din plan sunt ocupate.");
+  if(p.moved) summary.push("Poziții modificate manual. Estimarea inițială rămâne reper.");
+  set("supplyInfo",summary.join(" "));
+  $("supplyInfo").classList.toggle("warn",!!inactive||p.moved);
+  set("gapTitle",A?"Până la operator":C?"Pas în lanț":p.dense?"Poziții libere":"Neacoperit");
+  let gap,detail,why,math,warning=false;
+  const base=`${metres(p.range)} × (1 − ${p.margin}%) = ${metres(r)}. `;
+  if(A) {
+    gap=metres(p.D);detail="distanță în linie dreaptă";
+    why="O singură Sunmi V2 stă chiar lângă telefon și presupunem că are propria cale IP spre operator prin rețeaua locală. Distanța până la operator nu schimbă numărul dacă IP-ul este accesibil la acel punct. Verifică traseul în ambele sensuri.";
+    math=base+"Cercul arată raza ipotetică pentru legătura telefon–Sunmi. Tableta urmează telefonul pe plan. Nu se dimensionează acoperirea sălii sau a rețelei IP.";
+  } else if(C) {
+    gap=metres(p.step);detail="maxim "+metres(r)+" între tablete";
+    why="Exercițiu strict teoretic. Produsul nu oferă acum un lanț de Sunmi. Fără IP, presupunem câte o tabletă chiar la telefon și la operator, legături locale la capete și retransmisie BLE dus-întors între vecini.";
+    math=base+`Traseu drept de ${metres(p.D)}. Rotunjim în sus distanța împărțită la pasul maxim și adăugăm un capăt. Rezultă ${fmt(need-1)} intervale și ${fmt(need)} tablete, inclusiv capetele. Dacă se suprapun capetele, ajunge geometric o singură tabletă. Fiecare pas este cel mult distanța utilă Sunmi–Sunmi, chiar dacă cercurile se intersectează. Stocul se așază de la telefon. Nu presupunem ocolire.`;
+  } else {
+    if(line) {
+      warning=p.gapLength>1e-9;
+      gap=warning&&p.gapLength<.001?"< 0,001 m":metres(p.gapLength);
+      detail=warning?p.gaps.length===1?"pe ax între "+metres(p.gaps[0][0])+" și "+metres(p.gaps[0][1]):fmt(p.gaps.length)+" goluri pe ax":"ax acoperit geometric";
+      math=base+`Pe ax, o tabletă acoperă până la ${metres(r)} de fiecare parte. Împărțim ${metres(p.L)} la ${metres(2*r)} și rotunjim în sus. Așezăm tabletele în centrele a ${need} segmente egale, la pasul inițial de ${metres(p.step)}. Scădem reuniunea intersecțiilor discurilor active cu axul. Lățimea nu intră în calculul unui singur traseu.`;
+      if(p.gaps.length>1) math+=" Goluri de la stânga, în metri — "+p.gaps.slice(0,8).map(([a,b])=>fmt(a,3)+"–"+fmt(b,3)).join(", ")+(p.gaps.length>8?"…":".");
+    } else {
+      warning=inactive>0||p.moved;
+      const exactFull=active===need&&!p.moved;
+      gap=p.dense?fmt(inactive):exactFull?"0 m²":active===0?fmt(p.L*p.W)+" m²":"≈ "+fmt(p.area,1)+" m²";
+      detail=p.dense?"celule fără tabletă":exactFull?"grilă completă":active===0?"toată sala":"estimare pe secțiuni";
+      math=base+`Împărțim sala în celule egale de ${metres(p.dx)} × ${metres(p.dy)}. Căutăm cel mai mic număr de celule dintr-o grilă dreptunghiulară cu semidiagonala cel mult egală cu raza. Un centru acoperă geometric și colțurile celulei. Pot exista alte așezări mai economice. `+
+        (p.dense?"Peste 800 de poziții, hașura marchează celulele libere. Nu estimăm aria golurilor.":"Pentru planul incomplet sau mutat, aproximăm aria liberă pe 1.024 de secțiuni verticale. Golurile foarte mici pot scăpa estimării. Hașura folosește discurile la scară.");
+    }
+    why="Fiecare Sunmi V2 are nevoie de acces IP propriu la dispecerat prin rețeaua locală. Distanța BLE se aplică între telefon și tabletă. "+
+      (line?"Modelăm doar axul central al culoarului, de la stânga spre dreapta.":"Ocupăm coloanele de la stânga spre dreapta, de sus în jos.")+
+      " Lipsa unei tablete nu mută automat vecinii. Traseul IP ilustrat este schematic.";
+  }
+  set("gap",gap);set("gapNote",detail);
+  $("gap").classList.toggle("risk",warning);
+  const status=C?(connected?"Lanț continuu doar în modelul teoretic.":"Lanț întrerupt. Lipsește cel puțin o legătură sau un capăt.") :
+    !nearest?"Nicio tabletă activă lângă telefon.":connected?
+    `Telefon în raza T${nearest.id} · ${metres(nearest.dist)} până la tabletă. IP presupus.`:
+    `Telefon în afara razei. Cea mai apropiată este T${nearest.id}, la ${metres(nearest.dist)}.`;
+  set("phoneText",status);
+  $("phoneStatus").classList.toggle("risk",!connected);
+  set("whyTitle",p.mode+" · "+titleOf[p.mode]);set("why",why);set("mathText",math);
+  set("printData",scenario(p)+" "+summary.join(" ")+
+    ` Telefon (${fmt(p.phone.x)} m, ${fmt(p.phone.y)} m). Operator (${fmt(p.desk.x)} m, ${fmt(p.desk.y)} m).`);
+}
+function positionFields(p) {
+  const canEdit=p.editable&&p.count>0;
+  document.querySelector('[data-move="tablet"]').hidden=!canEdit;
+  if(!canEdit&&move==="tablet") move="phone";
+  press("move",move);
+  $("tabletIndexBlock").hidden=move!=="tablet";
+  $("tabletIndex").max=Math.max(1,p.count);
+  if(!$("tabletIndex").validity.valid) $("tabletIndex").value=1;
+  const point=move==="tablet"?p.spot(+$("tabletIndex").value):p[move];
+  for(const [id,max,v] of [["posX",p.L,point.x],["posY",p.W,point.y]]) {
+    $(id).max=max;
+    if(document.activeElement!==$(id)||!$(id).validity.valid) $(id).value=round(v);
+  }
+  $("realign").hidden=!Object.keys(edits).length;
+  set("positionInfo","Alege ce muți, apoi atinge sala sau scrie X și Y în metri din colțul stânga sus."+
+    (move==="tablet"?" Pozițiile se refac la schimbarea sălii, razei, marjei sau scenariului.":""));
+}
+function invalid(message) {
+  set("printData","");set("errors",message);$("errors").hidden=false;
+  $("result").hidden=true;$("print").disabled=true;
+  current=null;
+}
+function update() {
+  set("marginOut",$("margin").value+"%");
+  for(const id of controls) {
+    const field=$(id);
+    if(!field.validity.valid) {
+      set("effective","—");set("supplyInfo","Completează datele ca să vezi planul.");
+      const names={length:"Lungimea",width:"Lățimea",radius:"Distanța",stock:"Stocul"};
+      return invalid(`${names[id]} trebuie să fie între ${field.min} și ${field.max}${id==="stock"?", în numere întregi.":" m, cu cel mult o zecimală."}`);
+    }
+  }
+  const opts={mode,floor,L:+$("length").value,W:+$("width").value,range:+$("radius").value,
+    margin:+$("margin").value,stock:+$("stock").value,cut:0,phone:positionInHall(phone),desk:positionInHall(desk),edits};
+  const fail=$("failure"),index=$("cutIndex");
+  fail.disabled=opts.stock===0;
+  if(fail.disabled) fail.checked=false;
+  $("cutIndexBox").hidden=!fail.checked;
+  if(fail.checked) {
+    const count=Math.min(opts.stock,geometry.layout(opts).need);
+    index.max=count;
+    if(document.activeElement!==index&&!index.validity.valid) index.value=count;
+    if(!index.validity.valid) return invalid(`Alege o tabletă între 1 și ${fmt(count)}.`);
+    opts.cut=+index.value;
+  }
+  const p=geometry.plan(opts);
+  $("errors").hidden=true;$("result").hidden=false;$("print").disabled=false;
+  $("minus").disabled=!p.stock;$("plus").disabled=p.stock>=+$("stock").max;
+  set("effective",metres(p.r));
+  current=p;report(p);positionFields(p);draw(p);
+}
+function chooseMode(next) {
+  mode=next;move="phone";edits={};
+  press("mode",mode);press("scope",floor?"floor":"line");
+  $("scope").hidden=mode!=="B";$("scopeInfo").hidden=mode==="B";
+  set("scopeInfo",mode==="C"?"Doar teoretic. Produsul nu oferă un lanț BLE între tablete.":"O Sunmi stă la telefon. Are nevoie de IP local spre operator.");
+  $("scopeInfo").classList.toggle("warn",mode==="C");
+  $("ipLabel").hidden=mode==="C";$("ip").checked=mode==="A";
+  set("radiusLabel",mode==="C"?"Distanță Sunmi–Sunmi":"Rază telefon–Sunmi");
+  set("radiusCaption",mode==="C"?"Pas maxim de calcul":"Rază de calcul");
+  $("radius").value=ranges[kind()].value;
+  set("source",ranges[kind()].source);
+  $("failure").checked=false;
+  update();
+}
+function resetPlan(){
+  for(const id of controls) $(id).value=$(id).defaultValue;
+  $("cutIndex").value=2;$("tabletIndex").value=1;
+  $("crowd").checked=$("rings").checked=true;
+  floor=false;phone={x:.1,y:.5};desk={x:.9,y:.5};
+  ranges={handset:{value:25,source:"Ipoteză"},pair:{value:15,source:"Ipoteză"}};
+  chooseMode("B");
+}
+function relocate(point) {
+  const rel={x:point.x/current.L,y:point.y/current.W};
+  if(move==="phone") phone=rel;
+  else if(move==="desk") desk=rel;
+  else edits[+$("tabletIndex").value]=point;
+  update();
+}
+for(const button of document.querySelectorAll("[data-mode]")) button.onclick=()=>{
+  if(button.dataset.mode!==mode) chooseMode(button.dataset.mode);
+};
+for(const button of document.querySelectorAll("[data-scope]")) button.onclick=()=>{
+  if(floor===(button.dataset.scope==="floor")) return;
+  floor=button.dataset.scope==="floor";chooseMode("B");
+};
+for(const button of document.querySelectorAll("[data-move]")) button.onclick=()=>{
+  move=button.dataset.move;update();
+};
+for(const id of [...controls,"failure","cutIndex","tabletIndex","rings","ip","crowd"]) {
+  $(id).oninput=()=>{
+    if(id==="radius"&&$("radius").validity.valid) {
+      ranges[kind()]={value:+$("radius").value,source:"Manual"};
+      set("source","Manual");
+    }
+    if(["length","width","radius","margin"].includes(id)) edits={};
+    if(id==="tabletIndex"&&!$(id).validity.valid) return;
+    update();
+  };
+}
+for(const id of ["posX","posY","tabletIndex"]) {
+  $(id).onblur=()=>{
+    if(!$(id).validity.valid&&current) positionFields(current);
+  };
+}
+for(const id of ["posX","posY"]) {
+  $(id).oninput=()=>{
+    if(!current||!$(id).validity.valid) return;
+    if(move==="tablet"&&!$("tabletIndex").validity.valid) return;
+    const point=move==="tablet"?current.spot(+$("tabletIndex").value):current[move];
+    relocate({...point,[id==="posX"?"x":"y"]:+$(id).value});
+  };
+}
+$("map").onclick=e=>{
+  if(!current||!projection) return;
+  const {left,top,k}=projection, box=$("map").getBoundingClientRect();
+  const x=(e.clientX-box.left-left)/k, y=(e.clientY-box.top-top)/k;
+  if(x>=0&&x<=current.L&&y>=0&&y<=current.W) relocate({x:round(x),y:round(y)});
+};
+$("realign").onclick=()=>{edits={};update()};
+$("fill").onclick=()=>{if(current){$("stock").value=current.need;update()}};
+$("minus").onclick=()=>{$("stock").stepDown();update()};
+$("plus").onclick=()=>{$("stock").stepUp();update()};
+$("reset").onclick=()=>{if(confirm("Refaci planul inițial? Seriile din fișă se păstrează.")) resetPlan()};
+new ResizeObserver(()=>{if(current) draw(current)}).observe($("map"));
+
+function addRow() {
+  const row=document.createElement("div");
+  row.className="entry";
+  row.innerHTML=`
+    <label>Pereche<select name="pair"><option value="handset">Telefon–Sunmi</option><option value="pair">Sunmi–Sunmi</option></select></label>
+    <label>Distanță (m)<input name="distance" type="number" inputmode="decimal" min="1" max="500" step=".1" required></label>
+    <label>Fereastră (s)<input name="time" type="number" inputmode="decimal" min=".1" max="3600" step=".1" required></label>
+    <label>Confirmate<input name="success" type="number" inputmode="numeric" min="0" max="10000" required></label>
+    <label>Expirate<input name="expired" type="number" inputmode="numeric" min="0" max="10000" required></label>
+    <label>Oprite<input name="stopped" type="number" inputmode="numeric" min="0" max="10000" required></label>
+    <button class="apply" disabled>Folosește</button>
+    <button class="square remove" aria-label="Șterge seria">×</button>
+    <span class="info" role="status"></span>`;
+  const field=name=>row.querySelector('[name="'+name+'"]');
+  const use=row.querySelector(".apply");
+  const info=row.querySelector(".info");
+  field("pair").value=kind();
+  function selectPair() {
+    const phone=field("pair").value==="handset";
+    field("time").readOnly=phone;
+    field("time").value=phone?"10":"";
+    for(const name of ["distance","success","expired","stopped"]) field(name).value="";
+  }
+  selectPair();
+  row.oninput=event=>{
+    if(event.target===field("pair")) selectPair();
+    const ok=+field("success").value, expired=+field("expired").value;
+    const stopped=+field("stopped").value, n=ok+expired;
+    const complete=!row.querySelector(":invalid");
+    use.disabled=!complete||!n||expired>0||stopped>0;
+    if(!complete) info.textContent="Completează toate câmpurile, inclusiv zerourile. Distanță 1–500 m, fereastră 0,1–3.600 s, 0–10.000 în fiecare categorie.";
+    else if(!n) info.textContent="Nicio probă încheiată. Procent indisponibil.";
+    else info.textContent=`${ok}/${n} confirmate (${fmt(ok/n*100,1)}%). `+
+      (stopped===1?"O probă oprită, exclusă din procent. ":`${stopped} probe oprite, excluse din procent. `)+
+      (use.disabled?"Păstrează rezultatele și repetă proba.":"Verifică și alte serii înainte să alegi raza.");
+  };
+  use.onclick=()=>{
+    const key=field("pair").value;
+    ranges[key]={value:+field("distance").value,source:"Din fișă"};
+    chooseMode(key==="pair"?"C":mode==="A"?"A":"B");
+    $("radius").focus();
+  };
+  row.querySelector(".remove").onclick=()=>row.remove();
+  $("rows").append(row);
+  field("distance").focus();
+}
+$("add").onclick=addRow;
+$("clearRows").onclick=()=>{
+  if($("rows").childElementCount&&confirm("Ștergi toate seriile? Valorile copiate în plan rămân neschimbate.")) $("rows").replaceChildren();
+};
+$("openSheet").onclick=()=>{$("sheet").open=true;$("sheet").scrollIntoView()};
+let mathOpen=false;
+function preparePrint() {
+  if(!current) return;
+  mathOpen=$("math").open;$("math").open=true;
+  const lines=Array.from($("rows").children,row=>{
+    const inputs=[...row.querySelectorAll("input")];
+    const fields=inputs.map(f=>f.value===""||!f.validity.valid?"—":fmt(+f.value));
+    const ok=+inputs[2].value, n=ok+Number(inputs[3].value);
+    const pct=row.querySelector(":invalid")?"Incomplet":n?fmt(ok/n*100,1)+"%":"—";
+    return [row.querySelector("select").selectedOptions[0].text,...fields,pct];
+  });
+  const print=$("printSheet");
+  print.replaceChildren();
+  const heading=document.createElement("h2");
+  heading.textContent="Exercițiu · Fișă de măsurători în aglomerație";
+  print.append(heading,$("protocol").cloneNode(true));
+  print.lastElementChild.removeAttribute("id");
+  const table=document.createElement("table"), header=table.createTHead().insertRow();
+  for(const name of ["Pereche","Distanță (m)","Fereastră (s)","Confirmate","Expirate","Oprite","Procent"]) {
+    const th=document.createElement("th");th.textContent=name;header.append(th);
+  }
+  const body=table.createTBody();
+  for(let i=0;i<Math.max(8,lines.length);i++) {
+    const tr=body.insertRow();
+    for(const text of lines[i]||Array(7).fill("")) tr.insertCell().textContent=text;
+  }
+  const note=document.createElement("p");
+  note.textContent="Doar probe fictive, fără date personale. Obstacolele din plan sunt ilustrative. Nicio estimare geometrică nu garantează livrarea.";
+  print.append(table,note);
+  draw(current);
+}
+window.onbeforeprint=preparePrint;
+window.onafterprint=()=>{$("math").open=mathOpen;$("printSheet").replaceChildren();if(current) draw(current)};
+$("print").onclick=()=>window.print();
+resetPlan();
+</script>
+</body>
+</html>
