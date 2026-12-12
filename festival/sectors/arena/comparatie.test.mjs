@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as T from 'three'
 import { frames } from './cadre.mjs'
-import { measure } from './comparatie.mjs'
+import { compare, cornerSummary, measure } from './comparatie.mjs'
 import reference from './referinta-76b3792.json' with {type: 'json'}
 
 test('O cameră sintetică independentă se recuperează din opt repere', () => {
@@ -41,4 +41,27 @@ test('Datele de bază păstrează discul, aripile și frontonul din 76b3792', ()
   assert.deepEqual(reference.arena.L2OT, [-34.4,18.56,-1.68])
   assert.deepEqual(reference.central.arc[12], [0,18.29,-2])
   assert.deepEqual(reference.central.RMOT, [21.33,6.45,-2.05])
+})
+
+test('Comparația măsoară separat contururile și colțurile din afara calibrării', () => {
+  const results = compare()
+  assert.equal(results.length, 7)
+  let anchors = 0, checks = 0
+  for (const {name, before, after} of results) {
+    for (const [group, score] of Object.entries(after.scores)) {
+      assert.ok(Number.isFinite(score.rmse) && score.max >= score.rmse)
+      assert.equal(score.n, before.scores[group].n)
+      if (group === 'cameră') anchors += score.n
+      else checks += score.n
+    }
+    const contour = after.scores.disc ? 'disc' : 'arc'
+    assert.ok(after.scores[contour].rmse < before.scores[contour].rmse, name)
+  }
+  for (const [scene, count] of [['arena', 46], ['central', 20]]) {
+    const total = cornerSummary(results, scene)
+    assert.equal(total.n, count)
+    assert.ok(total.after < total.before)
+  }
+  assert.equal(anchors, 56)
+  assert.equal(checks, 118)
 })

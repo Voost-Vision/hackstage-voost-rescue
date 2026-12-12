@@ -116,10 +116,23 @@ export function measure(frame, model, ratio = 0.8) {
 
 export function compare(current = landmarks(), ratio = 0.8) {
   return frames.map(frame => ({
-    name: frame.name,
+    name: frame.name, scene: frame.scene, width: frame.width,
     before: measure(frame, reference[frame.scene], ratio),
     after: measure(frame, current[frame.scene], ratio)
   }))
+}
+
+// Fiecare colț contează o dată, inclusiv în cadrele unde eroarea crește.
+export function cornerSummary(results, scene) {
+  let n = 0, before = 0, after = 0
+  for (const row of results) {
+    if (row.scene !== scene) continue
+    const a = row.before.scores.colțuri, b = row.after.scores.colțuri
+    n += a.n
+    before += a.n * (a.rmse / row.width) ** 2
+    after += b.n * (b.rmse / row.width) ** 2
+  }
+  return {n, before: 100 * Math.sqrt(before / n), after: 100 * Math.sqrt(after / n)}
 }
 
 if (import.meta.main) {
@@ -130,6 +143,12 @@ if (import.meta.main) {
     console.log(JSON.stringify(results, (_, v) => typeof v === 'number' ? +v.toFixed(5) : v, 2))
   } else {
     console.log('Exercițiu · Reconstrucție 3D · RMSE în pixeli, 76b3792 → versiunea locală')
+    if (ratios.length === 1) {
+      for (const [id, label] of [['arena','Arena'], ['central','Scena Centrală']]) {
+        const {n, before, after} = cornerSummary(results, id)
+        console.log(label, '·', n, 'colțuri ·', before.toFixed(2), '→', after.toFixed(2), '% din lățimea imaginii')
+      }
+    }
     for (const {name, before, after} of results) {
       console.log(name, 'f =', after.focal, 'px')
       for (const [group, {n, rmse, max}] of Object.entries(after.scores)) {

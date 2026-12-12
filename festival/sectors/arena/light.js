@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { roofHeight } from './stages.js'
+import { drum, roof, roofHeight } from './stages.js'
 import { Batch, instances } from './geometry.js'
 import { cascades, eclipse, feather, paving, sunset } from './textures.js'
 
@@ -11,6 +11,7 @@ export function palette(rng) {
   const add = { ...overlay, blending: T.AdditiveBlending, toneMapped: false }
   return {
     surface: new T.MeshStandardMaterial({...opaque, roughness: 0.77, metalness: 0.09}),
+    rim: new T.MeshStandardMaterial({...opaque, roughness: 0.38, metalness: 0.4, emissive: 0x98491c}),
     ground: new T.MeshStandardMaterial({...opaque, map: paving(rng), roughness: 0.95}),
     disk: lit(eclipse()), wings: lit(cascades()), sun: lit(sunset()), strips: lit(),
     shade: new T.MeshBasicMaterial({...overlay, map: blur, color: 0x080c16, opacity: 0.62}),
@@ -27,7 +28,8 @@ export function animate(m, time, night, festival) {
   const a = 0.082 * phase, c = Math.cos(a), s = Math.sin(a)
   m.disk.map.rotation = a
   m.disk.map.offset.set((1 - c - s) / 2, (1 - c + s) / 2)
-  m.wings.map.offset.y = (-0.086 * phase) % 1
+  m.wings.map.offset.y = (0.038 * phase) % 1
+  m.rim.emissiveIntensity = night * (0.12 + 0.09 * pulse)
   m.sun.map.offset.x = Math.sin(phase * 0.23) * 0.021
   m.disk.color.setScalar(0.72 + night * (0.18 + 0.1 * pulse))
   m.wings.color.setScalar(0.65 + night * (0.35 - 0.12 * pulse))
@@ -55,11 +57,10 @@ export function projectors(group, b, m, large) {
   for (let i = 0; i < count; i++) {
     const k = 2 * i / (count - 1) - 1
     const a = Math.PI / 2 - k * 1.28
-    const r = 16.13
-    const x = large ? r * Math.cos(a) : 9.6 * k
-    const y = large ? 19 + r * Math.sin(a) : roofHeight(x) + 0.66
-    const z = large ? -2.02 : -1.58
-    const color = large ? (i % 2 ? 0x58eeff : 0xc36dff) : (i % 2 ? 0xff6754 : 0xffc15d)
+    const x = large ? drum.rx * Math.cos(a) : (roof.half - 0.42) * k
+    const y = large ? drum.y + drum.ry * Math.sin(a) : roofHeight(x) + 0.66
+    const z = large ? drum.lip + 0.58 : roof.z + 0.45
+    const color = large ? (i % 2 ? 0x99ecff : 0xffce96) : (i % 2 ? 0xff6754 : 0xffc15d)
     b.body.box(x, y, z - 0.28, 0.72, 0.69, 0.72, 0x152331)
     b.lights.panel(x, y, z + 0.1, 0.48, 0.45, color)
     halo.panel(x, y, z + 0.19, 3.14, 3.14, color, [0,0, 1,0, 1,1, 0,1])
@@ -73,7 +74,7 @@ export function projectors(group, b, m, large) {
   rays.instanceMatrix.setUsage(T.DynamicDrawUsage)
   sources.forEach(({color}, i) => rays.setColorAt(i, new T.Color(color)))
   // Sferă conservatoare pentru toate pozițiile în timpul baleiajului.
-  rays.boundingSphere = new T.Sphere(new T.Vector3(0, large ? 34 : 20, 6), large ? 55 : 32)
+  rays.boundingSphere = new T.Sphere(new T.Vector3(0, large ? 27 : 18, large ? -7 : 3), large ? 55 : 32)
   const up = new T.Vector3(0, 1, 0)
   const dir = new T.Vector3(), scale = new T.Vector3()
   const rot = new T.Quaternion(), matrix = new T.Matrix4()

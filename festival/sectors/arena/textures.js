@@ -60,19 +60,37 @@ export function eclipse() {
   })
 }
 
+// Aceeași desfășurată pe cele trei benzi. Secvență proprie, cu treceri lente
+// între albastrul de concert, chihlimbar și albul văzut în recapitulări.
 export function cascades() {
   return paint('Arenă · Ploaie de lumină', 256, (u, v) => {
-    const s = 1 - u
-    const line = wave(4 * v + s * s + 0.1 * wave(2 * u - v))
-    const blue = wave(u - v)
-    const glow = (0.1 + 0.95 * line ** 12 + 0.32 * line) * (0.3 + 0.9 * wave(u + v))
-    return [10 + glow * (240 - 190 * blue), 18 + glow * (35 + 195 * blue), 44 + glow * 214]
+    const a = wave(14 * v + 3 * u + 0.15 * wave(4 * u - 3 * v))
+    const b = wave(9 * v - 7 * u)
+    const glint = a ** 9 * (0.35 + wave(5 * v - u)) + 0.75 * b ** 18
+    const gold = clamp(1.6 - 7 * Math.abs(v - 0.665))
+    const white = clamp(1.45 - 11 * Math.abs(v - 0.85))
+    const blue = [7 + 94 * glint ** 3, 25 + 58 * a + 163 * glint, 90 + 96 * a + 201 * glint]
+    const flame = [255, 116 + 92 * wave(3 * u + v) + 77 * glint, 55 + 141 * a]
+    return blue.map((c, i) => (c + gold * (flame[i] - c)) * (1 - white) + 252 * white)
   }, true)
 }
 
 export function sunset() {
   return paint('Scena Centrală · Maree', 512, (u, v, i, j) => {
-    const x = u - 0.5, y = v - 0.295
+    // Trei regiuni UV separate pentru fundal, monitoarele late și portalul luminos.
+    if (v >= 0.63) {
+      const t = (v - 0.63) / 0.37
+      const ribbon = wave(4 * u + 0.85 * t + 0.31 * wave(2 * t - u))
+      const ember = wave(6 * u - 0.8 * t + 0.37 * ribbon)
+      const glow = 0.57 * ribbon + 0.4 * ember + 0.29 * (1 - t)
+      return [206 + 105 * glow, 22 + 179 * glow, 32 + 71 * glow ** 4]
+    }
+    if (v >= 0.49) {
+      const line = wave(51 * v + 0.05 * wave(6 * u))
+      const gleam = line ** 3 * (0.32 + 0.92 * wave(17 * u + 4 * v))
+      return [42 + 245 * gleam, 41 + 207 * gleam, 84 + 136 * gleam]
+    }
+    const x = u - 0.5, y = v * 2 - 0.295
     const distance = Math.hypot(x * 3.07, y - 0.165)
     const sun = clamp(1 - 5 * distance)
     const grain = 4 * Math.sin(i * 2.6 + j * 7.1)
@@ -80,10 +98,11 @@ export function sunset() {
       const disc = distance < 0.246 && (y > 0.16 || (y * 23) % 1 > 0.21 - 0.6 * y)
       const dusk = clamp(1 - 1.5 * y - 0.6 * Math.abs(x) + 0.53 * sun)
       const haze = 0.22 * wave(8 * y + wave(2 * x) * 0.38) ** 6
-      if (disc) return [255, 115 + y * 260, 53 + y * 197]
+      if (disc) return [255, 146 + y * 260, 41 + y * 197]
       const hill = 0.29 * Math.abs(x) * (1 + 0.34 * Math.sin(x * 41) + 0.18 * Math.sin(x * 87))
       if (y < hill) return [24 + 80 * y, 22 + y * 97, 61 + y * 191]
-      return [59 + 236 * (dusk + haze) + grain, 23 + 67 * dusk + 15 * haze, 111 + 42 * y + grain]
+      const flare = wave(6 * distance + wave(10 * x) * 0.18) ** 4
+      return [98 + 234 * (dusk + haze) + grain, 24 + 116 * dusk + 73 * flare, 65 + 74 * y + grain]
     }
     const ripple = wave(46 * y + wave(7 * x + 3 * y) * 0.3 + wave(71 * y))
     const path = clamp(1 - Math.abs(x + 0.035 * Math.sin(j * 3.2)) * (10 + 12 * y))
