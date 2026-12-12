@@ -38,6 +38,7 @@ module.exports = dir => {
   source("os", "SystemClock", `
     static long now;
     public static long uptimeMillis() { return now; }
+    public static long elapsedRealtime() { return now; }
     public static void advance(long ms) {
       long end = now + ms;
       while (!Handler.queue.isEmpty() && Handler.queue.firstKey() <= end) {
@@ -50,14 +51,18 @@ module.exports = dir => {
     public HandlerThread(String name) {}
     public void start() {}
     public HandlerThread getLooper() { return this; }
-    public boolean isCurrentThread() { return true; }
+    public static boolean current = true;
+    public boolean isCurrentThread() { return current; }
     public void quit() { Handler.queue.clear(); }`);
   source("os", "Handler", `
     static final TreeMap<Long,List<Runnable>> queue = new TreeMap<>();
     final HandlerThread thread;
     public Handler(HandlerThread thread) { this.thread = thread; }
     public HandlerThread getLooper() { return thread; }
-    public void post(Runnable action) { action.run(); }
+    public void post(Runnable action) {
+      if (thread.isCurrentThread()) action.run();
+      else postDelayed(action, 0);
+    }
     public void postAtFrontOfQueue(Runnable action) { action.run(); }
     public void postDelayed(Runnable action, long ms) { postAtTime(action, SystemClock.uptimeMillis() + ms); }
     public void postAtTime(Runnable action, long time) {
@@ -123,6 +128,7 @@ module.exports = dir => {
     public void onServiceChanged(BluetoothGatt g) {}
     public void onServicesDiscovered(BluetoothGatt g, int status) {}
     public void onDescriptorWrite(BluetoothGatt g, BluetoothGattDescriptor d, int status) {}
+    public void onReadRemoteRssi(BluetoothGatt g, int rssi, int status) {}
     public void onCharacteristicWrite(BluetoothGatt g, BluetoothGattCharacteristic c, int status) {}
     public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic c) {}
     public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] value) {}`);
@@ -148,6 +154,15 @@ module.exports = dir => {
     public final BluetoothGattService service = new BluetoothGattService();
     public boolean closed;
     public byte[] pending;
+    public int reads;
+    public boolean allowRead = true;
+    public RuntimeException readFailure;
+    public boolean readRemoteRssi() {
+      assert !closed && pending == null;
+      reads++;
+      if (readFailure != null) throw readFailure;
+      return allowRead;
+    }
     public boolean discoverServices() { return true; }
     public BluetoothGattService getService(UUID id) { return service; }
     public boolean setCharacteristicNotification(BluetoothGattCharacteristic c, boolean enabled) { return true; }

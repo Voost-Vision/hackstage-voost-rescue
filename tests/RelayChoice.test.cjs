@@ -15,7 +15,7 @@ const root = join(__dirname, "..");
 const jdk = process.env.JAVA_HOME || join(homedir(), ".local/opt/jdk-17.0.21+9");
 const binary = name => existsSync(join(jdk, "bin", name)) ? join(jdk, "bin", name) : name;
 
-test("Central Android · selecția releului cu radio simulat", { timeout: 30000 }, async t => {
+test("Central Android · selecția releului și RSSI cu radio simulat", { timeout: 30000 }, async t => {
   mkdirSync(join(root, "build"), { recursive: true });
   const dir = mkdtempSync(join(root, "build", "relay-choice-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -27,6 +27,57 @@ test("Central Android · selecția releului cu radio simulat", { timeout: 30000 
   ], { cwd: root });
   const args = ["-ea", "-cp", dir, "ro.voost.mesh.RelayChoiceTest"];
 
+  function start(t, ...params) {
+    const child = spawn(binary("java"), [...args, ...params], { stdio: ["pipe", "pipe", "inherit"] });
+    const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+    const exit = once(child, "close");
+    t.after(() => { if (child.exitCode === null) child.kill(); });
+    return {
+      send: value => child.stdin.write(value + "\n"),
+      read: async () => {
+        const line = await lines.next();
+        assert.equal(line.done, false, "Clientul s-a oprit înainte de livrare");
+        return line.value;
+      },
+      exit
+    };
+  }
+
+  for (const api of [25, 31, 33]) {
+    await t.test(`RSSI pe API ${api} · coadă plină, citiri pierdute, numai A vede preluarea după reconectare`, async t => {
+      const codes = [Mesh.newCode(0), Mesh.newCode(1)];
+      const desk = new Mesh.Desk(codes);
+      const phones = codes.map(code => new Mesh.Phone(code));
+      const link = start(t, "signal", String(api));
+      async function traverse(packet) {
+        link.send(packet);
+        const delivered = await link.read();
+        assert.equal(delivered, packet);
+        return delivered;
+      }
+      async function exchange(phone) {
+        const request = await traverse(phone.outgoing());
+        const response = await desk.receive(phone.slot, request);
+        assert.ok(response);
+        return phone.confirm(await traverse(response));
+      }
+      for (const phone of phones) {
+        await phone.send(0, 1);
+        assert.equal(await exchange(phone), true);
+      }
+      assert.equal(await link.read(), "offline");
+      assert.equal(desk.take(phones[0].state.id, 0), true);
+      assert.ok(phones.every(p => p.state.received !== null && p.state.taken === null));
+      link.send("resume");
+      assert.equal(await exchange(phones[0]), true);
+      assert.equal(await exchange(phones[1]), false);
+      assert.notEqual(phones[0].state.taken, null);
+      assert.equal(phones[1].state.taken, null);
+      assert.equal(desk.state.length, 2);
+      assert.deepEqual(await link.exit, [0, null]);
+    });
+  }
+
   await t.test("releu unic, confirmări întârziate, scanare limitată, roluri fixe", () => {
     execFileSync(binary("java"), args, { stdio: "inherit" });
   });
@@ -35,21 +86,7 @@ test("Central Android · selecția releului cu radio simulat", { timeout: 30000 
     const codes = [Mesh.newCode(0), Mesh.newCode(1)];
     const desk = new Mesh.Desk(codes);
     const phones = codes.map(code => new Mesh.Phone(code));
-    const links = phones.map(phone => {
-      const child = spawn(binary("java"), [...args, String(phone.slot)], { stdio: ["pipe", "pipe", "inherit"] });
-      const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
-      const exit = once(child, "close");
-      t.after(() => { if (child.exitCode === null) child.kill(); });
-      return {
-        send: value => child.stdin.write(value + "\n"),
-        read: async () => {
-          const line = await lines.next();
-          assert.equal(line.done, false, "Clientul s-a oprit înainte de livrare");
-          return line.value;
-        },
-        exit
-      };
-    });
+    const links = phones.map(phone => start(t, String(phone.slot)));
 
     async function exchange(phone) {
       const link = links[phone.slot];
