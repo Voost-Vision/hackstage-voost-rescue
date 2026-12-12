@@ -139,10 +139,13 @@ globalThis.Mesh = (() => {
       return null;
     }
 
-    async confirm(packet) {
+    async confirm(packet, authenticated) {
       const data = await open(await this.key, "reply", this.slot, packet);
       const s = this.state;
       if (!s || !data || encode(data.slice(0, 16)) !== s.id || data[16] !== 1 || data[17] > 1) return false;
+      // A repeated receipt can validate the current route after a reconnect.
+      // This is independent of whether the participant learns anything new.
+      if (s.until !== null && this.now() < s.until) authenticated?.();
       if (s.taken !== null || (s.received !== null && !data[17])) return false;
       // A late reply can add evidence even after local retries have stopped.
       const now = this.now();

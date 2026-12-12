@@ -64,6 +64,7 @@ test("Orbită · două telefoane, releu controlat, un singur caz preluat", async
   const desk = new Mesh.Desk(codes);
   const [a,b] = await Promise.all([phone(t,codes[0],390),phone(t,codes[1],320)]);
   await capture(a,"start");
+  assert.deepEqual(await activity(a), []);
   await capture(b,"narrow");
   await a.click("#sos"); // short press
   const p = await a.center("#sos");
@@ -89,6 +90,7 @@ test("Orbită · două telefoane, releu controlat, un singur caz preluat", async
   await capture(a,"unconfirmed");
   await a.click("[data-resume]");
   await check(a,"waiting",0);
+  assert.deepEqual(await activity(a), [[0,true],[0,false],[0,true]]);
   await b.click(".orbit-editor > summary");
   await b.evaluate(() => {
     for (const [id,value] of [["fix1","0"],["reason1","1"]]) {
@@ -118,6 +120,8 @@ test("Orbită · două telefoane, releu controlat, un singur caz preluat", async
   assert.equal(await seen(a),0);
   await sendReply(a,rA);
   await sendReply(b,rB,"ip");
+  assert.equal(await seen(a),1);
+  assert.equal(await seen(b),0);
   await check(a,"received",1);
   await check(b,"received",1);
   await capture(a,"received");
@@ -127,10 +131,15 @@ test("Orbită · două telefoane, releu controlat, un singur caz preluat", async
   await check(b,"received",1);
   for (const page of [a,b]) await page.evaluate(() => meshLink(1<<port,0,"ready"));
   await sendReply(a,rA);
+  assert.equal(await seen(a),2);
   const update = await desk.receive(0,alerts[0]);
   await sendReply(b,update);
   await sendReply(a,update);
   await sendReply(a,rA);
+  assert.equal(await seen(a),3);
+  assert.equal(await seen(b),0);
+  assert.deepEqual((await activity(a)).at(-1), [0,false]);
+  assert.deepEqual(await activity(b), [[1,true]]);
   await check(a,"taken",2);
   await check(b,"received",1);
   await capture(a,"taken");
@@ -139,8 +148,10 @@ test("Orbită · două telefoane, releu controlat, un singur caz preluat", async
   assert.equal(desk.state[1].taken,null);
   await a.reload();
   await check(a,"taken",2);
+  assert.deepEqual(await activity(a), []);
   await b.reload();
   await check(b,"received",1);
+  assert.deepEqual(await activity(b), [[1,true]]);
   await a.reset(false);
   await check(a,"taken",2);
   await a.reset(true);

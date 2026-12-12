@@ -150,6 +150,12 @@ private final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelega
             configure(role) {
                 window.webkit.messageHandlers.voost.postMessage({role});
             },
+            setActive(slot, enabled, until) {
+                window.webkit.messageHandlers.voost.postMessage({slot, active: enabled, until});
+            },
+            confirmed(slot, packet) {
+                window.webkit.messageHandlers.voost.postMessage({slot, confirmed: packet});
+            },
             send(port, slot, packet) {
                 window.webkit.messageHandlers.voost.postMessage({port, slot, packet});
             }
@@ -165,6 +171,14 @@ private final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelega
     private var network: NetworkRoute?
     private var role = -1
     private var foreground = false
+    private var activeUntil: TimeInterval = 0
+    private var sending: Bool {
+        foreground && (0...1).contains(role) && activeUntil > Date().timeIntervalSince1970
+    }
+
+    private func updateRadio() {
+        radio.configure(foreground && (role == 2 || sending) ? role : -1)
+    }
 
     init(page: URL, failed: Binding<Bool>) {
         self.page = page.resolvingSymlinksInPath()
@@ -186,7 +200,7 @@ private final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelega
         }
         radio.onFrame = { [weak self] port, slot, packet in
             self?.view?.callAsyncJavaScript(
-                "window.meshFrame?.(port, slot, packet)",
+                "window.meshFrame?.(port, slot, packet, 'ble')",
                 arguments: ["port": port, "slot": slot, "packet": packet],
                 in: nil, in: .page, completionHandler: nil
             )
@@ -201,17 +215,20 @@ private final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelega
     private func updateNetwork() {
         network?.close()
         network = nil
-        guard foreground, (0...1).contains(role), !origin.isEmpty else { return }
+        guard sending, !origin.isEmpty else { return }
         network = NetworkRoute(endpoint: origin, onReply: { [weak self] slot, packet in
-            guard let self, self.foreground, self.role == slot else { return }
-            self.radio.onFrame?(slot, slot, packet)
+            guard let self, self.sending, self.role == slot else { return }
+            self.view?.callAsyncJavaScript(
+                "window.meshFrame?.(slot, slot, packet, 'ip')",
+                arguments: ["slot": slot, "packet": packet], in: nil, in: .page, completionHandler: nil
+            )
         }, onStatus: { [weak self] state in self?.routeStatus(state) })
     }
 
     func setForeground(_ active: Bool) {
         guard active != foreground else { return }
         foreground = active
-        radio.configure(active ? role : -1)
+        updateRadio()
         updateNetwork()
         if active { hub.report() }
     }
@@ -269,10 +286,19 @@ private final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelega
                 return
             }
             role = (0...3).contains(requested) ? requested : -1
+            activeUntil = 0
             updateNetwork()
-            if foreground { radio.configure(role) }
+            updateRadio()
             hub.report()
-        } else if foreground, let port = body["port"] as? Int, port == role,
+        } else if let active = body["active"] as? Bool, let until = body["until"] as? Double,
+                  let slot = body["slot"] as? Int, slot == role, (0...1).contains(slot) {
+            activeUntil = active ? until / 1000 : 0
+            updateRadio()
+            updateNetwork()
+        } else if sending, let slot = body["slot"] as? Int, slot == role,
+                  let packet = body["confirmed"] as? String {
+            radio.confirmed(port: slot, packet: packet)
+        } else if foreground, (sending || role == 2), let port = body["port"] as? Int, port == role,
                   let slot = body["slot"] as? Int, let packet = body["packet"] as? String {
             if port == slot { network?.send(slot: slot, packet: packet) }
             radio.send(port: port, slot: slot, packet: packet)
@@ -299,6 +325,7 @@ private final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelega
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         role = -1
+        activeUntil = 0
         updateNetwork()
         radio.configure(-1)
         webView.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())

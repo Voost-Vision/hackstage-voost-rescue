@@ -35,6 +35,7 @@ public final class MainActivity extends Activity implements RelayService.Observe
     private boolean foreground;
     private boolean requesting;
     private int generation;
+    private long activeUntil;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -96,9 +97,26 @@ public final class MainActivity extends Activity implements RelayService.Observe
             runOnUiThread(() -> {
                 stopRadio();
                 role = requested;
+                activeUntil = 0;
                 configured = true;
                 requestedRelay = RelayService.enabled(MainActivity.this);
                 startRadio(true);
+            });
+        }
+
+        @JavascriptInterface public void setActive(int slot, boolean enabled, double until) {
+            runOnUiThread(() -> {
+                if (isDestroyed() || slot != role || slot < 0 || slot >= Frame.DESK) return;
+                activeUntil = enabled ? (long) until : 0;
+                if (activeUntil > System.currentTimeMillis()) startRadio(true);
+                else stopRadio();
+            });
+        }
+
+        @JavascriptInterface public void confirmed(int slot, String packet) {
+            runOnUiThread(() -> {
+                if (foreground && session != null && slot == role && activeUntil > System.currentTimeMillis())
+                    session.confirmed(slot, packet);
             });
         }
 
@@ -133,6 +151,7 @@ public final class MainActivity extends Activity implements RelayService.Observe
         @JavascriptInterface public void send(int port, int slot, String packet) {
             runOnUiThread(() -> {
                 if (!foreground || (role != Frame.COMBINED && role != port)) return;
+                if (role < Frame.DESK && activeUntil <= System.currentTimeMillis()) return;
                 if (network != null && port == slot && port == role) network.send(slot, packet);
                 if (session != null) session.send(port, slot, packet);
             });
@@ -160,13 +179,14 @@ public final class MainActivity extends Activity implements RelayService.Observe
     }
 
     private void startNetwork() {
-        if (network != null || role < 0 || role >= Frame.DESK || origin.isEmpty()) return;
+        if (network != null || role < 0 || role >= Frame.DESK || origin.isEmpty()
+                || activeUntil <= System.currentTimeMillis()) return;
         int current = ++networkGeneration;
         network = new NetworkRoute(origin, new NetworkRoute.Listener() {
             @Override public void reply(int slot, String packet) {
                 runOnUiThread(() -> {
                     if (current == networkGeneration && slot == role)
-                        script("meshFrame?.(" + slot + "," + slot + ",'" + packet + "')");
+                        script("meshFrame?.(" + slot + "," + slot + ",'" + packet + "','ip')");
                 });
             }
 
@@ -190,7 +210,8 @@ public final class MainActivity extends Activity implements RelayService.Observe
     private void startRadio(boolean ask) {
         if (!configured || !foreground || requesting) return;
         startNetwork(); // An IP route can work with Bluetooth off or denied.
-        boolean central = role >= 0 && role != Frame.RELAY;
+        boolean central = role == Frame.COMBINED || role == Frame.DESK
+                || (role >= 0 && role < Frame.DESK && activeUntil > System.currentTimeMillis());
         boolean modern = Build.VERSION.SDK_INT >= 31;
         ArrayList<String> missing = new ArrayList<>();
         if (modern && (central || requestedRelay)) {
@@ -236,7 +257,7 @@ public final class MainActivity extends Activity implements RelayService.Observe
             }
 
             @Override public void packet(int port, int slot, String packet) {
-                deliver("meshFrame?.(" + port + "," + slot + ",'" + packet + "')");
+                deliver("meshFrame?.(" + port + "," + slot + ",'" + packet + "','ble')");
             }
         });
         session.start();

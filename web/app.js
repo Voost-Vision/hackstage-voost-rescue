@@ -33,6 +33,8 @@
   let orbitSlot = null;
   let panelTitle = "";
   let panelScroll = 0;
+  let activeUntil = null;
+  let radioEpoch = 0;
 
   function layout() {
     const visible = orbitSlot !== null;
@@ -89,6 +91,16 @@
     start();
   }
 
+  function activate(phone, until) {
+    if (session.role !== "phone" || !native?.setActive || activeUntil === until) return;
+    activeUntil = until;
+    radioEpoch++;
+    mask = 0;
+    status = "dial";
+    native.setActive(phone.slot, until !== null, until ?? 0);
+    drawLink();
+  }
+
   function configure() {
     if (!native) return;
     let role = -1;
@@ -98,11 +110,19 @@
     if (session.role === "phone") role = Mesh.slotOf(session.code);
     if (canRoute) native.setRoute(session.origin || "");
     native.configure(role);
+    activeUntil = null;
+    if (session.role === "phone") {
+      const phone = phones[role];
+      if (phone.state?.until > Date.now()) activate(phone, phone.state.until);
+      else drawLink();
+    }
   }
 
   function start() {
     Orbit.dismiss();
     generation++;
+    radioEpoch++;
+    activeUntil = null;
     linkEpoch++;
     mask = count = 0;
     hold = false;
@@ -210,6 +230,10 @@
 
   function drawLink() {
     if (!$("link") || simulation) return;
+    if (session.role === "phone" && native?.setActive && activeUntil === null) {
+      $("link").innerHTML = "";
+      return;
+    }
     const isRelay = session.role === "relay";
     if (isRelay && !relay) {
       $("link").innerHTML = '<p>Cu acordul tău, mesajele criptate pot fi retransmise automat și în fundal. Consumă baterie. Nu vezi repere, motive sau coduri.</p>' +
@@ -426,9 +450,10 @@
     }, 140);
   }
 
-  window.meshFrame = async (port, slot, packet) => {
+  window.meshFrame = async (port, slot, packet, via) => {
     const g = generation;
     const epoch = linkEpoch;
+    const radio = radioEpoch;
     try {
       if (port === 2 && desk) {
         const before = desk.state.length;
@@ -439,7 +464,16 @@
         if (epoch === linkEpoch) transmit(2, slot, reply);
       } else if (port === slot && phones[slot]) {
         const phone = phones[slot];
-        if (await phone.confirm(packet) && g === generation) drawPhone(phone);
+        const changed = await phone.confirm(packet, () => {
+          if (via === "ble" && session.role === "phone" && activeUntil !== null &&
+              g === generation && radio === radioEpoch && phone === phones[slot]) {
+            native.confirmed?.(slot, packet);
+          }
+        });
+        if (changed && g === generation) {
+          if (phone.state.until === null) activate(phone, null);
+          drawPhone(phone);
+        }
       }
     } catch { if (g === generation) failure(); }
   };
@@ -491,7 +525,9 @@
 
   window.meshLink = (bits, forwarded, state) => {
     if (simulation) return;
+    if (session.role === "phone" && native?.setActive && activeUntil === null) return;
     const changed = mask !== bits;
+    if (changed) radioEpoch++;
     mask = bits;
     status = state;
     count = forwarded;
@@ -503,6 +539,7 @@
   function attempt(phone) {
     const active = phone.state && phone.state.until !== null;
     const packet = phone.outgoing();
+    activate(phone, packet ? phone.state.until : null);
     if (packet) transmit(phone.slot, phone.slot, packet);
     else if (active) drawPhone(phone);
     timer(phone);
