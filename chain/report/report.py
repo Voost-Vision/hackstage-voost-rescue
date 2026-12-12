@@ -11,7 +11,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from string import Template
 
-from diagnostic import STEPS, durations, packets, read_logs, rounds, session_notes, time_sections
+from diagnostic import (STEPS, durations, link_intervals, packets, read_logs, rounds,
+                        session_notes, signal_stats, time_sections)
 
 
 def esc(value):
@@ -57,6 +58,81 @@ def missing_tablets(log):
         for node in range(1, size + 1):
             if node not in nodes:
                 yield f'<p class="warn">Lipsește jurnalul T{node} pentru lanțul de {size} tablete.</p>'
+
+
+def signal_panel(signal):
+    if signal is None:
+        return '<p class="no-signal">Fără măsurare RSSI</p>'
+
+    def position(dbm):
+        return f"{100 * (dbm + 127) / 126:.3f}%"
+
+    age = "necunoscută" if signal.age_ms is None else f"{signal.age_ms} ms"
+    middle = f"{signal.median:g}".replace(".", ",")
+    spread = f"{signal.high - signal.low} dB" if signal.count > 1 else "o singură probă"
+    return f"""<div class="reading">
+    <div class="line"><strong>{signal.last_dbm} dBm</strong><span>Ultima probă · #{signal.latest.seq}</span></div>
+    <div class="scale" aria-hidden="true">
+    <span style="left:{position(signal.low)};right:calc(100% - {position(signal.high)})"></span>
+    <i style="left:{position(signal.last_dbm)}"></i></div>
+    <div class="line" aria-hidden="true"><span>−127</span><span>−1 dBm</span></div></div>
+    <dl><dt>Mediană</dt><dd>{middle} dBm</dd>
+    <dt>Minim / maxim</dt><dd>{signal.low} / {signal.high} dBm</dd>
+    <dt>Variație</dt><dd>{spread}</dd>
+    <dt>Momentul ultimei probe</dt><dd>t = {signal.latest.t} ms</dd>
+    <dt>Vârsta ultimei probe</dt><dd>{age}</dd></dl>"""
+
+
+def interval_label(intervals):
+    parts = []
+    if intervals.complete:
+        parts.append(f"{intervals.elapsed_ms} ms")
+    if intervals.incomplete:
+        parts.append("1 interval incomplet" if intervals.incomplete == 1
+                     else f"{intervals.incomplete} intervale incomplete")
+    return " · ".join(parts) or "—"
+
+
+def link_card(events, number, sections):
+    first = events[0]
+    signal = signal_stats(events, sections)
+    count = signal.count if signal else 0
+    probes = "1 probă" if count == 1 else f"{count} probe"
+    lost = [e for e in events if e.side == "out" and e.event == "disconnect"]
+    retries = [e for e in events if e.side == "out" and e.event == "status" and e.code == "retry"]
+    offline = sum(e.side == "out" and e.event == "drop" and e.code == "offline" for e in events)
+    note = ""
+    if signal and lost and lost[-1].seq > signal.latest.seq:
+        note = '<p class="warn">Ultima probă precedă o deconectare.</p>'
+    elif signal and retries and retries[-1].seq > signal.latest.seq:
+        note = '<p class="warn">Ultima probă precedă o reîncercare.</p>'
+    return f"""<article class="link">
+    <div class="line"><h3>T{first.node} → T{first.node + 1} · S{number}</h3>{badge(probes)}</div>
+    <small>Lanț de {first.size} tablete · măsoară T{first.node}</small>
+    {signal_panel(signal)}{note}
+    <h4>Conectivitate</h4>
+    <dl><dt>Deconectări la ieșire</dt><dd>{len(lost)}</dd>
+    <dt>Reîncercări la ieșire</dt><dd>{len(retries)}</dd>
+    <dt>Pachete abandonate offline</dt><dd>{offline}</dd>
+    <dt>Așteptare la ieșire</dt><dd>{interval_label(link_intervals(events, sections, "out"))}</dd>
+    <dt>Pauze la intrare</dt><dd>{interval_label(link_intervals(events, sections, "in"))}</dd></dl></article>"""
+
+
+def link_cards(log, info):
+    groups = defaultdict(list)
+    for events in log.sessions:
+        e = events[0]
+        if e.mode == "hop" and e.node < e.size:
+            groups[e.size, e.node].append(link_card(events, *info[session_id(e)]))
+    for size in sorted({events[0].size for events in log.sessions}):
+        for node in range(1, size):
+            cards = groups.get((size, node))
+            if cards:
+                yield from cards
+            else:
+                yield (f'<article class="absent"><h3>T{node} → T{node + 1}</h3>'
+                       f'<p>Lanț de {size} tablete · fără jurnal de ieșire BLE de la T{node}.</p>'
+                       '<p>Fără măsurare RSSI</p></article>')
 
 
 def trace(track, number, sections):
@@ -160,6 +236,7 @@ def render(log, simulation=False):
         digest=digest, metrics=metrics, events=len(rows), sessions=len(cards),
         simulation="Simulare · " if simulation else "",
         files=len(log.sources), duplicates=log.duplicates,
+        links="".join(link_cards(log, info)) or "<p>Nu există segmente între tablete în datele citite.</p>",
         tablets="".join(cards) or "<p>Nu există sesiuni lizibile.</p>",
         missing="".join(missing_tablets(log)), stages="".join(options),
         packets="".join(packet_card(p, info) for p in paths),
