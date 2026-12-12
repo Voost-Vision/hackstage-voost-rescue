@@ -2,36 +2,35 @@ import * as T from 'three'
 import { Batch, Pools, group, TAU, sides, ink, teal, ivory, steel, coral, amber, warm } from './geometry.js'
 
 const white = 0xf3f5f6, pearl = 0xe0e5ff, rose = 0xff385e
-const count = 24, radius = 18.15, height = 21.4
+// Păstrăm punctul superior la 39,55 m și locul peronului.
+const count = 20, radius = 17.85, height = 21.7
 const point = (r, a, z) => [r * Math.sin(a), -r * Math.cos(a), z]
 
-function gondolas(rotor, { solid, lamp, detail }) {
-  // Cabin coordinates are measured from the overhead bearing.
+function gondolas(rotor, { solid, enamel, lamp, detail }) {
+  // Originea cabinei este axul de suspensie.
   const body = new Batch(), glow = new Batch(), trim = new Batch()
-  // White open cages with a narrow foot, flared seat and light canopy.
-  body.drum(white, 0, -2.13, 0, 0.63, 0.51, 8, 0.94)
-  body.drum(steel, 0, -1.87, 0, 0.91, 0.07, 8)
-  body.drum(white, 0, -0.29, 0, 1.05, 0.14, 8, 0.65)
-  body.drum(steel, 0, -0.14, 0, 0.23, 0.19, 8)
-  body.pipe(ink, [0,0,-0.23], [0,0,0.23], 0.14, 8, 0.14, true)
-  glow.pipe(pearl, [0,-0.38,0], [0,-0.33,0], 1.055, 8)
-  glow.pipe(pearl, [0,-1.96,0], [0,-1.86,0], 0.96, 8)
+  // Acoperiș aproape de axul de suspensie, rame verticale și coș evazat.
+  body.drum(white, 0, -2.63, 0, .74, .66, 8, 1.24)
+  body.drum(steel, 0, -2.96, 0, .77, .08, 8)
+  body.drum(white, 0, -.10, 0, 1.35, .15, 8, 1.21)
+  body.pipe(ink, [0,0,-.25], [0,0,.25], .12, 8, .12, true)
+  glow.pipe(pearl, [0,-.21,0], [0,-.155,0], 1.355, 8)
+  glow.pipe(pearl, [0,-2.36,0], [0,-2.21,0], 1.25, 8)
   for (let i = 0; i < 8; i++) {
     const a = i * TAU / 8
     const post = (r,y,angle=a) => [r*Math.sin(angle), y, r*Math.cos(angle)]
-    body.pipe(white, post(.91,-1.87), post(.74,-.32), .037, 4)
-    for (const y of [-1.66,-1.45,-1.24]) {
-      const r = .91 - (1.87+y)*.11
-      trim.pipe(white, post(r,y), post(r,y,a+TAU/8), .022, 4)
+    body.pipe(white, post(1.22,-2.28), post(1.18,-.15), .042, 4)
+    for (const y of [-2.01,-1.78,-1.55]) {
+      trim.pipe(white, post(1.21,y), post(1.21,y,a+TAU/8), .024, 4)
     }
-    glow.pipe(pearl, post(.65,-2.36), post(.91,-1.95), .04, 4)
+    glow.pipe(pearl, post(.76,-2.91), post(1.23,-2.29), .052, 4)
   }
   for (const s of sides) {
-    trim.box(ink, .52*s, -1.67, 0, .31, .12, .91)
-    trim.box(white, 0, -2.35, s*.69, .65, .08, .27)
-    trim.box(steel, .24, -1.29, s*.81, .16, .04, .05)
+    trim.box(ivory, .69*s, -2.05, 0, .44, .12, 1.15)
+    trim.box(white, 0, -2.93, s*.78, .67, .08, .27)
+    trim.box(steel, .26, -1.57, s*1.1, .19, .05, .06)
   }
-  const shells = body.mesh(rotor, solid, 'Cabine suspendate', count)
+  const shells = body.mesh(rotor, enamel, 'Cabine suspendate', count)
   const lights = glow.mesh(rotor, lamp, 'Luminile cabinelor', count)
   const frames = trim.mesh(rotor, solid, 'Montanți, trepte și mânere', count)
   detail(frames, 85)
@@ -40,8 +39,8 @@ function gondolas(rotor, { solid, lamp, detail }) {
   const anchors = Array.from({ length: count }, (_, i) => new T.Vector3(...point(radius, TAU*i/count, 0)))
   for (const mesh of [shells, lights, frames]) {
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    // Includes all possible phases, even if an instance moves between frames.
-    mesh.boundingSphere = new T.Sphere(new T.Vector3(), radius + 3)
+    // Sfera include coșurile și la trecerea prin punctul cel mai de jos.
+    mesh.boundingSphere = new T.Sphere(new T.Vector3(), radius + 3.3)
   }
   return (angle) => {
     transform.makeRotationZ(-angle)
@@ -55,21 +54,27 @@ function gondolas(rotor, { solid, lamp, detail }) {
 
 function spokes(rotor, { solid, lamp, detail, reflected }) {
   const rim = new Batch(), led = new Batch(), lattice = new Batch(), aura = new Pools()
+  // Trei cercuri pe fiecare față. Contravântuirile trec între fețe,
+  // în dreptul spițelor, lăsând goluri între două cabine vecine.
+  const hoops = [.195, .34, .64]
   for (let i = 0; i < count; i++) {
     const a = i * TAU / count, b = (i + 1) * TAU / count
-    rim.pipe(white, point(radius, a, -1.4), point(radius, a, 1.4), .086, 8)
+    rim.pipe(white, point(radius, a, -1.65), point(radius, a, 1.65), .092, 8)
+    const brace = k => point(radius*(.1+.18*k), a, k%2 ? -1.59 : 1.59)
+    for (let j = 0; j < 3; j++) lattice.pipe(steel, brace(j), brace(j+1), .032, 4)
     for (const s of sides) {
-      const z = s * 1.31
+      const z = s * 1.59
       const outer = point(radius, a, z)
-      rim.pipe(white, outer, point(radius, b, z), .14, 6)
-      rim.pipe(white, point(.94, a, s*1.93), outer, .087)
-      const brace = angle => point(12.1, angle, s*1.52)
-      rim.pipe(white, brace(a), brace(b), .057)
-      lattice.pipe(steel, brace(a), point(radius,b,z), .021, 4)
-      lattice.pipe(steel, brace(b), outer, .021, 4)
-      lattice.pipe(steel, point(1.2,b,s*1.95), brace(a), .021, 4)
-      led.pipe(pearl, outer, point(radius,a,s*1.55), .165, 6, .14, true)
-      aura.halo(pearl, ...point(radius,a,s*1.56), 2.45)
+      rim.pipe(white, outer, point(radius, b, z), .115, 6)
+      rim.pipe(white, point(.8, a, z), outer, .071)
+      for (const r of hoops) {
+        const joint = point(radius*r, a, z)
+        rim.pipe(white, joint, point(radius*r, b, z), .045)
+        lattice.pipe(white, joint, point(radius*r, a, 0), .045, 4)
+      }
+      lattice.pipe(steel, point(radius*.64,a,z), point(radius*.34,b,z), .016, 4)
+      led.pipe(pearl, outer, point(radius,a,s*1.76), .153, 6, .13, true)
+      aura.halo(pearl, ...point(radius,a,s*1.78), 2.1)
     }
   }
   rim.mesh(rotor, solid, 'Coroane și spițe').castShadow = true
@@ -81,22 +86,16 @@ function spokes(rotor, { solid, lamp, detail, reflected }) {
 function station(parent, { solid, lamp, contact, reflected, detail }) {
   const frame = new Batch(), lights = new Batch(), close = new Batch()
   const shadow = new Pools(), bounce = new Pools()
-  frame.pipe(teal, [0,height,-3.95], [0,height,3.95], 1.42, 24, 1.42, true)
+  frame.pipe(white, [0,height,-3.95], [0,height,3.95], 1.02, 24, 1.02, true)
   frame.box(teal, 0, 0.393, 0, 22, 0.74, 9.2)
   frame.box(steel, 0, 0.76, 0, 22.12, 0.13, 9.32)
   shadow.add(0, 0, 0, 38, 21)
   for (const s of sides) {
     const front = 4.1 * s
-    // Enamel hub medallion and eight lit rays, visible from both sides.
-    frame.pipe(ivory, [0,height,s*3.48], [0,height,front], 2.13, 32, 2.13, true)
-    lights.pipe(rose, [0,height,front], [0,height,s*4.18], 1.96, 32, 1.96, true)
-    frame.pipe(ink, [0,height,s*4.18], [0,height,s*4.25], 1.75, 32, 1.75, true)
-    for (let i = 0; i < 8; i++) {
-      const a = i * TAU / 8
-      const ray = (r, u) => [r * Math.sin(u), height + r * Math.cos(u), s * 4.28]
-      lights.panel(i % 2 ? rose : warm, ray(0,a), ray(0.52,a-TAU/16), ray(1.59,a), ray(0.52,a+TAU/16))
-    }
-    bounce.halo(0x765034, 0, height, s*4.29, 7.5)
+    frame.pipe(white, [0,height,s*3.48], [0,height,front], 1.26, 24, 1.26, true)
+    lights.pipe(rose, [0,height,front], [0,height,s*4.18], 1.08, 24, 1.08, true)
+    frame.pipe(steel, [0,height,s*4.18], [0,height,s*4.23], .46, 16, .46, true)
+    bounce.halo(0xd22452, 0, height, s*4.26, 4.7)
     for (const k of sides) {
       const x = 9.4*k, z = 5.85*s
       frame.box(steel, x, 0.53, z, 2.5, 1.01, 2.3)
@@ -147,7 +146,7 @@ function station(parent, { solid, lamp, contact, reflected, detail }) {
     bounce.add(warm, 0, 6.8*s, 16, 7)
   }
   frame.mesh(parent, solid, 'Picioare, peron și cabine de acces').castShadow = true
-  lights.mesh(parent, lamp, 'Stea și contururi')
+  lights.mesh(parent, lamp, 'Butuc și contururi')
   detail(close.mesh(parent, solid, 'Feronerie și parapete'), 80)
   shadow.finish(parent, contact)
   bounce.finish(parent, reflected)

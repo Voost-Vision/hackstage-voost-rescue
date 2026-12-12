@@ -1,3 +1,4 @@
+import * as T from 'three'
 import { Batch, Pools, group, radial, sides, TAU, ink, teal, ivory, steel, coral, violet, amber, warm, ice } from './geometry.js'
 
 function platform(parent, mat, r, color) {
@@ -32,110 +33,163 @@ function platform(parent, mat, r, color) {
   }
 }
 
+const porcelain = 0xf5f2e9, pine = 0x16833d, scarlet = 0xc0182c
+
 export function pendulum(parent, mat) {
   const { base, bulbs, bounce, finish } = platform(parent, mat, 14.2, coral)
-  const h = 19, length = 15.5
+  const h = 19, length = 15.5, joint = length * .59
+  const red = 0xff301d, green = 0x34fa87
   for (const s of sides) {
     for (const k of sides) {
-      const foot = [9.6*k, 0.51, 8.3*s]
-      base.box(ink, foot[0], 0.95, foot[2], 2.45, 0.9, 2.45)
-      base.pipe(teal, foot, [0,h,4.4*s], 0.65, 10, 0.44)
-      bulbs.pipe(0xff2241, [9.38*k,1.3,8.94*s], [0,h,4.91*s], 0.14)
-      bounce.add(coral, foot[0], foot[2], 10, 10, 0.54)
-      bounce.halo(coral, 0, h, 5.51*s, 6.1)
-      base.pipe(steel, [6.9*k,5.75,7.23*s], [0,11.3,6*s], 0.17)
+      const foot = [4.9*k, .51, 11.6*s]
+      base.box(ink, foot[0], .95, foot[2], 2.45, .9, 2.45)
+      const shoulder = [4.9*k, 3.9, 11.6*s]
+      base.pipe(porcelain, foot, shoulder, .57, 4)
+      base.pipe(porcelain, shoulder, [0,h,1.53*s], .58, 4, .45)
+      base.pipe(porcelain, shoulder, [4.9*k,.6,8.7*s], .23, 4)
+      bulbs.pipe(green, [5.39*k,3.9,11.63*s], [.42*k,h,1.56*s], .17)
+      bulbs.pipe(green, [5.39*k,3.9,11.63*s], [5.39*k,.7,12.67*s], .11)
+      // Scară pe fața exterioară, cu două lonjeroane și trepte subțiri.
+      const rail = (t,side) => [(4.9*(1-t)+.28*side)*k, 3.9+(h-3.9)*t, (12.08-10.07*t)*s]
+      for (const side of sides) base.pipe(steel, rail(.05,side),rail(.92,side),.042,4)
+      for (let j = 0; j < 32; j++) {
+        const t = .06+j*.027
+        base.pipe(steel, rail(t,-1),rail(t,1),.027,4)
+      }
+      bounce.add(green, foot[0], foot[2], 10, 10, .54)
     }
-    base.pipe(steel, [-4.3,10.8,6.1*s], [4.3,10.8,6.1*s], 0.2)
-    base.pipe(coral, [0,h,3.8*s], [0,h,5.36*s], 1.53, 12, 1.53, true)
-    bulbs.pipe(warm, [0,h,5.36*s], [0,h,5.4*s], 1, 12, 1, true)
+    bounce.halo(red, 0, h, 2.18*s, 4.1)
+    base.pipe(scarlet, [0,h,1.22*s], [0,h,2.1*s], 1, 12, 1, true)
+    bulbs.pipe(red, [0,h,2.1*s], [0,h,2.14*s], .73, 12, .73, true)
+    base.box(steel, 0,h+1.01,1.24*s, .2,1.34,.19)
+    // Panou cu trei romburi, fără însemnele din fotografii.
+    bulbs.box(amber, .16*s,h+2.42,0, .055,1.95,4.52)
+    for (const z of [-1.4,0,1.4]) {
+      const corner = (dy,dz) => [.2*s, h+2.42+dy, z+dz]
+      bulbs.panel(green, corner(-.74,0), corner(0,.55), corner(.74,0), corner(0,-.55))
+    }
   }
-  base.pipe(ink, [0,h,-5], [0,h,5], 0.84, 12)
+  base.box(scarlet, 0,h+2.42,0, .29,2.17,4.76)
+  base.pipe(scarlet, [0,h,-2], [0,h,2], .91, 12)
   finish()
 
   const arm = group(parent, 'Pendul', 0, h, 0)
-  const disc = group(arm, 'Disc rotitor', 0, -length, 0)
+  const pivot = group(arm, 'Articulație', 0, -joint, 0)
+  const disc = group(pivot, 'Disc rotitor', 0, joint-length, 0)
   const beam = new Batch(), strips = new Batch(), seats = new Batch(), edge = new Batch()
-  beam.pipe(coral, [0,0,0], [0,-length,0], 1.15, 10, 0.74, true)
-  for (const s of sides) {
-    strips.pipe(ice, [0,-0.6,1.15*s], [0,-length,0.75*s], 0.107)
-    for (let i = 0; i < 7; i++) {
-      const z = (1.14-i*0.054)*s
-      strips.pipe(ice, [-0.45,-1.7-i*1.83,z], [0.45,-2.36-i*1.83,z], 0.078)
+  beam.pipe(scarlet, [0,0,0], [0,-joint,0], .57, 8)
+  beam.drum(ink, 0, -joint, 0, .86, 1.21, 12)
+  beam.drum(steel, 0, -joint+.53, 0, .89, .14, 12)
+  // Piramida se rotește sub articulație. Fiecare latură are o bancă
+  // de patru locuri cu fața spre golul central și spatele spre exterior.
+  const chair = new Batch()
+  chair.box(scarlet, 0,.1,.12, .84,1.13,.3)
+  chair.box(scarlet, 0,-.38,-.19, .84,.23,.81)
+  for (const x of [-.34,.34]) chair.pipe(steel, [x,.59,.07], [x,.08,-.56], .057, 4)
+  const chairs = chair.mesh(disc, mat.enamel, 'Locuri pe bănci', 16)
+  chairs.castShadow = true
+  for (let i = 0; i < 4; i++) {
+    const a = i * TAU / 4
+    strips.pipe(red, radial(.56,-.88,a), radial(.56,-joint+.53,a), .09)
+    const start = radial(.32, length-joint, a), end = radial(3.84, 1.36, a)
+    seats.pipe(scarlet, start, end, .3, 8)
+    for (const sign of sides) {
+      const angle = a + sign*Math.PI/2
+      const offset = ([x,y,z]) => [x+.28*Math.sin(angle), y, z+.28*Math.cos(angle)]
+      edge.pipe(red, offset(start), offset(end), .071)
+    }
+    seats.pipe(scarlet, end, radial(3.84,1.36,a+TAU/4), .075)
+    seats.pipe(ink, end, radial(3.84,-.63,a), .155)
+    seats.box(ink, ...radial(3.85,.44,a), 3.94,.17,.22,a)
+    seats.box(ink, ...radial(3.58,-.59,a), 3.94,.2,.79,a)
+    edge.box(red, ...radial(3.85,-.71,a), 3.73,.062,.1,a)
+    for (let j = 0; j < 4; j++) {
+      const pose = new T.Matrix4().makeRotationY(a)
+      const location = new T.Vector3((j-1.5)*.97, 0, 3.58).applyMatrix4(pose)
+      chairs.setMatrixAt(4*i+j, pose.setPosition(location))
     }
   }
-  seats.drum(ink, 0, 0, 0, 4.12, 0.66, 32, 3.94)
-  seats.drum(teal, 0, 0.75, 0, 3.95, 1, 32, 1.28)
-  edge.pipe(ice, [0,-0.41,0], [0,-0.22,0], 4.15, 32)
-  edge.ring(coral, 0, -0.345, 0, 1.8, 2.11, 32)
-  edge.ring(warm, 0, -0.349, 0, 3.33, 3.48, 32)
-  for (let i = 0; i < 20; i++) {
-    const a = TAU*i/20, tone = i % 2 ? amber : coral
-    seats.box(tone, ...radial(4.05, 0.72, a), 0.94, 1.24, 0.32, a)
-    seats.box(tone, ...radial(4.4, 0.19, a), 0.94, 0.22, 0.79, a)
-    for (const s of sides) {
-      const t = a + 0.065*s
-      seats.pipe(ink, radial(4.06,1.2,t), radial(4.66,0.56,t), 0.088)
-    }
-    edge.pipe(warm, radial(1.43,1.22,a), radial(3.66,0.48,a), 0.062)
-  }
-  beam.mesh(arm, mat.solid, 'Brațul pendulului')
+  beam.mesh(arm, mat.enamel, 'Brațul pendulului')
   strips.mesh(arm, mat.lamp, 'Dungi de lumină')
-  seats.mesh(disc, mat.solid, 'Scaune și bare de sprijin').castShadow = true
-  edge.mesh(disc, mat.lamp, 'Cerc de lumină')
+  seats.mesh(disc, mat.enamel, 'Scaune și bare de sprijin').castShadow = true
+  edge.mesh(disc, mat.lamp, 'Muchii luminoase')
   return time => {
     arm.rotation.z = 1.49 * Math.sin(TAU*time/9.3)
-    disc.rotation.y = 0.76*time
+    pivot.rotation.y = .76*time
   }
 }
 
-export function swings(parent,mat){
-  const {base,bulbs,bounce,finish}=platform(parent,mat,11.6,ice)
-  // Catarg alb ajurat și coroana verde din cadrele exterioare ale parcului.
-  const lime=0x5bdd49, pine=0x16833d, porcelain=0xf5f2e9
-  for(let i=0;i<4;i++){
-    const a=TAU*i/4, b=TAU*(i+1)/4
-    base.pipe(porcelain,radial(.96,.35,a),radial(.96,32.4,a),.127,6)
-    bulbs.pipe(lime,radial(1.09,.5,a),radial(1.09,32,a),.057)
-    for(let j=0;j<16;j++){
-      const y=.42+j*2
-      base.pipe(porcelain,radial(.96,y,j%2?a:b),radial(.96,y+2,j%2?b:a),.071)
-      base.pipe(steel,radial(.96,y,a),radial(.96,y,b),.046)
+export function swings(parent, mat) {
+  const { base, bulbs, bounce, finish } = platform(parent, mat, 11.6, ice)
+  for (let i = 0; i < 4; i++) {
+    const a = TAU*i/4, b = TAU*(i+1)/4
+    base.pipe(porcelain, radial(.96,.35,a), radial(.96,32.4,a), .127, 6)
+    bulbs.pipe(i%2 ? ice : 0xe875ff, radial(1.09,.5,a), radial(1.09,32,a), .057)
+    for (let j = 0; j < 16; j++) {
+      const y = .42+j*2
+      base.pipe(porcelain, radial(.96,y,j%2?a:b), radial(.96,y+2,j%2?b:a), .071)
+      base.pipe(steel, radial(.96,y,a), radial(.96,y,b), .046)
     }
-    base.pipe(porcelain,radial(.96,32.4,a),[0,35,0],.053)
+    base.pipe(porcelain, radial(.96,32.4,a), [0,35,0], .053)
   }
-  base.drum(porcelain,0,1.24,0,1.76,1.82,20,1.39)
-  bulbs.ball(warm,0,35,0,.2,.29,.2)
-  bounce.add(lime,0,0,19,19,.49)
+  base.drum(porcelain, 0,1.24,0, 1.76,1.82,20,1.39)
+  bulbs.ball(warm, 0,35,0, .2,.29,.2)
+  bounce.add(ice, 0,0,19,19,.49)
   finish()
-  const rotor=group(parent,'Carusel în mișcare')
-  const canopy=new Batch(), lights=new Batch(), rails=new Batch()
-  const speed=.84, length=7.3, hub=5.45
-  let angle=.4
+
+  const rotor = group(parent, 'Carusel în mișcare')
+  const canopy = new Batch(), lights = new Batch(), rails = new Batch(), pair = new Batch()
+  const speed = .84, length = 7.3, hub = 5.45, rise = 3.1, count = 10
   // Echilibrul componentei radiale și al greutății la viteză constantă.
-  for(let n=0;n<12;n++)angle=Math.atan(speed**2*(hub+length*Math.sin(angle))/9.81)
-  const r=hub+length*Math.sin(angle),y=4.4-length*Math.cos(angle)
-  canopy.drum(pine,0,0,0,1.53,2.4,16,1.84)
-  for(let i=0;i<12;i++){
-    const a=TAU*i/12
-    const tip=radial(hub,4.4,a)
-    for(const s of sides){
-      canopy.pipe(pine,radial(1.4,s*.92,a),tip,.115,6,.067)
-      const chain=radial(hub+s*.46,4.4,a),joint=radial(r+s*.46,y,a)
-      canopy.pipe(steel,chain,joint,.029,4)
-      rails.pipe(steel,radial(r+s*.46,y+.5,a-.04),radial(r+s*.46,y+.5,a+.04),.035)
-    }
-    lights.pipe(lime,radial(1.53,1.04,a),tip,.055)
-    canopy.pipe(porcelain,radial(hub-.55,4.4,a),radial(hub+.55,4.4,a),.092)
-    lights.ball(warm,...tip,.146,.146,.146,5)
-    canopy.box(pine,...radial(r,y,a),.77,.16,1.16,a)
-    canopy.box(pine,...radial(r,y+.39,a-.04),.13,.77,1.16,a)
-    rails.box(ink,...radial(r,y+.47,a+.036),.09,.091,1.22,a)
-    lights.box(lime,...radial(r,y-.11,a),.61,.083,1.12,a)
+  let angle = .4
+  for (let n = 0; n < 16; n++) angle = Math.atan(speed**2*(hub+length*Math.sin(angle))/9.81)
+  const r = hub+length*Math.sin(angle), y = rise-length*Math.cos(angle)
+  const tilt = new T.Matrix4().makeRotationX(-angle)
+  for (const sign of sides) {
+    pair.box(pine, 0,0,sign*.46, .74,.15,.83)
+    pair.box(pine, -.32,.43,sign*.46, .16,.91,.77)
+    pair.box(pine, -.32,.95,sign*.46, .14,.29,.43)
+    pair.pipe(steel, [-.34,.4,sign*.86], [.36,.4,sign*.86], .036)
+    pair.pipe(steel, [.36,.4,sign*.86], [.36,-.08,sign*.86], .036)
+    pair.box(ink, sign*.31,-.13,0, .12,.14,1.84)
   }
-  canopy.mesh(rotor,mat.solid,'Coroană și leagăne').castShadow=true
-  lights.mesh(rotor,mat.lamp,'Lumini de carusel')
-  mat.detail(rails.mesh(rotor,mat.solid,'Cotiere și bare'),65)
-  return time=>{rotor.rotation.y=speed*time;rotor.position.y=18+7.5*Math.sin(time*.23)}
+  pair.pipe(steel, [.36,.4,-.86], [.36,.4,.86], .04)
+  const seats = pair.mesh(rotor, mat.enamel, 'Leagăne duble', count)
+  seats.castShadow = true
+  // Coroană ajurată în jurul catargului, cu brațe evazate la bază.
+  for (const h of [0,1.98]) {
+    canopy.pipe(pine, [0,h,0], [0,h+.16,0], 1.54, 20)
+    canopy.ring(pine, 0,h+.16,0, 1.15,1.54,20)
+  }
+  for (let i = 0; i < count; i++) {
+    const a = TAU*i/count, tip = radial(hub,rise,a)
+    const pose = new T.Matrix4().makeRotationY(a).multiply(tilt).setPosition(...radial(r,y,a))
+    seats.setMatrixAt(i,pose)
+    canopy.panel(pine, radial(1.41,.06,a), radial(1.41,.68,a),
+      radial(hub,rise+.048,a), radial(hub,rise-.048,a))
+    canopy.pipe(pine, radial(1.41,.07,a), radial(1.41,2.1,a), .076)
+    canopy.pipe(steel, tip, radial(hub,rise,a+TAU/count), .016, 4)
+    for (const s of sides) {
+      const root = radial(1.41,.37+s*.31,a), end = radial(hub,rise+.048*s,a)
+      canopy.pipe(pine, root, end, .095, 6, .069)
+      lights.pipe(s>0 ? ice : warm, radial(1.51,.44+s*.39,a), end, .052)
+      const bracket = radial(hub+s*.46,rise-.36,a)
+      canopy.pipe(porcelain, tip, bracket, .053)
+      for (const k of sides) {
+        const joint = new T.Vector3(k*.31,-.13,s*.86).applyMatrix4(pose).toArray()
+        canopy.pipe(steel, bracket, joint, .024, 4)
+      }
+    }
+    rails.pipe(steel, radial(hub-.46,rise-.36,a), radial(hub+.46,rise-.36,a), .049)
+    lights.ball(warm, ...tip, .146,.146,.146,5)
+  }
+  canopy.mesh(rotor, mat.solid, 'Coroană și leagăne').castShadow = true
+  lights.mesh(rotor, mat.lamp, 'Lumini de carusel')
+  mat.detail(rails.mesh(rotor, mat.solid, 'Bare de suspensie'), 65)
+  return time => {
+    rotor.rotation.y = speed*time
+    rotor.position.y = 18+7.5*Math.sin(time*.23)
+  }
 }
 
 export function bumperCars(parent, mat) {
