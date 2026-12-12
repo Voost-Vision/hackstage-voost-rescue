@@ -28,6 +28,9 @@ public final class ServerProbe implements BleRelay.Events, AutoCloseable {
     private BluetoothGattServer gatt;
     private int id, mask = -1, source;
     private Frame received;
+    private int releases;
+
+    @Override public void released(int slot) { releases += slot == 0 ? 1 : 100; }
 
     private ServerProbe(int size) {
         byte[] path = Arrays.copyOf(PATH, size);
@@ -329,6 +332,45 @@ public final class ServerProbe implements BleRelay.Events, AutoCloseable {
         idle.echo(1, 1, PACKET);
     }
 
+    private void move() throws IOException {
+        ready();
+        Client left = new Client().join(4, 9);
+        Client right = new Client().join(4, 9);
+        Client phone = new Client().join(4, 0);
+        Frame a = left.send(0, 0, PACKET);
+        Frame b = left.send(1, 1, PACKET);
+        assert relay.send(0, a) && relay.send(1, b);
+        Handler.advance(0);
+        assert gatt.pending == left.device;
+        phone.write(new byte[]{(byte) 0xf1, 0}, false);
+        left.write(new byte[]{(byte) 0xf1, 2}, false);
+        right.write(new byte[]{(byte) 0xf1, 0}, true);
+        right.write(fragment(0, 0), false);
+        assert releases == 0;
+        left.write(new byte[]{(byte) 0xf1, 0}, true);
+        left.write(new byte[]{(byte) 0xf1, 0}, true);
+        assert releases == 1 && mask == 7 && !relay.send(0, a);
+        Frame moved = right.send(0, 0, PACKET);
+        left.write(new byte[]{(byte) 0xf1, 0}, true);
+        assert releases == 1 && relay.send(0, moved);
+        complete();
+        left.drain(1, b);
+        right.drain(0, moved);
+        assert gatt.pending == null;
+        right.write(new byte[]{(byte) 0xf1, 0}, true);
+        assert releases == 2;
+        String fresh = "Y" + PACKET.substring(1);
+        phone.echo(0, 0, fresh);
+        phone.disconnect();
+        assert releases == 3 && !relay.send(0, moved);
+        left.echo(1, 1, PACKET);
+        left.subscribe(false);
+        assert releases == 103;
+        right.echo(1, 1, fresh);
+        right.disconnect();
+        assert releases == 203;
+    }
+
     private void restart() throws IOException {
         ready();
         Client client = new Client().join(4, 5);
@@ -359,23 +401,31 @@ public final class ServerProbe implements BleRelay.Events, AutoCloseable {
 
     // Keep both links alive while the JS endpoints authenticate requests and
     // replies. On reconnect exchange branches as well as registration order.
-    private void exercise() throws IOException {
+    private void exercise(boolean keepLinks) throws IOException {
         ready();
-        Client phone = new Client().join(4, 0), child = new Client().join(4, 9);
+        Client phone = new Client().join(4, keepLinks ? 9 : 0), child = new Client().join(4, 9);
         Client[] at = {phone, child};
         BufferedReader input = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.US_ASCII));
         String line;
         while ((line = input.readLine()) != null) {
             if (line.equals("down")) {
-                phone.disconnect();
-                child.disconnect();
-                assert mask == 0;
+                if (keepLinks) {
+                    phone.write(new byte[]{(byte) 0xf1, 0}, true);
+                    child.write(new byte[]{(byte) 0xf1, 1}, true);
+                    assert mask == 7 && releases == 101;
+                } else {
+                    phone.disconnect();
+                    child.disconnect();
+                    assert mask == 0;
+                }
                 System.out.println("ok");
             } else if (line.equals("up")) {
-                child.connect();
-                child.join(4, 9);
-                phone.connect();
-                phone.join(4, 0);
+                if (!keepLinks) {
+                    child.connect();
+                    child.join(4, 9);
+                    phone.connect();
+                    phone.join(4, 0);
+                }
                 at = new Client[]{child, phone};
                 System.out.println("ok");
             } else {
@@ -398,7 +448,9 @@ public final class ServerProbe implements BleRelay.Events, AutoCloseable {
                 case "separate": probe.separate(); break;
                 case "siblings": probe.siblings(); break;
                 case "restart": probe.restart(); break;
-                case "exercise": probe.exercise(); break;
+                case "exercise": probe.exercise(false); break;
+                case "roam": probe.exercise(true); break;
+                case "move": probe.move(); break;
                 default: throw new AssertionError(args[0]);
             }
         }

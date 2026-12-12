@@ -106,7 +106,14 @@ def parse(data, source, warnings):
     if not data["ref"] and data["event"] in STEPS and "ref" not in missing:
         missing.append("ref")
     # Un câmp înlocuit cu -1 sau "" la import nu dovedește lipsa cadrului.
-    # Aceste două observații apar numai pe un releu cu ieșire BLE.
+    # Numai modul automat semnalează plecarea unui participant pe o ramură.
+    if data["event"] == "release":
+        if (missing or data.keys() != V1_FIELDS or data["mode"] not in AUTO_MODES or data["ref"]
+                or data["port"] != -1 or data["slot"] != -1 or data["ms"] != -1 or not (
+                    (data["side"] == "in" and data["code"] == "freed") or
+                    (data["mode"] == "auto_hop" and data["side"] == "out" and data["code"] == "ok"))):
+            raise ValueError("eliberare incompatibilă cu ruta")
+    # Observațiile următoare apar numai pe un releu cu ieșire BLE.
     signal = data["event"] == "signal"
     pending = data["event"] == "status" and data["code"] == "pending"
     route = data["event"] == "route"

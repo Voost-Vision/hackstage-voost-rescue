@@ -364,6 +364,47 @@ public final class AutoCentralTest implements Radio.Events {
         System.out.println(packet);
     }
 
+    private void moving() throws Exception {
+        hear(a, -40, DIRECT);
+        select(a);
+        register(a, ROOT);
+        accept(ROOT);
+        char[] chars = new char[62];
+        Arrays.fill(chars, 'F');
+        String body = new String(chars) + "==";
+        // Start on A, saturate the shared data queue, then leave while A's
+        // first part is in flight. All four B frames must still arrive.
+        for (int i = 0; i < 8; i++) client.send(i % 2, i % 2, body);
+        client.releaseSlot(0);
+        client.releaseSlot(0);
+        for (int i = 0; i < 4; i++) {
+            assert link.pending[0] == 0 && link.pending[1] == i;
+            relay.write(0, link.pending);
+            complete(0);
+        }
+        assert Arrays.equals(link.pending, new byte[]{(byte) 0xf1, 0});
+        assert relay.write(0, link.pending) == null;
+        assert !relay.offer(0, Frame.data(0, body));
+        complete(0);
+        for (int n = 0; n < 4; n++) for (int i = 0; i < 4; i++) {
+            assert link.pending[0] == 1 && link.pending[1] == i;
+            relay.write(0, link.pending);
+            complete(0);
+        }
+        assert link.pending == null && relay.offer(1, Frame.data(1, body));
+        client.releaseSlot(1);
+        assert Arrays.equals(link.pending, new byte[]{(byte) 0xf1, 1});
+        client.releaseSlot(1);
+        assert relay.write(0, link.pending) == null;
+        complete(0);
+        assert !relay.offer(1, Frame.data(1, body)) && relay.next() == null;
+        assert link.pending == null;
+        client.releaseSlot(0);
+        complete(6);
+        assert link.closed && published == null;
+        client.close();
+    }
+
     private void exchange() throws Exception {
         BufferedReader input = new BufferedReader(new InputStreamReader(System.in, "US-ASCII"));
         hear(a, -40, BRANCH);
@@ -413,6 +454,7 @@ public final class AutoCentralTest implements Radio.Events {
                 new AutoCentralTest(true).cancelled();
                 new AutoCentralTest(true).closedBeforeAck();
                 break;
+            case "move": new AutoCentralTest(true).moving(); break;
             case "exchange": new AutoCentralTest(true).exchange(); break;
             default: throw new AssertionError();
         }

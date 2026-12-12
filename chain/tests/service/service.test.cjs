@@ -350,3 +350,27 @@ for (const chosen of [0, 1]) {
     for (const run of [a, b, anchor]) await run("stop");
   });
 }
+
+test("Mod automat · plecarea unui participant eliberează doar calea lui", async t => {
+  const run = tablet(t);
+  await run("auto 2 1");
+  await run("path one,status ready");
+  const change = await run("free 1 1");
+  assert.deepEqual(select(change, "free"), ["free 1"]);
+  assert.deepEqual(select(change, "log in release"), ["log in release freed"]);
+  assert.deepEqual(links(change), []);
+  await run("status retry");
+  await run("path two,status ready");
+  assert.deepEqual(select(await run("free 1 0"), "free"), []);
+  assert.deepEqual(select(await run("free 2 0"), "free"), ["free 0"]);
+  await run("stop");
+  await run("start 1");
+  await run("status ready");
+  assert.deepEqual(select(await run("free 3 0"), "free"), []);
+  await run("stop");
+  await run("auto 1 3");
+  const end = await run("free 4 0");
+  assert.deepEqual(select(end, "free"), []);
+  assert.deepEqual(select(end, "log in release"), ["log in release freed"]);
+  await run("stop");
+});

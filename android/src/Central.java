@@ -246,6 +246,13 @@ final class Central extends BluetoothGattCallback implements Closeable {
         });
     }
 
+    synchronized void releaseSlot(int slot) {
+        if (closed || worker == null || route == null || slot < 0 || slot >= Frame.DESK) return;
+        worker.post(() -> {
+            if (!closed && channel != null && channel.ready()) write(channel.releaseSlot(slot));
+        });
+    }
+
     private void expired() {
         events.trace("error", "gatt_timeout", channel == null ? null : channel.current());
         reset("retry");
@@ -534,6 +541,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
         worker.removeCallbacks(timeout);
         boolean registering = !channel.ready();
         if (tablet && registering) events.trace("register", "ok", null);
+        if (route != null && channel.releasing()) events.trace("release", "ok", null);
         if (tablet && channel.lastPart()) events.trace("write", "ok", channel.current());
         byte[] next = channel.written();
         if (registering) {
@@ -547,14 +555,14 @@ final class Central extends BluetoothGattCallback implements Closeable {
     // Both the tablet client and the grouped phone register as COMBINED.
     // Give queued sends priority. No polling and no RSSI work in the frame queue.
     private void scheduleSignal() {
-        if (role != Frame.COMBINED || closed || readingSignal || channel == null || channel.current() != null
+        if (role != Frame.COMBINED || closed || readingSignal || channel == null || channel.busy()
                 || SystemClock.elapsedRealtime() < nextSample) return;
         worker.removeCallbacks(sample);
         worker.postDelayed(sample, RSSI_IDLE_MS);
     }
 
     private void readSignal() {
-        if (closed || channel == null || !channel.ready() || channel.current() != null) return;
+        if (closed || channel == null || !channel.ready() || channel.busy()) return;
         nextSample = SystemClock.elapsedRealtime() + RSSI_INTERVAL_MS;
         try {
             readingSignal = link.readRemoteRssi();

@@ -82,6 +82,7 @@ for (const api of ["25", "33"]) {
     ["absent", "fără părinte, bucle, UUID ambiguu, ritmul scanărilor"],
     ["order", "ordinea anunțurilor, semnal, lungime, ecou și IP/USB"],
     ["swap", "două tablete schimbă locurile, traseul se oprește la trei"],
+    ["move", "eliberarea ordonată la plecarea unui participant, chiar cu coada plină"],
     ["failures", "refuz, expirare, ramură căzută și revenire"]
   ]) test(`API ${api} simulat · ${title}`, () => {
     execFileSync(tool("java"), args("AutoCentralTest", api, mode), { stdio: "inherit" });

@@ -53,6 +53,9 @@ public final class ServiceProbe {
             case "local":
                 peripheral(args).status("ready".equals(args[2]) ? 7 : 0, args[2]);
                 break;
+            case "free":
+                peripheral(args).released(Integer.parseInt(args[2]));
+                break;
             case "incoming":
                 peripheral(args).incoming(Integer.parseInt(args[2]), Frame.data(Integer.parseInt(args[3]), args[4]));
                 break;

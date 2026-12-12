@@ -299,6 +299,13 @@ public final class ChainService extends Service {
             @Override public void trace(String event, String code, Frame frame) {
                 if (ticket == entrance) log.record("in", event, code, -1, frame);
             }
+            @Override public void released(int slot) {
+                main.post(() -> {
+                    if (!active(run) || ticket != entrance || route == FIXED) return;
+                    log.record("in", "release", "freed", -1, null);
+                    if (next != null) next.releaseSlot(slot);
+                });
+            }
             @Override public void incoming(int port, Frame frame) {
                 main.post(() -> {
                     if (!active(run) || ticket != entrance) return;

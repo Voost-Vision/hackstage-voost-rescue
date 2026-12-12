@@ -33,6 +33,7 @@ final class BleRelay implements Closeable {
         void incoming(int fromPort, Frame frame);
         void status(int connectedMask, String state);
         default void trace(String event, String code, Frame frame) {}
+        default void released(int slot) {}
     }
 
     private static final UUID SERVICE = UUID.fromString("63c31e00-0b15-4f20-99e9-2b473c4e6300");
@@ -105,7 +106,7 @@ final class BleRelay implements Closeable {
     // A restart creates new callback objects. A late reply from the old GATT
     // server cannot advance a notification on the new one.
     private final class Server extends BluetoothGattServerCallback {
-        final BleRelayProtocol<BluetoothDevice> links = new BleRelayProtocol<>(path);
+        final BleRelayProtocol<BluetoothDevice> links = new BleRelayProtocol<>(path, events::released);
         final BluetoothGattCharacteristic output = new BluetoothGattCharacteristic(
                 NOTIFY, BluetoothGattCharacteristic.PROPERTY_NOTIFY, 0);
         BluetoothAdapter adapter;

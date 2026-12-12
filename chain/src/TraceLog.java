@@ -98,7 +98,7 @@ final class TraceLog {
     // response is a different packet, so never correlate it by time alone.
     private long duration(String side, String event, String code, String ref, long t) {
         if ("stop".equals(event)) return t;
-        if ("signal".equals(event) || "route".equals(event)) return -1;
+        if ("signal".equals(event) || "route".equals(event) || "release".equals(event)) return -1;
         // A failed write closes Central before the next scan. Its link cannot
         // supply a start time for a subsequent failed dial (e.g. GATT 133).
         if ("out".equals(side) && (("status".equals(event) && !"ready".equals(code))

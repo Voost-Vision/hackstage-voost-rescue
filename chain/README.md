@@ -32,6 +32,7 @@ Vezi [alegerea vecinului](tests/auto-central/README.md), [ramurile și returul](
 
 - `in` este legătura spre telefon sau tableta precedentă. `out` este legătura spre următorul nivel. `net` este legătura cu stația IP. Numerele 1, 2 și 3 reprezintă poziții în modul fix sau etichete de jurnal în modul automat. Nu identificăm aparate după nume sau adresă.
 - Urmărește `scan`, `found`, `connect`, `discover`, `subscribe`, `register`, apoi `ready`. La o întrerupere caută `disconnect`, `error` și `drop`. De exemplu, `gatt_133` înregistrează codul raportat de Android. Cauza exactă poate rămâne necunoscută.
+- În modul automat, `release` marchează eliberarea unei căi de întoarcere după plecarea unui telefon. Un releu poate rămâne conectat pentru alt telefon. [Probele cu două ramuri](tests/auto-server/README.md#plecarea-unui-participant) arată și când o schimbare poate întârzia.
 - Urmărește referința aceluiași pachet prin `receive`, `send`, `write`, `reply`, `return` și `notify`. Cererea și confirmarea criptată sunt două pachete distincte. Un mesaj acceptat în coada de retur se poate pierde ulterior. Verifică rezultatul pe telefon.
 - `t` arată milisecundele de la pornirea acelei sesiuni. `ms` arată durata locală a etapei când se poate determina. La `status` este intervalul de la starea anterioară a acelei legături. La deconectare este timpul de la conectare dacă există această măsurătoare. `-1` indică lipsa unei durate. Nu scădea timpi de pe două aparate diferite.
 

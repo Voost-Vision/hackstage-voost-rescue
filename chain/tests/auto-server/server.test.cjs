@@ -32,6 +32,7 @@ for (const [scenario, title] of Object.entries({
   branches: "două relee și un telefon grupat, coliziuni, saturare și reconectare",
   siblings: "două ramuri extinse active, cereri intercalate și răspunsuri în ordine inversă",
   separate: "porturi individuale lângă un releu, ecou și anularea returului vechi",
+  move: "mutarea unui singur telefon, cu ramurile active și returul celuilalt păstrat",
   restart: "răspuns GATT eșuat, repornire și evenimente întârziate"
 })) {
   test("API 25 simulat · " + title, () => {
@@ -39,9 +40,9 @@ for (const [scenario, title] of Object.entries({
   });
 }
 
-for (const chosen of [0, 1]) {
-  test("API 25 simulat · schimb de ramuri, preluare doar " + "AB"[chosen], async t => {
-    const child = spawn(tool("java"), args("exercise"), { stdio: ["pipe", "pipe", "inherit"], timeout: 30000 });
+for (const scenario of ["exercise", "roam"]) for (const chosen of [0, 1]) {
+  test("API 25 simulat · " + (scenario === "roam" ? "ramuri active" : "reconectare") + ", preluare doar " + "AB"[chosen], async t => {
+    const child = spawn(tool("java"), args(scenario), { stdio: ["pipe", "pipe", "inherit"], timeout: 30000 });
     const output = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
     const exit = once(child, "close");
     t.after(async () => {
@@ -71,6 +72,7 @@ for (const chosen of [0, 1]) {
       for (const slot of order.slice().reverse()) {
         const reply = await command([2, slot, replies[slot]].join(" "));
         assert.equal(reply, replies[slot]);
+        assert.equal(await phones[1 - slot].confirm(reply), false);
         await phones[slot].confirm(reply);
       }
       assert.equal(desk.state.length, 2);

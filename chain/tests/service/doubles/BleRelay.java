@@ -8,6 +8,7 @@ import java.util.UUID;
 final class BleRelay {
     interface Events {
         void incoming(int port, Frame frame);
+        default void released(int slot) {}
         void status(int mask, String state);
         default void trace(String event, String code, Frame frame) {}
     }

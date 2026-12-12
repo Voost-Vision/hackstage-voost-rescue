@@ -13,6 +13,8 @@ import java.util.Map;
 // Only offer() is also called outside the relay's worker thread.
 final class BleRelayProtocol<D> {
     private static final int REGISTER = 0xf0;
+    private static final int RELEASE = 0xf1;
+    interface OnRelease { void accept(int slot); }
     private static final int PART = 16;
     private static final int PARTS = 4;
     private static final int PER_DEVICE = 8;
@@ -28,6 +30,7 @@ final class BleRelayProtocol<D> {
 
     private final Map<D, Peer> peers = new HashMap<>();
     private final byte[] path;
+    private final OnRelease released;
     // In automatic mode only individual registrations reserve ports. A return
     // route is learned separately, from a complete request on that slot.
     private final Map<Integer, D> ports = new HashMap<>();
@@ -40,7 +43,12 @@ final class BleRelayProtocol<D> {
     }
 
     BleRelayProtocol(byte[] path) {
+        this(path, null);
+    }
+
+    BleRelayProtocol(byte[] path, OnRelease released) {
         this.path = copyPath(path);
+        this.released = released;
     }
 
     static byte[] copyPath(byte[] path) {
@@ -61,18 +69,26 @@ final class BleRelayProtocol<D> {
         if (peer == null || peer.port < 0) return;
         if (peer.port != Frame.COMBINED) ports.remove(peer.port);
         else if (path == null) ports.clear();
-        for (int slot = 0; slot < Frame.DESK; slot++) {
-            if (!device.equals(owners.get(slot))) continue;
-            owners.remove(slot);
-            Peer desk = peers.get(ports.get(Frame.DESK));
-            if (desk != null && desk.header == slot) desk.next = 0;
-        }
+        for (int slot = 0; slot < Frame.DESK; slot++) forget(device, slot);
         for (Iterator<Transfer<D>> it = queue.iterator(); it.hasNext();) {
             Transfer<D> t = it.next();
-            if (t.device.equals(device) || (path != null && !owners.containsKey(t.frame.slot))) it.remove();
+            if (t.device.equals(device)) it.remove();
         }
         // Android may still report a completion. Keep its identity separate
         // from the queue, even if the same device immediately registers again.
+    }
+
+    // The branch can stay connected for another phone after this one moves.
+    // Forward a release only when it actually removed our current route.
+    private void forget(D device, int slot) {
+        if (path == null || !device.equals(owners.get(slot))) return;
+        owners.remove(slot);
+        Peer desk = peers.get(ports.get(Frame.DESK));
+        if (desk != null && desk.header == slot) desk.next = 0;
+        for (Iterator<Transfer<D>> it = queue.iterator(); it.hasNext();) {
+            if (it.next().frame.slot == slot) it.remove();
+        }
+        if (released != null) released.accept(slot);
     }
 
     boolean subscribed(D device) {
@@ -101,6 +117,7 @@ final class BleRelayProtocol<D> {
     synchronized Iterable<D> shutdown() {
         ArrayList<D> result = new ArrayList<>();
         for (D device : peers.keySet()) if (subscribed(device)) result.add(device);
+        if (released != null) for (int slot : owners.keySet()) released.accept(slot);
         peers.clear();
         ports.clear();
         owners.clear();
@@ -175,6 +192,13 @@ final class BleRelayProtocol<D> {
         peer.next = 0; // Every failed write invalidates any unfinished packet.
         if (value != null && value.length > 0 && (value[0] & 0xff) == REGISTER) {
             register(device, peer, value);
+            return null;
+        }
+        if (value != null && value.length == 2 && (value[0] & 0xff) == RELEASE) {
+            int slot = value[1] & 0xff;
+            if (path == null || !peer.requiresPath || peer.port != Frame.COMBINED || slot >= Frame.DESK)
+                throw new IOException("Eliberare invalidă");
+            forget(device, slot);
             return null;
         }
         if (peer.port < 0 || value == null || value.length != PART + 2) {

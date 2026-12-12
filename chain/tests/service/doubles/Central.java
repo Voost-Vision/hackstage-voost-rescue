@@ -34,6 +34,10 @@ final class Central {
         if (closed) throw new AssertionError("Trimitere după oprire");
         System.out.println("send " + port + " " + slot + " " + packet);
     }
+    void releaseSlot(int slot) {
+        if (closed) throw new AssertionError("Eliberare după oprire");
+        System.out.println("free " + slot);
+    }
     public void close() {
         closed = true;
         System.out.println("central close");

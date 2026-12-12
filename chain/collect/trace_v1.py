@@ -30,6 +30,8 @@ CODES = {
     ("out", "signal"): diagnostic.RSSI_CODE,
     ("net", "status"): "wait|ready|retry",
     ("in", "receive"): "ok",
+    ("in", "release"): "freed",
+    ("out", "release"): "ok",
     ("in", "return"): "queued",
     ("in", "connect"): "ok",
     ("in", "disconnect"): f"gatt_{STATUS}",

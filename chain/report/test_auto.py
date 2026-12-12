@@ -86,3 +86,15 @@ class AutoRouteTests(unittest.TestCase):
         self.assertNotIn("Etape neobservate", page)
         self.assertNotIn("Fără retur la T1", page)
         self.assertNotIn("Fără observații", page)
+
+    def test_release_is_never_an_acknowledgement(self):
+        rows = [row(2, "release", "in", "freed", mode="auto_hop"),
+                row(3, "release", "out", "ok", mode="auto_hop"),
+                row(2, "release", "in", "freed", mode="auto_ip", session="11111111-123")]
+        self.assertFalse(packets(read(rows, strict=True)))
+        for fields in (dict(mode="hop"), dict(ms=1), dict(ref="ac"*8, slot=1),
+                       dict(code="ok"), dict(port=1), dict(side="out"), dict(extra=1)):
+            with self.assertRaises(Problem):
+                snapshot(encode([dict(rows[0], **fields)]))
+        with self.assertRaises(Problem):
+            snapshot(encode([dict(rows[1], mode="auto_loop")]))
