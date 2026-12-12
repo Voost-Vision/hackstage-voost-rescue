@@ -22,6 +22,10 @@ const update = create({
   }
 })
 assert.equal(new Set(edits.values()).size, 6)
+assert.deepEqual([...edits].map(([label,group]) => [label,group.position.x,group.position.z]), [
+  ['Platou, faleză și mare',0,0], ['Cale ferată',-285,0], ['Rețea stradală',278,213],
+  ['Stațiune de coastă',-70,213], ['Ferme din nord',-172,-680], ['Perdele de vegetație',-298,0]
+])
 root.updateMatrixWorld(true)
 
 const ground = root.getObjectByName('Platou și parcare')
@@ -125,6 +129,72 @@ const downward = (x,z,objects) => {
   ray.ray.direction.set(0, -1, 0)
   return ray.intersectObjects(objects)[0]
 }
+// Măsurăm rezultatul construit. Axele navei și ale sculpturii sunt locale.
+const ship = root.getObjectByName('Epava Evangelia')
+const symbol = root.getObjectByName('Obelisc pe plaja centrală')
+const piers = root.getObjectByName('Diguri din anrocamente')
+const floor = root.getObjectByName('Albastru de adâncime')
+const sea = root.getObjectByName('Mare și spumă')
+const near = (a,b) => assert.ok(Math.abs(a-b)<.001, a+' ≠ '+b)
+for (const item of [ship,symbol,piers]) {
+  const g = item.geometry, tri = new T.Triangle()
+  for (let i=0; i<g.index.count; i+=3) {
+    tri.setFromAttributeAndIndices(g.attributes.position, g.index.getX(i), g.index.getX(i+1), g.index.getX(i+2))
+    assert.ok(tri.getArea()>1e-8, item.name+' · triunghi fără arie '+i/3)
+  }
+  g.computeBoundingBox()
+}
+assert.deepEqual(ship.position.toArray(),[718,-7,163])
+const axis = ship.getWorldDirection(new T.Vector3())
+near(T.MathUtils.radToDeg(Math.atan2(axis.z,axis.x)),26)
+const size = ship.geometry.boundingBox.getSize(new T.Vector3())
+near(size.x,17.47)
+near(size.z,131.5)
+const pose = sea.material.uniforms.ship.value
+near(pose.x,ship.position.x)
+near(pose.y,ship.position.z)
+near(pose.z,axis.x)
+near(pose.w,axis.z)
+const onDeck = (x,z) => {
+  const p = ship.localToWorld(new T.Vector3(x,0,z))
+  return downward(p.x,p.z,[ship,sea])
+}
+for (const x of [-6,0,6]) assert.equal(onDeck(x,-7).object,sea)
+for (const z of [-47,-27,25]) assert.ok(onDeck(6,z).point.y - onDeck(0,z).point.y > 2.5)
+for (const z of [-38,37,8]) assert.ok(onDeck(0,z).point.y - seaLevel > 20)
+assert.equal(onDeck(6,54).object,sea)
+assert.equal(onDeck(-6,54).object,ship)
+for (const [x,z] of [[646,334],[730,403],[614,1828],[630,1925],[692,2008]]) {
+  assert.equal(downward(x,z,[sea,piers]).object,piers)
+}
+near(downward(718,163,[floor]).point.y,seaLevel-.48)
+for (let x=coast(2050)-7; x<=coast(2050); x+=.5) {
+  assert.ok(downward(x,2050,[lake,floor]),'În export, canalul trebuie să ajungă în mare')
+}
+assert.ok(!floor.userData.noExport && sea.userData.noExport)
+assert.notEqual(sand.material.map,ground.material.map)
+assert.ok(sand.material.map.isDataTexture && ground.material.map.isDataTexture)
+near(symbol.geometry.boundingBox.max.y,18.5)
+const arcBounds = new T.Box3()
+const shape = symbol.geometry.attributes.position
+for (let i=0; i<shape.count; i++) {
+  if (shape.getY(i) > .3) arcBounds.expandByPoint(point.fromBufferAttribute(shape,i))
+}
+const span = arcBounds.getSize(new T.Vector3())
+assert.ok(span.x > 5.5 && span.x < 6)
+assert.ok(span.z > 4 && span.z < 5)
+const silhouette = (x,y) => {
+  const p = symbol.localToWorld(new T.Vector3(x,y,10))
+  return new T.Raycaster(p,symbol.getWorldDirection(new T.Vector3()).negate()).intersectObject(symbol)[0]
+}
+for (const sign of [-1,1]) {
+  assert.ok(silhouette(sign*2.7,12.58))
+  assert.ok(silhouette(sign*1.22,9.25))
+  assert.ok(silhouette(sign*.34,9.25))
+  assert.equal(silhouette(sign*2.1,9.25),undefined)
+  assert.equal(silhouette(sign*3.1,12.58),undefined)
+}
+assert.equal(silhouette(0,15),undefined)
 for(const z of [-470,-410,-300,-243,-193]) {
   const bed=downward(-285,z,[root.getObjectByName('Balast și traverse')])
   assert.ok(bed && bed.point.y>.24)
@@ -164,6 +234,13 @@ for (const [title, pose, label] of shots) {
     frustum.setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     const landmark = root.getObjectByName(label)
     assert.ok(landmark.visible && frustum.intersectsObject(landmark))
+    if (landmark === ship || landmark === symbol) {
+      // La 16:9 silueta întreagă încape în cadru, inclusiv extremitățile.
+      for (let j=0; j<landmark.geometry.attributes.position.count; j++) {
+        point.fromBufferAttribute(landmark.geometry.attributes.position,j).applyMatrix4(landmark.matrixWorld)
+        if (point.y >= seaLevel) assert.ok(frustum.containsPoint(point), title)
+      }
+    }
     eyeRay.set(camera.position,target.clone().sub(camera.position).normalize())
     const hits = eyeRay.intersectObject(root).filter(h => h.object.visible && !h.object.material.transparent)
     assert.equal(hits[0]?.object.name, label, title)

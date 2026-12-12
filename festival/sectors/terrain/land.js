@@ -4,7 +4,8 @@ import {channel, coast, lagoon, lip, rows, seaLevel, section} from './sections.j
 const {sin, cos} = Math
 
 function groundMap(rng) {
-  // Periodic value noise at four scales, with short strokes of dry grass.
+  // Zgomot periodic. Petele largi apar din culorile vârfurilor, iar
+  // diferențele locale se sting odată cu nivelurile mip ale texturii.
   const values = Float32Array.from({length: 128 ** 2}, () => rng() - .5)
   function noise(x, z, n) {
     const ix = Math.floor(x *= n), iz = Math.floor(z *= n)
@@ -13,31 +14,28 @@ function groundMap(rng) {
     return (values[a + ix] * (1 - u) + values[a + j] * u) * (1 - v) +
       (values[b + ix] * (1 - u) + values[b + j] * u) * v
   }
-  const map = texture(256, (i, j, x, z) => {
-    const grass = noise(x, z, 16) + noise(x, z, 64) * .78
-    const dust = noise(x, z, 32) * 26 + noise(x, z, 128) * 51 + (rng() - .5) * 64
-    const straw = values[(j >> 1) * 128 + ((i + (j >> 1)) % 128)]
-    const l = 215 + dust + grass * 25 + (straw > .38 ? 27 : 0)
-    return [l, l + grass * 24, l - grass * 12]
+  return texture(256, (i, j, x, z) => {
+    const tuft = noise(x,z,64)
+    const blades = noise(x,z,128) - tuft*.56
+    const fleck = rng() - .5
+    // Fire scurte de două orientări, grupate pe smocuri.
+    const straw = values[(j >> 1)*128 + ((i+(j >> 1)) % 128)]
+    const leaf = values[(i >> 1)*128 + ((j-(i >> 1)) & 127)]
+    const light = 210 + fleck*51 + blades*63 + (straw > .38 ? 27 : 0) + (leaf > .34 ? 19 : 0)
+    const green = 34*tuft + 13*noise(x,z,32) + (leaf > .34 ? 19 : 0)
+    return [light - green*.48, light + green*.66, light - green*.76]
   })
-  // Remove low-frequency tile contrast before mip generation. At aerial
-  // distances the colour should come from the landscape, not a repeating swatch.
-  const data = new Uint8ClampedArray(map.image.data.buffer)
-  for (let y = 0; y < 256; y += 8) {
-    for (let x = 0; x < 256; x += 8) {
-      for (let channel = 0; channel < 3; channel++) {
-        const first = (y * 256 + x) * 4 + channel
-        let mean = 0
-        for (let j = 0; j < 8; j++) {
-          for (let i = 0; i < 8; i++) mean += data[first + 1024 * j + 4 * i] / 64
-        }
-        for (let j = 0; j < 8; j++) {
-          for (let i = 0; i < 8; i++) data[first + 1024 * j + 4 * i] += (217 - mean) * .87
-        }
-      }
-    }
-  }
-  return map
+}
+
+function sandMap() {
+  // Granule, fragmente deschise și riduri de vânt aproape șterse.
+  return texture(128, (i,j,u,v) => {
+    const seed = sin(i*78.23+j*31.09)*43758.54
+    const grain = seed - Math.floor(seed)
+    const ripple = sin(2*Math.PI*(13*u+2*v) + 1.8*sin(2*Math.PI*v))
+    const l = 207 + 32*grain + 4*ripple + (grain > .97 ? 16 : grain < .027 ? -35 : 0)
+    return [l+2,l,l-4]
+  })
 }
 
 function crops(rng) {
@@ -72,7 +70,7 @@ export function land(parent, rng) {
   const grass = new Surface(), farms = new Surface()
   const inland = [-5600, -3840, -3100, -2610, -2170, -1840, -1500, -1250, -1040,
     -850, -720, -620, -540, -470, -405, -345]
-  const color = new T.Color(), haze = new T.Color(0xacc4d5), ochre = new T.Color(0xe4c28a)
+  const color = new T.Color(), haze = new T.Color(0xacc4d5), ochre = new T.Color(0xe0bb83)
   farms.grid(rows.filter((z, i) => z <= -1550 || z >= 3700 || i % 6 === 0), inland.length, (z, i) => {
     const x = inland[i]
     return [x, i === inland.length - 1 ? 0 : relief(x, z), z, color.setHex(0xffffff).lerp(haze,
@@ -86,10 +84,11 @@ export function land(parent, rng) {
     return [x, high, z, 0xf0f0dc, (x + .28 * z) / 1410, (z - .28 * x) / 1410]
   })
   function ground(x, z, t) {
-    const dry = .45 + .22 * sin(z / 67 + x / 39) + .13 * cos(x / 57 - z / 15) + .2 * rng()
+    const wear = .22*sin(z/67+x/39) + .13*cos(x/57-z/15)
+    const dry = .41 + wear + .2*rng() + .06*sin(z/8 + x/36)
     const high = relief(x, z) * sin(t * Math.PI)
     const warp = sin(x / 44 + z / 15) + .35 * cos(z / 8.1)
-    return [x, high, z, color.setHex(0x9aab70).lerp(ochre, dry),
+    return [x, high, z, color.setHex(0x88a357).lerp(ochre, dry),
       (x + z * .27) / 7.7 + .39 * warp, (z - x * .27) / 7.7 + .29 * cos(x / 39 - z / 14)]
   }
   // Cele două jumătăți de platou lasă liberă albia lacului și a canalului.
@@ -115,12 +114,12 @@ export function land(parent, rng) {
     [-65, 0, 0xa2a76c], [-43, .35, 0xb6b073], [-34, .6, 0xaf9658],
     [-31, .3, 0xf6d29b], [-29, -2.7, 0xc98d5d], [-28, -3, 0x996949],
     [-25, -5.2, 0xd7ae7a], [-21, -5.85, 0xffe6b6], [-8, -6.5, 0xffe9bd],
-    [-3, -6.78, 0xd3ac85], [0, seaLevel, 0xbe966b], [16, seaLevel - 2, 0x989263],
+    [-3, -6.78, 0xd3b995], [0, seaLevel, 0xb39472], [16, seaLevel - 2, 0x989263],
     [24, seaLevel - 5, 0x466469]
   ]
   // În centru faleza coboară până la o plajă lată, cu o treaptă de nisip
   // aproape plană în jurul Obeliscului. Revenim la profilul înalt spre golf.
-  const drySand = new T.Color(0xf1ce9b), paleSand = new T.Color(0xffe6ba)
+  const drySand = new T.Color(0xf3dbaf), paleSand = new T.Color(0xffedc9)
   const sand = [[0, 0], [.12, 0], [.29, 0], [.36, -.48], [.47, -1.65], [.57, -2.72],
     [.67, -3.76], [.78, -4.92], [.89, -6.03], [.96, -6.73], [1, seaLevel]]
   function point(z, i) {
@@ -137,12 +136,12 @@ export function land(parent, rng) {
     const marbling = cliff ? .88 + .09 * cos(z / 11) + .13 * rng() : 1
     color.setHex(tone)
     if (i < 9) color.lerp(i < 2 ? drySand : paleSand, rise)
-    return [x, elevation, z, color.multiplyScalar(marbling), (x + .42 * z) / 12, (z + elevation * 1.4) / 11]
+    return [x, elevation, z, color.multiplyScalar(marbling), (x + .42*z) / 4.1, (z + elevation*1.4) / 4.3]
   }
   for (const part of [rows.filter(z => z <= channel[0]), rows.filter(z => z >= channel[1])]) {
     beach.grid(part, profile.length, point)
   }
-  beach.mesh(parent, 'Faleză și nisip', new T.MeshLambertMaterial({map: grain, vertexColors: true})).receiveShadow = true
+  beach.mesh(parent, 'Faleză și nisip', new T.MeshLambertMaterial({map: sandMap(), vertexColors: true})).receiveShadow = true
 
   const rocks = []
   for (let i = 0; i < 57; i++) {
