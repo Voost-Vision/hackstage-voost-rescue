@@ -139,3 +139,33 @@ test('Geometria completă și nivelurile de detaliu', t => {
   assert(far.triangles < low.triangles);
   t.diagnostic(JSON.stringify({ high, low, far }));
 });
+
+test('Fațada lasă vizibil centrul fiecărui panou dinspre public', () => {
+  const { pivots } = setup();
+  const stage = pivots.get('Scena principală');
+  const screen = stage.getObjectByName('Eclipsă la mal');
+  const vertices = screen.geometry.attributes.position;
+  const ray = new T.Raycaster();
+  for (let i = 0; i < vertices.count; i += 4) {
+    const center = new T.Vector3().fromBufferAttribute(vertices, i)
+      .lerp(new T.Vector3().fromBufferAttribute(vertices, i+2), 0.5)
+      .applyMatrix4(screen.matrixWorld);
+    ray.set(new T.Vector3(center.x, center.y, 95), new T.Vector3(0, 0, 1));
+    const hit = ray.intersectObject(stage).find(h => !h.object.material.transparent);
+    assert(hit?.object === screen, `Panoul ${i/4+1} este mascat de ${hit?.object.name}`);
+  }
+});
+
+test('Scara frontală urcă în decupaj până la nivelul pasarelei', () => {
+  const { pivots } = setup();
+  const runway = pivots.get('Podiumul octogonal');
+  const ray = new T.Raycaster();
+  let last = runway.position.y;
+  for (let i = 0; i < 12; i++) {
+    ray.set(new T.Vector3(-140, 5, 97.75+i*0.3), new T.Vector3(0, -1, 0));
+    const hit = ray.intersectObject(runway).find(h => !h.object.material.transparent);
+    assert(hit && hit.point.y > last && hit.point.y-last < 0.2);
+    last = hit.point.y;
+  }
+  assert(Math.abs(last-runway.position.y-2.18) < 1e-5);
+});

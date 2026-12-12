@@ -99,11 +99,11 @@ export function screens({ group, box, strut }) {
     for (let j = 0; j <= w; j += 2) strut([x-w/2+j, y-h/2, z+0.55], [x-w/2+j, y+h/2, z+0.55], 0.15, coal);
   }
 
-  panel(0, 13.8, 12, 32, 16, 0);
+  panel(0, 12.9, 12, 32, 16, 0);
   for (const s of [-1, 1]) {
-    panel(32*s, 14.3, 5, 10, 17, s);
-    panel(52*s, 12.1, 8, 8, 13, 2*s);
-    for (const x of [44, 63]) panel(s*x, 11, 6, 1, 12, 3*s);
+    panel(32*s, 14.3, 2.5, 10, 17, s);
+    panel(52*s, 12.1, 4, 8, 13, 2*s);
+    for (const x of [41, 63]) panel(s*x, 11, 3, 1, 12, 3*s);
   }
   const main = new T.BufferGeometry();
   main.setIndex(ids);

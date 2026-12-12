@@ -1,38 +1,7 @@
-import { coal, ice, ink, iris, rose, steel, sun, zinc } from './structure.js';
+import * as T from 'three';
+import { batch, coal, ice, ink, iris, rose, steel, sun, zinc } from './structure.js';
 import { screens } from './screens.js';
 import { beams } from './lights.js';
-
-// Montanții, grinda de sus și fețele teșite au aceeași secțiune în planul fațadei.
-function portal({ bar, lights, strut }, x, z, half, base, top, cut, accent, width) {
-  const edges = [
-    [-half, base], [-half, top-cut], [cut-half, top],
-    [half-cut, top], [half, top-cut], [half, base],
-  ];
-  for (let i = 1; i < edges.length; i++) {
-    const [xa, ya] = edges[i-1], [xb, yb] = edges[i];
-    const length = Math.hypot(yb-ya, xb-xa);
-    const point = (fraction, offset, depth) => [
-      x + xa + fraction*(xb-xa) - offset*(yb-ya)/length,
-      ya + fraction*(yb-ya) + offset*(xb-xa)/length,
-      z + depth,
-    ];
-    bar(point(0,0,0), point(1,0,0), width, coal, undefined, 0.96);
-    for (const s of [-1, 1]) {
-      const d = s*width*0.41;
-      bar(point(0,d,-0.5), point(1,d,-0.5), 0.1, steel);
-      bar(point(0,d,-0.59), point(1,d,-0.59), 0.131, s > 0 ? accent : 0xffe6c6, lights);
-    }
-    const bays = Math.ceil(length / 1.45);
-    for (let j = 0; j < bays; j++) {
-      if (width > 1 && (j%4 === 0 || j%4 === 1)) {
-        bar(point((j+0.12)/bays, 0, -0.65), point((j+0.88)/bays, 0, -0.65),
-          0.27, j%4 ? accent : sun, lights, 0.1);
-      }
-      const d = (j%2 ? 1 : -1)*width*0.36;
-      strut(point(j/bays, d, -0.55), point((j+1)/bays, -d, -0.55), 0.11, zinc);
-    }
-  }
-}
 
 function speakers({ box, bar, strut }, x, y, z, count) {
   box(x, y, z, 2.45, 0.32, 1.65, ink);
@@ -52,69 +21,130 @@ function roof(r) {
   const { box, tower, truss, strut } = r;
   // La +Z, structura rămâne lizibilă și într-un cadru de dronă dinspre culise.
   for (const s of [-1, 1]) {
-    for (const z of [4, 24]) tower(s*20, z, 2.4, 3.2, 27.1, 11);
-    truss([s*20, 25.7, 0], [s*20, 25.7, 27], [0, 1.6, 0], 16);
+    for (const z of [4, 24]) tower(s*20, z, 2.4, 3.2, 23.1, 11);
+    truss([s*20, 21.7, 0], [s*20, 21.7, 27], [0, 1.6, 0], 16);
     for (let z = 1; z < 27; z += 5) {
-      strut([s*20, 27.75, z], [0, 27.75, z+5], 0.22, steel);
+      strut([s*20, 23.75, z], [0, 23.75, z+5], 0.22, steel);
     }
-    box(s*20, 13.2, 13.8, 0.22, 21, 14.8, ink);
+    box(s*20, 11.7, 13.8, 0.22, 19, 14.8, ink);
     box(s*25, 1.05, 19, 8, 2.1, 13, ink);
     for (let j = 0; j < 12; j++) box(s*25, 1.99-0.17*j, 25.7+0.34*j, 3.2, 0.17, 0.36, steel);
   }
   for (const z of [1, 7, 13, 19, 26]) {
-    truss([-21, 25.9, z], [21, 25.9, z], [0, 1.5, 0], 23);
-    for (const x of [-18, -9, 0, 9, 18]) box(x, 25.26, z, 1, 1.02, 0.88, ink);
+    truss([-21, 21.9, z], [21, 21.9, z], [0, 1.5, 0], 23);
+    for (const x of [-18, -9, 0, 9, 18]) box(x, 21.26, z, 1, 1.02, 0.88, ink);
   }
   for (const x of [-15, -12, -6, 0, 6, 12, 15]) {
-    strut([x, 21.76, 12.35], [x, 25.9, 13], 0.14);
-    box(x, 25.41, 12.82, 0.39, 0.66, 0.47, coal);
+    strut([x, 20.96, 12.35], [x, 21.9, 13], 0.14);
+    box(x, 22.41, 12.82, 0.39, 0.66, 0.47, coal);
   }
   truss([-16, 22.14, 12.42], [16, 22.14, 12.42], [0, 0.74, 0], 24);
-  box(0, 27.5, 13.6, 42, 0.24, 27.4, 0x303d50);
-  box(0, 13.7, 25.6, 38, 23.2, 0.2, ink);
-  portal(r, 0, 0.7, 20.2, 1.45, 27.45, 3.9, ice, 1.22);
-  portal(r, 0, 5.2, 18.9, 2.13, 25.3, 3.3, rose, 0.85);
-  portal(r, 0, 10.1, 17.2, 2.13, 23.75, 2.45, sun, 0.7);
+  box(0, 23.5, 13.6, 42, 0.24, 27.4, 0x303d50);
+  box(0, 12.2, 25.6, 38, 20.2, 0.2, ink);
+  box(0, 22.7, 0.6, 42, 1.8, 1.6, steel);
+  r.neon(0, 22.7, -0.24, 41, 0.18, 0.1, ice);
 }
 
-function wings(r, s) {
-  const { box, truss, tower, neon, strut } = r;
-  for (const [x, z, top, span, color] of [[32, 1.25, 29.8, 8.75, rose], [52, 3.4, 22.25, 7.65, ice]]) {
-    for (const sign of [-1, 1]) {
-      const u = s*(x+sign*span);
-      tower(u, z+3, 1.75, 3.6, top-0.7, 11);
-      strut([u, top-1.6, z+4], [u, 0.2, z+15], 0.38, steel);
-      box(u, 0.48, z+15, 2, 0.96, 2);
+// Prisme cu vârful în jos, cu baza la y. O singură geometrie pentru toată fațada.
+function facets(r) {
+  const parts = [];
+  function plate(x, y, z, width, height, depth, color) {
+    const matrix = new T.Matrix4().makeScale(width, height, depth).setPosition(x, y, z);
+    parts.push({ matrix, color });
+  }
+  plate(0, 24.3, -1.02, 13.1, 10.4, 0.76, 0x9aca53);
+  plate(0, 23.66, -1.44, 10.6, 8.36, 0.14, ink);
+  for (const s of [-1, 1]) {
+    r.strut([s*5, 24, -1], [s*5, 23, 1], 0.18);
+    wings(r, s, plate);
+  }
+  const prism = new T.CylinderGeometry(1, 1, 1, 3).rotateX(Math.PI/2)
+    .translate(0, -0.5, 0).scale(1/Math.sqrt(3), 2/3, 1);
+  batch(r.group, 'Fațete triunghiulare', prism, new T.MeshStandardMaterial({
+    roughness: 0.34, metalness: 0.32,
+  }), parts);
+}
+
+// Două fețe oblice se întâlnesc spre public. Montanții sunt retrași la capete.
+function corner(r, plate, s, x, z, span, top, base, accent) {
+  const { box, neon, strut, truss } = r;
+  const depth = span*0.68;
+  const forward = z < 3;
+  const foot = forward ? Math.min(z, 0.6) : z;
+  const length = Math.hypot(span, depth);
+  for (const side of [-1, 1]) {
+    const dx = s*side*span, end = s*x+dx;
+    const yaw = -s*side*Math.atan2(depth, span);
+    box(end, (top+base)/2, z+depth, 1.45, top-base, 1.45, steel);
+    box(end, (top+base)/2, z+depth-0.76, 0.67, top-base, 0.09, coal);
+    neon(end, top-3.1, z+depth-0.84, 0.18, 4.2, 0.1, accent);
+    for (const y of [base, top]) {
+      const front = y === base ? foot : z;
+      box(s*x+dx/2, y, front+depth/2, length+0.45, 1.46, 1.36, steel, yaw);
+      box(s*x+dx/2, y, front+depth/2-0.85, length, 0.84, 0.15, coal, yaw);
+      for (const k of [0.36, 0.73]) {
+        neon(s*x+dx*k, y, front+depth*k-0.99, length*0.31, 0.19, 0.12, accent, yaw);
+      }
     }
-    truss([s*(x-span), top-1.2, z+4], [s*(x+span), top-1.2, z+4], [0, 1.2, 0], 11);
-    portal(r, s*x, z, span, 0, top, 2.8, color, 1.31);
-    portal(r, s*x, z+2.7, span-1.53, 0, top-3, 1.7, iris, 0.65);
-    for (const sign of [-1, 1]) {
-      const u = s*x + sign*(x === 32 ? 4 : 3);
-      const bottom = x === 32 ? 22.72 : 18.52;
-      strut([u, top-1, z+4], [u, bottom, x === 32 ? 5.3 : 8.3], 0.16);
-      box(u+sign*2, top-6.86, z+0.28, 1, 3.06, 0.38, ink);
-      box(u+sign*2, top-6.86, z+1.66, 0.25, 0.32, 2.8, coal);
-      for (let j = 0; j < 5; j++) neon(u+sign*2, top-5.8-j*0.52, z, 0.84, 0.18, 0.33, j%2 ? sun : color);
+    for (let j = 0; j < 3; j++) {
+      const t = 0.19+j*0.16;
+      box(s*x+dx*t, top-1.04, z+depth*t, 0.42, 0.66, 0.44, ink);
+      neon(s*x+dx*t, top-1.27, z+depth*t-0.23, 0.28, 0.12, 0.09, sun);
+    }
+    if (z > foot) box(end, base, depth+(z+foot)/2, 1.36, 1.46, z-foot, steel);
+    strut([end, base, z+depth], [end, 0.24, z+depth+4], 0.24, steel);
+  }
+  truss([s*x-span, top-0.8, z+depth], [s*x+span, top-0.8, z+depth], [0, 0.8, 0], 10);
+  for (const y of forward ? [base, top] : [top]) {
+    const front = y === base ? foot : z;
+    plate(s*x, y+0.78, front-1.19, 3.25, 2.67, 0.42, 0xdce9ea);
+    box(s*x, y+0.47, front-1.5, 0.4, 0.52, 0.38, ink);
+  }
+}
+
+function wings(r, s, plate) {
+  const { box, tower, truss, strut } = r;
+  // Două planuri decalate la înălțimi diferite.
+  for (const args of [
+    [16, 9.5, 7, 26, 6.1, ice], [32, 3.6, 8.6, 29.8, 5.2, rose],
+    [52, 5.1, 8, 23.5, 4, ice], [21, 0, 5.1, 23.8, 5.7, iris],
+    [39, 0.7, 5.8, 26, 3.8, rose], [47, 1.9, 6, 21, 5.1, iris],
+    [63, 2.5, 7.1, 17.5, 3.45, ice],
+  ]) corner(r, plate, s, ...args);
+  for (const [x, h] of [[23.4, 29], [40.6, 29], [60, 22.7], [69, 16.8]]) {
+    tower(s*x, 11, 1.9, 4, h, 13);
+    strut([s*x, h, 12], [s*x, 0.3, 19], 0.29, steel);
+  }
+  // File de schelă în spatele golurilor, retrase față de panouri.
+  for (const [left, right, h] of [[21, 32, 26], [32, 41, 28], [41, 52, 21], [52, 60, 22], [60, 69, 16]]) {
+    for (let j = 0; j < 4; j++) {
+      const a = s*(left+(right-left)*j/4), b = a+s*(right-left)/4;
+      strut([a, 1, 13], [a, h, 13], 0.095);
+      for (let y = 5; y < h; y += 2) {
+        strut([a, y, 13], [b, y, 13], 0.09);
+        strut([a, y, 13], [b, Math.min(h, y+2), 13], 0.075);
+      }
     }
   }
-  tower(s*67, 11, 3, 4, 18.7, 9);
-  truss([s*58, 18, 9], [s*71, 18, 9], [0, 1.2, 0], 10);
-  truss([s*66, 17.8, 9], [s*66, 17.8, 3], [0, 1.0, 0], 6);
-  speakers(r, s*66, 16.8, 3, 11);
-  truss([s*19, 23, 1.4], [s*24, 23, 1.4], [0, 1, 0], 5);
-  speakers(r, s*21.75, 22, 1.4, 14);
-  for (const [x, h] of [[44, 20], [63, 17]]) {
-    box(s*x, h/2, 7.54, 1.1, h, 2.1, steel);
-    neon(s*x, h+0.1, 7.54, 1.1, 0.22, 2.1, rose);
+  for (const [x, y, z, count] of [[18, 21, 1, 14], [21, 18.8, 2.4, 12], [44, 19.8, 1.8, 14]]) {
+    truss([s*x, y+1, z], [s*x, y+1, 10], [0, 0.78, 0], 6);
+    speakers(r, s*x, y, z, count);
   }
-  box(s*43, 0.79, 10, 43.8, 1.58, 16, ink);
-  for (let i = 0; i < 22; i++) {
-    const x = s*(22.7+1.92*i);
-    box(x, 0.74, 1.25, 1.82, 1.48, 1.43, coal);
-    box(x, 0.74, 0.51, 1.61, 1.23, 0.08, ink);
-    for (const j of [-1, 1]) box(x+j*0.68, 0.72, 0.45, 0.05, 0.84, 0.055, steel);
-    neon(x, 1.6, 0.66, 1.7, 0.105, 0.33, i%3 ? rose : sun);
+  for (const [x, top, bottom, z] of [[32, 29, 22.8, 2.8], [52, 22.7, 18.6, 4.3]]) {
+    for (const i of [-1, 1]) strut([s*x+i*3, top, 10], [s*x+i*3, bottom, z], 0.13);
+  }
+  // Soclu continuu, în trepte, cu rosturi și o culoare plată, fără imprimeu.
+  for (const [start, end, h] of [[21, 38, 5.7], [38, 56, 4.86], [56, 71, 3.34]]) {
+    const n = Math.ceil((end-start)/3), width = (end-start)/n;
+    box(s*(start+end)/2, h/2, 9.1, end-start, h, 17, ink);
+    for (let i = 0; i < n; i++) {
+      box(s*(start+(i+0.5)*width), h/2, 0.47, width-0.025, h, 0.24, 0x89ad4e);
+    }
+  }
+  for (let i = 0; i < 10; i++) {
+    const x = s*(23+i*5);
+    box(x, 0.79, -0.17, 1.64, 1.58, 1.06, coal);
+    box(x, 0.79, -0.72, 1.46, 1.4, 0.06, ink);
   }
 }
 
@@ -151,12 +181,7 @@ function deck({ box, neon, strut }) {
 
 export function stage(r, wash) {
   roof(r);
-  // Cadru suspendat, independent de grafica originală de pe ecrane.
-  for (const [width,depth,top,bottom,color] of [[6.2,-.54,28.8,22.4,ice],[4.9,-.6,28.26,23.24,rose]]) {
-    for(const side of [-1,1]) r.bar([side*width,top,depth],[0,bottom,depth],.32,color,r.lights);
-    r.bar([-width,top,depth],[width,top,depth],.32,color,r.lights);
-  }
-  for (const s of [-1, 1]) wings(r, s);
+  facets(r);
   deck(r);
   const video = screens(r);
   let move;
@@ -184,10 +209,16 @@ export function stage(r, wash) {
 export function delay(r, wash) {
   const { tower, box, strut, neon } = r;
   tower(0, 0, 2.8, 3.4, 16.3, 8);
-  box(0, 16.4, -1.8, 3.4, 0.57, 7.2, ink);
+  for (const s of [-1, 1]) {
+    const x = s*1.35;
+    r.truss([x, 16, -5.3], [x, 16, 1.7], [0, 0.83, 0], 7);
+    strut([x, 12, -1.7], [x, 16, -4.7], 0.17, steel);
+  }
+  box(0, 16.02, -4.18, 3, 0.16, 1.58, coal);
+  box(0, 0.62, 0, 4.6, 1.24, 4.8, ink);
   speakers(r, 0, 15.4, -4.18, 9);
   for (const s of [-1, 1]) {
-    neon(s*1.48, 8.4, -1.8, 0.12, 15.4, 0.17, ice);
+    box(s*1.48, 8.4, -1.8, 0.12, 15.4, 0.17, zinc);
     strut([s*1.35, 14.8, 0], [s*3.1, 0, 3], 0.2);
     neon(s, 16.84, -3.72, 0.5, 0.45, 0.64, sun);
   }
