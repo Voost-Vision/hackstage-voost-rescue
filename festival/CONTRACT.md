@@ -35,3 +35,9 @@ Delimitările de mai sus consemnează alocarea inițială. [Matricea ansamblului
 Nucleul păstrează grila inițială și sensul axelor. La vest de calea ferată, platforma autocarelor ocupă X [−465, −333], Z [−357, −254]. Campingul rămâne la nord, cu calea ferată continuă în vest. Magazinul de vară are pivotul (261,5, −135) la est. [Spațiile suplimentare](spots.js) și [proba lor](spots.test.mjs) descriu dreptunghiurile rezervate. Pentru a încadra și litoralul, scena se prelungește în sud până dincolo de reperul X = 1.099, Z = 4.498. [Matricea](SURSE.md) explică limitele de utilizare.
 
 În [lista de camere](paths.js) fiecare intrare are un identificator stabil, titlu, poziție XYZ în metri, țintă XYZ, unghi vertical în grade și, opțional, ediția necesară. Indicii pieselor urmează ordinea de înregistrare din fiecare sector. Cele 69 de chei inițiale sunt păstrate, iar grupurile noi se adaugă la sfârșitul sectorului lor. Studioul acceptă proiectele anterioare cu inventar complet și introduce cele 22 de grupuri noi în poziția de bază. Nu schimbă fișierele utilizatorului.
+
+## Revizia optică a parcului
+
+Prevalează convenția integrată din [geo.js](geo.js). Centrul aproximativ este 43,96454 N, 28,64323 E, iar −Z are azimutul 22,81°. Sistemul local al terenurilor, ajustarea camerelor și legătura cu celelalte piese sunt în [analiză](analiza/README.md). O cameră poate avea după unghiul vertical o a opta valoare numerică pentru înclinarea laterală în grade. Absența ei înseamnă orizont drept.
+
+Am schimbat suportul roții și amprentele globurilor, ale terenurilor, ale cupolelor, ale pavilionului albastru și ale frontului comercial nordic după integrare. Am păstrat identificatorii și am lăsat liberă aleea pietonală din parc între X −54 și −9, Z −111 și −103. Jardinierele sunt pe margini. Modelele de regie mai vechi păstrează deplasările locale față de pivoții revizuiți. Verifică pozițiile înaintea filmării.

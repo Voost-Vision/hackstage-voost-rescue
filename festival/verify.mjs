@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {mkdirSync,readFileSync,statSync,writeFileSync} from 'node:fs';
 import {openSet} from './browser.mjs';
 import {bearing,coordinates,referenceLength} from './geo.js';
+import {flight} from './perspectiva.js';
 import {tour,walk,circuit,coast,places,pathAt,detailsTour} from './paths.js';
 
 const draft=process.argv.includes('--draft');
@@ -12,9 +13,9 @@ assert.ok(Math.abs(bearing-22.81)<.1);
 assert.ok(Math.abs(coordinates(0,0).lat-43.96454)<.00001);
 const all=places.flatMap(([,list])=>list);
 assert.equal(new Set(all.map(a=>a[0])).size,all.length);
-for(const [,label,shot] of all)assert.ok(shot.length===7 && shot.every(Number.isFinite),label);
-for(const route of [tour,walk,circuit,coast,detailsTour]){
-  const steps=route===coast?1872:route===circuit?1344:384;
+for(const [,label,shot] of all)assert.ok(shot.length===(label==='Survol · control optic'?8:7) && shot.every(Number.isFinite),label);
+for(const route of [tour,walk,circuit,coast,detailsTour,flight]){
+  const steps=route===flight?768:route===coast?1872:route===circuit?1344:384;
   let last=pathAt(route,0);
   for(let i=1;i<=steps;i++){
     const p=pathAt(route,i/steps);

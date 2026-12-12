@@ -1,5 +1,6 @@
 import * as T from 'three';
-import { batch, ice, iris, rose, sun } from './structure.js';
+import { frames, halfSpan, setback } from './facade.js';
+import { batch, ice, iris, sun } from './structure.js';
 
 function spotTexture() {
   const size = 64;
@@ -31,15 +32,71 @@ export function lights() {
       (color ? halos : shadows).push({ matrix, color });
     }
     draw(spot);
+    let reflection;
     for (const [parts, material, label] of [[halos, glow, 'Reflexii'], [shadows, shadow, 'Umbre de contact']]) {
       if (!parts.length) continue;
       const mesh = batch(group, label, plane, material, parts);
       mesh.userData.noExport = true;
       mesh.renderOrder = material === glow ? 3 : 1;
+      if (material === glow) reflection = mesh;
     }
+    return reflection;
   }
 
   return { wash, update(night) { glow.opacity = 0.06 + 0.86 * night; } };
+}
+
+const white = new T.Color(0xfff8ef), warm = new T.Color(0xff650c);
+
+// Rescriem culorile pornind de fiecare dată de la valorile inițiale.
+function colorCycle(mesh) {
+  const palette = Array.from({ length: mesh.count }, (_,i) => {
+    const color = new T.Color();
+    mesh.getColorAt(i, color);
+    return color;
+  });
+  const color = new T.Color();
+  mesh.instanceColor.setUsage(T.DynamicDrawUsage);
+  return cue => {
+    palette.forEach((base, i) => {
+      color.copy(base).lerp(white, cue.x).lerp(warm, cue.y).multiplyScalar(1-0.98*cue.z);
+      mesh.setColorAt(i, color);
+    });
+    mesh.instanceColor.needsUpdate = true;
+  };
+}
+
+// Pe fiecare bandă o linie subțire rămâne verde ziua. La concert se aprinde
+// toată banda. Schimbăm numai culorile acestor instanțe, fără alte apeluri de desen.
+export function ribbons({ lights, neon }) {
+  const segments = [];
+  function strip(x, y, z, w, h, color, yaw = 0) {
+    segments.push({ index: lights.length, tint: new T.Color(color) });
+    neon(x, y, z, w, h, 0.1, color, yaw);
+    neon(x-0.09*Math.sin(yaw), y, z-0.09*Math.cos(yaw),
+      w < h ? 0.13 : w, h < w ? 0.13 : h, 0.05, color, yaw);
+  }
+  const green = new T.Color(0x43da47), off = new T.Color(0x24313b);
+  const color = new T.Color(), cue = new T.Vector3();
+  function animate(mesh, reflection) {
+    const dim = colorCycle(reflection);
+    mesh.instanceColor.setUsage(T.DynamicDrawUsage);
+    return (time, { night }) => {
+      const phase = T.MathUtils.euclideanModulo(time, 24);
+      const pulse = (t, half) => 1-T.MathUtils.smoothstep(Math.abs(phase-t), 0, half);
+      const power = T.MathUtils.smoothstep(night, 0, 0.9);
+      cue.set(pulse(9,4), pulse(19,4), pulse(14,2.5)).multiplyScalar(power);
+      for (const { index, tint } of segments) {
+        color.copy(tint).lerp(white, cue.x).lerp(warm, cue.y).lerp(off, cue.z);
+        mesh.setColorAt(index, color.lerp(off, 1-power));
+        mesh.setColorAt(index+1, color.lerp(green, 1-power));
+      }
+      mesh.instanceColor.needsUpdate = true;
+      dim(cue);
+      return cue;
+    };
+  }
+  return { strip, animate };
 }
 
 // Un singur con deschis, instanțiat. Estompare pe lungime și spre marginea siluetei.
@@ -53,10 +110,15 @@ export function beams({ group, box, neon }, spot) {
     spot(x, y, z-0.16, 1.7, 1.7, 0xffffe8);
   }
   for (const s of [-1, 1]) {
-    for (let i = 0; i < 6; i++) lamp(s*(7.8+i*1.95), 21.45, -0.52, s, i, 0, i < 3 ? ice : iris);
-    for (let i = 0; i < 4; i++) lamp(s*(24.5+i*4.9), 29, 3.6+Math.abs(7.5-i*4.9)*0.68-0.8, s, i, 1, i%2 ? sun : rose);
-    for (let i = 0; i < 5; i++) lamp(s*(4.4+i*3), 2.92, -0.65, s, i, 2, i%2 ? sun : ice);
-    for (let i = 0; i < 4; i++) lamp(s*(48+i*3), 22.6, 5.1+Math.abs(4-i*3)*0.68-0.8, s, i, 3, ice);
+    for (let i = 0; i < 6; i++) lamp(s*(1.4+i*1.08), 18.8, 5.31, s, i, 0, i < 3 ? ice : iris);
+    for (const [bank, frame] of [[1, frames[2]], [3, frames[5]]]) {
+      for (let i = 0; i < 4; i++) {
+        const offset = (i-1.5)*3.9;
+        const z = frame.z + Math.abs(offset)*setback/halfSpan;
+        lamp(s*(frame.x+offset), frame.y-0.13, z, s, i, bank, i%2 ? sun : frame.accent);
+      }
+    }
+    for (let i = 0; i < 5; i++) lamp(s*(3.6+i*1.35), 2.57, -0.65, s, i, 2, i%2 ? sun : ice);
   }
   lamps.sort((a, b) => a.index - b.index || a.bank - b.bank);
   const cone = new T.CylinderGeometry(1, 0.048, 1, 12, 1, true).translate(0, 0.5, 0);
@@ -100,10 +162,12 @@ export function beams({ group, box, neon }, spot) {
   fan.boundingSphere = new T.Sphere(new T.Vector3(0, 42, -39), 113);
   group.add(fan);
   lamps.forEach(({ color }, i) => fan.setColorAt(i, new T.Color(color)));
+  const tint = colorCycle(fan);
   const pose = new T.Object3D(), up = new T.Vector3(0, 1, 0), aim = new T.Vector3();
 
-  return (time, { night, quality }) => {
+  return (time, { night, quality }, cue) => {
     fan.visible = night > 0.05;
+    tint(cue);
     material.uniforms.opacity.value = 0.46 * night ** 1.4;
     fan.count = quality === 'low' ? 20 : lamps.length;
     lamps.forEach(({ x, y, z, side, index: i, bank }, n) => {

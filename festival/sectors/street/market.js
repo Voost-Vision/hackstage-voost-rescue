@@ -57,13 +57,13 @@ function place(zone,kind,number,x,z,degrees,width,depth) {
 }
 
 // Pe latura lungă, capetele șirurilor lasă deschise trecerile dintre curți.
-for(const [i,x] of [-72,-53,-34].entries()) place(north,food,i+1,x,-124,180,13,9)
+for(const [i,x] of [-72,-53,-34].entries()) place(north,food,i+1,x,-129.2,180,13,8.4)
 for(const [i,x] of [-33,-17,-1,15,60,78,96,114,132,148].entries())
   place(north,food,i+4,x,-165+(i%3)*.8,0,14+i%3*.45,11)
-for(const [i,x] of [-6,14,66,85].entries()) place(north,food,i+14,x,-124,180,15,9)
-place(north,cafe,54,106,-122,180,16,10)
-place(north,fashion,1,25,-124,180,6,7)
-place(north,fashion,2,122,-122,180,10,7)
+for(const [i,x] of [-6,14,66,85].entries()) place(north,food,i+14,x,-129.2,180,15,8.4)
+place(north,cafe,54,106,-128.4,180,16,8.5)
+place(north,fashion,1,25,-129,180,6,7)
+place(north,fashion,2,122,-129,180,10,7)
 
 // Două fronturi în jurul curții textile. Capetele urmează cotul aleii.
 for(let i=0;i<14;i++) place(lane,fashion,6+i,58+i*9.25,-57.2,180,8.65,6.6)

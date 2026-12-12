@@ -1,4 +1,5 @@
 import * as T from 'three'
+import repere from '../../analiza/repere.json' with {type:'json'}
 import { finishes, group, sides, coral, teal } from './geometry.js'
 import { wheel } from './wheel.js'
 import { pendulum, swings, bumperCars } from './machines.js'
@@ -22,7 +23,11 @@ export function create({ root, edit, rng }) {
   }
 
   mat.pave(root, -135, -72, 140, 54)
-  const turnWheel = wheel(place('Roata panoramică', -141, -71), mat)
+  // Păstrăm proporțiile măsurate local și scalăm întregul ansamblu la cota butucului.
+  const [wx,wy,wz] = repere.butuc.xyz
+  const support=place('Roata panoramică',wx,wz)
+  support.scale.setScalar(wy/21.7)
+  const turnWheel=wheel(support,mat)
   const terraces = plaza(place('Terasele roții', -135, -72), mat)
   for (const x of [-47, 42]) {
     terraces.festoon(x-10, -14, 10, 0, 2)

@@ -200,7 +200,7 @@ test('cadrele noi au deschidere spre firme și spre ambele scene, în fiecare ed
   const ray=new T.Raycaster()
   for(const [label,eye,target] of [
     [north,[67,2.1,-145],[78,3.535,-163.048]],
-    [north,[98,2,-141],[106,3.535,-122.352]],
+    [north,[98,2,-141],[106,3.535,-128.752]],
     [lane,[122,2,-72.6],[113.5,3.535,-57.552]],
     [crescent,[199,4.5,-52],[212.835,3.535,-68.689]],
     [south,[211,3.5,15],[194.352,3.535,19.6]],

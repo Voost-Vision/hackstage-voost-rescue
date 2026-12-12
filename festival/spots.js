@@ -1,3 +1,4 @@
+import repere from './analiza/repere.json' with {type:'json'};
 import * as T from 'three';
 import {Batch,mesh,pose,repeat,tau} from './sectors/edge/geometry.js';
 
@@ -278,7 +279,8 @@ function terminal(b,lit,pools,shade,node,m) {
 }
 
 // Exponate sezoniere. Pozițiile de filmare sunt aproximative.
-function lawnTower(b,lit,pools,shade){
+function lawnTower(b,lit,pools,shade,node){
+  node.scale.set(.83,repere.acoperis_albastru.xyz[1]/11.075,.89);
   const blue=0x0456ad, gold=0xffdb42;
   b.box(blue,0,5.75,0,7,10.94,5.9);
   b.box(0x073f8c,0,10.78,0,8.64,.59,6.52);
@@ -349,7 +351,7 @@ function train(b,lit,pools,shade){
 }
 
 export function experiences(root,m,edit) {
-  const park=new T.Group();root.add(park);
+  const park=new T.Group(),july=new T.Group();root.add(park,july);
   const animations=[];
   function add(name,x,z,make,parent=root) {
     const update=piece(parent,m,edit,name,x,z,make);
@@ -360,16 +362,17 @@ export function experiences(root,m,edit) {
   add('Domeniile Mitroi · pergolă',-92,-152,garden);
   add('Jocuri, terarii, tatuaje și împletituri',-174,-33,games);
   add('Tiroliana de lângă scenă',169,-182,cable(78,104,28,12));
-  add('Tiroliana peluzei',-78,-33,cable(46,51,19,10));
+  add('Tiroliana peluzei',-78,-33,cable(46,51,19,10),july);
   add('Fântâna sferică și copertinele',242,172,fountain);
   add('Autocare și platformă circulară',-399,-305,terminal);
   add('Pista cu role',-224,-18,rink,park);
   add('Terenul de minifotbal',-90,127,goals,park);
   add('Magazinul sezonier',261.5,-135,marketHall);
-  add('Pavilion albastru cu vele',-57,24,lawnTower,park);
+  const [px,,pz]=repere.acoperis_albastru.xyz;
+  add('Pavilion albastru cu vele',px,pz,lawnTower,park);
   add('Trenulețul promenadei',200,53,train,park);
   return (t,state)=>{
-    park.visible=state.edition==='park';
+    park.visible=state.edition==='park';july.visible=!park.visible;
     for(const animate of animations)animate(t);
   };
 }

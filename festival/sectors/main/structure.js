@@ -78,8 +78,9 @@ export function fittings({ root, edit }) {
     }
     function finish() {
       if (parts.length) batch(group, 'Construcție', cube, metal, parts).receiveShadow = true;
-      if (lights.length) batch(group, 'Linii de lumină', cube, bulbs, lights);
+      const lit = lights.length ? batch(group, 'Linii de lumină', cube, bulbs, lights) : null;
       if (fine.length) details.push({ group, radius, mesh: batch(group, 'Contravântuiri', tube, metal, fine) });
+      return lit;
     }
     return { group, box, bar, strut, truss, tower, neon, lights, finish };
   }

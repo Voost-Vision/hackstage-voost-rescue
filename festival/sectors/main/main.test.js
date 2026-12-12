@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as T from 'three';
 import { create } from './index.js';
+import { night, views } from './measurements.js';
+import { compare, freeCamera, landmarks, original, perspective, reconstruct, widthRatio } from './projection.js';
 
 function setup() {
   const root = new T.Group(), pivots = new Map();
@@ -46,6 +48,7 @@ test('Amprentele solide lasă publicul liber și respectă sectorul la scară', 
   assert(Math.abs(pad.min.y - 0.025) < 1e-10);
   assert.equal(pivots.get('Scena principală').position.x, -140);
   assert.equal(pivots.get('Scena principală').position.z, 142);
+  const stage = pivots.get('Scena principală'), footprint = new T.Box3();
   const aabb = new T.Box3(), pos = new T.Vector3(), world = new T.Matrix4();
   const areas = [
     [-222,-153,-30,126], [-127,-58,-30,126],
@@ -68,6 +71,7 @@ test('Amprentele solide lasă publicul liber și respectă sectorul la scară', 
       } else world.copy(obj.matrixWorld);
       aabb.makeEmpty();
       for (let k = 0; k < points.count; k++) aabb.expandByPoint(pos.fromBufferAttribute(points, k).applyMatrix4(world));
+      if (obj.parent === stage) footprint.union(aabb);
       const { min, max } = aabb;
       const label = [obj.parent.name, obj.name, i, min.toArray(), max.toArray()].join(' ');
       assert(min.x >= -253 && max.x <= -22 && min.z >= -42 && max.z <= 192, label);
@@ -80,6 +84,10 @@ test('Amprentele solide lasă publicul liber și respectă sectorul la scară', 
     }
   });
   assert(count > 3000);
+  // Limite obținute direct din vârfurile solidelor din 76b3792, inclusiv țevile oblice.
+  footprint.translate(stage.position.clone().negate());
+  assert(footprint.min.distanceTo(new T.Vector3(-71, 0, -1.69)) < 0.001);
+  assert(footprint.max.distanceTo(new T.Vector3(71, 30.58, 31.10353)) < 0.001);
 });
 
 test('Nouă panouri spre nord, derulare deterministă înapoi, zi, apus și noapte', () => {
@@ -109,6 +117,26 @@ test('Nouă panouri spre nord, derulare deterministă înapoi, zi, apus și noap
   assert(fan.visible);
   assert.equal(material.uniforms.t.value, 4.29);
   assert.deepEqual(matrices, key);
+});
+
+test('Portalurile, panourile și reflexiile revin împreună la faza aleasă', () => {
+  const { pivots, frame } = setup();
+  const stage = pivots.get('Scena principală');
+  const cue = stage.getObjectByName('Eclipsă la mal').material.uniforms.cue.value;
+  const colors = ['Linii de lumină', 'Fascicule în ceață', 'Reflexii']
+    .map(name => stage.getObjectByName(name).instanceColor.array);
+  frame(9);
+  assert.deepEqual(cue.toArray(), [1,0,0]);
+  const white = colors.map(a => a.slice());
+  frame(14);
+  assert.deepEqual(cue.toArray(), [0,0,1]);
+  colors.forEach((a,i) => assert(a.reduce((s,n) => s+n,0) < white[i].reduce((s,n) => s+n,0)));
+  frame(19);
+  assert.deepEqual(cue.toArray(), [0,1,0]);
+  frame(9, { night: 0 });
+  assert.deepEqual(cue.toArray(), [0,0,0]);
+  frame(-15, { quality: 'low' });
+  assert.deepEqual(colors, white);
 });
 
 test('Schimbarea ediției păstrează deciziile de montaj', () => {
@@ -168,4 +196,112 @@ test('Scara frontală urcă în decupaj până la nivelul pasarelei', () => {
     last = hit.point.y;
   }
   assert(Math.abs(last-runway.position.y-2.18) < 1e-5);
+});
+
+test('Păstrăm cele 11 chei ale editorului în ordinea din 76b3792', () => {
+  const { pivots } = setup();
+  assert.deepEqual([...pivots.keys()], [
+    'Podeaua de concert', 'Scena principală', 'Podiumul octogonal', 'Barierele de concert',
+    'Regia de sunet și lumini', 'Tribuna de vest', 'Turn de sunet nord-vest',
+    'Turn de sunet sud-vest', 'Tribuna de est', 'Turn de sunet nord-est', 'Turn de sunet sud-est',
+  ]);
+});
+
+test('Exercițiu · Reconstrucție 3D din A și B, verificată și pe C, D și E', t => {
+  const stage = setup().pivots.get('Scena principală');
+  const model = landmarks(stage);
+  const fitted = reconstruct(views[0], views[1]);
+  // Geometria construită e rotunjită și aliniată pe montanți comuni.
+  for (const key of Object.keys(model)) {
+    const delta = model[key].map((p,i) => new T.Vector3(...p).distanceTo(new T.Vector3(...fitted[key][i])));
+    assert(Math.max(...delta) < 0.15, key);
+  }
+  const vertical = reconstruct(views[0], views[1], { vertical: true });
+  const checks = [];
+  const ray = new T.Raycaster();
+  for (const view of views) {
+    const before = compare(original,view);
+    const after = compare(model,view);
+    const lens = compare(model,view,true);
+    if (view !== views[0] && view !== views[1]) {
+      const free = freeCamera(model, view, after.pose);
+      checks.push({
+        before, after, oldLens: compare(original,view,true), lens,
+        oldFree: freeCamera(original, view, before.pose), free,
+        flat: compare(vertical,view), inclined: compare(fitted,view),
+      });
+      t.diagnostic(`${view.id} · fără grilă, adâncime ${free.depth.toFixed(2)} m, înălțime ${free.height.toFixed(2)} m, eroare colțuri ${free.check.rms.toFixed(2)} px`);
+    }
+    const camera = perspective(after.pose);
+    const eye = stage.localToWorld(camera.position.clone());
+    let sum = 0;
+    // Toate reperele raportate trebuie să poată fi văzute din camera estimată.
+    for (const key of Object.keys(model)) {
+      model[key].forEach((p,i) => {
+        if (!view[key][i]) return;
+        if (key !== 'joints') {
+          const [u,v] = view[key][i];
+          const {x,y} = new T.Vector3(...p).project(camera);
+          sum += ((x+1)*960-u)**2 + ((1-y)*540-v)**2;
+        }
+        const line = stage.localToWorld(new T.Vector3(...p)).sub(eye);
+        ray.far = line.length()-0.06;
+        ray.set(eye,line.normalize());
+        const hit = ray.intersectObject(stage).find(h => !h.object.material.transparent);
+        assert(!hit, [view.id,key,i,hit?.object.name].join(' '));
+      });
+    }
+    assert(Math.abs(Math.sqrt(sum/after.check.n)-after.check.rms) < 1e-8);
+    const show = report => [report.anchors.rms, report.check.rms, report.check.max].map(n => n.toFixed(2)).join('/');
+    t.diagnostic(`${view.id} (${after.anchors.n} + ${after.check.n}) · repere/colțuri/maxim colțuri, px · 76b3792 ${show(before)} · acum ${show(after)} · cu distorsiune ${show(lens)}`);
+    assert(after.anchors.rms < before.anchors.rms && after.check.rms < before.check.rms);
+    assert(lens.check.rms < 12);
+  }
+  function rms(model, key = 'check') {
+    const scores = checks.map(row => row[model][key]);
+    const n = scores.reduce((sum, score) => sum + score.n, 0);
+    assert.equal(n, { check: 21, triangle: 9, screens: 12 }[key]);
+    return Math.sqrt(scores.reduce((sum, score) => sum + score.n*score.rms**2, 0)/n);
+  }
+  for (const [label,old,current] of [
+    ['perspectivă','before','after'], ['cu distorsiune','oldLens','lens'], ['fără grilă','oldFree','free'],
+  ]) {
+    t.diagnostic(`C, D, E · 21 colțuri, ${label} · 76b3792 / acum · ${rms(old).toFixed(2)} / ${rms(current).toFixed(2)} px`);
+    assert(rms(current) < rms(old));
+  }
+  for (const [label,key] of [['9 observații ale triunghiului','triangle'], ['12 colțuri de ecran','screens']]) {
+    const values = ['before','after','flat','inclined'].map(model => rms(model,key).toFixed(2));
+    t.diagnostic(`C, D, E · ${label} · 76b3792 / acum / estimare cu triunghi vertical / înclinat · ${values.join(' / ')} px`);
+    assert(rms('after',key) < rms('before',key));
+  }
+  assert(rms('inclined','triangle') < rms('flat','triangle'));
+  assert.throws(() => compare(model, { ...views[0], joints: [] }), /Prea puține/);
+});
+
+test('Secțiunea nocturnă, independent de distanța camerei', t => {
+  const model = landmarks(setup().pivots.get('Scena principală'));
+  const sums = [0,0];
+  for (const [label,offset,edges] of [['Interior',0,night.inner], ['Exterior',8,night.outer]]) {
+    const ratio = ({screens}) => widthRatio([0,1,4,5].map(i => -screens[offset+i][0]));
+    const observed = widthRatio(edges);
+    const limits = Array.from({ length: 16 }, (_,mask) =>
+      widthRatio(edges.map((x,i) => x + (mask & 1<<i ? 3 : -3))));
+    const range = [Math.min(...limits), Math.max(...limits)];
+    const values = [observed, ratio(original), ratio(model), ...range].map(x => (100*x).toFixed(2));
+    t.diagnostic(label+' · % măsurat / 76b3792 / acum / minim / maxim la ±3 px · '+values.join(' / '));
+    // Verificăm proprietatea proiectivă pe date independente și raportăm
+    // separat abaterile față de filmare, inclusiv cele din afara intervalului.
+    const warp = x => (1.3*x+52)/(1+0.0004*x);
+    assert(Math.abs(widthRatio(edges.map(warp))-observed) < 1e-12);
+    const [a,b,c] = [0,1,4].map(i => model.screens[offset+i]);
+    assert(Math.abs(ratio(model)-(a[0]-b[0])/(a[0]-c[0])) < 1e-12);
+    sums[0] += (ratio(original)-observed)**2;
+    sums[1] += (ratio(model)-observed)**2;
+    if (ratio(model) < range[0] || ratio(model) > range[1]) {
+      t.diagnostic(label+' · abaterea depășește intervalul pentru ±3 px');
+    }
+  }
+  t.diagnostic('RMS pentru ambele perechi, puncte procentuale · 76b3792 / acum · '+
+    sums.map(sum => (100*Math.sqrt(sum/2)).toFixed(2)).join(' / '));
+  assert(sums[1] < sums[0]);
 });
