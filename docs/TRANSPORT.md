@@ -11,3 +11,7 @@ Clientul central se abonează la notificări, apoi scrie cei doi octeți `[0xF0,
 ## Interfața paginii locale cu gazda
 
 Aplicația mobilă încarcă `web/index.html`, `web/mesh.js`, `web/app.js` și `web/style.css`, cu Web Crypto și stocare locală. Înainte de pornirea paginii, gazda expune `window.Voost.configure(role)` și `window.Voost.send(port, slot, packet)`. Rolurile 0, 1, 2 sunt terminalele, 3 este releul, 4 grupează cele trei terminale pentru proba Android cu două dispozitive, iar −1 închide legăturile. Pe iOS, `window.Voost.ios = true` limitează alegerea la telefon sau dispecerat. Pagina expune `window.meshFrame(port, slot, packet)` și `window.meshLink(mask, count, status)`. Masca are bitul fiecărui port conectat, contorul indică pachete retransmise, iar starea este una dintre `ready`, `dial`, `listen`, `disabled`, `pair`, `retry`, `permission` sau `unsupported`. Configurarea și transmiterea sunt asincrone și nu returnează valori.
+
+## Probă BLE cu două dispozitive Android
+
+În această probă, când toate cele trei porturi sunt libere, un singur client se poate înregistra cu `[0xF0, 4]`. Telefonul găzduiește ambele identități și stația. Același canal GATT transportă toate fragmentele. Primul octet păstrează slotul în bitul 0, iar bitul 1 indică sensul de la stație spre participant. Releul extern face conversia în ambele sensuri. Clientul nu livrează nimic local, iar în această probă ruta IP directă este dezactivată. Un releu conectat la trei terminale separate continuă să folosească formatul obișnuit.

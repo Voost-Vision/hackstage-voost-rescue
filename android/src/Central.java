@@ -62,7 +62,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
 
     synchronized void start() {
         if (worker != null || closed) return;
-        if (Build.VERSION.SDK_INT < 31 || role < 0 || role > Frame.DESK) {
+        if (Build.VERSION.SDK_INT < 31 || role < 0 || (role > Frame.DESK && role != Frame.COMBINED)) {
             closed = true;
             events.status(0, 0, "unsupported");
             return;
@@ -74,7 +74,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
     }
 
     synchronized void send(int port, int slot, String packet) {
-        if (closed || worker == null || port != role) return;
+        if (closed || worker == null || (port != role && role != Frame.COMBINED)) return;
         worker.post(() -> {
             if (!closed && channel != null) write(channel.offer(port, slot, packet));
         });
@@ -244,7 +244,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
         worker.removeCallbacks(timeout);
         boolean registering = !channel.ready();
         byte[] next = channel.written();
-        if (registering) events.status(1 << role, 0, "ready");
+        if (registering) events.status(role == Frame.COMBINED ? 7 : 1 << role, 0, "ready");
         write(next);
     }
 
@@ -256,7 +256,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
     @Override public void onCharacteristicChanged(BluetoothGatt gatt, BluetoothGattCharacteristic source, byte[] value) {
         if (closed || link != gatt || source != rx || channel == null) return;
         Frame frame = channel.notification(value);
-        if (frame != null) events.packet(role, frame.slot, frame.packet);
+        if (frame != null) events.packet(channel.receivingPort(), frame.slot, frame.packet);
     }
 
     private void stopScan() {

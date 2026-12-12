@@ -11,14 +11,23 @@ final class CentralChannel {
     private static final int CAPACITY = 8;
     private final int role;
     private boolean ready;
-    private final ArrayDeque<Frame> outgoing = new ArrayDeque<>();
+    private static final class Pending {
+        final Frame frame;
+        final int header;
+        Pending(Frame frame, int header) {
+            this.frame = frame;
+            this.header = header;
+        }
+    }
+
+    private final ArrayDeque<Pending> outgoing = new ArrayDeque<>();
     private int sending;
     private final byte[] incoming = new byte[PARTS * PART];
     private int slot;
     private int expected;
 
     CentralChannel(int role) {
-        if (role < 0 || role > Frame.DESK) throw new IllegalArgumentException("Rol invalid");
+        if (role != Frame.COMBINED && (role < 0 || role > Frame.DESK)) throw new IllegalArgumentException("Rol invalid");
         this.role = role;
     }
 
@@ -33,11 +42,12 @@ final class CentralChannel {
     // The head stays in the queue until all four writes have succeeded.
     // A non-null result is the only write the caller should issue now.
     byte[] offer(int port, int slot, String packet) {
-        if (!ready || port != role || outgoing.size() >= CAPACITY) return null;
+        if (!ready || (role != Frame.COMBINED && port != role) || outgoing.size() >= CAPACITY) return null;
         try {
             Frame frame = Frame.data(slot, packet);
-            frame.destination(role);
-            outgoing.addLast(frame);
+            frame.destination(port);
+            int header = slot | (role == Frame.COMBINED && port == Frame.DESK ? 2 : 0);
+            outgoing.addLast(new Pending(frame, header));
             return outgoing.size() == 1 ? fragment() : null;
         } catch (IOException invalid) {
             return null;
@@ -58,14 +68,19 @@ final class CentralChannel {
     }
 
     private byte[] fragment() {
-        Frame frame = outgoing.getFirst();
+        Pending current = outgoing.getFirst();
+        Frame frame = current.frame;
         byte[] value = new byte[2 + PART];
-        value[0] = (byte) frame.slot;
+        value[0] = (byte) current.header;
         value[1] = (byte) sending;
         for (int i = 0; i < PART; i++) {
             value[2 + i] = (byte) frame.packet.charAt(sending * PART + i);
         }
         return value;
+    }
+
+    int receivingPort() {
+        return role == Frame.COMBINED ? (slot >= 2 ? slot & 1 : Frame.DESK) : role;
     }
 
     Frame notification(byte[] value) {
@@ -85,8 +100,9 @@ final class CentralChannel {
         if (++expected != PARTS) return null;
         expected = 0;
         try {
-            Frame frame = Frame.data(slot, new String(incoming, StandardCharsets.US_ASCII));
-            frame.destination(role);
+            if (slot < 0 || slot > (role == Frame.COMBINED ? 3 : 1)) return null;
+            Frame frame = Frame.data(slot & 1, new String(incoming, StandardCharsets.US_ASCII));
+            frame.destination(receivingPort());
             return frame;
         } catch (IOException invalid) {
             return null;

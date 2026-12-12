@@ -285,7 +285,7 @@ final class BleRelay implements Closeable {
                 }
                 if (!respond(device, id, SUCCESS, 0, null)) return;
                 report();
-                if (frame != null && !closed) events.incoming(links.port(device), frame);
+                if (frame != null && !closed) events.incoming(links.sendingPort(device), frame);
             });
         }
 

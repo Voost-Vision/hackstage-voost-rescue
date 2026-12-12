@@ -12,8 +12,9 @@ temp=$(mktemp -d "$out/run.XXXXXX")
 trap 'rm -rf "$temp"' EXIT
 mkdir "$temp/classes"
 javac -encoding UTF-8 --release 8 -classpath "$platform" -d "$temp/classes" android/src/*.java
-javac -encoding UTF-8 -classpath "$temp/classes" -d "$temp/tests" tests/Frames.java
+javac -encoding UTF-8 -classpath "$temp/classes" -d "$temp/tests" tests/Frames.java tests/Combined.java
 java -ea -cp "$temp/classes:$temp/tests" ro.voost.mesh.Frames
+java -ea -cp "$temp/classes:$temp/tests" ro.voost.mesh.Combined
 test "${1:-}" != --java-only || exit 0
 for asset in web/{index.html,style.css,mesh.js,app.js}; do test -s "$asset"; done
 "$tools/d8" --min-api 23 --lib "$platform" --output "$temp" "$temp"/classes/ro/voost/mesh/*.class

@@ -37,7 +37,8 @@ final class BleRelayProtocol<D> {
     synchronized void disconnect(D device) {
         Peer peer = peers.remove(device);
         if (peer == null || peer.port < 0) return;
-        ports.remove(peer.port);
+        if (peer.port == Frame.COMBINED) ports.clear();
+        else ports.remove(peer.port);
         for (Iterator<Transfer<D>> it = queue.iterator(); it.hasNext();) {
             if (it.next().device.equals(device)) it.remove();
         }
@@ -80,6 +81,13 @@ final class BleRelayProtocol<D> {
         return peer == null ? -1 : peer.port;
     }
 
+    int sendingPort(D device) {
+        Peer peer = peers.get(device);
+        if (peer == null) return -1;
+        if (peer.port != Frame.COMBINED) return peer.port;
+        return peer.slot >= 2 ? Frame.DESK : peer.slot;
+    }
+
     void abort(D device) {
         Peer peer = peers.get(device);
         if (peer != null) peer.next = 0;
@@ -93,6 +101,11 @@ final class BleRelayProtocol<D> {
         peer.next = 0; // Every failed write invalidates any unfinished packet.
         if (value != null && value.length == 2 && (value[0] & 0xff) == REGISTER) {
             int port = value[1] & 0xff;
+            if (port == Frame.COMBINED && (ports.isEmpty() || peer.port == port)) {
+                for (int p = 0; p <= Frame.DESK; p++) ports.put(p, device);
+                peer.port = port;
+                return null;
+            }
             if (port > Frame.DESK || (peer.port != port && (peer.port >= 0 || ports.containsKey(port)))) {
                 throw new IOException("Port indisponibil");
             }
@@ -105,14 +118,15 @@ final class BleRelayProtocol<D> {
         }
         int slot = value[0] & 0xff;
         int index = value[1] & 0xff;
-        if (index >= PARTS || slot >= Frame.DESK || (peer.port != Frame.DESK && peer.port != slot)
+        if (index >= PARTS || slot > (peer.port == Frame.COMBINED ? 3 : 1)
+                || (peer.port < Frame.DESK && peer.port != slot)
                 || (index != 0 && (index != expected || slot != peer.slot))) {
             throw new IOException("Fragment în afara secvenței");
         }
         peer.slot = slot;
         System.arraycopy(value, 2, peer.body, index * PART, PART);
         if (index == PARTS - 1) {
-            return Frame.data(slot, new String(peer.body, StandardCharsets.US_ASCII));
+            return Frame.data(slot & 1, new String(peer.body, StandardCharsets.US_ASCII));
         }
         peer.next = index + 1;
         return null;
@@ -121,9 +135,11 @@ final class BleRelayProtocol<D> {
     private static final class Transfer<D> {
         final D device;
         final Frame frame;
+        final int header;
         int index;
 
-        Transfer(D device, Frame frame) {
+        Transfer(D device, Frame frame, int header) {
+            this.header = header;
             this.device = device;
             this.frame = frame;
         }
@@ -137,7 +153,8 @@ final class BleRelayProtocol<D> {
         for (Transfer<D> t : queue) {
             if (t.device.equals(device) && ++count >= PER_PORT) return false;
         }
-        queue.add(new Transfer<>(device, frame));
+        int header = frame.slot | (peers.get(device).port == Frame.COMBINED && destination != Frame.DESK ? 2 : 0);
+        queue.add(new Transfer<>(device, frame, header));
         return true;
     }
 
@@ -147,7 +164,7 @@ final class BleRelayProtocol<D> {
 
         Notification(Transfer<D> t) {
             device = t.device;
-            value[0] = (byte) t.frame.slot;
+            value[0] = (byte) t.header;
             value[1] = (byte) t.index;
             int start = t.index * PART;
             for (int i = 0; i < PART; i++) value[2 + i] = (byte) t.frame.packet.charAt(start + i);
