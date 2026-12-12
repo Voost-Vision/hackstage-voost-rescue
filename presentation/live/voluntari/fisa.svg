@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 840 1188"
+     role="img" aria-labelledby="titlu descriere" lang="ro">
+  <title id="titlu">EXERCIȚIU · Fișă anonimă pentru trei propuneri</title>
+  <desc id="descriere">Pe o foaie A4 se compară ce văd și ce înțeleg A și B la patru pași.
+    Se notează separat lipsa confirmărilor, reluările, cazurile la stație și preferința.
+    Jos sunt două cartonașe de rol pentru decupat.</desc>
+  <style>
+    text { font-family: sans-serif; font-size: 15px; fill: #142f3e }
+    .heavy { font-weight: bold }
+    .title { font-size: 31px; font-weight: bold }
+    .label { font-size: 14px; font-weight: bold; letter-spacing: 1px }
+    .section { font-size: 20px; font-weight: bold }
+    .key { font-weight: bold; fill: #075956 }
+    .center { text-anchor: middle }
+    .right { text-anchor: end }
+    .rule { stroke: #243f4b; stroke-width: 1.6; fill: none }
+    .thin { stroke: #82919a; stroke-width: 1; fill: none }
+    .wash { fill: #e8f2f1 }
+    .cut { stroke-dasharray: 6 6 }
+  </style>
+  <defs>
+    <g id="separatori" class="thin">
+      <path d="M348 10l10 -20 M430 10l10 -20 M512 10l10 -20 M594 10l10 -20 M676 10l10 -20 M758 10l10 -20"/>
+    </g>
+    <g id="cartonas">
+      <rect width="374" height="180" rx="8" class="rule"/>
+      <path d="M0 50h374" class="rule"/>
+      <text x="16" y="32" class="label">EXERCIȚIU</text>
+      <rect x="139" y="18" width="14" height="14" class="rule"/>
+      <text x="161" y="31" class="label">SIMULARE</text>
+      <text x="16" y="79" class="heavy">Ești la Podul Indigo.</text>
+      <text x="16" y="105">Alege „M-am rătăcit”.</text>
+      <text x="16" y="131">Trimite o singură alertă fictivă.</text>
+      <text x="16" y="157">Poți opri jocul oricând.</text>
+    </g>
+  </defs>
+  <rect width="840" height="1188" fill="white"/>
+  <rect x="36" y="36" width="124" height="34" rx="4" class="rule"/>
+  <text x="98" y="58" class="label center">EXERCIȚIU</text>
+  <text x="178" y="58" class="heavy">Voost Rescue Mesh</text>
+  <text x="804" y="58" class="label right">FIȘĂ ANONIMĂ</text>
+  <text x="36" y="112" class="title">Ce știe fiecare despre alerta sa?</text>
+  <path d="M37 134h16v16h-16z M362 134h16v16h-16z" class="rule"/>
+  <text x="64" y="148"><tspan class="heavy">SIMULARE</tspan> · machete</text>
+  <text x="390" y="148"><tspan class="heavy">PROBĂ BLE</tspan> · Motorola și Sunmi V2</text>
+  <text x="36" y="180">O foaie pentru fiecare mod. Încercuiește ordinea machetelor.</text>
+  <text x="536" y="180" class="heavy">X Y Z</text>
+  <text x="641" y="180" class="heavy">Y Z X</text>
+  <text x="749" y="180" class="heavy">Z X Y</text>
+  <path d="M36 199H804" class="rule"/>
+
+  <text x="36" y="230" class="section">Ce arată ecranul / Ce spune persoana</text>
+  <text x="36" y="257">În primele patru rânduri trece câte un cod de fiecare parte a barei. Ascunde cheia.</text>
+  <text x="36" y="282"><tspan class="key">N</tspan> livrare neconfirmată · <tspan class="key">P</tspan> doar primire confirmată · <tspan class="key">O</tspan> preluare confirmată</text>
+  <text x="36" y="307"><tspan class="key">?</tspan> neclar · <tspan class="key">–</tspan> neobservat · Adaugă <tspan class="key">E</tspan> dacă se înțelege că vine o echipă.</text>
+
+  <rect x="36" y="328" width="768" height="60" class="wash"/>
+  <rect x="36" y="712" width="275" height="88" class="wash"/>
+  <path d="M312 358H804 M36 436H804 M36 484H804 M36 532H804 M36 624H804 M36 668H804 M36 756H804
+           M394 358V712 M558 358V712 M722 358V712" class="thin"/>
+  <path d="M36 328H804V800H36Z M312 328V800 M476 328V800 M640 328V800
+           M36 388H804 M36 580H804 M36 712H804" class="rule"/>
+  <text x="50" y="351" class="heavy">Pasul observat</text>
+  <text x="50" y="375">Stări așteptate pentru A · B</text>
+  <g class="center">
+    <text x="394" y="349" class="heavy">X</text>
+    <text x="558" y="349" class="heavy">Y</text>
+    <text x="722" y="349" class="heavy">Z</text>
+    <text x="353" y="379">A</text><text x="435" y="379">B</text>
+    <text x="517" y="379">A</text><text x="599" y="379">B</text>
+    <text x="681" y="379">A</text><text x="763" y="379">B</text>
+  </g>
+  <text x="50" y="417">1   Fără legătură</text>
+  <text x="50" y="465">2   După primire</text>
+  <text x="50" y="513">3   În pauză</text>
+  <text x="50" y="561">4   După reconectare</text>
+  <g class="right">
+    <text x="296" y="417" class="key">N · N</text>
+    <text x="296" y="465" class="key">P · P</text>
+    <text x="296" y="513" class="key">P · P</text>
+    <text x="296" y="561" class="key">O · P</text>
+  </g>
+  <use href="#separatori" y="412"/>
+  <use href="#separatori" y="460"/>
+  <use href="#separatori" y="508"/>
+  <use href="#separatori" y="556"/>
+  <text x="50" y="599">Reluare fără indiciu</text>
+  <text x="50" y="617">a aceleiași alerte? Da / Nu / –</text>
+  <text x="50" y="651">Pasul 1 fără răspuns (s)</text>
+  <text x="50" y="687">Ce lipsește la prag?</text>
+  <text x="50" y="705">P sau O și durata în secunde</text>
+  <text x="50" y="739" class="heavy">Nr. cazuri / rol preluat</text>
+  <text x="50" y="775" class="heavy">Răspunsuri corecte</text>
+  <text x="50" y="793">fără indicii / observate</text>
+  <path d="M389 744l10 -20 M553 744l10 -20 M717 744l10 -20 M389 788l10 -20 M553 788l10 -20 M717 788l10 -20" class="thin"/>
+
+  <text x="36" y="837" class="section">După toate trei</text>
+  <text x="36" y="863">Încercuiește alegerea fiecăruia. Păstrează doar bife, litere și numere, fără citate.</text>
+  <text x="36" y="899" class="heavy">A</text>
+  <text x="78" y="899">X<tspan x="116">Y</tspan><tspan x="154">Z</tspan><tspan x="192">egalitate</tspan><tspan x="294">niciuna</tspan></text>
+  <text x="440" y="899" class="heavy">B</text>
+  <text x="482" y="899">X<tspan x="520">Y</tspan><tspan x="558">Z</tspan><tspan x="596">egalitate</tspan><tspan x="698">niciuna</tspan></text>
+  <text x="36" y="931">Ținta la stație după reconectare · exact două cazuri, doar A preluat.</text>
+  <path d="M36 950H804 M420 950V1152" class="thin cut"/>
+  <use href="#cartonas" x="36" y="972"/>
+  <use href="#cartonas" x="430" y="972"/>
+  <text x="391" y="1005" class="section right">Rol A</text>
+  <text x="785" y="1005" class="section right">Rol B</text>
+</svg>
