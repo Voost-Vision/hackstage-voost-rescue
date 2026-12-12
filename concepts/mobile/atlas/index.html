@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6fbf3">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Voost Rescue Mesh · Atlas · Exercițiu</title>
+  <link rel="stylesheet" href="atlas.css">
+  <script defer src="atlas.js"></script>
+</head>
+<body data-state="ready">
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="offline" viewBox="0 0 24 24">
+      <path d="M3 19v-2m5 2v-6m5 6V9m5 4V5m0 14v-.1M3 3l18 18"/>
+    </symbol>
+    <symbol id="location" viewBox="0 0 24 24">
+      <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/>
+    </symbol>
+    <symbol id="precision" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3"/>
+    </symbol>
+    <symbol id="time" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+    </symbol>
+    <symbol id="arrow" viewBox="0 0 24 24">
+      <path d="M4 12h16m-7-7 7 7-7 7"/>
+    </symbol>
+    <symbol id="tap" viewBox="0 0 24 24">
+      <path d="M5 10a6 6 0 1 1 11-3M8 14V8a1.7 1.7 0 0 1 3.4 0v4l6 1.1q2.6.4 2.2 3.4l-.6 4a1.5 1.5 0 0 1-1.6 1.3h-6q-1.2 0-2.4-1.3l-5-5.4q-1.1-1.4 0-2.5 1-1 2.6.2L8 14Z"/>
+    </symbol>
+    <symbol id="reset" viewBox="0 0 24 24">
+      <path d="M3 4v6h6M3 10a9 9 0 1 1 1 7"/>
+    </symbol>
+    <symbol id="controls" viewBox="0 0 24 24">
+      <path d="M2 7h3m6 0h11m0 10h-3M2 17h11"/><circle cx="8" cy="7" r="3"/><circle cx="16" cy="17" r="3"/>
+    </symbol>
+    <symbol id="close" viewBox="0 0 24 24">
+      <path d="M6 6l12 12M6 18 18 6"/>
+    </symbol>
+    <symbol id="tick" viewBox="0 0 24 24">
+      <path d="m5 12 4 4 10-10"/>
+    </symbol>
+    <symbol id="stage" viewBox="0 0 24 24">
+      <path d="M9 17V6l12-3v12M9 9l12-3"/><ellipse cx="5.5" cy="18" rx="3.5" ry="3"/><ellipse cx="17.5" cy="16" rx="3.5" ry="3"/>
+    </symbol>
+    <symbol id="tent" viewBox="0 0 24 24">
+      <path d="m10 3 12 17H2L14 3M8 20l4-7 4 7"/>
+    </symbol>
+    <symbol id="gate" viewBox="0 0 24 24">
+      <path d="M13 3h7v18h-7M2 12h13m-5-5 5 5-5 5"/>
+    </symbol>
+  </svg>
+
+  <div class="app">
+    <header>
+      <div class="brand">
+        <svg width="35" height="32" viewBox="0 0 38 34" aria-hidden="true">
+          <path d="M2 9a5 5 0 0 1 9-5l11 18-4 9q-4 0-6-4Z" fill="#13c29d"/>
+          <path d="M12 27q3 1 6-5L28 4a5 5 0 1 1 9 5L25 29c-3 5-10 5-13-2" fill="#006657"/>
+          <circle cx="19" cy="8" r="4.3" fill="#059b85"/>
+        </svg>
+        <span><strong>Voost</strong> Rescue Mesh</span>
+      </div>
+      <span class="exercise">EXERCIȚIU</span>
+    </header>
+
+    <main>
+      <section class="map" aria-label="Hartă fictivă a festivalului">
+        <img src="festival.svg" alt="Din fața scenei, o alee duce spre camping în est, una la prim ajutor în sud-vest și una la intrare în sud.">
+        <div class="signal"><svg class="icon"><use href="#offline"/></svg>Fără semnal mobil</div>
+        <div class="north" aria-label="Nordul este sus">
+          N
+          <svg width="17" height="24" viewBox="0 0 18 26" aria-hidden="true">
+            <path d="M9 0 1 14 9 12 17 14Z" fill="#ea6942"/>
+            <path d="M9 26 1 14 9 12 17 14Z" fill="#164b49"/>
+            <path d="M9 26V0l8 14Z" fill="#164b49" opacity=".22"/>
+          </svg>
+        </div>
+        <button class="point stage" data-place="stage" aria-expanded="false" aria-controls="guide">
+          <span><svg class="icon"><use href="#stage"/></svg>Scena Lunei</span>
+        </button>
+        <button class="point camp" data-place="camp" aria-expanded="false" aria-controls="guide">
+          <span><svg class="icon"><use href="#tent"/></svg>Camping</span>
+        </button>
+        <button class="point aid" data-place="aid" aria-expanded="false" aria-controls="guide">
+          <span><svg class="icon" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" stroke-width="6" stroke-linecap="butt"/></svg>Prim ajutor</span>
+        </button>
+        <button class="point gate" data-place="gate" aria-expanded="false" aria-controls="guide">
+          <span><svg class="icon"><use href="#gate"/></svg>Intrare</span>
+        </button>
+        <button class="here" data-place="here" aria-expanded="false" aria-controls="guide"
+                aria-label="Poziția ta fictivă, Scena Lunei, precizie plus sau minus 18 metri">
+          <span class="radius"></span>
+          <span class="dot"></span>
+        </button>
+        <div id="guide" hidden>
+          <div role="status"><strong></strong><p></p></div>
+          <button aria-label="Închide indicațiile"><svg class="icon"><use href="#close"/></svg></button>
+        </div>
+      </section>
+
+      <section class="sheet" aria-label="Alerta ta">
+        <div class="position">
+          <span class="pin"><svg class="icon"><use href="#location"/></svg></span>
+          <div>
+            <div class="eyebrow">POZIȚIA TA</div>
+            <h2>Scena Lunei</h2>
+          </div>
+          <div class="metrics">
+            <span><svg class="icon"><use href="#precision"/></svg>±18 m</span>
+            <span><svg class="icon"><use href="#time"/></svg>acum 12 s</span>
+          </div>
+        </div>
+        <div class="message" aria-live="polite" aria-atomic="true">
+          <h1 tabindex="-1">Ai nevoie de ajutor?</h1>
+          <p>Un telefon din apropiere poate transmite alerta și poziția ta prin Bluetooth la dispecerat.</p>
+        </div>
+
+        <div id="sending">
+          <div class="track" aria-hidden="true">
+            <span class="thumb"><svg class="icon"><use href="#arrow"/></svg></span>
+            <span class="slide-text">Glisează pentru SOS</span>
+            <svg class="hint icon" viewBox="0 0 32 24">
+              <path d="m2 6 6 6-6 6" opacity=".35"/><path d="m11 6 6 6-6 6" opacity=".65"/><path d="m20 6 6 6-6 6"/>
+            </svg>
+          </div>
+          <button data-action="send" aria-label="Trimite alerta SOS prin apăsare">
+            <svg class="icon"><use href="#tap"/></svg>Trimite prin apăsare
+          </button>
+        </div>
+        <ol class="progress" hidden>
+          <li><span><svg class="icon"><use href="#tick"/></svg></span>Primire la dispecerat</li>
+          <li><span><svg class="icon"><use href="#tick"/></svg></span>Preluare de către operator</li>
+        </ol>
+        <button class="primary" data-action="retry" hidden><svg class="icon"><use href="#reset"/></svg>Încearcă din nou</button>
+      </section>
+    </main>
+
+    <footer aria-label="Controalele simulării">
+      <div class="bar">
+        <span class="eyebrow"><svg class="icon"><use href="#controls"/></svg>SIMULARE</span>
+        <span class="notice">Fără alerte reale</span>
+        <button data-action="reset"><svg class="icon"><use href="#reset"/></svg>Resetează</button>
+      </div>
+      <div class="manual">
+        <button data-action="receive" hidden>Confirmă primirea</button>
+        <button data-action="expire" hidden>Expiră încercarea</button>
+        <button data-action="take" hidden>Confirmă preluarea de către operator</button>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
