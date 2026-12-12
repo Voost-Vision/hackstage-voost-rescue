@@ -1,10 +1,26 @@
 # Dispecerat prin Bluetooth pe macOS 13+
 
-[DeskRadio](DeskRadio.m) este clientul CoreBluetooth al stației de exercițiu. Ultimul salt, între Sunmi și Mac, folosește BLE. Modulul nu deschide conexiuni IP, nu folosește USB, nu cere asociere și nu scrie în jurnal. Folosește numai alerte fictive.
+[DeskRadio](DeskRadio.m) este clientul CoreBluetooth al stației de exercițiu. Ultimul salt, între Sunmi și Mac, folosește BLE. Modulul nu deschide conexiuni IP, nu folosește USB și nu cere asociere. Folosește numai alerte fictive.
+
+## Dacă stația continuă să caute
+
+După **15 s fără rădăcină validă**, stația oprește căutarea, așteaptă **1 s** și pornește un nou manager Bluetooth. Repetă cât timp Bluetooth este disponibil. Anunțurile respinse nu prelungesc intervalul. Când găsește rădăcina, stația anulează termenul căutării. Lipsa traficului pe o legătură înregistrată nu declanșează reconectarea.
+
+Urmărește liniile `Voost BLE` din ieșirea locală de eroare (`stderr`) a gazdei, de exemplu în consola Xcode. Modulul scrie ora locală, etapele, motivul și duratele. Omite identificatorii, datele cazurilor, pachetele și descrierile de eroare ale sistemului.
+
+| Ce vezi | Ce a observat Mac-ul |
+| --- | --- |
+| `disconnected` / `disconnect_error` | Deconectare raportată fără / cu eroare. |
+| `scan_empty` / `scan_no_root` | Niciun anunț furnizat de CoreBluetooth / numai anunțuri neeligibile. |
+| `restart`, apoi `powered_on` | A început o nouă încercare, apoi o nouă căutare. |
+| `root_found`, apoi `registered` | A găsit un capăt eligibil, apoi a primit confirmarea înregistrării. |
+| `timeout` | A expirat etapa din stânga săgeții, de exemplu `connect` sau `check_port`. |
+
+`elapsed_ms` măsoară etapa încheiată. `online_ms` sau `offline_ms` măsoară intervalul continuu cu sau fără legătură înregistrată până la acel moment. La `registered`, citește `offline_ms` pentru durata întregii așteptări, inclusiv reîncercările. Duratele folosesc un ceas monoton. `deadline_ms` este termenul programat pentru etapa următoare, cu zero când nu există termen. Aceste observații nu stabilesc cauza unei întreruperi.
 
 ## Integrare în aplicația Mac
 
-Compilează `DeskRadio.m` cu Clang și ARC, împreună cu gazda. Păstrează [DeskRadio.h](DeskRadio.h) și [DeskWire.h](DeskWire.h) lângă el. La legare adaugă `-framework Cocoa -framework CoreBluetooth`. În `Info.plist` explică accesul la Bluetooth prin `NSBluetoothAlwaysUsageDescription`. Pentru verificarea sursei, din rădăcina proiectului pe Mac, rulează
+Compilează `DeskRadio.m` cu Clang și ARC, împreună cu gazda. Păstrează [DeskRadio.h](DeskRadio.h), [DeskWire.h](DeskWire.h) și [DeskRecovery.h](DeskRecovery.h) lângă el. La legare adaugă `-framework Cocoa -framework CoreBluetooth`. În `Info.plist` explică accesul la Bluetooth prin `NSBluetoothAlwaysUsageDescription`. Pentru verificarea sursei, din rădăcina proiectului pe Mac, rulează
 
 ```sh
 xcrun --sdk macosx clang -mmacosx-version-min=13.0 -fobjc-arc -fblocks \
@@ -27,6 +43,8 @@ Se folosește [protocolul existent](../../../docs/TRANSPORT.md#cadre-ble). Un r�
 
 ## Probe locale
 
+Pentru reluare și A/B rulează `node --test network/mac/radio/tests/radio.test.cjs` din rădăcina proiectului. Pe Linux, cele șase teste au trecut pe `62e6c49`. [Proba de reluare](tests/recovery.c) execută logica C de temporizare și diagnostic cu evenimente simulate. Verifică 20 de căutări goale consecutive, oprirea, dezactivarea Bluetooth și expirările întârziate. În proba A/B lungă, după o căutare goală și una cu un descendent, rădăcina apare cu 1 ms înaintea expirării. Ambele telefoane păstrează doar primirea până la revenire. Rezultatele din tabel se aplică și revenirii rapide.
+
 Din rădăcina proiectului, cu Node.js, un compilator C11 și JDK 17 pentru proba comună, rulează
 
 ```sh
@@ -40,13 +58,13 @@ La 12 decembrie 2026, pe Linux, au trecut toate cele 25 de teste pe `4fe2a44`. [
 | Doar A | Doar primire | Preluată | Primită | 2 cazuri, 1 preluat |
 | Doar B | Doar primire | Primită | Preluată | 2 cazuri, 1 preluat |
 
-Am verificat separat proba C cu AddressSanitizer și UndefinedBehaviorSanitizer. Pe Linux, libclang a verificat sintaxa Objective-C cu declarații locale de test. Rămân de verificat compilarea cu SDK-ul Apple, apelurile CoreBluetooth, autorizarea, transportul fizic, timpii și revenirea pe aparate.
+Am verificat ambele probe C cu AddressSanitizer și UndefinedBehaviorSanitizer. Simularea nu execută `DeskRadio.m` sau temporizările Dispatch. Pe Linux, libclang a verificat sintaxa Objective-C cu declarații locale de test. Rămân de verificat compilarea cu SDK-ul Apple, apelurile CoreBluetooth, autorizarea, transportul fizic, timpii și revenirea pe aparate.
 
 ## Probă pe aparate
 
 1. Dezactivează Wi-Fi, datele mobile și celelalte rute. Scoate cablurile de date. Lasă Bluetooth activ. Cu un releu simplu, ecou sau intermediar în apropiere, stația trebuie să rămână în căutare.
 2. Pornește capătul BLE și permite accesul la Bluetooth pe Mac. Verifică dacă macOS vede împreună serviciul din anunț și ruta din răspunsul la scanare. Dacă vede numai serviciul, stația continuă căutarea.
-3. Trimite A și B de la același reper fictiv. După confirmarea primirii pe ambele telefoane, oprește capătul, preia doar A, verifică ambele telefoane, repornește capătul și compară cu tabelul. Repetă după resetare cu B. Notează separat timpul până la primire și până la preluare pe fiecare telefon, inclusiv încercările fără răspuns.
+3. Trimite A și B de la același reper fictiv. După confirmarea primirii pe ambele telefoane, oprește capătul, preia doar A și verifică ambele telefoane. Așteaptă două expirări ale căutării, repornește capătul și urmărește `registered`. Compară cu tabelul. Repetă după resetare cu B. Notează separat timpul până la primire și până la preluare pe fiecare telefon, inclusiv încercările fără răspuns.
 4. Oprește radioul stației în cursul unei reconectări. Verifică dacă rămâne oprit până la o nouă pornire.
 
 ## Surse și contribuții
@@ -54,4 +72,5 @@ Am verificat separat proba C cu AddressSanitizer și UndefinedBehaviorSanitizer.
 - Contractul proiectului, [ChainService](../../../chain/src/ChainService.java), [BleRelay](../../../android/src/BleRelay.java), [BleRelayProtocol](../../../android/src/BleRelayProtocol.java) și [Frame](../../../android/src/Frame.java) de la `3430259` stabilesc anunțul, porturile și formatul.
 - Documentația Apple pentru [CBCentralManager](https://developer.apple.com/documentation/corebluetooth/cbcentralmanager), [CBPeripheral](https://developer.apple.com/documentation/corebluetooth/cbperipheral), [CBPeripheralDelegate](https://developer.apple.com/documentation/corebluetooth/cbperipheraldelegate) și [permisiunea Bluetooth](https://developer.apple.com/documentation/bundleresources/information-property-list/nsbluetoothalwaysusagedescription). Foundation, CoreBluetooth și Dispatch sunt componente Apple pentru macOS 13+, sub licența Apple pentru Xcode și SDK-urile Apple. Fără biblioteci externe incluse.
 - Verificări locale cu GCC 13.3.0 (GPLv3+ și excepția GCC Runtime Library pentru runtime), libclang 18.1.3 (Apache-2.0 cu excepții LLVM), Node.js 26.14.0 (MIT și licențele componentelor incluse) și Temurin OpenJDK 17.0.21+9 (GPLv2 cu Classpath Exception).
-- OpenAI Codex (GPT-6.3 Astra) a scris transportul, probele noi și această documentație la cererea echipei. Testele folosesc date fictive generate în proiect.
+- Reluarea și diagnosticul pornesc de la codul local `a6b4d30`. Folosesc ceasurile și ieșirea standard de eroare ale sistemului. Simularea pe Linux a folosit glibc 2.39 (LGPL-2.1+) și versiunile GCC, libclang și Node.js de mai sus. Nicio dependență nouă.
+- OpenAI Codex (GPT-6.3 Astra) a scris transportul, reluarea, diagnosticul, probele noi și această documentație la cererea echipei. Testele folosesc date fictive generate în proiect.
