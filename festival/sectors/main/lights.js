@@ -53,10 +53,10 @@ export function beams({ group, box, neon }, spot) {
     spot(x, y, z-0.16, 1.7, 1.7, 0xffffe8);
   }
   for (const s of [-1, 1]) {
-    for (let i = 0; i < 6; i++) lamp(s*(1.6+i*3.1), 26.4, -0.84, s, i, 0, i < 3 ? ice : iris);
-    for (let i = 0; i < 4; i++) lamp(s*(24.5+i*4.9), 28.9, 0.12, s, i, 1, i%2 ? sun : rose);
+    for (let i = 0; i < 6; i++) lamp(s*(7.8+i*1.95), 21.45, -0.52, s, i, 0, i < 3 ? ice : iris);
+    for (let i = 0; i < 4; i++) lamp(s*(24.5+i*4.9), 29, 3.6+Math.abs(7.5-i*4.9)*0.68-0.8, s, i, 1, i%2 ? sun : rose);
     for (let i = 0; i < 5; i++) lamp(s*(4.4+i*3), 2.92, -0.65, s, i, 2, i%2 ? sun : ice);
-    for (let i = 0; i < 4; i++) lamp(s*(48+i*3), 21, 2.23, s, i, 3, ice);
+    for (let i = 0; i < 4; i++) lamp(s*(48+i*3), 22.6, 5.1+Math.abs(4-i*3)*0.68-0.8, s, i, 3, ice);
   }
   lamps.sort((a, b) => a.index - b.index || a.bank - b.bank);
   const cone = new T.CylinderGeometry(1, 0.048, 1, 12, 1, true).translate(0, 0.5, 0);
