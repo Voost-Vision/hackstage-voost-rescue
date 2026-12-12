@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Harta festivalului · Voost Rescue Mesh</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="stil.css">
+  <script src="insula.js" defer></script>
+  <script src="harta.js" defer></script>
+  <script src="dispecerat.js" defer></script>
+</head>
+<body>
+  <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+      <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3.3 10a9 9 0 1 1 1.6 7.3"/></symbol>
+      <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4c4 3 8-3 15 0v11c-7-3-11 3-15 0"/></symbol>
+      <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></symbol>
+      <symbol id="i-center" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><circle cx="12" cy="12" r="2.5"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+      <symbol id="i-signal" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="1.8" fill="currentColor"/>
+        <path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4 0a6 6 0 0 0 0-8.4M5 5a10 10 0 0 0 0 14m14 0a10 10 0 0 0 0-14"/>
+      </symbol>
+      <symbol id="i-off" viewBox="0 0 24 24"><path d="m3 3 18 18M5 5a10 10 0 0 0 0 14m3-11a6 6 0 0 0 0 8m11-11a10 10 0 0 1 2 11M16 8a6 6 0 0 1 2 4"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="3.5" d="M8 5v14m8-14v14"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+      <symbol id="i-confirm" viewBox="0 0 24 24"><path d="m1 12 5 5L16 6m-5 10 2 2L23 7"/></symbol>
+      <symbol id="i-accept" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M5 9 16 31 26 9M24 31 35 9" fill="none" stroke="currentColor" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="5" cy="9" r="4.3"/><circle cx="26" cy="9" r="4.3"/><circle cx="16" cy="31" r="4.3"/>
+      </svg>
+      <span>Voost <b>Rescue Mesh</b></span>
+    </div>
+    <div class="role">Dispecerat</div>
+    <div class="exercise"><span>EXERCIȚIU</span><span>SIMULARE</span></div>
+    <nav aria-label="Comenzi">
+      <button id="reset" type="button" aria-label="Resetează exercițiul" title="Resetează exercițiul">
+        <svg class="icon"><use href="#i-reset"/></svg><span>Resetează</span>
+      </button>
+      <a href="../index.html" aria-label="Înapoi la galerie" title="Înapoi la galerie">
+        <svg class="icon"><use href="#i-back"/></svg><span>Galerie</span>
+      </a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="atlas" aria-labelledby="map-title">
+      <div id="map">
+        <svg id="island" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div id="places">
+          <button data-x="235" data-y="274">Scena Puls</button>
+          <button data-x="765" data-y="274">Roata Astrală</button>
+          <button data-x="232" data-y="536">Poiana Corturilor</button>
+          <button data-x="758" data-y="536">Piața Luna</button>
+          <button data-x="500" data-y="405" class="bridge">Podul Iris</button>
+          <button class="pin" data-id="A" data-x="455" data-y="363"><span>A</span></button>
+          <button class="pin" data-id="B" data-x="545" data-y="347"><span>B</span></button>
+        </div>
+      </div>
+      <div class="map-head">
+        <h1 id="map-title">Harta festivalului</h1>
+        <div class="site"><svg class="icon"><use href="#i-flag"/></svg>Insula Vela <span>·</span> Plan fictiv</div>
+      </div>
+      <div class="zoom" role="group" aria-label="Scara hărții">
+        <button id="minus" aria-label="Micșorează" title="Micșorează"><svg class="icon"><use href="#i-minus"/></svg></button>
+        <button id="plus" aria-label="Mărește" title="Mărește"><svg class="icon"><use href="#i-plus"/></svg></button>
+        <button id="center" aria-label="Arată toată harta" title="Arată toată harta"><svg class="icon"><use href="#i-center"/></svg></button>
+      </div>
+      <div class="relay">
+        <div class="signal"><svg class="icon"><use href="#i-signal"/></svg></div>
+        <div aria-live="polite" aria-atomic="true">
+          <h2 id="connection"></h2>
+          <p id="transmission"></p>
+        </div>
+        <button type="button" id="relay"><svg class="icon"><use/></svg><span></span></button>
+      </div>
+    </section>
+
+    <section class="desk" aria-labelledby="queue-title">
+      <div class="queue">
+        <div class="queue-head">
+          <h2 id="queue-title">Alerte <span id="count"></span></h2>
+          <span id="waiting" aria-live="polite"></span>
+        </div>
+        <div id="cases"></div>
+      </div>
+      <section class="participants" aria-labelledby="phones-title">
+        <h2 id="phones-title">Telefoane simulate</h2>
+        <p>Ultima stare confirmată pe fiecare telefon</p>
+        <div id="phones"></div>
+      </section>
+    </section>
+  </main>
+
+  <template id="case">
+    <article>
+      <button type="button" class="locate">
+        <span class="letter"></span>
+        <span class="info"><strong></strong><span class="reception"></span></span>
+        <svg class="icon"><use href="#i-locate"/></svg>
+      </button>
+      <button type="button" class="take"><svg class="icon"><use href="#i-accept"/></svg><span></span></button>
+      <div class="taken" hidden>
+        <span><svg class="icon"><use href="#i-accept"/></svg>Preluată</span>
+        <small></small>
+      </div>
+    </article>
+  </template>
+  <template id="phone">
+    <div class="phone" role="status" aria-atomic="true">
+      <h3></h3>
+      <div><svg class="icon"><use/></svg><strong data-status></strong></div>
+      <span></span>
+    </div>
+  </template>
+</body>
+</html>
