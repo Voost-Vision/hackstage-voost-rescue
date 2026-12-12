@@ -98,6 +98,19 @@ final class TraceLog {
     // response is a different packet, so never correlate it by time alone.
     private long duration(String side, String event, String code, String ref, long t) {
         if ("stop".equals(event)) return t;
+        if ("signal".equals(event)) return -1;
+        // A failed write closes Central before the next scan. Its link cannot
+        // supply a start time for a subsequent failed dial (e.g. GATT 133).
+        if ("out".equals(side) && (("status".equals(event) && !"ready".equals(code))
+                || "scan".equals(event))) {
+            links.remove("out.up");
+            timers.keySet().removeIf(key -> key.startsWith("out."));
+        }
+        if ("disconnect".equals(event)) {
+            links.put(side + ".phase", t);
+            Long from = links.remove(side + ".up");
+            return from == null ? -1 : t - from;
+        }
         if ("status".equals(event)) {
             Long prev = links.put(side + ".status", t);
             return prev == null ? t : t - prev;
@@ -114,7 +127,6 @@ final class TraceLog {
         }
         Long prev = links.put(side + ".phase", t);
         if ("connect".equals(event)) links.put(side + ".up", t);
-        if ("disconnect".equals(event)) prev = links.remove(side + ".up");
         if ("scan".equals(event) || prev == null) return -1;
         return t - prev;
     }

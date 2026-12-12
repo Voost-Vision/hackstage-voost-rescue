@@ -136,6 +136,12 @@ test("Două rotații la 4 MiB · export lent simultan, secvențe și ștergere c
   }
 });
 
+test("Conexiunea anterioară nu umflă durata încercării nereușite", () => {
+  const events = rows(tablet().start("retry").data);
+  assert.deepEqual(events.filter(e => e.event === "disconnect" || e.event === "signal")
+    .map(e => [e.code, e.ms]), [["rssi_-62", -1], ["gatt_133", -1], ["gatt_0", 70]]);
+});
+
 test("Scriere refuzată · avertizare, lacună de secvență și reluare", () => {
   const { data, recent } = tablet().start("error");
   assert.deepEqual(rows(data).map(row => [row.seq, row.event, row.code]),

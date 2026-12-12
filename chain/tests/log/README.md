@@ -1,6 +1,6 @@
 # Jurnalul Sunmi pe Linux
 
-Din rădăcina proiectului, cu Node.js cu Web Crypto global și JDK 17, rulează cele șapte probe.
+Din rădăcina proiectului, cu Node.js cu Web Crypto global și JDK 17, rulează cele opt probe.
 
 ```sh
 node --test chain/tests/log/log.test.cjs chain/tests/log/incidents.cjs
@@ -23,6 +23,8 @@ Runnerul caută Java în `JAVA_HOME/bin`, iar dacă variabila lipsește încearc
    După oprire, „Șterge…” urmat de „Renunță” păstrează exportul intact. Confirmarea „Șterge” elimină ambele fișiere. Exportul și lista rămân goale la următoarea pornire.
 
 3. **Scriere refuzată.** Un director ocupă temporar locul fișierului curent. Eșuează `start`. După restabilirea destinației, dialogul arată un eveniment nesalvat și eroarea `scan_timeout`. În timpul rulării nu oferă ștergerea. Exportul conține secvențele 2 și 3, fără renumerotare.
+
+4. **Durata legăturii după o eroare.** După o scriere eșuată și starea de reîncercare, o deconectare `gatt_133` fără conexiune reușită are durata necunoscută. Doar o nouă conectare pornește din nou cronometrul. O probă de semnal nu schimbă durata. Am introdus regresia după [observația de pe prima Sunmi](../../../docs/PROBE.md#ce-a-văzut-prima-tabletă). OpenAI Codex a scris proba și corecția în acest proiect.
 
 ## Defecte reproduse în [incidents.cjs](incidents.cjs)
 

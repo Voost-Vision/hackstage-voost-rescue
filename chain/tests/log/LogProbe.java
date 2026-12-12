@@ -180,6 +180,20 @@ public final class LogProbe {
         try {
             switch (args[0]) {
                 case "relay": relay(args); break;
+                case "retry":
+                    TraceLog retry = new TraceLog(APP, 1, 3, "hop");
+                    retry.record("out", "connect", "ok", -1, null);
+                    SystemClock.advance(400);
+                    retry.record("out", "signal", "rssi_-62", -1, null);
+                    retry.record("out", "error", "write_1", -1, null);
+                    retry.record("out", "status", "retry", -1, null);
+                    SystemClock.advance(400);
+                    retry.record("out", "disconnect", "gatt_133", -1, null);
+                    retry.record("out", "connect", "ok", -1, null);
+                    SystemClock.advance(70);
+                    retry.record("out", "disconnect", "gatt_0", -1, null);
+                    stop(retry);
+                    break;
                 case "rotate": rotation(); break;
                 case "clear": consent(); break;
                 case "error": writeError(); break;
