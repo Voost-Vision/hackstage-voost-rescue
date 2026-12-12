@@ -23,7 +23,11 @@ Aplicația și pagina din WKWebView rulează în iOS Simulator. Participanții, 
 
 Cu aplicația și pagina de la `22f7290`, Xcode 27.2 și iPhone 17 simulat cu iOS 27.2, XCUITest a trecut o probă, fără eșecuri sau omisiuni. Am verificat exportul celor 32 de capturi. [Cele două telefoane în pauză și la reconectare](../../docs/probe-ble/ios-orbita.png) sunt arătate în ordine A, B, apoi A, B. În pauză ambele afișează numai primirea. La reconectare, doar A afișează preluarea. Dispeceratul păstrează exact două cazuri.
 
-În WKWebView, identificarea exclusiv ca buton a variantei **Trimite în doi pași** a eșuat. Arborele de accesibilitate o raporta cu tipul `Other`. Testul folosește eticheta exactă pentru acest control. După apăsarea lungă SOS, prima atingere pe **Înapoi la probă** a lăsat ecranul deschis. Testul consemnează și repetă o singură dată această atingere dacă butonul este încă accesibil și panoul încă lipsește. Nu repetă trimiterea. Comportamentul atingerii rămâne de observat pe iPhone fizic.
+La această primă rulare WebKit expunea **Trimite în doi pași** cu tipul `Other`. Testul folosea eticheta, iar după apăsarea lungă SOS a fost necesară o a doua atingere pentru revenirea la panou.
+
+### După corecția din Orbită
+
+Pe același Mac Mini, Xcode 27.2 și iPhone 17 virtual cu iOS 27.2 am rulat aplicația și pagina de la `8b2de6b` cu [testul strict](VoostUITests.swift). Testul cere tipul `Button` cu eticheta exactă **Trimite în doi pași** și execută o singură atingere pe **Înapoi la probă**. XCUITest a trecut în 145,325 s, fără eșecuri sau omisiuni. Am verificat exportul a 32 de capturi și absența mesajului de repetare a atingerii din jurnal. Ambele telefoane simulate au confirmat primirea, numai A a confirmat preluarea după reconectare. La stație au rămas două cazuri. Am repetat cu succes și probele Swift pentru centrală, releu și IP. Nu am testat VoiceOver sau iPhone fizic. Întărirea probei și verificările pe Mac au folosit OpenAI Codex (GPT-6.3 Astra) și aceleași instrumente Apple ca mai jos.
 
 ## Verificări locale pentru Orbită din 12 decembrie 2026
 

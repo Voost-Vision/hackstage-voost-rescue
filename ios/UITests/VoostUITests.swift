@@ -54,9 +54,8 @@ final class VoostUITests: XCTestCase {
     }
 
     private func tap(_ label: String) {
-        // WebKit exposes a button with aria-haspopup="dialog" as Other on iOS 27.2.
         let button = label == "Trimite în doi pași"
-            ? web.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+            ? web.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
             : web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
         reveal(button, range: 0.12...0.95)
         button.tap()
@@ -92,10 +91,7 @@ final class VoostUITests: XCTestCase {
         XCTAssertTrue(back.isHittable)
         back.tap()
         let panel = web.buttons["Deschide Orbită · \(phone)"]
-        if !panel.exists && !panel.waitForExistence(timeout: 1.5) && back.isHittable {
-            print("Orbită · repet atingerea pentru \(name) · \(phone)")
-            back.tap()
-        }
+        // A second tap would hide a dropped first touch after a long hold.
         require(panel)
     }
 

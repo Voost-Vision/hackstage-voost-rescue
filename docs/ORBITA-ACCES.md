@@ -32,7 +32,7 @@ Am făcut și verificări separate de suita de mai sus, prin Chrome DevTools Pro
 
 [Proba Node de pornire](../ios/Tests/exercise.cjs) a trecut cu DOM simulat și un transport temporar care întoarce pachetul primit. Aici nu s-a executat codul Swift. Toate telefoanele, atingerile, releul și întreruperile au fost simulate pe calculator. Nu am verificat VoiceOver, WKWebView, Bluetooth, IP sau dispozitive fizice.
 
-**De verificat după integrare în iOS Simulator.** În [proba iPhone](../ios/UITests/README.md), verifică explicit tipul `Button` și eticheta exactă în arborele de accesibilitate, precum și absența mesajului `Orbită · repet atingerea` din jurnal. Testul existent acceptă și alte tipuri de element și poate repeta atingerea, deci simpla reușită a testului nu stabilește ambele rezultate.
+**Verificat după integrare pe Mac Mini.** [Proba iPhone](../ios/UITests/README.md) a trecut pe iPhone 17 simulat, iOS 27.2, cu pagina și aplicația de la `8b2de6b`. În WKWebView am cerut tipul `Button` și eticheta exactă **Trimite în doi pași**. După SOS am atins **Înapoi la probă** o singură dată. Panoul s-a deschis din prima, iar jurnalul nu conține `Orbită · repet atingerea`. Am verificat 32 de capturi exportate. VoiceOver și comportamentul pe iPhone fizic rămân de verificat.
 
 ## Surse și contribuții
 
