@@ -45,6 +45,9 @@ public final class DeviceApp implements PhoneOrTablet {
 
 // Screen and journal stay in memory. Forward observations, never radio decisions.
 final class ChainActivity {}
+final class T1Recovery {
+    static boolean available(Context context) { return false; }
+}
 final class TraceLog {
     private final BluetoothDevice host;
     TraceLog(ChainService service, int position, int size, String mode) {

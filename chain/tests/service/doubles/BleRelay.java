@@ -18,6 +18,13 @@ final class BleRelay {
 
     // Keep callbacks after close to inject late events from a specific peripheral.
     static final List<Events> started = new ArrayList<>();
+    interface Quiet { boolean stillQuiet(); }
+    static int renewals;
+    static Runnable beforeRenew;
+    void renewDeskDiscovery(Quiet guard) {
+        if (beforeRenew != null) beforeRenew.run();
+        if (!closed && guard.stillQuiet()) renewals++;
+    }
     private final Events events;
     private int id;
     private boolean closed;

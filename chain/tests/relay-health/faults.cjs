@@ -13,6 +13,11 @@ function inject(name, changes, from = build) {
   writeFileSync(join(build, name), source);
 }
 
+inject("Unit.java", [
+  ["configureAuto(tablet, label, mode", `configureAuto(tablet,
+                label == 3 && Boolean.getBoolean("tablet.dedicatedT1") ? 1 : label, mode`]
+]);
+
 inject("Field.java", [
   ['case "reply":', 'case "check": mac.checkPort(); break;\n                case "reply":'],
   ['case "advance":', 'case "fault": System.setProperty("fault." + id, "yes"); return;\n            case "advance":']

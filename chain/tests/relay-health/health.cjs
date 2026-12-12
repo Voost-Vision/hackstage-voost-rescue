@@ -8,9 +8,9 @@ const { test } = require("node:test");
 require("../../../web/mesh.js");
 
 const slots = [0, 1];
-function simulation(t, api) {
+function simulation(t, api, dedicated) {
   const dir = process.env.HEALTH_BUILD;
-  const processRadio = spawn("java", ["-ea", "-Xmx128m", "-Dtablet.sdk=" + api,
+  const processRadio = spawn("java", ["-ea", "-Xmx128m", "-Dtablet.sdk=" + api, "-Dtablet.dedicatedT1=" + dedicated,
     "-Djava.library.path=" + dir, "-cp", dir + "/radio", "android.bluetooth.Field", dir + "/apps"],
     { stdio: ["pipe", "pipe", "inherit"], timeout: 20000 });
   const result = once(processRadio, "close");
@@ -48,8 +48,8 @@ function exactly(events, key, count = 1) {
 }
 
 // Use the same two authenticated cases on both sides of each injected fault.
-async function exercise(t, api, chosen, fault) {
-  const sim = simulation(t, api);
+async function exercise(t, api, chosen, fault, dedicated = false) {
+  const sim = simulation(t, api, dedicated);
   const { step, now, log } = sim;
   const initial = await step("advance 3000");
   exactly(initial, "D registered R f002");
@@ -246,3 +246,46 @@ for (const [name, marker] of [
 for (const [title, fault] of Object.entries(faults)) for (const api of [25, 33]) for (const chosen of slots)
   test("API " + api + " · " + title + " · preluare doar " + "AB"[chosen],
     t => exercise(t, api, chosen, fault));
+
+for (const chosen of slots) for (const mode of ["scurt", "ambele legături", "periodic", "liniște", "activ"]) {
+  test("T1 · " + mode + " · preluare doar " + "AB"[chosen], t => exercise(t, 25, chosen, async sim => {
+    const { step, log, now } = sim;
+    if (mode === "periodic")
+      for (let n = 0; n < 3; n++) await step("advance 10000", "check D", "advance 2");
+    const start = now(), first = log.length;
+    await step("fault observe", "profile frozen", "advance 100");
+    const both = mode === "ambele legături";
+    const lost = both || mode === "scurt" || mode === "periodic";
+    if (lost) {
+      // The Mac loses its link and the ad disappears at 3.3 s (short case).
+      // Android still lists both clients. GATT remains usable by M.
+      await step("radio hidden", "cut DR", ...(both ? ["cut MR", "restore MR"] : []),
+        "radio on", "restore DR");
+    }
+    if (mode === "activ") {
+      for (let n = 0; n < 7; n++) await step("advance 10000", "check D", "advance 2");
+      exactly(log, "D check-ok", 7);
+      exactly(log, "R ad ", 0);
+    } else {
+      await step("advance 49000");
+      exactly(log, "R ad ", 0);
+      await step("advance 8000");
+      const renewed = exactly(log, "R ad ");
+      assert.ok(renewed.time - start >= 49900 && renewed.time - start <= 52000);
+      exactly(log, "R status desk_readvertise");
+      const registration = exactly(log.slice(first), "D registered R f002", lost ? 1 : 0);
+      if (lost) {
+        assert.ok(matches(log, "D scan").length);
+        assert.ok(registration.time >= renewed.time && registration.time - renewed.time <= 5000);
+        t.diagnostic("ms simulate · anunț de la începutul observației " + (renewed.time - start)
+          + " · înregistrare după anunț " + (registration.time - renewed.time));
+      }
+    }
+    assert.ok(matches(log, "R snapshot D,M").length >= 24);
+    for (const key of ["R open", "R disconnect", "R status desk_cycle"])
+      exactly(log, key, 0);
+    for (const key of ["M lost R", "M registered R"]) exactly(log, key, both ? 1 : 0);
+    exactly(log, "D lost R", lost ? 1 : 0);
+    await step("profile normal");
+  }, true));
+}

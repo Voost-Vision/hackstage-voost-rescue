@@ -106,6 +106,13 @@ before(() => {
 after(() => { if (build) rmSync(build,{recursive:true,force:true}); });
 
 const cases = {
+  discovery:"anunț după 50 s de liniște de la prima înregistrare și apoi la 30 s, fără rearmare",
+  discoveryNormal:"pachetul fără marcaj T1 păstrează comportamentul anterior",
+  discoveryLabel:"fără intervenție la altă etichetă în pachetul T1",
+  discoveryBusy:"citirea incertă sau o notificare în zbor anulează seria",
+  discoveryLate:"pauza între două verificări anulează seria",
+  discoveryTraffic:"traficul pe altă ramură amână anunțul",
+  discoveryRace:"un fragment pe firul BLE înainte de reînnoire protejează legătura",
   healthy:"25 min de verificări corecte",
   normal:"doar pachetul T1 are permisiunea specială",
   scope:"alte etichete și roluri, altă marcă, alt SDK",

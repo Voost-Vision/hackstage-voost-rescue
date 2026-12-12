@@ -38,6 +38,11 @@ public final class Unit implements PhoneOrTablet {
 }
 
 final class ChainActivity {}
+final class T1Recovery {
+    static boolean available(Context context) {
+        return android.os.Build.VERSION.SDK_INT == 25 && Boolean.getBoolean("tablet.dedicatedT1");
+    }
+}
 final class TraceLog {
     private final BluetoothDevice host;
     TraceLog(ChainService service, int position, int size, String mode) {

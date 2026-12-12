@@ -62,6 +62,36 @@ public final class Guard {
     }
 
     private void run(String mode) {
+        if (mode.startsWith("discovery")) {
+            if (mode.equals("discoveryNormal")) service.getPackageManager().info.flag = false;
+            start(mode.equals("discoveryLabel") ? 2 : 1, ChainService.ROOT_BLE);
+            receive(0, true);
+            check(29999, true);
+            assert shown.equals("ready");
+            check(1, true);
+            check(10000, true);
+            assert shown.equals("stale") && BleRelay.renewals == 0;
+            if (mode.equals("discoveryBusy")) check(5000, false);
+            if (mode.equals("discoveryLate")) waitMs(16000);
+            if (mode.equals("discoveryTraffic")) server.deskTraffic();
+            if (mode.equals("discoveryRace")) BleRelay.beforeRenew = server::deskTraffic;
+            check(10000, true);
+            if (mode.equals("discovery")) {
+                assert BleRelay.renewals == 1;
+                check(10000, true);
+                check(10000, true);
+                check(9999, true);
+                assert BleRelay.renewals == 1;
+                check(1, true);
+                assert BleRelay.renewals == 2;
+                receive(1, true);
+                check(29999, true);
+                assert BleRelay.renewals == 2 && shown.equals("ready");
+            } else assert BleRelay.renewals == 0;
+            assert bt.stops == 0 && bt.starts == 0 && BleRelay.started.size() == 1;
+            assert ChainService.restartState() == 0;
+            return;
+        }
         if (mode.equals("scope")) {
             for (int label : new int[]{2,3}) {
                 start(label, ChainService.ROOT_BLE);

@@ -8,6 +8,10 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 
+final class T1Recovery {
+    static boolean available(android.content.Context context) { return false; }
+}
+
 // One line in, all events up to the next idle main queue out. A comma batches callbacks.
 public final class ServiceProbe {
     private final ChainService service = new ChainService();
