@@ -14,6 +14,7 @@ import android.bluetooth.BluetoothStatusCodes;
 import android.bluetooth.le.BluetoothLeScanner;
 import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanFilter;
+import android.bluetooth.le.ScanRecord;
 import android.bluetooth.le.ScanResult;
 import android.bluetooth.le.ScanSettings;
 import android.content.Context;
@@ -25,9 +26,16 @@ import android.os.ParcelUuid;
 import android.os.SystemClock;
 
 import java.io.Closeable;
+import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 // A foreground terminal. Scan results, GATT callbacks, writes and timers all
 // run on one worker. Never reuse a scanner callback or GATT across attempts.
@@ -47,6 +55,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private final boolean tablet;
     private final Radio.Events events;
     private final RelayChoice<BluetoothDevice> choice;
+    private final AutoRoute route;
     private volatile boolean closed;
     private Handler worker;
     private Search search;
@@ -63,21 +72,150 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private long nextSample;
 
     Central(Context context, int role, Radio.Events events) {
-        this(context, role, events, SERVICE, false);
+        this(context, role, events, SERVICE, false, null);
     }
 
     // Only the separate test APK uses the legacy scanner with location permission.
     Central(Context context, UUID next, Radio.Events events) {
-        this(context, Frame.COMBINED, events, next, true);
+        this(context, Frame.COMBINED, events, next, true, null);
     }
 
-    private Central(Context context, int role, Radio.Events events, UUID serviceId, boolean tablet) {
+    Central(Context context, UUID serviceId, Radio.Events events, int self, boolean echo, Consumer<byte[]> onPath) {
+        this(context, Frame.COMBINED, events, serviceId, true, new AutoRoute(serviceId, self, echo, onPath));
+    }
+
+    private Central(Context context, int role, Radio.Events events, UUID serviceId, boolean tablet, AutoRoute route) {
         this.context = context.getApplicationContext();
         this.role = role;
         this.serviceId = serviceId;
         this.tablet = tablet;
         this.events = events;
+        this.route = route;
         choice = role == 0 || role == 1 ? new RelayChoice<>() : null;
+    }
+
+    // Worker-confined. Advertisements only suggest a route. The parent must
+    // still accept its exact advertised path in the registration write.
+    private static final class AutoRoute {
+        static final int COLLECT_MS = 600;
+        private static final int MAX_PEERS = 8;
+        private static final int FRESH_MS = 15000;
+        private static final int EXTRA_HOP_DB = 12;
+
+        private static final class Parent {
+            final BluetoothDevice device;
+            final byte[] path;
+            final int missed, score;
+            final long seen;
+
+            Parent(BluetoothDevice device, byte[] path, int rssi, int missed) {
+                this.device = device;
+                this.path = path;
+                this.missed = missed;
+                int signal = rssi >= -127 && rssi < 0 ? rssi : -128;
+                score = signal - (path.length == 9 ? EXTRA_HOP_DB : 0);
+                seen = SystemClock.elapsedRealtime();
+            }
+        }
+
+        // A new peer precedes a failed one. At equal scores prefer the
+        // shorter path, then use the path itself to break ties consistently.
+        private static final Comparator<Parent> ORDER = Comparator
+                .comparingInt((Parent p) -> p.missed)
+                .thenComparingInt(p -> -p.score)
+                .thenComparingInt(p -> p.path.length)
+                .thenComparing(p -> ByteBuffer.wrap(p.path));
+        private final ArrayList<Parent> candidates = new ArrayList<>();
+        private final ArrayList<BluetoothDevice> missed = new ArrayList<>();
+        private final UUID service;
+        private final int self;
+        private final byte mode;
+        private final Consumer<byte[]> onPath;
+        private Parent current;
+
+        AutoRoute(UUID serviceId, int self, boolean echo, Consumer<byte[]> onPath) {
+            if (self == 0) throw new IllegalArgumentException("Invalid relay identifier");
+            this.service = Objects.requireNonNull(serviceId);
+            this.self = self;
+            this.mode = (byte) (echo ? 0x71 : 0x72);
+            this.onPath = Objects.requireNonNull(onPath);
+        }
+
+        boolean offer(ScanResult result) {
+            BluetoothDevice device = result.getDevice();
+            ScanRecord record = result.getScanRecord();
+            if (device == null || record == null) return false;
+            List<ParcelUuid> services = record.getServiceUuids();
+            if (services == null) return false;
+            // Replace the previous observation even if this peer has since
+            // changed mode or become a descendant of this tablet.
+            candidates.removeIf(p -> device.equals(p.device));
+            boolean matchingService = false;
+            UUID route = null;
+            for (ParcelUuid parcel : services) {
+                if (parcel == null) continue;
+                UUID id = parcel.getUuid();
+                if (service.equals(id)) matchingService = true;
+                else if (id != null && id.getMostSignificantBits() >>> 40 == 0x56524dL) {
+                    if (route != null) return false;
+                    route = id;
+                }
+            }
+            if (!matchingService || route == null) return false;
+            // Android has already decoded the BLE wire order. In Java UUID
+            // order the envelope is VRM, mode, then three big-endian slots.
+            ByteBuffer ids = ByteBuffer.allocate(16)
+                    .putLong(route.getMostSignificantBits()).putLong(route.getLeastSignificantBits());
+            int root = ids.getInt(4);
+            int relay = ids.getInt(8);
+            if (ids.get(3) != mode || root == 0 || root == self || relay == root || relay == self
+                    || ids.getInt(12) != 0) return false; // no room to append self
+            byte[] path = Arrays.copyOfRange(ids.array(), 3, relay == 0 ? 8 : 12);
+            candidates.add(new Parent(device, path, result.getRssi(), missed.indexOf(device)));
+            candidates.sort(ORDER);
+            if (candidates.size() > MAX_PEERS) candidates.remove(MAX_PEERS);
+            return true;
+        }
+
+        BluetoothDevice next() {
+            long now = SystemClock.elapsedRealtime();
+            while (!candidates.isEmpty()) {
+                Parent candidate = candidates.remove(0);
+                if (now - candidate.seen >= FRESH_MS) continue;
+                current = candidate;
+                return current.device;
+            }
+            return null;
+        }
+
+        BluetoothDevice lost() {
+            if (current == null) {
+                candidates.clear(); // failed scan
+                return null;
+            }
+            missed.remove(current.device);
+            if (missed.size() == MAX_PEERS) missed.remove(0);
+            missed.add(current.device);
+            current = null;
+            return next();
+        }
+
+        byte[] registration(byte[] header) {
+            byte[] path = current.path;
+            return ByteBuffer.allocate(header.length + path.length).put(header).put(path).array();
+        }
+
+        void accepted() {
+            missed.clear();
+            byte[] path = current.path;
+            onPath.accept(ByteBuffer.allocate(path.length + 4).put(path).putInt(self).array());
+        }
+
+        void clear() {
+            current = null;
+            candidates.clear();
+            missed.clear();
+        }
     }
 
     synchronized void start() {
@@ -125,6 +263,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
         closed = true;
         if (worker != null) worker.postAtFrontOfQueue(() -> {
             release();
+            if (route != null) route.clear();
             worker.getLooper().quit();
         });
     }
@@ -189,17 +328,21 @@ final class Central extends BluetoothGattCallback implements Closeable {
         @Override public void onScanResult(int type, ScanResult result) {
             worker.post(() -> {
                 if (closed || search != this || (Build.VERSION.SDK_INT >= 26 && !result.isConnectable())) return;
+                if (route != null) {
+                    if (route.offer(result) && !waiting) {
+                        events.trace("found", "service", null);
+                        waiting = true;
+                        worker.postDelayed(deadline, AutoRoute.COLLECT_MS);
+                    }
+                    return;
+                }
                 BluetoothDevice device = result.getDevice();
                 if (tablet) events.trace("found", "service", null);
                 boolean fresh = choice == null || choice.seen(device, SystemClock.uptimeMillis());
                 if (probe) {
                     if (fresh) stopScan();
                 } else if (fresh) {
-                    if (tablet && Build.VERSION.SDK_INT < 26) {
-                        stopScan();
-                        // Leave a gap for the old controller to stop scanning.
-                        worker.postDelayed(() -> { if (!closed && link == null) connect(device); }, 750);
-                    } else connect(device);
+                    found(device);
                 } else if (!waiting) {
                     // Allow another peer to advertise before reconnecting
                     // to the same one. Keep the original deadline as a cap.
@@ -209,11 +352,26 @@ final class Central extends BluetoothGattCallback implements Closeable {
             });
         }
 
+        private void found(BluetoothDevice device) {
+            if (tablet && Build.VERSION.SDK_INT < 26) {
+                stopScan();
+                // Leave a gap for the old controller to stop scanning.
+                worker.postDelayed(() -> { if (!closed && link == null) connect(device); }, 750);
+            } else connect(device);
+        }
+
         private void finish() {
             if (closed || search != this) return;
             if (probe) {
                 stopScan();
                 return;
+            }
+            if (route != null) {
+                BluetoothDevice parent = route.next();
+                if (parent != null) {
+                    found(parent);
+                    return;
+                }
             }
             BluetoothDevice fallback = choice == null ? null : choice.candidate(SystemClock.uptimeMillis());
             if (tablet) events.trace("error", "scan_timeout", null);
@@ -330,7 +488,8 @@ final class Central extends BluetoothGattCallback implements Closeable {
             return;
         }
         channel = new CentralChannel(role);
-        write(channel.registration());
+        byte[] header = channel.registration();
+        write(route == null ? header : route.registration(header));
     }
 
     private static boolean accepted(int status) {
@@ -377,7 +536,10 @@ final class Central extends BluetoothGattCallback implements Closeable {
         if (tablet && registering) events.trace("register", "ok", null);
         if (tablet && channel.lastPart()) events.trace("write", "ok", channel.current());
         byte[] next = channel.written();
-        if (registering) events.status(role == Frame.COMBINED ? 7 : 1 << role, 0, "ready");
+        if (registering) {
+            if (route != null) route.accepted();
+            events.status(role == Frame.COMBINED ? 7 : 1 << role, 0, "ready");
+        }
         if (next != null) write(next);
         else scheduleSignal();
     }
@@ -467,6 +629,14 @@ final class Central extends BluetoothGattCallback implements Closeable {
         if (closed) return;
         events.status(0, 0, status);
         if ("unsupported".equals(status) || "permission".equals(status)) close();
-        else worker.postDelayed(retry, 1500);
+        else {
+            BluetoothDevice other = route == null ? null : route.lost();
+            if (other == null) worker.postDelayed(retry, 1500);
+            else worker.postDelayed(() -> {
+                if (closed) return;
+                events.status(0, 0, "dial");
+                connect(other);
+            }, 250);
+        }
     }
 }
