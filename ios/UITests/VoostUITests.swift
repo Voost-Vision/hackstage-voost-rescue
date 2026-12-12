@@ -5,6 +5,20 @@ final class VoostUITests: XCTestCase {
     private let app = XCUIApplication()
     private var web: XCUIElement { app.webViews.firstMatch }
 
+    private enum Status: String, CaseIterable {
+        case sent = "Livrare neconfirmată"
+        case received = "Primire confirmată"
+        case taken = "Preluare confirmată"
+
+        var orbitTitle: String {
+            switch self {
+            case .sent: return "Aștept confirmarea"
+            case .received: return "Alertă primită"
+            case .taken: return "Alertă preluată"
+            }
+        }
+    }
+
     private func capture(_ name: String, afterTransition: Bool = false) {
         // WebKit and UIKit can expose new labels before the transition is painted.
         if afterTransition { RunLoop.current.run(until: Date().addingTimeInterval(0.7)) }
@@ -51,10 +65,56 @@ final class VoostUITests: XCTestCase {
         capture(name)
     }
 
-    private func phones(_ a: String, _ b: String, _ name: String) {
+    private func openOrbit(_ phone: String) {
+        tap("Deschide Orbită · \(phone)")
+        require(web.buttons["Înapoi la probă"])
+        require(web.staticTexts["Telefon \(phone)"])
+        require(web.staticTexts.matching(NSPredicate(format: "label ENDSWITH[c] %@", "Simulare")).firstMatch)
+    }
+
+    // WebKit can include the timestamp in a confirmed step's label.
+    private func orbitStep(_ step: String, confirmed: Bool) -> XCUIElement {
+        let label = step + (confirmed ? " confirmată" : " neconfirmată")
+        return web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
+    }
+
+    private func checkOrbit(_ status: Status, _ phone: String, _ name: String) {
+        require(web.staticTexts[status.orbitTitle])
+        for (step, confirmed) in [("Primire", status != .sent), ("Preluare", status == .taken)] {
+            require(orbitStep(step, confirmed: confirmed))
+            XCTAssertFalse(orbitStep(step, confirmed: !confirmed).exists, "Stări contradictorii pe \(phone) · \(step)")
+        }
+        capture("\(name)-orbita-\(phone)")
+        web.buttons["Înapoi la probă"].tap()
+        require(web.buttons["Deschide Orbită · \(phone)"])
+    }
+
+    private func sendFromOrbit() {
+        openOrbit("A")
+        require(web.staticTexts["Ai nevoie de ajutor?"])
+        let sos = web.buttons.matching(NSPredicate(format: "label CONTAINS %@", "SOS")).firstMatch
+        require(sos)
+        capture("02-orbita-A-SOS")
+        sos.press(forDuration: 2.5)
+        checkOrbit(.sent, "A", "03-fara-releu")
+
+        openOrbit("B")
+        require(web.staticTexts["Ai nevoie de ajutor?"])
+        tap("Trimite în doi pași")
+        tap("Renunță")
+        require(web.staticTexts["Ai nevoie de ajutor?"])
+        tap("Trimite în doi pași")
+        require(web.staticTexts["Trimiți alerta de exercițiu?"])
+        capture("02-orbita-B-dialog")
+        tap("Trimite alerta SOS")
+        checkOrbit(.sent, "B", "03-fara-releu")
+    }
+
+    private func phones(_ a: Status, _ b: Status, _ name: String) {
         let statuses = web.staticTexts.matching(NSPredicate(format: "label IN %@",
-            ["Livrare neconfirmată", "Primire confirmată", "Preluare confirmată"]))
-        let expected = [a, b]
+            Status.allCases.map(\.rawValue)))
+        let states = [a, b]
+        let expected = states.map(\.rawValue)
         let ready = NSPredicate { _, _ in
             statuses.allElementsBoundByIndex.map(\.label) == expected
         }
@@ -70,27 +130,28 @@ final class VoostUITests: XCTestCase {
             XCTAssertLessThan(status.frame.midY, headers[i + 1].frame.midY)
             XCTAssertEqual(status.label, expected[i])
             capture("\(name)-\(phone)")
+            // Return to the same scroll position before moving to the next card.
+            if states[i] != .sent {
+                openOrbit(phone)
+                checkOrbit(states[i], phone, name)
+            }
         }
     }
 
     func testPreluareSelectiva() {
         continueAfterFailure = false
-        let sent = "Livrare neconfirmată"
-        let received = "Primire confirmată"
-        let taken = "Preluare confirmată"
         app.launch()
         require(web.staticTexts["Alege rolul"])
         capture("01-roluri", afterTransition: true)
         tap("Simulare locală")
         require(web.staticTexts["Releu oprit"])
         capture("02-simulare", afterTransition: true)
-        tap("Trimite alerta A")
-        tap("Trimite alerta B")
-        phones(sent, sent, "03-fara-releu")
+        sendFromOrbit()
+        phones(.sent, .sent, "03-fara-releu")
         desk("0 cazuri · 0 preluate", "04-dispecerat-gol")
 
         tap("Pornește releul")
-        phones(received, received, "05-primire")
+        phones(.received, .received, "05-primire")
         require(web.staticTexts["2 cazuri · 0 preluate"])
         tap("Oprește releul")
         require(web.staticTexts["Releu oprit"])
@@ -98,15 +159,15 @@ final class VoostUITests: XCTestCase {
         desk("2 cazuri · 1 preluat", "06-preluare-in-pauza")
         require(web.buttons["Preiau cazul B"])
         XCTAssertFalse(web.buttons["Preiau cazul A"].exists)
-        phones(received, received, "07-pauza")
+        phones(.received, .received, "07-pauza")
 
         tap("Pornește releul")
-        phones(taken, received, "08-reconectare")
+        phones(.taken, .received, "08-reconectare")
         desk("2 cazuri · 1 preluat", "09-dispecerat")
         require(web.buttons["Preiau cazul B"])
         app.terminate()
         app.launch()
-        phones(taken, received, "10-redeschidere")
+        phones(.taken, .received, "10-redeschidere")
         require(web.staticTexts["2 cazuri · 1 preluat"])
 
         tap("Resetare")
@@ -117,8 +178,15 @@ final class VoostUITests: XCTestCase {
         require(web.staticTexts["Alege rolul"])
         capture("12-resetare", afterTransition: true)
         tap("Simulare locală")
+        require(web.staticTexts["Releu oprit"])
         require(web.buttons["Trimite alerta A"])
         require(web.buttons["Trimite alerta B"])
         desk("0 cazuri · 0 preluate", "13-runda-noua")
+
+        // Exercise the original send buttons too, in the fresh local round.
+        tap("Trimite alerta A")
+        tap("Trimite alerta B")
+        phones(.sent, .sent, "14-trimitere-panou")
+        require(web.staticTexts["0 cazuri · 0 preluate"])
     }
 }

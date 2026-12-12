@@ -8,21 +8,31 @@ Pe Mac Mini, în copia temporară cu directoarele `ios/` și `web/` alăturate, 
 
 Scriptul adaugă ținta de test și o include în schema Voost numai în copia temporară a proiectului Xcode. Creează un iPhone 17 cu iOS 27.2 și rulează un singur test, fără execuții paralele. La terminarea comenzii Xcode, inclusiv în caz de eșec, oprește și șterge simulatorul creat folosind identificatorul întors de `simctl create`. Proiectul de test și fișierele de compilare se șterg la ieșirea din script.
 
-Deschide `rezultat/Voost.xcresult` în Xcode pentru detaliile probei. La succes găsești și capturile exportate în `rezultat/captures/`. Testul folosește doar comenzile și textele expuse de aplicație prin interfața de accesibilitate. Verifică poziția fiecărei confirmări în secțiunea telefonului respectiv. Capturile numerotate arată momentele următoare.
+Deschide `rezultat/Voost.xcresult` în Xcode pentru detaliile probei. La succes găsești rezumatul în `rezultat/summary.json` și 32 de capturi în `rezultat/captures/`. Testul folosește comenzile și textele expuse prin interfața de accesibilitate. În panou verifică poziția fiecărei stări între titlurile secțiunilor. În **Orbită** verifică telefonul, marcajul de simulare, titlul stării și, separat, primirea și preluarea. Pentru fiecare pas verifică și absența mesajului opus.
 
-- 01–04. La pornire alegi **Simulare locală**. A și B trimit din același loc fictiv, fără releu. Dispeceratul are zero cazuri.
-- 05–07. După pornirea releului ambele telefoane confirmă primirea. Cu releul oprit, operatorul preia doar A. Ambele telefoane afișează în continuare doar primirea.
-- 08–10. La reconectare, A confirmă preluarea, B doar primirea. Dispeceratul păstrează două cazuri, unul preluat. Stările se păstrează la închiderea și redeschiderea aplicației.
-- 11–13. Confirmi **Șterge** în dialogul nativ. Revii la alegerea rolului, iar o nouă simulare începe cu ambele formulare și zero cazuri.
+- 01–04. Alege **Simulare locală** și lasă releul oprit. În **Orbită** pe A ține apăsat **SOS** cel puțin două secunde. Pe B alege **Trimite în doi pași**, apasă **Renunță**, apoi repetă și confirmă cu **Trimite alerta SOS**. Ambele alerte folosesc același reper fictiv. Pe fiecare telefon apare **Aștept confirmarea**. Dispeceratul are zero cazuri.
+- 05–07. Pornește releul. Ambele telefoane arată **Alertă primită**. Oprește releul și preia doar cazul A. Ambele telefoane trebuie să arate în continuare primirea confirmată și preluarea neconfirmată.
+- 08–10. Repornește releul. În `08-reconectare-orbita-A` trebuie să apară **Alertă preluată**, iar în `08-reconectare-orbita-B` doar **Alertă primită**. Dispeceratul păstrează două cazuri, unul preluat. Stările se păstrează în ambele interfețe după închiderea și redeschiderea aplicației.
+- 11–14. Confirmă **Șterge** în dialogul nativ. Revii la alegerea rolului. O nouă simulare începe cu ambele formulare și zero cazuri. Trimite din nou A și B direct din panou. Cu releul oprit, ambele livrări rămân neconfirmate și dispeceratul rămâne gol.
 
-Aplicația și pagina din WKWebView rulează în iOS Simulator. Participanții, dispeceratul, releul și întreruperea sunt simulate pe un singur ecran. Proba nu măsoară latențe radio și nu verifică Bluetooth sau telefoane fizice.
+La fiecare vizită în Orbită, **Înapoi la probă** readuce panoul aceleiași runde. Capturile cu `orbita` în nume arată cele două moduri de trimitere și ambele telefoane la pașii 03, 05, 07, 08 și 10. Păstrează reconectarea în intervalul de 120 de secunde de la trimiterea lui A.
 
-## Rezultat din 12 decembrie 2026
+Aplicația și pagina din WKWebView rulează în iOS Simulator. Participanții, dispeceratul, releul și întreruperea sunt simulate pe un singur ecran. Proba nu măsoară latențe radio și nu verifică Bluetooth, ruta IP sau telefoane fizice.
 
-Pe Mac Mini, testul a trecut pe iPhone 17 în simulatorul iOS 27.2 pentru sursele aplicației și paginii comune de la `dd2e34e` și `91378e4`. La fiecare probă cu versiunea finală a testului am verificat un test trecut, zero eșecuri, zero omisiuni și 18 capturi. Rezumatul Xcode se salvează în `rezultat/summary.json`.
+## Verificări locale pentru Orbită din 12 decembrie 2026
+
+Pe Linux, analiza sintactică a [testului Swift](VoostUITests.swift) a trecut în modul Swift 5. Cu un export fictiv, [scriptul](run.py) a acceptat 32 de capturi și a respins 31. Cele șase teste din `node --test tests/mesh.test.cjs` și [proba Node cu fragmente Swift](../Tests/exercise.cjs) au trecut. La reconectare, numai A a primit confirmarea preluării. Au rămas două cazuri.
+
+O probă temporară în Chrome cu atingere simulată, pagina locală și un substitut pentru gestionarul de mesaje WebKit a verificat trimiterea din Orbită, pauza, reconectarea, reîncărcarea, resetarea și trimiterea din panou. După reconectare și reîncărcare, A afișa preluarea, B doar primirea. Compilarea cu XCTest, gesturile și etichetele de accesibilitate din WKWebView, redeschiderea aplicației și exportul efectiv al celor 32 de capturi necesită rularea în Xcode.
+
+## Rezultat Xcode din 12 decembrie 2026 pentru versiunea fără Orbită
+
+Pe Mac Mini, testul a trecut pe iPhone 17 în simulatorul iOS 27.2 pentru sursele aplicației și paginii comune de la `dd2e34e` și `91378e4`. Pentru acea versiune s-au verificat un test trecut, zero eșecuri, zero omisiuni și 18 capturi.
 
 Prima încercare de automatizare a depășit cele 120 de secunde disponibile pentru reconectare din cauza derulărilor repetate. Aplicația a afișat expirarea pe ambele telefoane. Am ajustat derularea în test și am lăsat timp pentru afișarea completă a tranzițiilor înainte de capturi.
 
 ## Surse și contribuții
 
 Test și script create în acest repo cu OpenAI Codex (GPT-6.3 Astra), după scenariul din [ghidul iPhone](../README.md), [interfața iOS](../Voost/VoostApp.swift) și [pagina comună](../../web/app.js) de la `dd2e34e`. Date fictive generate în aplicație. Instrumente Apple din Xcode 27.2, inclusiv XCTest, XCUIAutomation, Simulator, simctl și xcresulttool, sub acordul Xcode și Apple SDKs. Scriptul folosește plutil din macOS și biblioteca standard Python 3.9.6 (licența PSF). Fără pachete externe.
+
+Extensia testului, verificarea exportului și documentația au fost scrise cu OpenAI Codex (GPT-6.3 Astra) după [panou](../../web/app.js), [Orbită](../../web/orbit.js) și [pagina comună](../../web/index.html) din acest proiect la `19cda99`. Pentru verificările locale am folosit [Swift 6.1.2 pentru Ubuntu 24.04](https://www.swift.org/install/linux/tarball/) (Apache 2.0 cu excepția Swift Runtime Library), Node.js 26.14.0 (MIT), Python 3.12.3 (PSF), [utilitarul local de simulare](../../tests/ui/chrome.mjs) și Google Chrome 158.0.8127.107 (licența Google Chrome). Datele de probă sunt fictive. Extensia nu adaugă dependențe aplicației.
