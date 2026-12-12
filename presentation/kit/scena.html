@@ -1,0 +1,70 @@
+<!doctype html>
+<!-- Generat din live/index.html prin kit/materiale.py -->
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <base href="../live/">
+  <title>Voost Rescue Mesh · Exercițiu · Simulare de scenă</title>
+  <link rel="stylesheet" href="scena.css">
+  <script defer src="scena.js"></script>
+  <script defer src="../kit/alege.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="logo" viewBox="0 0 64 54">
+      <path d="M12 5Q-4 27 12 49M52 5q16 22 0 44M22 13q-9 14 0 28M42 13q9 14 0 28" stroke="currentColor" fill="none" stroke-width="6" stroke-linecap="round"/>
+      <path d="M32 13Q34 25 41 27Q34 29 32 41Q30 29 23 27Q30 25 32 13" fill="#ec4d25"/>
+    </symbol>
+    <symbol id="time" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v3m6 3 2-2m-8 8 3-4"/></symbol>
+    <symbol id="size" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+    <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 10a3 3 0 1 1 5 1.8c-1 .7-2 1-2 2.2m0 2.5v.3"/></symbol>
+    <symbol id="arrow" viewBox="0 0 28 24"><path d="M3 12h21M15 3l9 9-9 9"/></symbol>
+    <symbol id="again" viewBox="0 0 24 24"><path d="M4 9a9 9 0 1 1 1 9M4 3v6h6"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  </svg>
+  <div id="show">
+    <header>
+      <div class="brand"><svg aria-hidden="true"><use href="#logo"/></svg>Voost Rescue Mesh</div>
+      <div class="mark">Exercițiu <span>Simulare</span></div>
+      <div class="tools">
+        <button id="clock" title="Cronometru de scenă · T pentru pornire sau pauză, 0 pentru resetare" aria-label="Cronometru de scenă" aria-pressed="false">
+          <svg aria-hidden="true"><use href="#time"/></svg><span role="timer" hidden>0:00</span>
+        </button>
+        <button id="full" title="Ecran complet · F" aria-label="Ecran complet" aria-pressed="false"><svg aria-hidden="true"><use href="#size"/></svg></button>
+        <button id="notes" title="Replici și comenzi · N" aria-label="Replici și comenzi" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#help"/></svg></button>
+      </div>
+    </header>
+    <main id="scene" aria-live="polite" aria-atomic="true">
+      <noscript>Activează JavaScript local pentru proiecție sau deschide <a href="fisa.html">fișa de scenă</a>.</noscript>
+    </main>
+    <footer>
+      <nav aria-label="Propuneri de scenă">
+        <button data-choice="0" aria-pressed="true"><span>01</span> Votul</button>
+        <button data-choice="1" aria-pressed="false"><span>02</span> Două voci</button>
+        <button data-choice="2" aria-pressed="false"><span>03</span> Plicul</button>
+      </nav>
+      <div class="steps" aria-label="Pasul curent"><span id="counter"></span><div id="track" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+      <div class="pages">
+        <button id="prev" title="Pasul anterior · ←" aria-label="Pasul anterior"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+        <button id="next"><span>Începe</span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+      </div>
+    </footer>
+  </div>
+  <dialog aria-labelledby="heading">
+    <div class="bar"><span class="mark">Exercițiu <span>Simulare</span></span><button id="close" aria-label="Închide"><svg aria-hidden="true"><use href="#cross"/></svg></button></div>
+    <h2 id="heading"></h2>
+    <p id="say"></p><p id="move"></p>
+    <div class="commands">
+      <p><kbd>←</kbd> <kbd>→</kbd> Înapoi / înainte</p><p><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Alege propunerea</p>
+      <p><kbd>T</kbd> Cronometru / pauză</p><p><kbd>0</kbd> Ascunde și resetează timpul</p>
+      <p><kbd>L</kbd> Lipsă răspuns / revenire</p><p><kbd>R</kbd> Reia de la început</p>
+      <p><kbd>F</kbd> Ecran complet</p><p><kbd>N</kbd> Replici și comenzi</p>
+    </div>
+    <p class="fine">Avansezi și cu spațiu sau Page Down. Enter activează butonul selectat. Pasul se schimbă doar la comandă. Proiecția este o simulare fără legătură cu dispozitivele.</p>
+    <div class="bar"><a href="fisa.html">Fișă de scenă A4 ↗</a><button id="lack">Lipsă răspuns</button></div>
+  </dialog>
+</body>
+</html>

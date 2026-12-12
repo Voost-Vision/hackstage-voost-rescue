@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e121c">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Voost Rescue Mesh · Galerie de exercițiu</title>
+  <link rel="icon" href="kit/voost.svg">
+  <link rel="stylesheet" href="kit/galerie.css">
+  <script defer src="kit/meniu.js"></script>
+</head>
+<body id="sus">
+  <svg class="icons" aria-hidden="true">
+    <symbol id="go" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="open" viewBox="0 0 24 24"><path d="M5 19 19 5H6m13 0v13"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l13-8Z" fill="currentColor"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M5 21h14V3H5v18Zm0-4h14M9 8h6m-6 4h4"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v3m5 3 2-2m-7 4v4l3 1"/></symbol>
+  </svg>
+  <a class="skip" href="#start">Sari la demonstrație</a>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="#sus"><img alt="" src="kit/voost.svg" width="36" height="32">Voost Rescue Mesh</a>
+      <button id="meniu" hidden aria-expanded="false" aria-controls="cuprins" aria-label="Meniu">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></svg>
+      </button>
+      <nav id="cuprins" aria-label="Secțiunile galeriei">
+        <a href="#start">Demo</a>
+        <a href="#interfete">Interfețe</a>
+        <a href="#scena">Scenă</a>
+        <a href="#filme">Filme</a>
+        <a href="#studio">Studio 3D</a>
+        <a href="#aplicatii">Aplicații</a>
+        <a href="#probe">Probe</a>
+      </nav>
+      <span class="exercise">Exercițiu</span>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="start" aria-label="Demonstrație">
+      <div class="hero">
+        <div class="intro">
+          <div class="eyebrow"><span class="signal"></span>Hackstage 2026 <span>·</span> Demo offline</div>
+          <h1>A ajuns<br><em>alerta mea?</em></h1>
+          <p>La festival, un telefon din apropiere poate transmite alerta ta prin Bluetooth, chiar și fără semnal mobil. Cum afli dacă un operator a preluat alerta?</p>
+          <div class="actions">
+            <a class="primary" href="../web/index.html">Pornește simulatorul <svg aria-hidden="true"><use href="#go"/></svg></a>
+            <a class="secondary" href="#probe">Vezi proba fizică</a>
+          </div>
+          <p class="notice">Alerte fictive. Exercițiul nu contactează serviciile de urgență.</p>
+        </div>
+        <img class="hero-art" src="kit/festival.svg" alt="" width="620" height="460">
+      </div>
+      <div class="sequence">
+        <div class="sequence-title">
+          <h2>Două alerte. O singură preluare.</h2>
+          <span><svg aria-hidden="true"><use href="#clock"/></svg> Simulare web · 1 min</span>
+        </div>
+        <ol>
+          <li><div><h3>Trimite A și B</h3><p>Cu releul oprit, trimite ambele alerte. Pornește-l și așteaptă confirmarea primirii pe ambele telefoane.</p></div></li>
+          <li><div><h3>Preia doar A</h3><p>Oprește releul. La dispecerat apasă „Preiau cazul A”. Ambele telefoane arată în continuare doar primirea.</p></div></li>
+          <li><div><h3>Reconectează releul</h3><p>A vede „Preluare confirmată”. B vede doar „Primire confirmată”. Alege „Resetare” pentru altă rundă.</p></div></li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="interfete" aria-labelledby="titlu-interfete">
+      <div class="heading">
+        <div><p class="eyebrow">Participant · Simulări</p><h2 id="titlu-interfete">Pe telefon</h2></div>
+        <a href="../concepts/mobile/index.html">Compară două variante <svg aria-hidden="true"><use href="#go"/></svg></a>
+      </div>
+      <div class="grid mobile">
+        <a href="../concepts/mobile/orbita/index.html">
+          <div class="art orbita"><img src="kit/mini/orbita.webp" alt=""></div>
+          <h3>Orbită</h3><p>Ține apăsat SOS două secunde sau trimite în doi pași.</p>
+        </a>
+        <a href="../concepts/mobile/atlas/index.html">
+          <div class="art atlas"><img src="kit/mini/atlas.webp" alt=""></div>
+          <h3>Atlas</h3><p>Găsește reperul pe hartă și glisează pentru SOS.</p>
+        </a>
+        <a href="../concepts/mobile/bilet/index.html">
+          <div class="art bilet"><img src="kit/mini/bilet.webp" alt=""></div>
+          <h3>Bilet</h3><p>Desprinde talonul și urmărește cele două ștampile.</p>
+        </a>
+        <a href="../concepts/mobile/ecou/index.html">
+          <div class="art ecou"><img src="kit/mini/ecou.webp" alt=""></div>
+          <h3>Ecou</h3><p>Alege un răspuns în conversație, fără să tastezi.</p>
+        </a>
+      </div>
+      <div class="heading">
+        <div><p class="eyebrow">Operator</p><h2>La dispecerat</h2></div>
+        <a href="../concepts/operator/index.html">Galeria celor trei concepte <svg aria-hidden="true"><use href="#go"/></svg></a>
+      </div>
+      <div class="grid operator">
+        <a href="../desktop/index.html">
+          <div class="art"><img src="kit/mini/desktop.webp" alt=""><span class="label">Consolă desktop</span></div>
+          <h3>Dispecerat Bluetooth</h3><p>Alege „Test simulat” fără radio. Pentru BLE ai nevoie de un releu și un browser compatibil.</p>
+        </a>
+        <a href="../concepts/operator/harta/index.html">
+          <div class="art"><img src="kit/mini/harta.webp" alt=""><span class="label">Simulare</span></div>
+          <h3>Harta festivalului</h3><p>Deschide separat două alerte de la același pod.</p>
+        </a>
+        <a href="../concepts/operator/lista/index.html">
+          <div class="art"><img src="kit/mini/lista.webp" alt=""><span class="label">Simulare</span></div>
+          <h3>Lista de alerte</h3><p>Compară mesajele și alege cazul pe care îl preiei.</p>
+        </a>
+        <a href="../concepts/operator/pupitru/index.html">
+          <div class="art"><img src="kit/mini/pupitru.webp" alt=""><span class="label">Simulare</span></div>
+          <h3>Pupitru de semnal</h3><p>Urmărește întoarcerea confirmării pe canalul ales.</p>
+        </a>
+      </div>
+    </section>
+
+    <section id="scena" aria-labelledby="titlu-scena">
+      <div class="heading">
+        <div><p class="eyebrow">Simulări · 6 cadre fiecare</p><h2 id="titlu-scena">Pe scenă</h2></div>
+        <p>Avansezi cu <kbd>→</kbd> · Replici <kbd>N</kbd> · Reiei cu <kbd>R</kbd></p>
+      </div>
+      <div class="grid three stage">
+        <a href="live/index.html">
+          <div class="art"><img src="live/licurici.svg" alt=""><span>0 &nbsp; 1 &nbsp; 2</span></div>
+          <h3>Votul</h3><p>Publicul votează câte persoane văd preluarea în timpul întreruperii.</p>
+        </a>
+        <a href="kit/scena.html#voci">
+          <div class="art"><img src="live/licurici.svg#voci" alt=""><span>A + B</span></div>
+          <h3>Două voci</h3><p>Un voluntar citește ce vede B. Tu spui ce apare pe A.</p>
+        </a>
+        <a href="kit/scena.html#plic">
+          <div class="art"><img src="live/licurici.svg#plic" alt=""><span>A</span></div>
+          <h3>Plicul</h3><p>Ține plicul pe loc până când vestea poate ajunge la A.</p>
+        </a>
+      </div>
+      <div class="links">
+        <a href="live/fisa.html">Fișă de scenă</a>
+        <a href="live/plic/plic.html">Recuzită pentru Plicul</a>
+        <a href="live/voluntari/fisa.svg">Fișă pentru voluntari</a>
+        <a href="live/build/kit.pdf" data-local>Kit de tipar · PDF <svg aria-hidden="true"><use href="#open"/></svg></a>
+      </div>
+    </section>
+
+    <section id="filme" aria-labelledby="titlu-filme">
+      <div class="heading">
+        <div><p class="eyebrow">Proiecție · MP4</p><h2 id="titlu-filme">Filme</h2></div>
+        <a href="../film/atlas/build/atlas.html" data-local>Explorează macheta Atlas <svg aria-hidden="true"><use href="#go"/></svg></a>
+      </div>
+      <p class="local">Filmele, macheta Atlas, PDF-ul, arhiva și APK-urile se deschid din copia cu exporturile locale.</p>
+      <div class="grid cinema">
+        <a href="../film/proba/build/voost-proba.mp4" data-local>
+          <div class="art"><img src="kit/mini/proba.webp" alt=""><span class="time">38 s</span></div>
+          <h3>Proba fizică</h3><p>Capturi de pe dispozitive, cu traseul ilustrat în timp comprimat.</p>
+        </a>
+        <a href="../film/cinema/build/voost-festival.mp4" data-local>
+          <div class="art"><img src="kit/mini/festival.webp" alt=""><span class="time">44 s</span></div>
+          <h3>Festival</h3><p>Simulare 3D · De la scenă până la dispecerat, pe urmele alertei.</p>
+        </a>
+        <a href="../film/cinema/build/voost-nocturn.mp4" data-local>
+          <div class="art"><img src="kit/nocturn.svg" alt=""><span class="time">44 s</span></div>
+          <h3>Nocturn</h3><p>Simulare 3D · Același scenariu în lumină rece, privit de sus.</p>
+        </a>
+        <a href="../film/atlas/build/voost-atlas.mp4" data-local>
+          <div class="art"><img src="kit/mini/macheta.webp" alt=""><span class="time">30 s</span></div>
+          <h3>Atlas</h3><p>Simulare 3D · Două trasee și întoarcerea confirmărilor.</p>
+        </a>
+      </div>
+    </section>
+
+    <section id="studio" aria-labelledby="titlu-studio">
+      <div class="heading">
+        <div><p class="eyebrow">Reconstituire 3D · Simulări</p><h2 id="titlu-studio">Festival și laborator</h2></div>
+        <a href="../festival/build/Voost-Rescue-Mesh-Studio-3D.zip" data-local download>Studio 3D · ZIP <svg aria-hidden="true"><use href="#down"/></svg></a>
+      </div>
+      <div class="grid three">
+        <a href="../festival/index.html">
+          <div class="art"><img src="kit/mini/studio.webp" alt=""></div>
+          <h3>Studioul 3D</h3><p>Survolează Beach, Please! și parcul NIBIRU. Decor estimativ, cu WebGL 2.</p>
+        </a>
+        <a href="../lab/index.html">
+          <div class="art"><img src="kit/mini/lab.webp" alt=""></div>
+          <h3>Laborator de rețea</h3><p>Întrerupe un traseu și avansează secundă cu secundă între relee simulate.</p>
+        </a>
+        <a href="../hall/index.html">
+          <div class="art"><img src="kit/sala.svg" alt=""></div>
+          <h3>Planul sălii</h3><p>Explorează amplasarea releelor. Estimarea acoperirii rămâne o simulare.</p>
+        </a>
+      </div>
+      <div class="links">
+        <span>Tururi 3D fără sunet</span>
+        <a href="../festival/build/survol.mp4" data-local><svg aria-hidden="true"><use href="#play"/></svg> Survol · 16 s</a>
+        <a href="../festival/build/parc.mp4" data-local><svg aria-hidden="true"><use href="#play"/></svg> Parc · 12 s</a>
+        <a href="../festival/build/promenada.mp4" data-local><svg aria-hidden="true"><use href="#play"/></svg> Promenadă · 9 s</a>
+      </div>
+    </section>
+
+    <section id="aplicatii" aria-labelledby="titlu-aplicatii">
+      <div class="heading">
+        <div><p class="eyebrow">Android și iOS</p><h2 id="titlu-aplicatii">Aplicații de exercițiu</h2></div>
+      </div>
+      <div class="downloads">
+        <a href="../build/android/voost.apk" data-local download><span>Voost pentru Android<small>Aplicația de exercițiu · APK</small></span><svg aria-hidden="true"><use href="#down"/></svg></a>
+        <a href="../build/android/voost-variante.apk" data-local download><span>Variante pentru Android<small>Cele patru simulări mobile · APK</small></span><svg aria-hidden="true"><use href="#down"/></svg></a>
+        <a href="../build/android/voost-sunmi.apk" data-local download><span>Sunmi V2<small>Pachet pentru terminal · APK</small></span><svg aria-hidden="true"><use href="#down"/></svg></a>
+        <a href="../ios/README.md"><span>Voost pentru iPhone<small>Ghid iOS · Probă în simulator</small></span><svg aria-hidden="true"><use href="#book"/></svg></a>
+      </div>
+    </section>
+
+    <section id="probe" aria-labelledby="titlu-probe">
+      <div class="heading">
+        <div><p class="eyebrow">Probă fizică documentată · 12 decembrie 2026</p><h2 id="titlu-probe">Ce arată cele două ecrane?</h2></div>
+        <a href="../film/proba/build/voost-proba.mp4" data-local><svg aria-hidden="true"><use href="#play"/></svg> Filmul probei · 38 s</a>
+      </div>
+      <div class="evidence">
+        <div>
+          <p>În proba echipei, Motorola a transmis prin Bluetooth LE către Sunmi V2. Acesta a trimis ambele alerte la calculator prin USB. În pauza USB, operatorul de test a preluat doar cazul A. Ambele ecrane arătau încă doar primirea.</p>
+          <p>După reconectare, numai A a primit vestea preluării. Aceasta confirmă că operatorul și-a asumat cazul. Sosirea ajutorului rămâne neconfirmată.</p>
+          <p>Capturile provin din momente diferite. Proba nu măsoară acoperirea la festival. Pentru iOS, echipa a folosit un simulator.</p>
+        </div>
+        <div class="captures">
+          <a href="../docs/probe-ble/after-A.png"><b>A</b><span>Motorola<small>Preluare confirmată</small></span><svg aria-hidden="true"><use href="#open"/></svg></a>
+          <a href="../docs/probe-ble/final-B.png"><b>B</b><span>Sunmi V2<small>Doar primire confirmată</small></span><svg aria-hidden="true"><use href="#open"/></svg></a>
+          <a href="../docs/probe-ble/station.png"><span>Stația de pe calculator<small>2 cazuri · 1 preluat</small></span><svg aria-hidden="true"><use href="#open"/></svg></a>
+        </div>
+      </div>
+      <div class="links">
+        <a href="../docs/PROBE.md">Jurnalul probelor</a>
+        <a href="../docs/RAZA.md">Măsurarea distanței BLE</a>
+        <a href="../desktop/README.md">Ghid desktop</a>
+        <a href="../ios/UITests/README.md">Probă iOS</a>
+        <a href="../tests/ui/README.md">Probe în simulatorul web</a>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap"><a href="kit/README.md">Ghidul galeriei și surse</a><a href="#sus">Înapoi sus ↑</a></footer>
+</body>
+</html>

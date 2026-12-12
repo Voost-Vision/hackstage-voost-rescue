@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270" fill="none" stroke="#6b89ac">
+  <title>Exemplu de amplasare în sală · desen fictiv</title>
+  <defs>
+    <pattern id="field" width="15" height="15" patternUnits="userSpaceOnUse"><path d="M0 15V0h15" opacity=".25"/></pattern>
+    <g id="seats" fill="#567799" stroke="none">
+      <rect rx="2" width="12" height="9"/><rect rx="2" x="17" width="12" height="9"/><rect rx="2" x="34" width="12" height="9"/><rect rx="2" x="51" width="12" height="9"/>
+    </g>
+    <g id="block"><use href="#seats"/><use href="#seats" y="16"/><use href="#seats" y="32"/><use href="#seats" y="48"/><use href="#seats" y="64"/></g>
+    <g id="node" stroke="currentColor" fill="currentColor">
+      <circle r="89" fill-opacity=".12" stroke-dasharray="5 6"/><circle r="60" fill-opacity=".1"/><circle r="24" fill-opacity=".25"/><circle r="9" stroke="#fff" stroke-width="3"/>
+    </g>
+  </defs>
+  <rect width="480" height="270" fill="#19273b"/><rect width="480" height="270" fill="url(#field)"/>
+  <g transform="translate(236 135) rotate(-13)">
+    <path d="M-156-103h312v206H15m-30 0h-141Zm35 0v206m239-206v206" stroke-width="4" stroke="#afc7dc"/>
+    <rect x="-78" y="-102" width="156" height="33" fill="#345677" stroke="#a3bfdf" stroke-width="2"/>
+    <use href="#block" x="-89" y="-35"/><use href="#block" x="23" y="-35"/>
+    <use href="#seats" x="-89" y="64"/><use href="#seats" x="23" y="64"/>
+    <use href="#node" x="-97" y="35" color="#55ede6"/><use href="#node" x="62" y="-21" color="#ffad6e"/>
+    <path d="M-97 35 62-21" stroke="#fff8d9" stroke-dasharray="5 7" stroke-width="2.5"/>
+  </g>
+</svg>
