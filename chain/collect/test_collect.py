@@ -120,6 +120,22 @@ class Contract(unittest.TestCase):
                 with self.assertRaises(Problem):
                     snapshot(encode(dict(line, mode="auto_hop")))
 
+    def test_t1_discovery_is_not_a_new_connection(self):
+        import report
+        line = event(4, "status", "in", "desk_readvertise", size=3, mode="auto_ble", ms=10)
+        rows = [event(1, size=3, mode="auto_ble"),
+                event(2, "status", "in", "ready", size=3, mode="auto_ble"),
+                event(3, "status", "app", "desk_stale", size=3, mode="auto_ble"), line]
+        data = snapshot(encode(*rows)).data
+        events = [diagnostic.parse(json.loads(raw), "", []) for raw in data.splitlines()]
+        card = report.session_card(events, 1)
+        self.assertIn("in ready · app desk_stale", card)
+        self.assertIn("#4 status desk_readvertise", card)
+        for change in (dict(node=2), dict(mode="auto_hop"), dict(side="app"), dict(event="connect"),
+                       dict(code="desk_readvertise_unknown"), dict(port=2), dict(ref=A, slot=0)):
+            with self.subTest(change=change), self.assertRaises(Problem):
+                snapshot(encode(dict(line, **change)))
+
     def test_transport_gate(self):
         for line in (PHONE, V2 * 2, V2 + PHONE.replace("FAKE_PHONE", "FAKE_V2"),
                      V2.replace("usb:1-2", ""), V2.replace("model:V2", "model:V2s"),

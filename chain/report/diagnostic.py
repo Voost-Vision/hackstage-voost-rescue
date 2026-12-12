@@ -111,6 +111,11 @@ def parse(data, source, warnings):
         data["ref"] = ""
     if not data["ref"] and data["event"] in STEPS and "ref" not in missing:
         missing.append("ref")
+    if data["code"] == "desk_readvertise":
+        if (missing or data["event"] != "status" or data["side"] != "in" or data["node"] != 1
+                or data["mode"] != "auto_ble" or data["port"] != -1 or data["slot"] != -1
+                or data["ref"] or data.keys() != V1_FIELDS):
+            raise ValueError("reînnoire incompatibilă cu intrarea BLE a T1")
     if data["event"] == "status" and data["code"] in ("desk_ready", "desk_wait", "desk_stale", "desk_cycle", "desk_failed"):
         if (missing or data["mode"] != "auto_ble" or data["side"] != "app" or data["port"] != -1
                 or data["slot"] != -1 or data["ref"] or data.keys() != V1_FIELDS):

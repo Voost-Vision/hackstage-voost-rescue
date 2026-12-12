@@ -25,7 +25,7 @@ CODES = {
     ("app", "route"): "depth_[23]",
     ("app", "status"): "loop|desk_ready|desk_wait|desk_stale|desk_cycle|desk_failed",
     ("app", "stop"): "service",
-    ("in", "status"): "listen|ready|pending|permission|unsupported|disabled|retry",
+    ("in", "status"): "listen|ready|pending|permission|unsupported|disabled|retry|desk_readvertise",
     ("out", "status"): "dial|ready|permission|unsupported|disabled|retry",
     ("out", "signal"): diagnostic.RSSI_CODE,
     ("net", "status"): "wait|ready|retry",

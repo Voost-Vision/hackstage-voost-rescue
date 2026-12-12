@@ -36,7 +36,8 @@ def session_card(events, number):
     first, last = events[0], events[-1]
     battery = [e.battery for e in events if e.battery >= 0]
     level = f"{battery[0]}% → {battery[-1]}%" if battery else "—"
-    states = {e.side: e.code for e in events if e.event == "status"}
+    # An advertising attempt says nothing about either end of the connection.
+    states = {e.side: e.code for e in events if e.event == "status" and e.code != "desk_readvertise"}
     state = " · ".join(f"{side} {code}" for side, code in states.items()) or "—"
     notes = list(dict.fromkeys(session_notes(events)))
     issues = f'<p class="warn">{esc(" · ".join(notes))}</p>' if notes else ""

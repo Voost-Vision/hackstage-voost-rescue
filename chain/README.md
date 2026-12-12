@@ -20,7 +20,11 @@ Pe Sunmi V2 cu Android 7.1.1 am observat o excepție în apelul Android `sendRes
 
 ### Revenire pe capătul dedicat T1
 
-În Lanț 0.12, **Mac BLE · conectat · verificat** apare după contacte periodice reușite. După 30 s fără contact apare avertizarea. [Varianta dedicată T1](tests/t1-recovery/README.md) permite o singură repornire a Bluetooth cu acord pe ecran, numai în modul avion și după cel puțin 50 s fără trafic și trei verificări favorabile. Intervenția întrerupe temporar toate legăturile Bluetooth de pe T1. Opțiunea este absentă din pachetul obișnuit. Dacă Android refuză revenirea, verifică manual Bluetooth.
+În Lanț 0.13, pachetul dedicat T1 reînnoiește anunțul de conectare și când Android încă raportează toate legăturile active. Sunt necesare cel puțin 50 s de liniște și trei verificări favorabile. Serverul și cozile rămân deschise. În jurnal, `desk_readvertise` indică doar încercarea. Verifică revenirea pe ambele ecrane. Pe un controler blocat, anunțul poate rămâne invizibil.
+
+**Schimbarea capătului.** Oprește releul din Voost pe vechiul capăt înainte să pornești altul. Pe un singur POS alege **Automat → Capăt → Mac BLE**. Pe celelalte alege **Automat → Releu → Dispecerat**. Un POS poate rămâne oprit ca rezervă. Verifică în Chrome **Bluetooth · Releu conectat** și pe capăt **Mac BLE · conectat · verificat**. Dacă pe telefon a expirat o probă, apasă **Reia aceeași alertă**.
+
+Începând cu Lanț 0.12, **Mac BLE · conectat · verificat** apare după contacte periodice reușite. După 30 s fără contact apare avertizarea. [Varianta dedicată T1](tests/t1-recovery/README.md) permite o singură repornire a Bluetooth cu acord pe ecran, numai în modul avion și după cel puțin 50 s fără trafic și trei verificări favorabile. Intervenția întrerupe temporar toate legăturile Bluetooth de pe T1. Opțiunea este absentă din pachetul obișnuit. Dacă Android refuză revenirea, verifică manual Bluetooth.
 
 ### Automat · de la versiunea 0.5
 
