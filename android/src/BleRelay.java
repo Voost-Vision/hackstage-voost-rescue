@@ -1,0 +1,324 @@
+package ro.voost.mesh;
+
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothGatt;
+import android.bluetooth.BluetoothGattCharacteristic;
+import android.bluetooth.BluetoothGattDescriptor;
+import android.bluetooth.BluetoothGattServer;
+import android.bluetooth.BluetoothGattServerCallback;
+import android.bluetooth.BluetoothGattService;
+import android.bluetooth.BluetoothManager;
+import android.bluetooth.BluetoothProfile;
+import android.bluetooth.BluetoothStatusCodes;
+import android.bluetooth.le.AdvertiseCallback;
+import android.bluetooth.le.AdvertiseData;
+import android.bluetooth.le.AdvertiseSettings;
+import android.bluetooth.le.BluetoothLeAdvertiser;
+import android.content.Context;
+import android.os.Build;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.ParcelUuid;
+
+import java.io.Closeable;
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.UUID;
+
+// Peripheral only. The host chooses how to forward each complete incoming frame.
+final class BleRelay implements Closeable {
+    interface Events {
+        void incoming(int fromPort, Frame frame);
+        void status(int connectedMask, String state);
+    }
+
+    private static final UUID SERVICE = UUID.fromString("63c31e00-0b15-4f20-99e9-2b473c4e6300");
+    private static final UUID WRITE = UUID.fromString("63c31e01-0b15-4f20-99e9-2b473c4e6300");
+    private static final UUID NOTIFY = UUID.fromString("63c31e02-0b15-4f20-99e9-2b473c4e6300");
+    private static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
+    private static final int SUCCESS = BluetoothGatt.GATT_SUCCESS;
+    private static final int REJECT = BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED;
+
+    private final Context context;
+    private final Events events;
+    private final HandlerThread thread = new HandlerThread("mesh-ble-relay");
+    private Handler worker;
+    private volatile boolean closed;
+    private volatile Server active;
+
+    BleRelay(Context context, Events events) {
+        this.context = context.getApplicationContext();
+        this.events = events;
+    }
+
+    synchronized void start() {
+        if (worker != null || closed) return;
+        thread.start();
+        worker = new Handler(thread.getLooper());
+        worker.post(this::open);
+    }
+
+    private void open() {
+        if (closed) return;
+        Server server = new Server();
+        active = server;
+        server.run(server::start);
+    }
+
+    synchronized boolean send(int destinationPort, Frame frame) {
+        Server server = active;
+        if (closed || server == null || !server.links.offer(destinationPort, frame)) return false;
+        return server.post(server::pump);
+    }
+
+    @Override public synchronized void close() {
+        if (closed) return;
+        closed = true;
+        if (worker != null) worker.post(() -> {
+            if (active != null) active.stop();
+            thread.quit();
+        });
+    }
+
+    // A restart creates new callback objects. A late reply from the old GATT
+    // server cannot advance a notification on the new one.
+    private final class Server extends BluetoothGattServerCallback {
+        final BleRelayProtocol<BluetoothDevice> links = new BleRelayProtocol<>();
+        final BluetoothGattCharacteristic output = new BluetoothGattCharacteristic(
+                NOTIFY, BluetoothGattCharacteristic.PROPERTY_NOTIFY, 0);
+        BluetoothAdapter adapter;
+        BluetoothGattServer gatt;
+        BluetoothLeAdvertiser advertiser;
+        boolean advertisingStarted;
+        int lastMask = -1;
+
+        void run(Runnable task) {
+            if (closed || active != this) return;
+            try {
+                task.run();
+            } catch (SecurityException denied) {
+                fail("permission");
+            } catch (IllegalStateException | IllegalArgumentException unavailable) {
+                fail("retry");
+            }
+        }
+
+        boolean post(Runnable task) {
+            return !closed && active == this && worker.post(() -> run(task));
+        }
+
+        void start() {
+            BluetoothManager manager = context.getSystemService(BluetoothManager.class);
+            adapter = manager == null ? null : manager.getAdapter();
+            if (adapter == null) {
+                fail("unsupported");
+                return;
+            }
+            if (!adapter.isEnabled()) {
+                fail("disabled");
+                return;
+            }
+            advertiser = adapter.getBluetoothLeAdvertiser();
+            if (advertiser == null) {
+                fail("unsupported");
+                return;
+            }
+            BluetoothGattService service = new BluetoothGattService(SERVICE,
+                    BluetoothGattService.SERVICE_TYPE_PRIMARY);
+            service.addCharacteristic(new BluetoothGattCharacteristic(WRITE,
+                    BluetoothGattCharacteristic.PROPERTY_WRITE, BluetoothGattCharacteristic.PERMISSION_WRITE));
+            output.addDescriptor(new BluetoothGattDescriptor(CCCD,
+                    BluetoothGattDescriptor.PERMISSION_READ | BluetoothGattDescriptor.PERMISSION_WRITE));
+            service.addCharacteristic(output);
+            gatt = manager.openGattServer(context, this);
+            if (gatt == null || !gatt.addService(service)) {
+                fail("retry");
+                return;
+            }
+            worker.postDelayed(startTimeout, 10000);
+        }
+
+        @Override public void onServiceAdded(int status, BluetoothGattService service) {
+            post(() -> {
+                if (status != SUCCESS || !SERVICE.equals(service.getUuid())) {
+                    fail("retry");
+                    return;
+                }
+                AdvertiseSettings settings = new AdvertiseSettings.Builder()
+                        .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_BALANCED)
+                        .setConnectable(true).build();
+                AdvertiseData data = new AdvertiseData.Builder()
+                        .setIncludeDeviceName(false).addServiceUuid(new ParcelUuid(SERVICE)).build();
+                advertiser.startAdvertising(settings, data, advertising);
+            });
+        }
+
+        final AdvertiseCallback advertising = new AdvertiseCallback() {
+            @Override public void onStartSuccess(AdvertiseSettings settings) {
+                if (!post(() -> {
+                    worker.removeCallbacks(startTimeout);
+                    advertisingStarted = true;
+                    report();
+                    worker.postDelayed(checkAdapter, 2000);
+                })) stopAdvertising();
+            }
+
+            @Override public void onStartFailure(int errorCode) {
+                post(() -> fail(errorCode == ADVERTISE_FAILED_FEATURE_UNSUPPORTED ? "unsupported" : "retry"));
+            }
+        };
+
+        final Runnable checkAdapter = new Runnable() {
+            @Override public void run() {
+                Server.this.run(() -> {
+                    if (!adapter.isEnabled()) fail("disabled");
+                    else worker.postDelayed(this, 2000);
+                });
+            }
+        };
+        final Runnable startTimeout = () -> run(() -> fail("retry"));
+        final Runnable notificationTimeout = () -> run(() -> fail("retry"));
+
+        void report() {
+            if (closed || active != this || !advertisingStarted) return;
+            int mask = links.mask();
+            if (mask != lastMask) {
+                lastMask = mask;
+                events.status(mask, mask == 0 ? "listen" : "ready");
+            }
+        }
+
+        void fail(String state) {
+            stop();
+            if (closed) return;
+            events.status(0, state);
+            if (state.equals("retry") || state.equals("disabled")) worker.postDelayed(BleRelay.this::open, 2000);
+        }
+
+        void stopAdvertising() {
+            try {
+                if (advertiser != null) advertiser.stopAdvertising(advertising);
+            } catch (SecurityException | IllegalStateException ignored) {}
+        }
+
+        void stop() {
+            active = null;
+            worker.removeCallbacks(startTimeout);
+            worker.removeCallbacks(notificationTimeout);
+            worker.removeCallbacks(checkAdapter);
+            stopAdvertising();
+            if (gatt == null) return;
+            for (BluetoothDevice device : links.shutdown()) {
+                try { gatt.cancelConnection(device); } catch (SecurityException | IllegalStateException ignored) {}
+            }
+            try { gatt.close(); } catch (SecurityException | IllegalStateException ignored) {}
+        }
+
+        @Override public void onConnectionStateChange(BluetoothDevice device, int status, int newState) {
+            post(() -> {
+                if (status == SUCCESS && newState == BluetoothProfile.STATE_CONNECTED) links.connect(device);
+                else if (status != SUCCESS || newState == BluetoothProfile.STATE_DISCONNECTED) links.disconnect(device);
+                report();
+            });
+        }
+
+        boolean respond(BluetoothDevice device, int id, int status, int offset, byte[] value) {
+            if (gatt.sendResponse(device, id, status, offset, value)) return true;
+            links.disconnect(device);
+            report();
+            gatt.cancelConnection(device);
+            return false;
+        }
+
+        @Override public void onDescriptorReadRequest(BluetoothDevice device, int id, int offset,
+                BluetoothGattDescriptor descriptor) {
+            post(() -> {
+                byte[] value = links.subscribed(device) ? BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                        : BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE;
+                if (!CCCD.equals(descriptor.getUuid())) respond(device, id, REJECT, 0, null);
+                else if (offset < 0 || offset > value.length) {
+                    respond(device, id, BluetoothGatt.GATT_INVALID_OFFSET, 0, null);
+                } else respond(device, id, SUCCESS, offset, Arrays.copyOfRange(value, offset, value.length));
+            });
+        }
+
+        @Override public void onDescriptorWriteRequest(BluetoothDevice device, int id,
+                BluetoothGattDescriptor descriptor, boolean prepared, boolean response, int offset, byte[] value) {
+            boolean enable = Arrays.equals(value, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+            boolean disable = Arrays.equals(value, BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE);
+            post(() -> {
+                boolean accepted = !prepared && offset == 0 && CCCD.equals(descriptor.getUuid())
+                        && (enable || disable) && links.subscribe(device, enable);
+                if (response) respond(device, id, accepted ? SUCCESS : REJECT, 0, null);
+                report();
+            });
+        }
+
+        @Override public void onCharacteristicReadRequest(BluetoothDevice device, int id, int offset,
+                BluetoothGattCharacteristic characteristic) {
+            post(() -> respond(device, id, BluetoothGatt.GATT_READ_NOT_PERMITTED, 0, null));
+        }
+
+        @Override public void onExecuteWrite(BluetoothDevice device, int id, boolean execute) {
+            post(() -> {
+                links.abort(device);
+                respond(device, id, REJECT, 0, null);
+            });
+        }
+
+        @Override public void onCharacteristicWriteRequest(BluetoothDevice device, int id,
+                BluetoothGattCharacteristic characteristic, boolean prepared, boolean response, int offset, byte[] value) {
+            byte[] copy = value == null ? null : value.clone();
+            post(() -> {
+                if (prepared || !response || offset != 0 || !WRITE.equals(characteristic.getUuid())) {
+                    links.abort(device);
+                    if (response) respond(device, id, REJECT, 0, null);
+                    return;
+                }
+                Frame frame;
+                try {
+                    frame = links.write(device, copy);
+                } catch (IOException invalid) {
+                    respond(device, id, REJECT, 0, null);
+                    return;
+                }
+                if (!respond(device, id, SUCCESS, 0, null)) return;
+                report();
+                if (frame != null && !closed) events.incoming(links.port(device), frame);
+            });
+        }
+
+        @SuppressWarnings("deprecation") // API 23–32 share a mutable characteristic.
+        boolean notifyClient(BleRelayProtocol.Notification<BluetoothDevice> part) {
+            if (Build.VERSION.SDK_INT >= 33) {
+                int status = gatt.notifyCharacteristicChanged(part.device, output, false, part.value);
+                if (status == BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION) {
+                    throw new SecurityException();
+                }
+                return status == BluetoothStatusCodes.SUCCESS;
+            }
+            return output.setValue(part.value) && gatt.notifyCharacteristicChanged(part.device, output, false);
+        }
+
+        void pump() {
+            BleRelayProtocol.Notification<BluetoothDevice> part;
+            while ((part = links.next()) != null) {
+                if (notifyClient(part)) {
+                    worker.postDelayed(notificationTimeout, 5000);
+                    return;
+                }
+                links.sent(part.device, false);
+            }
+        }
+
+        @Override public void onNotificationSent(BluetoothDevice device, int status) {
+            post(() -> {
+                if (links.sent(device, status == SUCCESS)) {
+                    worker.removeCallbacks(notificationTimeout);
+                    pump();
+                }
+            });
+        }
+    }
+}
