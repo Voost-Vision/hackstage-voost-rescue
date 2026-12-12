@@ -85,11 +85,25 @@ Pe 12 decembrie 2026 am pregătit [trei poziții fixe](../chain/README.md) pe tr
 | [Legături pregătite](probe-ble/chain-connected.png) | [5 din 5](probe-ble/chain-5-moto.png) | 0 | [Durate în ordine](probe-ble/chain-5-detail.png) de 3863, 3444, 3511, 3882 și 3388 ms. Mediana 3511 ms. p95 și maxim 3882 ms. |
 | [Releul 2 oprit](probe-ble/chain-off-middle.png) | [0 din 5](probe-ble/chain-off-moto.png) | 5 | Legătura locală cu 1 rămâne activă. Nicio primire confirmată. |
 | [Releul 2 repornit](probe-ble/chain-retry-middle.png) | [0 din 5](probe-ble/chain-retry-moto.png) | 5 | 2 s-a înregistrat la 3 în 3571 ms de la începutul căutării. 1 nu s-a înregistrat la 2 în timpul seriei. |
+| [Traseu refăcut](probe-ble/chain-entry-resumed.png) | [5 din 5](probe-ble/chain-recovered-moto.png) | 0 | [Durate în ordine](probe-ble/chain-recovered-detail.png) de 3524, 3293, 3681, 3350 și 3640 ms. p50 3524 ms. p95 și maxim 3681 ms. |
+| Aceleași trei relee, o serie mai lungă | [10 din 10](probe-ble/chain-ten-moto.png) | 0 | [Durate în ordine](probe-ble/chain-ten-details.png) de 3025, 2939, 2808, 2985, 3203, 3015, 3164, 2950, 2780 și 2811 ms. p50 2950 ms. p95 și maxim 3203 ms. |
 
-Nicio încercare oprită manual în cele trei serii. Fiecare probă trimite o singură dată. Ecranul „Releu BLE conectat” de pe telefon se referă doar la legătura cu 1. Nu arată dacă se poate ajunge la 3. Numărul de relee este o etichetă aleasă de persoana care conduce testul. O distanță, raza prin mulțime și acoperirea întregii săli nu au fost măsurate.
+Nicio încercare oprită manual în cele cinci serii. Fiecare probă trimite o singură dată. Ecranul „Releu BLE conectat” de pe telefon se referă doar la legătura cu 1. Nu arată dacă se poate ajunge la 3. Numărul de relee este o etichetă aleasă de persoana care conduce testul. O distanță, raza prin mulțime și acoperirea întregii săli nu au fost măsurate.
 
 ### Verificare în jurnal
 
 [Contoarele tabletei 2](probe-ble/chain-5-middle.png) arată zece pachete primite și zece puse pe retur. În cele 60 de rânduri adăugate în prima serie apar zece referințe distincte ale cadrelor criptate. Pentru fiecare am găsit, în ordine, `receive`, `send`, `write`, `reply`, `return` și `notify_0`. Alternanța cerere, confirmare apare de cinci ori. Duratele locale de la primire până la punerea în coada de retur pe 2 au fost 634, 963, 697, 690, 563, 875, 1049, 694, 556 și 604 ms. Nu adunăm aceste durate cu valorile de pe telefon. După oprire și repornire, în sesiunea nouă de pe 2 n-a apărut niciun `receive` până la ultima citire din seria a treia.
 
 Înaintea seriilor, Android a raportat repetat eroarea GATT 133 la încercarea de conectare de pe 2. După oprirea și repornirea Bluetooth pe această tabletă s-a putut stabili legătura. Capturile din pregătire arată [2 legat spre 3](probe-ble/chain-middle.png) și [1 legat spre 2](probe-ble/chain-entry.png), în momente diferite. Aceste observații nu izolează cauza erorii și nu garantează recuperarea după o nouă oprire. Jurnalele brute rămân locale. Capturile din aplicație sunt micșorate și decupate pentru a elimina barele de sistem.
+
+### Ce a văzut prima tabletă
+
+Am citit jurnalul de pe 1 după mutarea cablului USB de pe 2. La oprirea lui 2, prima scriere din seria a doua a eșuat cu `write_1`. Pentru următoarele nouă cereri din seriile a doua și a treia, 1 a înregistrat `drop offline` spre 2. Au urmat în total șapte deconectări `gatt_133` spre 2, cu intervale lungi între unele căutări. Prima valoare de 685594 ms asociată unei deconectări includea o conexiune anterioară și nu măsoară încercarea respectivă.
+
+La 1800866 ms după pornirea serviciului de pe 1, jurnalul a trecut de la conexiune locală la ascultare. Următoarea căutare spre 2 a început după 4227 ms și legătura era pregătită încă 2318 ms mai târziu. Nu am repornit Bluetooth pe 1. Conectarea prin USB, starea de veghe a tabletei și eliberarea conexiunii cu Motorola au coincis cu recuperarea. Nu putem atribui rezultatul unui singur factor.
+
+În seria a patra, [prima tabletă](probe-ble/chain-recovered-entry.png) a înregistrat încă zece pachete distincte, iar în a cincea încă douăzeci. Pentru fiecare apar toate cele șase etape până la notificarea locală. Nu am recitit simultan jurnalele celorlalte două tablete. Ecranul Motorola confirmă primirile. Aplicația afișează cuantilele prin rangul rotunjit în sus, calculat numai pe încercările confirmate. În total, 20 din 30 au primit confirmare, inclusiv în numitor cele cinci cu 2 oprit intenționat și cele cinci din timpul revenirii. Acest raport nu estimează rata de succes în sală.
+
+### Prima rulare A/B prin trei tablete
+
+În prima rulare a [probei automate](../tests/devices/chain/README.md) cu Motorola și 1 pe USB, aceleași APK-uri, am obținut două cazuri și ambele primiri, la 3,4 s pentru A și 4,5 s pentru B. Citirea interfeței Sunmi în timpul traficului continuu a depășit termenul scriptului la 56,4 s de la pornire. Jurnalul a continuat să înregistreze cadre în ambele sensuri. Proba s-a oprit înainte de întrerupere și preluare. La 120 s de la fiecare trimitere, participantul avea doar primirea și dispeceratul păstra două cazuri fără preluare.
