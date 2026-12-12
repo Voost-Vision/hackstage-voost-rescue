@@ -1,0 +1,16 @@
+.wrap { max-width: 1030px }
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(310px, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+#error { margin-bottom: 18px }
+.card .row { flex-wrap: wrap }
+.case { border-left: 5px solid var(--sun) }
+.case.taken { border-left-color: var(--teal) }
+.case .good, .codes { font-variant-numeric: tabular-nums }
+.codes { font-size: clamp(1.05rem, 2vw, 1.32rem); margin-block: 10px 4px; color: var(--ink) }
+@media (max-width: 785px) {
+  .columns { grid-template-columns: minmax(0, 1fr) }
+}
