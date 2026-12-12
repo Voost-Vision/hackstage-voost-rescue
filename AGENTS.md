@@ -1,4 +1,4 @@
-# Voost Rescue · un singur responsabil
+# Voost Rescue Mesh · un singur responsabil
 
 Citește [scenariul și responsabilul proiectului](README.md), [glosarul](GLOSSARY.md), [deciziile de produs](docs/adr/) și [promptul](docs/PROMPT.md).
 
@@ -6,7 +6,7 @@ Citește [scenariul și responsabilul proiectului](README.md), [glosarul](GLOSSA
 
 Un singur om răspunde de proiect, de la experiența participantului până la demonstrație. El alege prioritățile, împarte sarcinile agenților, decide ce intră în produs și validează rezultatul. Poate conduce mai multe proiecte. Pentru o decizie din acest proiect este suficient acordul responsabilului.
 
-Înainte să începi, verifică numele din README și instrucțiunile primite. Când echipa confirmă atribuirea sau o schimbare, actualizează acel singur loc. Un plan salvat local nu schimbă atribuirea. Agenții colegului lucrează aici numai la cererea responsabilului, pe o sarcină delimitată.
+Înainte să începi, verifică numele din README și instrucțiunile primite. Când echipa confirmă atribuirea sau o schimbare, actualizează acel singur loc. Agenții colegului lucrează aici numai la cererea responsabilului, pe o sarcină delimitată.
 
 ## Cum lucrează agenții
 

@@ -1,4 +1,4 @@
-# Voost Rescue
+# Voost Rescue Mesh
 
 Participantul trebuie să știe cât din drumul unei alerte a fost confirmat.
 

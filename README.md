@@ -1,6 +1,8 @@
-# Voost Rescue
+# Voost Rescue Mesh
 
-HACKSTAGE 2026 · Voost Vision
+HACKSTAGE 2026 · Voost Vision · **Activ din 12 decembrie 2026**
+
+**Responsabil de proiect** — Radu
 
 Releu Bluetooth pentru alerte SOS la festival, în zone fără semnal mobil.
 
@@ -12,14 +14,17 @@ Folosim doar alerte fictive, fără legătură cu serviciile de urgență.
 
 ## Lucru în echipă
 
-**Responsabil de proiect** — De stabilit de Radu și Alex
+Voost Rescue Mesh și [Voost X](https://github.com/Voost-Vision/hackstage-voost-x) sunt singurele proiecte active. Fiecare responsabil își coordonează agenții și validează propria demonstrație.
 
 [Reguli de lucru](AGENTS.md) · [Glosar](GLOSSARY.md) · [Prompt de lucru](docs/PROMPT.md) · [Decizii de produs](docs/adr/)
 
-**Punct de plecare.** [Când pot spune că un om mi-a preluat alerta?](docs/adr/0001-primire-si-preluare.md)
+### Decizii de produs
+
+- [Cum cer ajutor dacă telefonul meu nu are semnal?](docs/adr/0002-alerta-fara-semnal.md)
+- [Când pot spune că un om mi-a preluat alerta?](docs/adr/0001-primire-si-preluare.md)
 
 ### Pașii propuși până la demo
 
-1. Stabiliți ce dovedește fiecare mesaj și simulați drumul alertei cu trei roluri.
+1. Trimiteți o alertă fără legătură directă cu stația. Porniți releul și urmăriți confirmarea primirii pe telefonul participantului.
 2. Opriți releul după primire. Operatorul preia cazul. La reconectare, același participant află ce s-a întâmplat.
 3. Arătați și o încercare fără răspuns. Precizați ce a mers pe telefoane și ce a fost simulat.

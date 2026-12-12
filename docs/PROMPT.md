@@ -1,4 +1,4 @@
-# Voost Rescue · A ajuns alerta mea?
+# Voost Rescue Mesh · A ajuns alerta mea?
 
 Contribuie în `hackstage-voost-rescue` la un prototip pentru HACKSTAGE 2026. Un participant fără semnal mobil trimite o alertă de exercițiu printr-un dispozitiv Bluetooth intermediar. Trebuie să poată spune ce știe sigur despre soarta mesajului.
 
