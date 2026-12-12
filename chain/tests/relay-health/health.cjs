@@ -105,8 +105,10 @@ async function exercise(t, api, chosen, fault) {
 
 const faults = {
   async "anunț dispărut cu cereri succesive la 1,5 s"({ step, log }, packet) {
-    await step("radio hidden", "cut DR", "advance 6500", "radio on", "restore DR");
+    await step("radio hidden", "cut DR", "advance 1000", "radio on", "advance 5500");
     exactly(log, "R status desk_wait");
+    for (let n = 0; n < 5; n++) await step("send A " + packet, "advance 1500");
+    await step("restore DR", "advance 100");
     for (let n = 0; n < 40 && !matches(log, "D registered R").length; n++)
       await step("send A " + packet, "advance 1500");
     assert.ok(matches(log, "R drop no_peer_or_full").length >= 5);
