@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <title>Nocturn · ilustrație</title>
+  <defs>
+    <radialGradient id="sky">
+      <stop stop-color="#5946af"/><stop offset="1" stop-color="#0b152d"/>
+    </radialGradient>
+    <linearGradient id="light" x2="0" y2="1">
+      <stop stop-color="#01f8ff" stop-opacity="0"/><stop offset="1" stop-color="#8dffff"/>
+    </linearGradient>
+    <pattern id="stars" width="27" height="21" patternUnits="userSpaceOnUse" patternTransform="rotate(18)">
+      <circle cx="7" cy="8" r="1.8" fill="#61efff"/><circle cx="19" cy="15" r="2.5" fill="#ad86ff"/>
+    </pattern>
+  </defs>
+  <rect width="480" height="270" fill="url(#sky)"/>
+  <circle cx="242" cy="133" r="83" fill="#a4ebff"/><circle cx="215" cy="111" r="76" fill="#332887"/>
+  <path d="M0 188 130 158l109 25 131-25 110 33v79H0Z" fill="#101131"/>
+  <path d="m-12 173 206 22L112-7H65l121 194L-10 59Z M304 192 357-1h67L314 179 490 60v96Z" fill="url(#light)"/>
+  <path d="M135 197V99l34 25v66m170 9V97l-36 28v68" fill="#18264a" stroke="#8c79fa" stroke-width="5"/>
+  <path d="M155 140h161m-161 15h161" stroke="#61ddff" stroke-width="5"/>
+  <path d="M175 191V95l66-27 56 33v93Z" fill="#241b56" stroke="#957aff" stroke-width="7"/>
+  <path d="m203 124 17 31m0-39 26 45 26-45m-26 0 7 12" fill="none" stroke="#89ffff" stroke-linecap="round" stroke-linejoin="round" stroke-width="12"/>
+  <path d="M-1 178Q240 222 481 181v90H-1Z" fill="url(#stars)"/>
+  <path d="M481 58Q407 234 0 81M0 44Q171 186 481 83" fill="none" stroke="#fee1fa" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 12"/>
+</svg>
