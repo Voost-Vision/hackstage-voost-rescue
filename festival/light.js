@@ -44,13 +44,39 @@ void main(){
  gl_FragColor=vec4(a,1.);
 }`;
 const print=`varying vec2 v;
-uniform sampler2D src,halo;
+uniform sampler2D src,halo,depth;
+uniform vec2 lens,planes;
+uniform bool contact;
+vec3 positionAt(vec2 uv) {
+  float depth01=textureLod(depth,uv,0.).r;
+  float z=planes.x*planes.y/(planes.y-depth01*(planes.y-planes.x));
+  return vec3((uv*2.-1.)*lens,-1.)*z;
+}
+// Two rings of nearby depth samples add occlusion at ground contacts.
+float ao() {
+  vec3 p=positionAt(v);
+  vec3 n=normalize(cross(dFdx(p),dFdy(p)));
+  if(p.z < -620.)return 1.;
+  float radius=clamp(-p.z*.042,.52,5.);
+  float strength=0.;
+  vec2 q=vec2(1.,0.);
+  mat2 turn=mat2(-.73737,.67549,-.67549,-.73737);
+  for(int i=0;i<12;i++){
+    q=turn*q;
+    float reach=mod(float(i),2.)*.44+.21;
+    vec3 dp=positionAt(v+q*radius*reach/(lens*max(-2.*p.z,1.)))-p;
+    float dist=length(dp)+.0001;
+    strength+=max(0.,dot(n,dp)/dist-.15)*(1.-smoothstep(.0,radius,dist));
+  }
+  return 1.-min(.46,strength*.175);
+}
 uniform float power,exposure;
 uniform vec2 pixel;
 void main(){
  vec3 c=texture2D(src,v).rgb;
  vec3 side=(texture2D(src,v+pixel).rgb+texture2D(src,v-pixel).rgb)*.5;
  c=mix(c,side,smoothstep(.16,1.1,length(c-side))*.19);
+ if(contact)c*=ao();
  vec2 p=v-.5;
  c=(c+texture2D(halo,v).rgb*power)*exposure*(1.04-.67*dot(p,p));
  c=max(vec3(.0),c);
@@ -89,9 +115,11 @@ export function studio(renderer,scene,camera,rng) {
     type:high?T.HalfFloatType:T.UnsignedByteType,depthBuffer,generateMipmaps:false
   });
   const image=target(true),x=target(),y=target();
+  image.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
   const ortho=new T.OrthographicCamera(-1,1,1,-1,0,1);
   const post=new T.Scene(),plane=new T.PlaneGeometry(2,2);
-  const uniforms={src:{value:null},halo:{value:y.texture},pixel:{value:new T.Vector2()},
+  const uniforms={depth:{value:image.depthTexture},lens:{value:new T.Vector2()},
+    planes:{value:new T.Vector2(camera.near,camera.far)},contact:{value:true},src:{value:null},halo:{value:y.texture},pixel:{value:new T.Vector2()},
     stepUV:{value:new T.Vector2()},selectBright:{value:false},power:{value:0},exposure:{value:1}};
   const mat=fragmentShader=>new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,depthTest:false,depthWrite:false});
   const blur=mat(glow),composite=mat(print),quad=new T.Mesh(plane,blur);
@@ -105,6 +133,7 @@ export function studio(renderer,scene,camera,rng) {
     tint(u.zenith.value,0x126fb6,0x21395e,0x040a1c);
     tint(u.horizon.value,0xb6daf2,0xf39b73,0x273666);
     tint(u.amber.value,0xfff0cc,0xff8745,0x596ca9);
+    u.horizon.value.lerp(new C(0x1b2b58),.85*T.MathUtils.smoothstep(n,.45,.82));
     u.night.value=n;u.time.value=time;globe.position.copy(camera.position);
     scene.fog.color.copy(u.horizon.value);
     scene.fog.density=haze*ramp(.00082,.00124,.00155);
@@ -136,6 +165,9 @@ export function studio(renderer,scene,camera,rng) {
     uniforms.power.value=ramp(.12,.32,.6);
     uniforms.exposure.value=ramp(.83,.88,1.03)*exposure;
     uniforms.pixel.value.set(.65/w,.65/h);
+    uniforms.planes.value.set(camera.near,camera.far);
+    uniforms.lens.value.set(1/camera.projectionMatrix.elements[0],1/camera.projectionMatrix.elements[5]);
+    uniforms.contact.value=quality==='high';
     renderer.setRenderTarget(null);renderer.render(post,ortho);
   }
   return draw;

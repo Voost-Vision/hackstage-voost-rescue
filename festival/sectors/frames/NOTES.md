@@ -1,6 +1,6 @@
 # Exercițiu · Reconstrucție 3D
 
-Unealtă locală pentru verificarea vizuală a decorului. Radu poate confrunta o observație cu filmarea identificată prin SHA-256, numărul cadrului și timpul lui. Nu există încă filmări reale autorizate sau dimensiuni confirmate.
+Unealtă locală pentru verificarea vizuală a decorului. Radu poate confrunta o observație cu filmarea identificată prin SHA-256, numărul cadrului și timpul lui. Pentru acest instrument nu am folosit filmări reale. Consultarea publică separată a surselor se află în [fișa video](../evidence/NOTES.md).
 
 ## Utilizare
 
@@ -18,7 +18,7 @@ La fiecare rulare, terminalul indică un director nou `festival/build/cadre-…/
 
 - `index.csv` conține câte un rând pentru fiecare cadru decodat din primul flux video, începând cu 0. Timpul de prezentare în secunde se obține înmulțind `pts` cu `baza_timp_s`. Timpul relativ scade momentul primului cadru și se rotunjește la milisecundă. Pentru timpi afișați identic folosește numărul cadrului.
 - `plansa-01.png` și paginile următoare prezintă până la nouă imagini fiecare, în ordine cronologică. Sub fiecare imagine apar minutele, secundele, milisecundele și numărul cadrului. Fiecare planșă indică primele 12 cifre hexazecimale din SHA-256.
-- `fisa.md` include amprenta completă, legături la planșe și tabele pentru `terrain`, `main`, `arena`, `street`, `rides` și `edge`. Pentru fiecare reper notează raportul observat, baza estimării, un alt unghi, incertitudinea și ce trebuie verificat în decor. Aplică [convenția sectorului](../../CONTRACT.md) în metri, X est, Y sus, Z sud. Fără o scară justificată, păstrează doar raportul vizibil.
+- `fisa.md` include amprenta completă, legături la planșe și tabele pentru `terrain`, `main`, `arena`, `street`, `rides` și `edge`. Pentru fiecare reper notează raportul observat, baza estimării, un alt unghi, incertitudinea și ce trebuie verificat în decor. Aplică [convenția sectorului](../../CONTRACT.md) în metri, Y sus, cu −Z la azimutul de 22,81° după calibrare. Fără o scară justificată, păstrează doar raportul vizibil.
 
 Pentru a compara exact două cadre din index, adaugă de exemplu `--limita 2 --cadru 1 --cadru 4`. Limita se aplică numai planșelor și permite 1–36 cadre. Selecția manuală are prioritate. Poți relua analiza pentru alte cadre.
 

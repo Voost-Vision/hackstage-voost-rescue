@@ -22,7 +22,8 @@ assert.equal(new Set(edits.values()).size, 6)
 root.updateMatrixWorld(true)
 
 const ground = root.getObjectByName('Platou și parcare')
-const reserves = [[-260, 260, -200, 200], [-240, 210, -370, -222]]
+const farms = root.getObjectByName('Sole și coline')
+const reserves = [[-260, 260, -200, 200], [-240, 210, -370, -222], [-465, -333, -250, 180]]
 assert.ok(ground.receiveShadow)
 
 // Sample the resting waterline on the five calibrated transects in NOTES.md.
@@ -40,7 +41,7 @@ for (const [left, right, north, south] of reserves) {
   for (let i = 0; i <= 16; i++) {
     for (let j = 0; j <= 10; j++) {
       ray.ray.origin.set(left + i * (right - left) / 16, 1, north + j * (south - north) / 10)
-      const [hit] = ray.intersectObject(ground)
+      const [hit] = ray.intersectObjects([ground,farms])
       assert.ok(hit && Math.abs(hit.point.y) < 1e-6 && hit.face.normal.y > .9999)
     }
   }
@@ -76,7 +77,7 @@ root.traverse(item => {
       }
       for (const [left, right, north, south] of reserves) {
         if (box.min.x > right || box.max.x < left || box.min.z > south || box.max.z < north) continue
-        assert.ok(item === ground, item.name)
+        assert.ok(item === ground || item === farms, item.name)
         assert.ok(box.min.y === 0 && box.max.y === 0)
       }
     }

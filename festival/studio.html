@@ -17,7 +17,7 @@
   <div class="chrome" id="telemetry"><b id="heading">N</b><span id="altitude"></span><span id="lens"></span></div>
   <div class="chrome" id="views"></div>
   <div class="chrome" id="track">
-    <button id="play" title="Redă traseul (spațiu)">▶</button>
+    <button id="play" aria-label="Redă sau oprește traseul" title="Redă traseul (spațiu)">▶</button>
     <output id="clock">00,0</output>
     <input type="range" min="0" max="1" step=".001" value="0" id="scrub" aria-label="Poziția pe traseu">
     <span id="end">16 s</span><button id="freeze" title="Oprește mișcarea în decor">Pauză decor</button>
@@ -29,7 +29,7 @@
   </svg>
   <strong>Voost Rescue Mesh</strong><span class="division">Studio 3D</span>
   <button id="guide" title="Ajutor">?</button><button id="clean" title="Cadru curat (F)">Film<span>are · F</span></button>
-  <button id="panel" title="Panou de regie">☰</button>
+  <button id="panel" aria-label="Panou de regie" title="Panou de regie">☰</button>
 </header>
 <aside class="chrome">
   <div class="tabs"><button data-tab="light" class="selected">Lumină</button><button data-tab="set">Decor</button><button data-tab="camera">Cameră</button></div>
@@ -69,7 +69,7 @@
     </section>
     <h2>Proiect local</h2>
     <div class="row"><button id="save">Salvează JSON</button><button id="load">Încarcă</button><input id="file" type="file" accept=".json" hidden></div>
-    <p>Decor estimat pentru filmări. Fără poziții reale de persoane. Inadecvat pentru orientare sau intervenții.</p>
+    <p>Exercițiu · Reconstrucție 3D. Decor estimat pentru filmări. Fără poziții reale de persoane. Inadecvat pentru orientare sau intervenții.</p>
   </div>
   <footer><button id="photo">PNG</button><button id="movie">● Video</button><button id="model">GLB</button></footer>
 </aside>
@@ -78,6 +78,7 @@
 <p><b>W A S D</b> deplasează camera. <b>Q E</b> schimbă înălțimea. <b>Shift</b> accelerează. <b>Spațiu</b> pornește sau oprește traseul. <b>F</b> ascunde comenzile. Revii prin F, Esc sau dublu clic.</p>
 <p>În Cameră, memorează două sau mai multe cadre și alege „Cadrele mele”. În Decor, selectează un stand și modifică poziția. Salvează în JSON pentru a păstra regia și decorul.</p>
 <p>Video înregistrează în timp real în WebM până la oprire. Pentru o mișcare uniformă, folosește captura MP4 din ghid. GLB conține geometria vizibilă statică, fără cer, efecte speciale sau figurație.</p>
-<p>Scara folosește metri. Axa −Z are azimutul estimat de 23° față de nord. Variantele din 2026 sunt reconstrucții vizuale. Amplasarea, animația, lumina și densitatea sunt estimări artistice. Portalul Mareelor este o recuzită fictivă. Fără legătură cu radioul sau cu o intervenție.</p></dialog>
+<p>Scara folosește metri. Axa −Z are azimutul estimat de 23° față de nord. Variantele din 2026 sunt reconstrucții vizuale. Amplasarea, animația, lumina și densitatea sunt estimări artistice. Portalul Mareelor este o recuzită fictivă. Fără legătură cu radioul sau cu o intervenție.</p>
+<p>Țărm generalizat după ESA WorldCover 2021 v200, Zanaga și colab., CC BY 4.0, doi:10.5281/zenodo.7254221. © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. Contains modified Copernicus Sentinel data (2026).</p></dialog>
 <script>/* LOGIC */</script>
 </body></html>

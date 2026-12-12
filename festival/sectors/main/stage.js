@@ -151,6 +151,11 @@ function deck({ box, neon, strut }) {
 
 export function stage(r, wash) {
   roof(r);
+  // Cadru suspendat, independent de grafica originală de pe ecrane.
+  for (const [width,depth,top,bottom,color] of [[6.2,-.54,28.8,22.4,ice],[4.9,-.6,28.26,23.24,rose]]) {
+    for(const side of [-1,1]) r.bar([side*width,top,depth],[0,bottom,depth],.32,color,r.lights);
+    r.bar([-width,top,depth],[width,top,depth],.32,color,r.lights);
+  }
   for (const s of [-1, 1]) wings(r, s);
   deck(r);
   const video = screens(r);

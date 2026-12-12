@@ -4,7 +4,7 @@ import {boulevard, blocks} from './roads.js'
 import {Surface, instance, patches} from './mesh.js'
 
 export function grove(parent, rng) {
-  const foliage = [], trunks = [], shadows = []
+  const foliage = [], branches = [], trunks = [], shadows = []
   const tones = [0x6d783a, 0x576933, 0x8c9042, 0x76804d, 0x4c643e, 0x61714c]
   function tree(x, z, size, tall = false) {
     const radius = size * (tall ? .12 : .38)
@@ -16,6 +16,7 @@ export function grove(parent, rng) {
     if (!tall && size > 5.5 && Math.abs(z) < 730) {
       for (const sign of size > 7 ? [-1, 1] : [1]) {
         const r = radius * (.53 + .29 * rng())
+        branches.push(foliage.length)
         foliage.push([x + sign * radius * .59, y - .5 + rng(), z - .3, r, r * .88,
           r * .95, color, rng() * 6])
       }
@@ -58,6 +59,14 @@ export function grove(parent, rng) {
       foliage.push([x + rng() * 7, .54, z + rng() * 6, r, r * .42, r * 1.21,
         tones[Math.floor(rng() * tones.length)], rng() * 6])
     }
+  }
+  // Păstrăm fiecare arbore. La densitate mare, coroanele îndepărtate pierd doar lobii secundari.
+  if (foliage.length > 1630) {
+    branches.sort((a,b) => Math.abs(foliage[b][2])-Math.abs(foliage[a][2]))
+    const trim = new Set(branches.slice(0,foliage.length - 1630))
+    let out = 0
+    for (let i = 0; i < foliage.length; i++) if (!trim.has(i)) foliage[out++] = foliage[i]
+    foliage.length = out
   }
   const crown = new T.IcosahedronGeometry(1)
   const rgb = []

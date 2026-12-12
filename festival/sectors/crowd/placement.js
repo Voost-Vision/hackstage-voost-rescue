@@ -25,6 +25,17 @@ function audience(rng, width, depth, count, stageX, stageZ, main = false) {
     const x = (rng() - 0.5) * (width - 2)
     const z = (rng() - 0.5) * (depth - 2)
     if (main && (Math.abs(x) < 8 || (Math.abs(x) < 14 && z > -7 && z < 13))) continue
+    // Peluza din spate are un rond și două alei spre zona minerală.
+    if (!main && stageZ === 44.5) {
+      if ((Math.abs(x)-28)**2 + (z+19.5)**2 < 6**2) continue
+      if (Math.abs(x)<4.4 && Math.abs(z+13)<3.8) continue
+    }
+    if (main && z < -4) {
+      const px = x - 52, pz = z + 43
+      if (px*px + pz*pz < 12*12) continue
+      if ((Math.abs(pz + px*.51) < 3 || Math.abs(pz - px*.61) < 3) && rng() < .9) continue
+      if (z < -14 && rng() < .66) continue
+    }
     const front = 0.5 + Math.sign(stageZ) * z / depth
     const center = 1 - (2 * x / width) ** 2
     const pockets = 0.7 + 0.3 * Math.sin(x * 0.32 + z * 0.17) * Math.sin(z * 0.46)

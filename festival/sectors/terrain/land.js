@@ -89,7 +89,7 @@ function crops(rng) {
 
 function relief(x, z) {
   // No displacement in either reserved rectangle or on the transport corridor.
-  const west = Math.max(0, -345 - x)
+  const west = Math.max(0, -470 - x)
   const far = Math.max(0, Math.abs(z) - 1550)
   return Math.min(west / 550, 1) * (9 + 6 * sin(x / 133 + z / 230) + 5 * cos(z / 103)) +
     Math.min(1, (far + Math.max(0, west - 1100)) / 1300) *

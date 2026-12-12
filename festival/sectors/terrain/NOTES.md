@@ -34,8 +34,8 @@ Am trasat manual o curbă prin banda estimată și am netezit promontoriile. În
 
 ## Dimensiuni și filmare
 
-- Platoul de 520 × 400 m și parcarea nordică de 450 × 148 m sunt la Y = 0, primesc umbre și rămân libere. Sectorul edge adaugă mașinile și gardul.
-- Calea ferată este la X = −285 m. Șoseaua de est trece la X = 278 m în dreptul platoului. Stațiunea începe după strada de la Z = 213 m. Silozurile nordice, clădirile, parcelele, drumurile, arborii și relieful sunt fictive.
+- Platoul de 520 × 400 m, rezerva nordică de camping de 450 × 148 m și parcarea vestică de 132 × 430 m sunt la Y = 0, primesc umbre și rămân libere. Sectorul edge adaugă mașinile și gardul.
+- Calea ferată este la X = −285 m. Șoseaua de est trece la X = 278 m în dreptul platoului. Stațiunea începe după strada de la Z = 213 m. Pe lângă ea, camera vede loturi construite discontinuu între mare și șosea după indicațiile F1 din [fișa video](../evidence/NOTES.md). Silozurile nordice, clădirile, parcelele, drumurile, arborii și relieful sunt fictive.
 - Profilul falezei începe cu 65 m înaintea malului. Marea este la Y = −7 m. Cota, nisipul, stâncile și valurile sunt alegeri vizuale. Scânteierea depinde de direcția camerei, cu o reflexie stilizată pe direcția +X a decorului. Ceața scenei se aplică și apei. Cerul și iluminatul global aparțin integratorului.
 - Pentru un cadru cu reflexii, camera la (515, 45, 158) poate privi spre (585, −11, 75). Pentru ansamblul la apus, (210, 145, −365) spre (320, −12, 146). Pentru fațade noaptea, (−18, 1.6, 168) spre (−110, 7, 441).
 - Cele șase grupuri se pot edita independent. Solul și apa au pivot comun pentru a păstra îmbinarea. În calitate ridicată, copertinele și balcoanele apar sub 380 m, iar ierburile de acostament sub 60 m. Schimbarea de detaliu este discretă. Exportul fără efecte păstrează o suprafață albastră statică sub valuri. Spuma, reflexiile și petele de lumină sau umbră au marcajul de excludere din GLB.
@@ -44,6 +44,6 @@ Am trasat manual o curbă prin banda estimată și am netezit promontoriile. În
 
 Din directorul sectorului, cu Three.js instalat în proiect, rulează `node verify.mjs`. Generatorul pornește de la 4325. Pentru cazurile limită, rulează aceeași comandă cu argumentul `0`, `0.5` sau `0.999`, care fixează toate extragerile la valoarea dată.
 
-Am verificat 374 de raze verticale, limitele fiecărui triunghi inclusiv în instanțe, datele geometriei, revenirea animației, ferestrele, ambele variante și păstrarea transformărilor editate. Proba standard a numărat 24 de loturi vizibile și 76 430 de triunghiuri la apus și noaptea în detaliu ridicat, respectiv 20 și 69 088 ziua în detaliu redus. Maximul celor trei variante constante a fost 88 636 triunghiuri. Acestea sunt totaluri geometrice înaintea eliminării obiectelor din afara cadrului.
+Am verificat 561 de raze verticale, limitele fiecărui triunghi inclusiv în instanțe, datele geometriei, revenirea animației, ferestrele, ambele variante și păstrarea transformărilor editate. Proba standard a numărat 24 de loturi vizibile și 77 802 de triunghiuri la apus și noaptea în detaliu ridicat, respectiv 20 și 69 866 ziua în detaliu redus. Maximul celor trei variante constante a fost 89 308 triunghiuri. Acestea sunt totaluri geometrice înaintea eliminării obiectelor din afara cadrului.
 
 Am inspectat local opt cadre de 640 × 360 px cu Chrome 158 și WebGL prin SwiftShader, de la nivelul ochilor până la 410 m, cu fundal, ceață și iluminat de probă. Nu am măsurat viteza pe dispozitive, exportul GLB, integrarea cu celelalte sectoare sau fluxul de alerte pe telefoane.

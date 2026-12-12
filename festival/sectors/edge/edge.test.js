@@ -31,7 +31,7 @@ function setup(seed = 2026) {
   return { root, areas, frame, get: name => root.getObjectByName(name) };
 }
 
-const air = [0,320,-45], terrace = [-227,1.7,-117], grove = [-238,2,-84], lot = [-67,1.7,-296];
+const air = [0,320,-45], terrace = [-227,1.7,-117], grove = [-238,2,-84], lot = [-399,1.7,17];
 const shots = [air, terrace, grove, lot, [-226,2,-199], [258,2,-30], [-18,2,195]];
 
 test('Geometrie finită, efecte separate și buget pe ambele ediții', () => {
@@ -91,7 +91,7 @@ test('Doar volumele permise, inclusiv efectele de contact și detaliile de aproa
           const { min:a, max:b } = bounds;
           const within = (l,r,n,s) => a.x>=l && b.x<=r && a.z>=n && b.z<=s;
           const rim = b.x<=-253 || a.x>=254 || b.z<=-190 || a.z>=192;
-          const ok = o.parent===parking ? within(-240,210,-370,-222)
+          const ok = o.parent===parking ? within(-473,-325,-260,190)
             : o.parent===brewery ? within(-251,-204,-178,-107)
             : within(-260,260,-200,200) && (rim || o.parent===garden && within(-255,-205,-107,-42));
           if (!ok || a.y < -0.001) assert.fail(o.name+' '+JSON.stringify(bounds));

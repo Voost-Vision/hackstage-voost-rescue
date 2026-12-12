@@ -1,3 +1,4 @@
+import {houseLights,spill} from './effects.js';
 import {bearing} from './geo.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -10,7 +11,7 @@ const $$=s=>[...document.querySelectorAll(s)];
 const clamp=T.MathUtils.clamp;
 const rad=T.MathUtils.degToRad;
 const V=T.Vector3;
-const labels={terrain:'Teren',edge:'Perimetru',main:'Scenă mare',arena:'Arenă',street:'Promenadă',rides:'Atracții',crowd:'Figurație',gate:'Portal fictiv'};
+const labels={terrain:'Teren',edge:'Perimetru',main:'Scenă mare',arena:'Arenă',street:'Promenadă',rides:'Atracții',crowd:'Figurație',gate:'Portal fictiv',commons:'Spații comune'};
 const capture=new URLSearchParams(location.search).has('capture');
 function random(seed){
   return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -75,9 +76,10 @@ export function start(modules) {
     changes.push(()=>box.checked=enabled[id]);
     label.append(box,labels[id]);$('layers').append(label);
   }
+  ticks.push(houseLights(roots.crowd),spill(scene,entries));
   function redraw(){renderer.shadowMap.needsUpdate=true}
   function resize(){
-    const w=canvas.clientWidth,h=canvas.clientHeight;
+    const w=Math.max(2,canvas.clientWidth),h=Math.max(2,canvas.clientHeight);
     const scale=capture?1:Math.min(devicePixelRatio,(state.quality==='high'?1920:1080)/w,1.5);
     renderer.setSize(Math.max(2,Math.round(w*scale)),Math.max(2,Math.round(h*scale)),false);
     camera.aspect=w/h;camera.updateProjectionMatrix();redraw();
@@ -107,7 +109,7 @@ export function start(modules) {
     seek(progress);playing=true;$('play').textContent='Ⅱ';$('play').title='Oprește traseul';
   }
   function place(name){
-    stop();if(name==='Portal')enabled.gate=true;pose(views[name]);$('views').querySelectorAll('button').forEach(b=>b.classList.toggle('selected',b.textContent===name));
+    stop();if(name==='Portal'||name==='Sport')enabled.gate=name==='Portal';pose(views[name]);$('views').querySelectorAll('button').forEach(b=>b.classList.toggle('selected',b.textContent===name));
     sync();
   }
   for(const name of Object.keys(views))button('views',name,()=>place(name));
@@ -156,7 +158,7 @@ export function start(modules) {
   }
   $('saveShot').onclick=()=>{
     stop();if(shots.length>=80){notify('Traseul are deja 80 de cadre.');return}
-    shots.push(current());$('sequence').value='mine';showShots();progress=0;
+    shots.push(current());$('sequence').value='mine';showShots();progress=0;$('clock').textContent='0,0';$('scrub').value=0;
   };
   function selected(){return entries[$('object').selectedIndex]}
   function transform(){
@@ -182,7 +184,7 @@ export function start(modules) {
     const r=Math.max(4,sphere.radius*1.28/Math.sin(rad(camera.fov/2)));
     controls.target.copy(sphere.center);camera.position.copy(controls.target).addScaledVector(new V(.45,.32,-1).normalize(),r);controls.update();
   };
-  function clean(on){document.body.classList.toggle('clean',on);resize()}
+  function clean(on){document.body.classList.toggle('clean',on);canvas.focus();resize()}
   $('panel').onclick=()=>{document.body.classList.toggle('collapsed');resize()};
   $('clean').onclick=()=>clean(true);
   $('guide').onclick=()=>$('manual').showModal();$('close').onclick=()=>$('manual').close();
@@ -211,8 +213,12 @@ export function start(modules) {
   window.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey||$('manual').open)return;
     if(e.code==='Escape'){clean(false);return}
+    if(e.code==='KeyF'){
+      e.preventDefault();
+      if(!e.repeat)clean(!document.body.classList.contains('clean'));
+      return;
+    }
     if(e.target.matches('input,select') && !document.body.classList.contains('clean'))return;
-    if(e.code==='KeyF'&&!e.repeat)clean(!document.body.classList.contains('clean'));
     if(e.code==='Space'){e.preventDefault();if(!e.repeat)play()}
     if(/^Key[WASDEQ]$/.test(e.code))stop();
     keys.add(e.code);
@@ -228,7 +234,7 @@ export function start(modules) {
     camera.position.add(step);controls.target.add(step);controls.update();
   }
   function serialize(){
-    const {camera:_,...settings}=state;
+    const {camera:_,prop:derived,...settings}=state;
     return {format:'Voost Rescue Mesh · Exercițiu · Reconstrucție 3D',version:1,settings,enabled:{...enabled},
       time:timer,camera:current(),sequence:$('sequence').value,duration,shots:shots.slice(),
       objects:entries.map(({key,node,base,yaw})=>({key,position:node.position.clone().sub(base).toArray(),angle:node.rotation.y-yaw,visible:node.visible}))};
@@ -246,12 +252,13 @@ export function start(modules) {
       data.objects.some((o,i)=>o.key!==entries[i].key||typeof o.visible!=='boolean'||!good(o.angle,-3.15,3.15)||
         !Array.isArray(o.position)||o.position.length!==3||!o.position.every(n=>good(n,-151,151))))throw Error('Fișier de decor incompatibil');
     stop();
-    for(const k of Object.keys(state))if(k!=='camera')state[k]=s[k];
+    for(const k of Object.keys(serialize().settings))state[k]=s[k];
     for(const id of Object.keys(enabled))enabled[id]=data.enabled[id];
     data.objects.forEach((o,i)=>{
       const e=entries[i];e.node.position.fromArray(o.position).add(e.base);e.node.rotation.y=e.yaw+o.angle;e.node.visible=o.visible;
     });
     timer=data.time;progress=0;$('scrub').value=0;$('sequence').value=data.sequence;
+    $('clock').textContent='0,0';
     shots=data.shots;duration=data.duration;pose(data.camera);
     showShots();sync();transform();resize();
   }
@@ -271,8 +278,12 @@ export function start(modules) {
     if(camera.position.y<.46){
       controls.target.y+=.46-camera.position.y;camera.position.y=.46;
     }
+    // La altitudine crește precizia tamponului de adâncime pentru pavajele apropiate.
+    const near=clamp((camera.position.y-38)*.06,.16,32);
+    if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix()}
     camera.updateMatrixWorld();
-    ticks.forEach(fn=>fn(timer));draw(timer,state);
+    state.prop=enabled.gate&&roots.gate?.children[0]?.visible;
+    ticks.forEach(fn=>fn(timer,state));draw(timer,state);
     if(recorder)printFrame(video,canvas,state.edition);
   }
   function photo(){
@@ -313,7 +324,7 @@ export function start(modules) {
     if(sequence)$('sequence').value=sequence;
     if(t!=null)timer=t;
     if(at!=null)seek(at);
-    if(view==='Portal')enabled.gate=true;
+    if(view==='Portal'||view==='Sport')enabled.gate=view==='Portal';
     if(view)pose(views[view]);
     if(shot)pose(shot);
     return photo().toDataURL('image/jpeg',.955).split(',')[1];
@@ -336,7 +347,10 @@ export function start(modules) {
   if(capture)window.film={frame:setFrame,inspect,serialize,restore};
   canvas.addEventListener('webglcontextlost',()=>{$('loading').hidden=false;$('loading').textContent='Contextul grafic s-a oprit. Reîncarcă pagina.'});
   window.addEventListener('resize',resize);
-  if(matchMedia('(max-width:760px)').matches)document.body.classList.add('collapsed');
+  if(matchMedia('(max-width:760px)').matches){
+    document.body.classList.add('collapsed');
+    if(!capture)state.quality='low';
+  }
   if(capture)clean(true);
   resize();place('Survol');transform();frame();status();$('loading').hidden=true;
   let previous=performance.now(),nextHUD=0;

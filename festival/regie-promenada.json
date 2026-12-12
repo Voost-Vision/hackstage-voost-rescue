@@ -1,0 +1,766 @@
+{
+  "format": "Voost Rescue Mesh · Exercițiu · Reconstrucție 3D",
+  "version": 1,
+  "settings": {
+    "night": 0.44,
+    "azimuth": 0,
+    "haze": 0.61,
+    "exposure": 1,
+    "quality": "high",
+    "crowd": 0.45,
+    "edition": "festival"
+  },
+  "enabled": {
+    "terrain": true,
+    "edge": true,
+    "main": true,
+    "arena": true,
+    "street": true,
+    "rides": true,
+    "crowd": true,
+    "commons": true,
+    "gate": false
+  },
+  "time": 0,
+  "camera": [
+    102,
+    1.7,
+    -29,
+    82,
+    2.7,
+    -35,
+    58
+  ],
+  "sequence": "mine",
+  "duration": 9,
+  "shots": [
+    [
+      102,
+      1.7,
+      -29,
+      82,
+      2.7,
+      -35,
+      58
+    ],
+    [
+      94,
+      1.71,
+      -29,
+      77,
+      2.5,
+      -37,
+      55
+    ],
+    [
+      86,
+      1.69,
+      -29,
+      67,
+      2.6,
+      -36,
+      53
+    ],
+    [
+      78,
+      1.7,
+      -29,
+      55,
+      2.7,
+      -32,
+      56
+    ]
+  ],
+  "objects": [
+    {
+      "key": "terrain-0",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "terrain-1",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "terrain-2",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "terrain-3",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "terrain-4",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "terrain-5",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "edge-0",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "edge-1",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "edge-2",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "edge-3",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "main-0",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "main-1",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "main-2",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "main-3",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "main-4",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "main-5",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "main-6",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "main-7",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "main-8",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "main-9",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "main-10",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "arena-0",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "arena-1",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "arena-2",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "arena-3",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "arena-4",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "arena-5",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "arena-6",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "street-0",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "street-1",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "street-2",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "street-3",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "street-4",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "street-5",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "street-6",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "street-7",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "street-8",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "street-9",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "street-10",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "street-11",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "street-12",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "street-13",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "street-14",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "street-15",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "street-16",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "street-17",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "rides-0",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "rides-1",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "rides-2",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "rides-3",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "rides-4",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "rides-5",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "rides-6",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "rides-7",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "rides-8",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": false
+    },
+    {
+      "key": "crowd-0",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "crowd-1",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "crowd-2",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "crowd-3",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "crowd-4",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "commons-0",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "commons-1",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "commons-2",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "commons-3",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "commons-4",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "commons-5",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "commons-6",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "commons-7",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    },
+    {
+      "key": "gate-0",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "angle": 0,
+      "visible": true
+    }
+  ]
+}

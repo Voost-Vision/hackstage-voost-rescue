@@ -13,8 +13,9 @@ export function create({ root, edit, rng }) {
   }
   const park = group(root, 'Exclusiv în parc')
   park.visible = false
-  function place(name, x, z, parent = root) {
+  function place(name, x, z, parent = root, visible = true) {
     const object = group(parent, name, x, 0, z)
+    object.visible = visible
     edit(name, object)
     return object
   }
@@ -60,7 +61,7 @@ export function create({ root, edit, rng }) {
 
   mat.pave(park, -137.5, 75, 231, 234, true)
   const turnPlanets = planets(place('Muzeul Planetelor', -140, 23, park), mat)
-  const flag = tent(place('Cortul circular', -181, 134, park), mat)
+  const flag = tent(place('Cortul circular', -181, 134, park, false), mat)
 
   // Small contact cards contribute little at altitude or across the site.
   const contacts = []

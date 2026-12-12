@@ -1,0 +1,58 @@
+import {openSet} from './browser.mjs';
+import {writeFileSync,readFileSync,mkdirSync} from 'node:fs';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+
+const still=process.argv.includes('--stills');
+const custom=process.argv.find(s=>s.endsWith('.json'));
+const fps=24,width=1920,height=1080;
+mkdirSync('build',{recursive:true});
+const {browser,page,errors}=await openSet(width,height);
+async function getFrame(opts){
+  const b64=await page.evaluate(opts=>film.frame(opts),opts);
+  if(errors.length)throw Error(errors.join('\n'));
+  return Buffer.from(b64,'base64');
+}
+try{
+  if(still) {
+    const specs=[
+      ['poster',{shot:[-270,115,-207,-42,11,45,50],params:{night:.58,crowd:.95,haze:.61},t:4}],
+      ['build/festival',{view:'Survol',params:{night:.11,crowd:.78,edition:'festival'},t:5}],
+      ['build/parc',{shot:[-222,119,-271,-38,0,9,54],params:{night:.37,crowd:.53,edition:'park'},t:6}],
+      ['build/vedere',{view:'Nord',params:{night:0,crowd:0,edition:'park'},t:0}],
+      ['build/roata',{view:'Roată',params:{night:.61,crowd:.6,edition:'park'},t:7}],
+      ['build/arena-noapte',{shot:[54,6.6,88,54,13,157,53],params:{night:.92,crowd:1,edition:'park'},t:3}],
+      ['build/scena',{shot:[-186,18,3,-138,15,144,51],params:{night:.82,crowd:1,edition:'festival'},t:7}],
+      ['build/standuri',{view:'Alee',params:{night:.46,crowd:.72,edition:'festival'},t:3}]
+    ];
+    for(const [name,opts] of specs)writeFileSync(name+'.jpg',await getFrame(opts));
+  } else {
+    let seconds=16,baseTime=0;
+    if(custom){
+      const json=readFileSync(custom,'utf8');
+      await page.evaluate(json=>film.restore(json),json);
+      const project=JSON.parse(json);seconds=project.duration;baseTime=project.time;
+      if(project.sequence==='mine'&&project.shots.length<2)throw Error('Traseul personal trebuie să aibă cel puțin două cadre.');
+    }
+    const n=Math.round(seconds*fps);
+    const out=custom?'build/regie.mp4':'build/survol.mp4';
+    const ff=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-threads','1','-filter_threads','1',
+      '-f','image2pipe','-framerate',String(fps),'-c:v','mjpeg','-i','pipe:0',
+      '-an','-vf','scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p',
+      '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',
+      '-c:v','libx264','-preset','veryfast','-crf','16','-threads','2','-movflags','+faststart',out],
+      {stdio:['pipe','ignore','inherit']});
+    const result=once(ff,'close');
+    try{
+      for(let i=0;i<n;i++){
+        const at=i/(n-1),t=baseTime+i/fps;
+        const params=custom?undefined:{night:.33+.52*at,crowd:1,haze:.68};
+        const jpeg=await getFrame({t,at,params});
+        if(!ff.stdin.write(jpeg))await once(ff.stdin,'drain');
+        if(i%(fps*4)===0)console.log(i+'/'+n);
+      }
+    }finally{ff.stdin.end()}
+    if((await result)[0]!==0)throw Error('FFmpeg a eșuat');
+    console.log(out,n+' cadre, '+fps+' fps');
+  }
+}finally{await browser.close()}

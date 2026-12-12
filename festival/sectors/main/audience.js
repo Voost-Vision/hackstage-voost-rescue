@@ -3,16 +3,27 @@ import { coal, ice, ink, iris, rose, steel, sun, zinc } from './structure.js';
 
 export function flooring(r, rng) {
   // Module de 2 m desenate pe aceeași textură.
-  const n = 256, data = new Uint8Array(n*n*4);
+  const n = 1024, data = new Uint8Array(n*n*4);
   const tiles = Array.from({ length: 64 }, () => rng()*7);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const seam = i%32 === 0 || j%32 === 0;
-    const grit = tiles[8*(j>>5)+(i>>5)] + rng()*9 - (seam ? 12 : 0);
-    data.set([75+grit, 83+grit, 92+grit, 255], 4*(j*n+i));
+    const x=-250+210*(i+.5)/n,z=190-226*(j+.5)/n;
+    const dx=x+88,dz=z-5,d=Math.hypot(dx,dz);
+    const seam=i%10===0||j%9===0;
+    const grit = tiles[8*((j>>3)%8)+((i>>3)%8)] + rng()*10 - (seam ? 12 : 0);
+    let rgb=[75+grit,83+grit,92+grit];
+    if(z<45 && Math.abs(x+140)>6){
+      const grass=18*rng()+4*Math.cos(x*.64)+3*Math.sin(z*.25+x*.04);
+      rgb=[112+grass,135+grass,69+grass];
+      if(d<15 || Math.abs(dz+.51*dx)<3.3 || Math.abs(dz-.61*dx)<3.3)
+        rgb=[186+grit,164+grit,134+grit];
+      if(d<9)rgb=[56+grass,78+grass,42+grass];
+    }
+    if(Math.abs(x+140)<6)rgb=[112+grit,118+grit,116+grit];
+    data.set([...rgb, 255], 4*(j*n+i));
   }
   const map = new T.DataTexture(data, n, n);
   map.wrapS = map.wrapT = T.RepeatWrapping;
-  map.repeat.set(13.125, 14.125);
+  map.anisotropy = 4;
   map.colorSpace = T.SRGBColorSpace;
   map.generateMipmaps = true;
   map.minFilter = T.LinearMipmapLinearFilter;

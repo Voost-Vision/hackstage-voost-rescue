@@ -57,7 +57,14 @@ test('Cele două ediții separă muzeul, cortul și suprafața de parc', () => {
     for (const name of ['Roata panoramică', 'Caruselul cu leagăne', 'Pendul', 'Mașinuțe', 'Cești rotitoare']) {
       assert.ok(names.has(name), name)
     }
-    for (const name of ['Cortul circular', 'Pajiște', 'Muzeul Planetelor', 'Inelele lui Saturn']) {
+    assert.equal(names.has('Cortul circular'), false)
+    const tent = edits.get('Cortul circular')
+    tent.visible = true
+    frame(0, { edition })
+    root.traverseVisible(o => names.add(o.name))
+    assert.equal(names.has('Cortul circular'), edition === 'park')
+    tent.visible = false
+    for (const name of ['Pajiște', 'Muzeul Planetelor', 'Inelele lui Saturn']) {
       assert.equal(names.has(name), edition === 'park')
     }
     assert.equal([...names].filter(n => n.startsWith('Glob ·')).length, edition === 'park' ? 9 : 0)
@@ -136,7 +143,7 @@ test('Amprentele inclusiv efectele rămân în sectoarele alocate', () => {
     frame(time)
     for (const [west,east,north,south,names] of areas) for (const name of names) {
       const { min, max } = bounds(edits.get(name))
-      assert.ok(min.x >= west && max.x <= east && min.z >= north && max.z <= south && min.y >= 0, name)
+      assert.ok(min.x >= west && max.x <= east && min.z >= north && max.z <= south && min.y >= 0, name+" "+JSON.stringify({min,max}))
       if (name === 'Roata panoramică') assert.ok(bounds(edits.get(name), false).max.y <= 40.1)
     }
   }

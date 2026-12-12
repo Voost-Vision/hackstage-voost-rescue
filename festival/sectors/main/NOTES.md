@@ -29,7 +29,7 @@ Pagini publice consultate la 12 decembrie 2026. Drepturile asupra imaginilor și
 
 ## Cote ale propunerii
 
-- Podeaua la Y = 0,025 ocupă X [−250, −40], Z [−36, 190]. Frontul de scenă este la Z = 142, înspre nord, cu axa X = −140. Fațada are aproximativ 142 m cu tot cu console laterale și atinge 30,5 m. Scena centrală are 42 × 26 m, la 2,18 m deasupra podelei.
+- La integrare am introdus gazonul, diagonalele, rondul și triunghiul suspendat după [F1 și F2](../evidence/NOTES.md). Podeaua la Y = 0,025 ocupă X [−250, −40], Z [−36, 190]. Frontul de scenă este la Z = 142, înspre nord, cu axa X = −140. Fațada are aproximativ 142 m cu tot cu console laterale și atinge 30,5 m. Scena centrală are 42 × 26 m, la 2,18 m deasupra podelei.
 - Panourile active însumează 1.108 m². Unul măsoară 32 × 16 m, două au 10 × 17 m, alte două au 8 × 13 m și patru benzi au câte 1 × 12 m.
 - Pasarela lată de 6 m avansează aproximativ 44,4 m. Capătul octogonal are 10,8 m între laturile opuse. Regia este la X = −140, Z = 51. Barierele centrale se întrerup la regie. Tribunele au câte 13 rânduri pe lungimea de 56 m. Cele patru turnuri auxiliare au aproximativ 17 m.
 - Pozițiile implicite lasă liberă zona publicului din fața scenei, cu excepțiile din contract pentru culoar și regie. Oamenii, iluminarea globală, atmosfera, umbrele globale și interfața aparțin integrării. Efectele folosesc materiale aditive și texturi calculate local. Luminile nu iluminează fizic alte obiecte.
@@ -38,7 +38,7 @@ Pagini publice consultate la 12 decembrie 2026. Drepturile asupra imaginilor și
 
 Cu dependența proiectului instalată, rulează `node --test festival/sectors/main/main.test.js` din rădăcină. Cele patru teste verifică amprentele tuturor pieselor solide la poziția inițială, înălțimea podelei, normala și aria panourilor, revenirea exactă la același timp, ziua și noaptea, edițiile, păstrarea editărilor și bugetul geometric.
 
-La camera (−140, 5, 85), noaptea, testul numără 50 de apeluri și 54.548 de triunghiuri la nivel ridicat, 44 și 49.172 la nivel redus. La 450 m înălțime, nivelul redus ajunge la 41 și 37.136. Sunt numărători pentru toate obiectele vizibile din sector înainte de eliminarea celor din afara cadrului. Nu s-au măsurat cadre pe secundă.
+La camera (−140, 5, 85), noaptea, testul numără 50 de apeluri și 54.620 de triunghiuri la nivel ridicat, 44 și 49.244 la nivel redus. La 450 m înălțime, nivelul redus ajunge la 41 și 37.208. Sunt numărători pentru toate obiectele vizibile din sector înainte de eliminarea celor din afara cadrului. Nu s-au măsurat cadre pe secundă.
 
 Separat am verificat cadre WebGL locale mici, inclusiv ziua din aer, tribuna și culisele, cu Chrome 158 și SwiftShader. Un export GLB în memorie cu GLTFExporter, ignorând obiectele marcate `noExport`, a păstrat fundalul static în degrade și a omis imaginea animată. Pentru instanțe este necesar suportul `EXT_mesh_gpu_instancing`. Nu am testat reimportul sau ansamblul tuturor sectoarelor. Nu am efectuat proba de alerte, teste radio sau filmări pe teren.
 

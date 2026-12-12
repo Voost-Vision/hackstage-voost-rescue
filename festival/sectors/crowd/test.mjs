@@ -21,7 +21,12 @@ test('publicul rămâne în zonele rezervate, cu loc între corpuri și în juru
         if (p.track) walk(p, time)
         const x = p.x + area.x, z = p.z + area.z
         assert(x > west + 0.75 && x < east - 0.75 && z > north + 0.75 && z < south - 0.75)
+        if (index===1) {
+          assert(Math.hypot(Math.abs(x-54)-28,z-91)>=6)
+          assert(Math.abs(x-54)>=4.4 || Math.abs(z-97.5)>=3.8)
+        }
         if (area.temporary) {
+          assert(Math.hypot(x + 88, z - 5) >= 12)
           assert(x <= -148 || x >= -132)
           assert(x <= -154 || x >= -126 || z <= 41 || z >= 61)
         }

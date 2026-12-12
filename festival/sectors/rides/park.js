@@ -1,18 +1,18 @@
 import * as T from 'three'
 import { Batch, Pools, group, radial, texture, TAU, sides, ink, teal, ivory, coral, steel, warm, ice, amber } from './geometry.js'
 
-// A scenic orrery. Radii, axial inclinations and speeds are art direction.
+// A walk between illuminated worlds. Radii, axial inclinations and speeds are art direction.
 const worlds = [
-  // name, radius, orbit, phase, tilt, dark tint, light tint
-  ['Soare', 12, 0, 0, 0.06, 0xf64b0b, 0xffe684],
-  ['Mercur', 2.85, 1, -2.57, 0, 0x645353, 0xd5c4a4],
-  ['Venus', 4.7, 1, 2.49, -0.07, 0x96411e, 0xffdb8b],
-  ['Pământ', 5.2, 1, 0.84, 0.41, 0x13376e, 0x53c6ce],
-  ['Marte', 3.64, 1, -0.63, 0.44, 0x782e20, 0xf9995a],
-  ['Jupiter', 9.65, 2, -0.74, 0.05, 0x99533e, 0xffedc4],
-  ['Saturn', 8.44, 2, 0.95, -0.45, 0xaf8051, 0xffe3a8],
-  ['Uranus', 6.37, 2, -2.05, 1.72, 0x42a6c1, 0xb5fff7],
-  ['Neptun', 6.12, 2, 2.15, 0.5, 0x2a2789, 0x429cf0],
+  // name, radius, local X, local Z, tilt, dark tint, light tint
+  ['Soare', 12, -38, 49, 0.06, 0xf64b0b, 0xffe684],
+  ['Mercur', 2.85, -76, 30, 0, 0x645353, 0xd5c4a4],
+  ['Venus', 4.7, -58, 20, -0.07, 0x96411e, 0xffdb8b],
+  ['Pământ', 5.2, -20, 1, 0.41, 0x13376e, 0x53c6ce],
+  ['Marte', 3.64, -1, 28, 0.44, 0x782e20, 0xf9995a],
+  ['Jupiter', 9.65, 24, -28, 0.05, 0x99533e, 0xffedc4],
+  ['Saturn', 8.44, 18, 41, -0.45, 0xaf8051, 0xffe3a8],
+  ['Uranus', 6.37, 62, 8, 1.72, 0x42a6c1, 0xb5fff7],
+  ['Neptun', 6.12, 75, -40, 0.5, 0x2a2789, 0x429cf0],
 ]
 
 function atmosphere(index, dark, light) {
@@ -43,34 +43,25 @@ function atmosphere(index, dark, light) {
 export function planets(parent, mat) {
   const stands = new Batch(), bulbs = new Batch(), shadow = new Pools(), bounce = new Pools()
   const near = new T.SphereGeometry(1, 32, 18), far = new T.SphereGeometry(1, 18, 12)
-  const ellipses = [[0,0], [32,26], [85,46]]
-  function point(orbit, a, offset = 0, y = 0.039) {
-    const [rx, rz] = ellipses[orbit]
-    return [(rx+offset)*Math.sin(a), y, (rz+offset)*Math.cos(a)]
-  }
-  for (const orbit of [1,2]) {
-    for (let i = 0; i < 112; i++) {
-      const a = TAU*i/112, b = TAU*(i+1)/112
-      const p = (t, r) => point(orbit,t,r)
-      stands.panel(i%2 ? 0x394659 : 0x3e4b60, p(a,4.6), p(b,4.6), p(b,-4.6), p(a,-4.6))
-      for (const s of sides) {
-        const strip = (t, r) => point(orbit,t,r*s,0.059)
-        bulbs.panel(orbit === 1 ? amber : ice, strip(a,4.57), strip(b,4.57), strip(b,4.8), strip(a,4.8))
-      }
-    }
-  }
-  // Narrow cuts across the lawn, linking the viewing rings and the tent.
-  function path(a, b, width) {
+  // Peluza observată din aer, cu globuri pe ambele laturi ale diagonalei.
+  function path(a, b, width, y=.036) {
     const dx = b[0]-a[0], dz = b[1]-a[1]
     const scale = width/Math.hypot(dx,dz)/2
-    const corner = ([x,z], sign) => [x+sign*scale*dz, 0.032, z-sign*scale*dx]
-    stands.panel(0xb68f69, corner(a,1), corner(b,1), corner(b,-1), corner(a,-1))
+    const corner = ([x,z], sign) => [x+sign*scale*dz, y, z-sign*scale*dx]
+    stands.panel(0xc9ac83, corner(a,1), corner(b,1), corner(b,-1), corner(a,-1))
+    for (const sign of sides) {
+      const strip = ([x,z], offset) => [x+sign*scale*dz*offset,y+.01,z-sign*scale*dx*offset]
+      bulbs.panel(amber, strip(a,1), strip(b,1), strip(b,.964), strip(a,.964))
+    }
   }
-  path([0,-65], [0,46], 8)
-  path([-111,0], [115,0], 8)
-  path([-41,39], [-41,67], 10)
-  const planets = worlds.map(([name, r, orbit, phase, tilt, dark, light], i) => {
-    const [x,,z] = point(orbit,phase)
+  path([-109,64],[52,-18],9)
+  path([52,-18],[90,-36],8,.038)
+  path([52,-18],[110,17],7,.04)
+  path([52,-18],[95,165],6,.042)
+  path([-41,29],[-41,67],7,.043)
+  stands.ring(0xc9ac83,52,.055,-18,8,15,64)
+  stands.ring(0x46562f,52,.054,-18,.01,8,64)
+  const planets = worlds.map(([name, r, x, z, tilt, dark, light], i) => {
     const y = r+1.94
     const axis = group(parent, name, x, y, z)
     axis.rotation.z = tilt
@@ -102,7 +93,7 @@ export function planets(parent, mat) {
     bounce.add(light, x, z, 5*r+13, 5*r+13, 0.064)
     return { sphere, paint }
   })
-  stands.mesh(parent, mat.solid, 'Orbite și socluri')
+  stands.mesh(parent, mat.solid, 'Alei și socluri')
   bulbs.mesh(parent, mat.lamp, 'Contururi orbitale')
   shadow.finish(parent, mat.contact)
   bounce.finish(parent, mat.reflected)

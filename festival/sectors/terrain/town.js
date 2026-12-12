@@ -121,6 +121,15 @@ export function town(parent, rng) {
       }
     }
   }
+  // Volume joase în loturi discontinue, între drumul de coastă și faleză.
+  for (let z = -243; z <= 189; z+=36) {
+    for(let i=0;i<3;i++){
+      const x=313+36*i
+      if(rng()<.41 || i===2 && z>100) continue
+      yard(x,z,34,32,rng()>.57?0xb5b378:0xc9bb9a)
+      if(rng()>.22)house(x,z+3,14+rng()*9,12+rng()*7,1+Math.floor(rng()*3),false)
+    }
+  }
   const paving = texture(128, (i, j) => {
     const l = 215 + 8 * Math.cos(i * .15) + rng() * 26 - ((i % 8 && j % 8) ? 0 : 25)
     return [l, l, l]
@@ -139,7 +148,7 @@ export function town(parent, rng) {
   }
 }
 
-// Distant farmyards break the horizon beyond the northern car park.
+// Distant farmyards break the horizon beyond the northern campsite.
 export function farmyards(parent) {
   const yards = new Surface(), shade = []
   for (const [x, z, count] of [[-172, -680, 3], [152, -991, 2], [518, -765, 2]]) {

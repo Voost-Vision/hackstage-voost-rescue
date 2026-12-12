@@ -25,3 +25,7 @@ Creează index.js ca modul ES cu import * as T from 'three' și export function 
 ## Calibrare ulterioară a ansamblului
 
 După consultarea reperelor cadastrale, sistemul inițial a rămas grila de construcție a sectoarelor. Pentru **ansamblul geografic** se aplică [transformarea de ansamblu](geo.js). Axa −Z are azimutul de 22,81° față de nord. Estul și nordul corespund unei rotații față de grilă, iar centrul convențional al scenei este deplasat cu aproximativ 192 m spre vest și 303 m spre nord față de reperul din link. Detaliile și erorile posibile sunt în [matrice](SURSE.md). Lumina, busola, vederea Nord și metadatele GLB includ transformarea unghiulară. Editarea obiectelor și traseele folosesc metri în grila originală.
+
+## Revizuirea după vizionarea filmărilor
+
+Delimitările de mai sus consemnează alocarea inițială. [Matricea ansamblului](SURSE.md) și [observațiile cu marcaje temporale](sectors/evidence/NOTES.md) documentează actualizările din integrare. Parcarea ocupă X [−465, −333], Z [−250, 180] dincolo de calea ferată. Rezerva nordică este folosită de camping. Gazonul, rondul și diagonalele sunt comune perioadelor de concert și de parc. Cortul din ilustrație este opțional în parc. Spațiile comune adaugă terenuri sportive, cinema, cupole, insulele Arenei și tobogane. Portalul fictiv înlocuiește temporar terenurile sportive. Geometria 2027 nu intră în scenă.

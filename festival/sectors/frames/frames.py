@@ -177,7 +177,7 @@ un al doilea unghi dacă există. Separă proporțiile vizibile de estimările �
 Notează ce reper justifică scara, ce ascunde perspectiva și ce rămâne necunoscut.
 Fără persoane, date de localizare sau indicații de orientare.
 
-Coordonate locale în metri · X est, Y sus, Z sud. Y = 0 pe platou.
+Coordonate locale în metri · Y sus, −Z la azimutul estimat de 22,81°. Y = 0 pe platou.
 """)
         for sector in SECTORS:
             out.write(f"""

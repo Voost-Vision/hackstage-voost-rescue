@@ -8,10 +8,11 @@ import { brewery } from './brewery.js';
 export function create({ root, edit, rng }) {
   const m = materials(rng);
   const areas = [];
-  function area(name, x, z, build) {
+  function area(name, x, z, build, yaw = 0) {
     const group = new T.Group();
     group.name = name;
     group.position.set(x,0,z);
+    group.rotation.y = yaw;
     root.add(group);
     const update = build(group,m,rng);
     edit(name,group);
@@ -19,7 +20,7 @@ export function create({ root, edit, rng }) {
   }
   area('Gard, alei și portaluri',0,0,perimeter);
   area('Berăria de nord-vest',-227.5,-142.5,brewery);
-  area('Parcarea de nord',-15,-296,parking);
+  area('Parcare dinspre câmp',-399,-35,parking,Math.PI/2);
   area('Vegetația de pe contur',0,0,garden);
 
   // The same permanent set serves both editions. Read the actual world
