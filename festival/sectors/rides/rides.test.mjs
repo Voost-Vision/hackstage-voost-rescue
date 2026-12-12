@@ -1,7 +1,22 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as T from 'three'
-import { create } from './index.js'
+import { registerHooks } from 'node:module'
+import { wheel } from './wheel.js'
+import { pendulum, swings } from './machines.js'
+import { finishes } from './geometry.js'
+import { measure } from './comparatie.mjs'
+
+// Cu instalarea izolată din contract, modulul comun pentru jocuri trebuie
+// să folosească aceeași copie Three.js ca sectorul. Doar la încărcarea probei.
+const three = import.meta.resolve('three')
+const hooks = registerHooks({
+  resolve(id,context,next) {
+    return id === 'three' ? {url:three,shortCircuit:true} : next(id,context)
+  }
+})
+const { create } = await import('./index.js')
+hooks.deregister()
 
 const root = new T.Group()
 const edits = new Map()
@@ -49,7 +64,10 @@ function budget() {
 }
 
 test('Cele două ediții separă muzeul, cortul și suprafața de parc', () => {
-  assert.equal(edits.size, 9)
+  assert.deepEqual([...edits.keys()], [
+    'Roata panoramică', 'Terasele roții', 'Pendulul cu disc', 'Caruselul cu leagăne',
+    'Mașinuțele electrice', 'Jocurile din nord', 'Pavilioanele de jocuri', 'Muzeul Planetelor', 'Cortul circular'
+  ])
   for (const edition of ['festival', 'park', 'festival']) {
     frame(0, { edition })
     const names = new Set()
@@ -99,14 +117,20 @@ test('Reluarea după o derulare înapoi restabilește inclusiv instanțele și l
 test('Cabinele rămân verticale și deasupra peronului pe o rotație completă', () => {
   const cabins = root.getObjectByName('Cabine suspendate')
   const m = new T.Matrix4(), up = new T.Vector3(), center = new T.Vector3()
-  assert.equal(cabins.count, 24)
+  assert.equal(cabins.count, 20)
   const envelope = new T.Box3()
   for (const mesh of cabins.parent.children.filter(o => o.isInstancedMesh)) {
     mesh.geometry.computeBoundingBox()
     envelope.union(mesh.geometry.boundingBox)
   }
-  assert.ok(envelope.max.z < 1.17 && envelope.min.z > -1.17)
-  assert.ok(envelope.max.x - envelope.min.x < 2.2)
+  assert.ok(envelope.max.z < 1.36 && envelope.min.z > -1.36)
+  assert.ok(Math.abs(envelope.max.x - envelope.min.x - 2.71) < .001)
+  // În dreptul cabinei de sus, spițele trec pe lângă plafon și coș.
+  frame(0)
+  const rim = root.getObjectByName('Coroane și spițe')
+  const ray = new T.Raycaster(new T.Vector3(-141,38.2,-74), new T.Vector3(0,0,1), 0, 6)
+  const hits = ray.intersectObject(rim)
+  assert.ok(hits.length >= 2 && hits.every(hit => Math.abs(hit.point.z+71) > envelope.max.z+.1))
   for (let t = 0; t <= 144; t += 0.5) {
     frame(t)
     for (let i = 0; i < cabins.count; i++) {
@@ -115,7 +139,7 @@ test('Cabinele rămân verticale și deasupra peronului pe o rotație completă'
       up.set(0, 1, 0).transformDirection(m)
       assert.ok(Math.abs(up.y - 1) < 1e-6)
       center.setFromMatrixPosition(m)
-      assert.ok(Math.abs(Math.hypot(center.x + 141, center.y - 21.4) - 18.15) < 1e-5)
+      assert.ok(Math.abs(Math.hypot(center.x + 141, center.y - 21.7) - 17.85) < 1e-5)
       assert.ok(center.y + envelope.min.y > 0.825)
     }
   }
@@ -146,6 +170,56 @@ test('Cabinele lasă o vedere liberă prin spațiul dintre banchete și acoperi�
   assert.equal(ray.intersectObject(cabins).length, 0)
   ray.ray.origin.y = 1.1
   assert.ok(ray.intersectObject(cabins).length > 0)
+})
+
+test('Punctele rezervate din fotografie și film verifică siluetele construite', () => {
+  const result = measure({ wheel, pendulum, swings, finishes })
+  assert.equal(result.cabine, 20)
+  assert.equal(result.brațe, 10)
+  assert.ok(result.sensibilitateFoto[1] < 5)
+  assert.equal(result.cercuriRelative.model.length, 3)
+  result.cercuriRelative.model.forEach((value,i) =>
+    assert.ok(Math.abs(value-result.cercuriRelative.foto[i]) < .01))
+  assert.ok(Math.abs(result.coroanăPoartă) < 5)
+  assert.ok(Math.abs(result.golBănciVideo) < 12)
+  for (const [part,n,maxRms] of [
+    ['roataFoto',16,2], ['roataVideo',12,4], ['caruselVideo',5,3],
+    ['conturGalerie',8,2], ['conturDespre',6,2]
+  ]) {
+    assert.equal(result[part].n,n,part)
+    assert.ok(result[part].rms < maxRms,part)
+  }
+  for (const part of [result.pendulGalerie,result.pendulPoartă]) {
+    assert.ok(Math.abs(part.lățime) < 5)
+    assert.ok(Number.isFinite(part.articulație) && part.articulație < 15)
+  }
+})
+
+test('Pendulul are patru bănci cu centrul liber și caruselul are zece leagăne duble', () => {
+  frame(0)
+  const chairs = root.getObjectByName('Locuri pe bănci')
+  const disc = root.getObjectByName('Disc rotitor')
+  const ray = new T.Raycaster(new T.Vector3(-166,6,-137), new T.Vector3(0,-1,0), 0, 5)
+  assert.equal(ray.intersectObject(disc, true).length, 0)
+  assert.equal(chairs.count,16)
+  const m = new T.Matrix4(), pos = new T.Vector3(), up = new T.Vector3()
+  for (let i = 0; i < chairs.count; i++) {
+    chairs.getMatrixAt(i,m)
+    pos.setFromMatrixPosition(m)
+    const a = Math.floor(i/4)*Math.PI/2
+    assert.ok(Math.abs(pos.x*Math.sin(a)+pos.z*Math.cos(a)-3.58) < .001)
+    assert.ok(Math.abs(pos.x*Math.cos(a)-pos.z*Math.sin(a)-(i%4-1.5)*.97) < .001)
+  }
+  const pairs = root.getObjectByName('Leagăne duble')
+  assert.equal(pairs.count,10)
+  for (let i = 0; i < pairs.count; i++) {
+    pairs.getMatrixAt(i,m)
+    pos.setFromMatrixPosition(m)
+    up.set(0,1,0).transformDirection(m)
+    const r = Math.hypot(pos.x,pos.z)
+    assert.ok(Math.abs(Math.hypot(r-5.45,3.1-pos.y)-7.3) < 1e-5)
+    assert.ok(Math.abs((pos.x*up.x+pos.z*up.z)/r + (r-5.45)/7.3) < 1e-5)
+  }
 })
 
 test('Globurile rămân pe cadre joase, cinci de fiecare parte, cu aleile libere', () => {
