@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as T from 'three'
 import { create } from './index.js'
+import { caption } from './atlas.js'
 import { front, market, food, cafe, fashion, north, lane, crescent, south } from './market.js'
 
 const camera = new T.PerspectiveCamera(48,16/9,.08,780)
@@ -70,7 +71,7 @@ test('geometrie finită în cele două amprente, culoare libere pe toată înăl
   }
 })
 
-test('la 1,66 m se vede firma CAISĂ și pavajul este la 25 mm',t=>{
+test('la 1,66 m se vede panoul de înghețată și pavajul este la 25 mm',t=>{
   camera.position.set(95,1.66,-28)
   camera.lookAt(78,2.47,-37.4)
   camera.updateMatrixWorld()
@@ -160,7 +161,7 @@ test('editarea unui stand rămâne locală și supraviețuiește schimbării edi
   root.updateMatrixWorld(true)
 })
 
-test('83 de firme distincte, cu numerele complete pe fiecare categorie și ID-urile inițiale',()=>{
+test('83 de identificatori distincți, cu numerele complete pe fiecare categorie și ID-urile inițiale',()=>{
   const vendors=[...front,...market]
   assert.equal(new Set(vendors.map(o=>o.name)).size,83)
   for(const [kind,start,count] of [[food,1,48],[cafe,49,8],[fashion,1,27]]){
@@ -214,6 +215,39 @@ test('cadrele noi au deschidere spre firme și spre ambele scene, în fiecare ed
       const [hit]=ray.intersectObjects(solids,false)
       assert.ok(hit?.object.parent===stands.get(label) && hit.point.distanceTo(new T.Vector3(...target))<.01,
         label+' '+hit?.object.parent.name+' '+hit?.point.toArray())
+    }
+  }
+})
+
+test('panourile comerciale indică produse sau categorii, fără numele din editor',()=>{
+  const vendors=[...front,...market]
+  const ids=new Set(vendors.map(shop=>shop.name))
+  for(const shop of vendors){
+    assert.ok(!ids.has(caption(shop)))
+    assert.equal(caption(shop),shop.food ?? shop.kind.toUpperCase())
+  }
+  assert.equal(caption(front[3]),'ÎNGHEȚATĂ')
+})
+
+test('la nivelul ochilor se văd coloanele, meniul și peretele scenei în ambele ediții',()=>{
+  const ray=new T.Raycaster()
+  for(const edition of ['festival','park']){
+    for(const [x,z,name,depth] of [
+      [82,-28,'Terasele de est',-19.54],
+      [110,-28,'Terasele de est',-19.54],
+      [161,-28,'Terasele de est',-19.54],
+      [196,-28,'Terasele de est',-19.54],
+      [83+18*.69*.218,-28,'Stand · CAISĂ',-38.945],
+      [150,35,'Amfiteatrul The Fool',45.54]
+    ]){
+      camera.position.set(x,1.66,z)
+      frame(0,.45,edition)
+      ray.set(camera.position,new T.Vector3(0,0,Math.sign(depth-z)))
+      const [hit]=ray.intersectObjects(solids,false)
+      assert.equal(hit?.object.parent.name,name)
+      const delta=Math.abs(hit.point.z-depth)
+      if(name==='Terasele de est') assert.ok(delta>.45 && delta<.65)
+      else assert.ok(delta<.003)
     }
   }
 })
