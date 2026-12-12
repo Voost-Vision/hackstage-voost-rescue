@@ -16,13 +16,17 @@
   gap: 10px;
 }
 .rp-link {
-  padding: 11px 14px;
+  padding: 8px 12px;
+  gap: 6px;
   font-weight: 720;
   color: #704707;
   background: var(--sand);
   border-radius: 12px;
 }
 .rp-link.rp-ready { background: var(--mint); color: #005344 }
+.rp-link small, #rp-results small { display: block; color: inherit; font-weight: 500 }
+#rp-signal { text-align: right; flex: none; align-self: end }
+#rp-dbm { font-size: 1.125rem }
 #rp-link::before {
   content: "";
   display: inline-block;
@@ -90,6 +94,14 @@
 #rp-run strong { color: #91f3cb }
 #rp-run .fine { color: #d3eee3 }
 .rp-numbers + p { margin-top: 8px }
+#rp-series-signal {
+  border-top: 1px solid #506666;
+  padding-top: 8px;
+  color: #d3eee3;
+  font-size: .9rem;
+}
+#rp-series-signal .rp-numbers { margin-top: 4px }
+#rp-series-signal b { color: white }
 .rp article {
   margin-top: 10px;
   background: white;
@@ -113,7 +125,11 @@
   .rp { scroll-margin-top: calc(70px + env(safe-area-inset-top)) }
 }
 @media (max-width: 380px) {
+  .rp { gap: 8px }
+  .rp-link { padding: 6px 9px; font-size: .92rem }
+  #rp-dbm { font-size: 1rem }
   #rp-setup, #rp-run, .rp article { padding: 12px; gap: 10px }
+  #rp-setup { row-gap: 8px }
   .rp-numbers strong { font-size: 1.65rem }
   .rp-numbers b { font-size: 1rem }
   .rp-rule { font-size: .95rem }
