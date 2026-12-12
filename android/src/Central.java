@@ -37,6 +37,8 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private static final UUID NOTIFY = UUID.fromString("63c31e02-0b15-4f20-99e9-2b473c4e6300");
     private static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
     private static final int TIMEOUT_MS = 12000;
+    private static final int RSSI_IDLE_MS = 100;
+    private static final int RSSI_INTERVAL_MS = 1000;
     private static final RelayChoice.ScanPacer SCANS = new RelayChoice.ScanPacer();
 
     private final Context context;
@@ -56,6 +58,9 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private CentralChannel channel;
     private final Runnable timeout = this::expired;
     private final Runnable retry = () -> scan(false);
+    private final Runnable sample = this::readSignal;
+    private boolean readingSignal;
+    private long nextSample;
 
     Central(Context context, int role, Radio.Events events) {
         this(context, role, events, SERVICE, false);
@@ -244,7 +249,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
         });
     }
 
-    // Every accepted operation has a deadline. An idle registered link does
+    // Transport operations have a deadline. An idle registered link does
     // not need traffic. Only a response from the current GATT can advance it.
     private void request(BooleanSupplier operation) {
         if (closed) return;
@@ -373,7 +378,43 @@ final class Central extends BluetoothGattCallback implements Closeable {
         if (tablet && channel.lastPart()) events.trace("write", "ok", channel.current());
         byte[] next = channel.written();
         if (registering) events.status(role == Frame.COMBINED ? 7 : 1 << role, 0, "ready");
-        write(next);
+        if (next != null) write(next);
+        else scheduleSignal();
+    }
+
+    // Both the tablet client and the grouped phone register as COMBINED.
+    // Give queued sends priority. No polling and no RSSI work in the frame queue.
+    private void scheduleSignal() {
+        if (role != Frame.COMBINED || closed || readingSignal || channel == null || channel.current() != null
+                || SystemClock.elapsedRealtime() < nextSample) return;
+        worker.removeCallbacks(sample);
+        worker.postDelayed(sample, RSSI_IDLE_MS);
+    }
+
+    private void readSignal() {
+        if (closed || channel == null || !channel.ready() || channel.current() != null) return;
+        nextSample = SystemClock.elapsedRealtime() + RSSI_INTERVAL_MS;
+        try {
+            readingSignal = link.readRemoteRssi();
+        } catch (RuntimeException unavailable) {
+            // Optional controller measurement. Never reset a link or its write deadline.
+            readingSignal = false;
+        }
+    }
+
+    @Override public void onReadRemoteRssi(BluetoothGatt gatt, int rssi, int status) {
+        if (defer(() -> onReadRemoteRssi(gatt, rssi, status))) return;
+        if (closed || link != gatt || !readingSignal) return;
+        // Android supplies no request ID. Keep one outstanding until its callback
+        // or disconnect, even if the sample is already too old to report.
+        readingSignal = false;
+        if (status != BluetoothGatt.GATT_SUCCESS || SystemClock.elapsedRealtime() >= nextSample
+                || rssi < -127 || rssi > 20) return;
+        try {
+            events.signal(rssi);
+        } catch (RuntimeException ignored) {
+            // A failed diagnostic sink must not stop the transport worker.
+        }
     }
 
     @SuppressWarnings("deprecation")
@@ -391,7 +432,8 @@ final class Central extends BluetoothGattCallback implements Closeable {
         if (frame != null) {
             if (choice != null) choice.received(frame.packet);
             events.packet(channel.receivingPort(), frame.slot, frame.packet);
-        }
+            scheduleSignal();
+        } else if (role == Frame.COMBINED) worker.removeCallbacks(sample);
     }
 
     private void stopScan() {
@@ -404,6 +446,9 @@ final class Central extends BluetoothGattCallback implements Closeable {
 
     private void release() {
         worker.removeCallbacks(timeout);
+        worker.removeCallbacks(sample);
+        readingSignal = false;
+        nextSample = 0;
         stopScan();
         if (choice != null) choice.disconnected(closed);
         discoveryStarted = false;
