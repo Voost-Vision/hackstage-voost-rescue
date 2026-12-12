@@ -10,13 +10,17 @@ Din rădăcina proiectului, cu același SDK și JDK ca la [APK-ul participantulu
 
 Alege pe o singură Sunmi **Automat → Capăt → Mac BLE** și pornește releul. [Pornește dispeceratul Mac și harta în Chrome](../network/mac/README.md). Pe celelalte alege **Automat → Releu → Dispecerat**. După pornire poți scoate cablurile. Verifică „Mac BLE · conectat” pe capăt și numărul de pași pe celelalte. Păstrează aplicațiile în prim-plan, cu **Semnal luminos · pornit**. Un ecran verde marchează un mesaj complet pe această tabletă, iar albastrul marchează răspunsul local. [Atingerea semnalului](tests/signal/README.md) redă accesul la comenzi.
 
-În modul avion reactivează Bluetooth pe fiecare aparat și lasă Wi-Fi oprit. Pe V2 care caută vecini verifică și Locația sistemului pentru scanarea Android 7.1.1. Voost nu citește coordonate reale. Dacă pe capăt apare că Mac-ul lipsește, așteaptă reconectarea. Nu lua un anunț de traseu drept dovadă că stația a primit ceva.
+În modul avion reactivează Bluetooth pe fiecare aparat și lasă Wi-Fi oprit. Pe V2 care caută vecini verifică și Locația sistemului pentru scanarea Android 7.1.1. Tabletele releu nu citesc coordonate. Pe telefon, **Include locația** permite un singur punct la trimiterea SOS. Dacă pe capăt apare că Mac-ul lipsește, așteaptă reconectarea. Nu lua un anunț de traseu drept dovadă că stația a primit ceva.
 
 Pe participantul configurat ține **SOS** două secunde. Pe Mac apasă **Preiau cazul** pentru cazul dorit. După „Alertă preluată” folosește **Altă probă** pe telefon. Cazurile anterioare rămân pe Mac. În timpul demonstrației păstrează aceeași stație. Resetarea ei schimbă datele necesare configurării.
 
 **Probă dirijată cu toate cele trei POS-uri.** Pentru a obliga un intermediar să treacă prin încă un releu, alege pe el **Prin releu** în loc de **Dispecerat**. Lasă celălalt intermediar pe **Dispecerat** și capătul pe **Mac BLE**. Pe Motorola alege **Test cu exact 3 POS-uri**. O scurtătură funcțională va fi ignorată. După probă, oprește intermediarul restricționat, alege iar **Dispecerat** și repornește-l. Verifică **Traseu Bluetooth · Automat** pe telefon. Cu alegerea liberă, numai POS-urile care au văzut un cadru complet luminează.
 
 Pe Sunmi V2 cu Android 7.1.1 am observat o excepție în apelul Android `sendResponse` la reconectare. Din versiunea 0.9 jurnalul o marchează prin `response_lost`. Aplicația închide intrarea afectată și încearcă din nou după două secunde. [Probele simulate](tests/auto-server/ServerProbe.java) acoperă eroarea la abonare și pe ultimul fragment. Timpul până la reconectarea efectivă depinde de dispozitive.
+
+### Revenire pe capătul dedicat T1
+
+În Lanț 0.12, **Mac BLE · conectat · verificat** apare după contacte periodice reușite. După 30 s fără contact apare avertizarea. [Varianta dedicată T1](tests/t1-recovery/README.md) permite o singură repornire a Bluetooth cu acord pe ecran, numai în modul avion și după cel puțin 50 s fără trafic și trei verificări favorabile. Intervenția întrerupe temporar toate legăturile Bluetooth de pe T1. Opțiunea este absentă din pachetul obișnuit. Dacă Android refuză revenirea, verifică manual Bluetooth.
 
 ### Automat · de la versiunea 0.5
 

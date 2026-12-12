@@ -28,7 +28,8 @@ public final class ChainActivity extends Activity implements ChainService.Observ
     private int position, size, mode;
     private boolean running, automatic, root, illuminated, foreground;
     private SignalScreen light;
-    private Button lightSwitch;
+    private Button lightSwitch, recoverySwitch;
+    private boolean dedicated;
     private LinearLayout fixedArea, autoArea, destination;
     private TextView numberLabel;
     private final Button[] topology = new Button[2], roles = new Button[2], targets = new Button[3];
@@ -183,6 +184,23 @@ public final class ChainActivity extends Activity implements ChainService.Observ
             ChainService.settings(this).edit().putBoolean("lit", illuminated).apply();
             update();
         });
+        dedicated = T1Recovery.available(this);
+        recoverySwitch = button(body, "", false);
+        recoverySwitch.setOnClickListener(v -> {
+            if (!dedicated || !running || !automatic || !root || position != 1 || mode != 3) return;
+            if (ChainService.restartState() == 1) {
+                ChainService.allowRestart(null);
+                displayRecovery();
+            } else if (ChainService.restartState() == 0) {
+                new AlertDialog.Builder(this).setTitle("T1 · O singură repornire")
+                    .setMessage("Numai în modul avion, după contact periodic cu Mac-ul, cel puțin 50 s fără trafic și trei verificări ale legăturii blocate. Se vor întrerupe temporar toate conexiunile Bluetooth de pe T1.")
+                    .setNegativeButton("Renunță", null)
+                    .setPositiveButton("Permite o dată", (d, w) -> {
+                        if (running) ChainService.allowRestart(new T1Recovery(this));
+                        displayRecovery();
+                    }).show();
+            }
+        });
         diagnostic = label(body, "", 15, INK, true);
         diagnostic.setVisibility(View.GONE);
         endDiagnostic = button(body, "Oprește diagnosticul Wi-Fi", false);
@@ -231,6 +249,22 @@ public final class ChainActivity extends Activity implements ChainService.Observ
             style(group[i], on ? INK : Color.WHITE, on ? Color.WHITE : enabled ? INK : 0xffa8b5b4);
         }
     }
+    private void displayRecovery() {
+        boolean visible = dedicated && running && automatic && root && position == 1 && mode == 3;
+        recoverySwitch.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (!visible) return;
+        int state = ChainService.restartState();
+        String label = state == 1 ? "T1 · Anulează repornirea automată"
+                : state == 2 ? "T1 · Încercare unică folosită"
+                : state == 3 ? "T1 · Verifică manual Bluetooth"
+                : "T1 · Permite o repornire Bluetooth";
+        if (!label.contentEquals(recoverySwitch.getText())) {
+            recoverySwitch.setText(label);
+            recoverySwitch.setEnabled(state < 2);
+            style(recoverySwitch, state == 1 ? GREEN : Color.WHITE, state == 1 ? Color.WHITE : state == 3 ? RED : INK);
+        }
+    }
+
     private void update() {
         heading.setText(automatic ? root ? "Capăt de traseu" : "Releu automat"
                 : "Releu " + position + " din " + size);
@@ -256,6 +290,7 @@ public final class ChainActivity extends Activity implements ChainService.Observ
         select(lengths, size - 1);
         modes[3].setVisibility(automatic && root ? View.VISIBLE : View.GONE);
         select(modes, mode);
+        displayRecovery();
         lightSwitch.setText(illuminated ? "Semnal luminos · pornit" : "Semnal luminos · oprit");
         lightSwitch.setSelected(illuminated);
         style(lightSwitch, illuminated ? GREEN : Color.WHITE, illuminated ? Color.WHITE : INK);
@@ -348,8 +383,13 @@ public final class ChainActivity extends Activity implements ChainService.Observ
             case "loop": text = "retur local"; break;
             case "wait": text = "așteaptă o alertă"; break;
             case "pending": text = "așteaptă traseul"; break;
-            case "ready": text = "conectat"; break;
+            case "ready":
+                text = peer.equals("Mac BLE") && ChainService.deskVerified() ? "conectat · verificat" : "conectat";
+                break;
             case "listen": text = "așteaptă legătura"; break;
+            case "stale": text = "contact neconfirmat"; break;
+            case "inspect1": text = "fără contact · verificare 1/3"; break;
+            case "inspect2": text = "fără contact · verificare 2/3"; break;
             case "disabled": text = "Bluetooth oprit"; break;
             case "permission": text = "acces refuzat"; break;
             case "unsupported": text = "BLE indisponibil"; break;
@@ -359,7 +399,8 @@ public final class ChainActivity extends Activity implements ChainService.Observ
         String rendered = peer + " · " + text;
         if (rendered.contentEquals(line.getText())) return;
         line.setText(rendered);
-        line.setTextColor(value.equals("ready") || value.equals("loop") ? GREEN : INK);
+        line.setTextColor(value.equals("ready") || value.equals("loop") ? GREEN
+                : value.equals("stale") || value.startsWith("inspect") ? RED : INK);
     }
     @Override public void report(boolean enabled, int position, int size, String origin,
             String lower, String upper, int received, int returned) {
@@ -369,6 +410,7 @@ public final class ChainActivity extends Activity implements ChainService.Observ
             this.size = size;
             update();
         }
+        displayRecovery();
         state(ledIn, automatic ? "Intrare" : position == 1 ? "Telefon" : "Releu " + (position - 1), lower);
         int hops = ChainService.depth();
         String autoTarget = hops > 0 ? "Spre capăt · " + (hops - 1) + (hops == 2 ? " pas" : " pași") : "Spre capăt";

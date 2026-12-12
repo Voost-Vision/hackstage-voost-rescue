@@ -13,6 +13,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import java.io.IOException;
 import java.util.UUID;
 import java.nio.ByteBuffer;
@@ -33,6 +34,154 @@ public final class ChainService extends Service {
         void report(boolean enabled, int position, int size, String origin, String lower, String upper, int received, int returned);
         default void traffic(int label, boolean reply) {}
     }
+    // Only the supervised T1 screen can supply an action, once per running
+    // service. The ordinary builds have no control for granting this permission.
+    interface Restart {
+        boolean begin(java.util.function.BooleanSupplier stillQuiet, Runnable restored, Runnable failed);
+    }
+
+    static boolean deskVerified() {
+        DeskWatch watch = current == null ? null : current.desk;
+        return watch != null && watch.periodic && !watch.stale;
+    }
+
+    static int restartState() {
+        DeskWatch watch = current == null ? null : current.desk;
+        if (watch == null) return 0;
+        return watch.failed ? 3 : watch.used ? 2 : watch.permission != null ? 1 : 0;
+    }
+
+    static boolean allowRestart(Restart action) {
+        ChainService s = current;
+        if (s == null || s.desk == null || s.route != ROOT_BLE || s.position != 1
+                || s.desk.used || Build.VERSION.SDK_INT != 25 || !s.active(s.generation)) return false;
+        s.desk.permission = action;
+        s.desk.clearChecks();
+        s.report();
+        return true;
+    }
+
+    // Scan results and the GATT registration can both outlive a dead link.
+    // Learn the Mac's regular probes first. A silent legacy Mac, an absent
+    // operator or a delayed inspection alone is never permission to cycle.
+    private final class DeskWatch {
+        static final long SILENT_MS = 30000L, BETWEEN_MS = 10000L;
+        private long registration = -1, contact = -1, checkedAt = -1, inspectedTraffic;
+        private int intervals, checks;
+        private boolean registered, periodic, stale, used, failed;
+        private Restart permission;
+        // Binder callbacks update this before fragments reach the worker.
+        private final java.util.concurrent.atomic.AtomicLong traffic = new java.util.concurrent.atomic.AtomicLong();
+
+        void traffic() {
+            traffic.set(SystemClock.elapsedRealtime());
+        }
+
+        void clearChecks() {
+            checks = 0;
+            checkedAt = -1;
+        }
+
+        void state(boolean ready, String state) {
+            if ("disabled".equals(state) || "permission".equals(state) || "unsupported".equals(state))
+                permission = null;
+            if (ready == registered) return;
+            registered = ready;
+            registration = -1;
+            intervals = 0;
+            periodic = stale = false;
+            contact = ready ? SystemClock.elapsedRealtime() : -1;
+            clearChecks();
+        }
+
+        void verified(long now, boolean probe) {
+            if (!registered) return;
+            boolean firstProof = !periodic;
+            if (probe) {
+                long gap = now - registration;
+                intervals = registration >= 0 && gap >= 7500 && gap <= 18000 ? intervals + 1 : 0;
+                registration = now;
+                periodic |= intervals >= 2;
+            }
+            contact = now;
+            clearChecks();
+            if (stale) {
+                stale = false;
+                journal.record("app", "status", "desk_ready", -1, null);
+                report();
+            } else if (firstProof && periodic) report();
+        }
+
+        void inspect(long now, boolean presentAndIdle) {
+            if (!registered || contact < 0 || now - contact < SILENT_MS) return;
+            if (!stale) {
+                stale = true;
+                journal.record("app", "status", "desk_stale", -1, null);
+                report();
+            }
+            long last = traffic.get();
+            boolean counted = checks > 0;
+            if (last != inspectedTraffic || (checkedAt >= 0 && now - checkedAt > 15000)) clearChecks();
+            inspectedTraffic = last;
+            if (!periodic || !presentAndIdle || now - last < SILENT_MS || used
+                    || permission == null || SystemClock.elapsedRealtime() - now > 2500) {
+                clearChecks();
+                if (counted) report();
+                return;
+            }
+            if (checkedAt >= 0 && now - checkedAt < BETWEEN_MS) return;
+            checkedAt = now;
+            if (++checks < 3) {
+                report();
+                return;
+            }
+            if (traffic.get() != last || !active(generation) || route != ROOT_BLE || position != 1) {
+                clearChecks();
+                return;
+            }
+            Restart action = permission;
+            permission = null;
+            used = true;
+            final int run = generation;
+            Runnable reopen = () -> {
+                if (desk == this && active(run) && local == null) startEntrance(run, journal);
+            };
+            Runnable failure = () -> {
+                if (desk != this || !active(run)) return;
+                failed = true;
+                journal.record("app", "status", "desk_failed", -1, null);
+                reopen.run();
+                report();
+            };
+            boolean accepted;
+            try {
+                // Recheck after the adapter and system settings have been read.
+                accepted = action.begin(() -> traffic.get() == last && desk == this && active(run)
+                        && SystemClock.elapsedRealtime() - now <= 2500, reopen, failure);
+            } catch (RuntimeException unavailable) { accepted = false; }
+            if (!accepted) {
+                failure.run();
+                return;
+            }
+            // OFF and ON can both happen between two GATT snapshots. Never
+            // reuse the old server or its registration after an accepted OFF.
+            closeEntrance();
+            state(false, "retry");
+            lower = upper = "retry";
+            journal.record("app", "status", "desk_cycle", -1, null);
+            journal.record("app", "status", "desk_wait", -1, null);
+            report();
+        }
+
+        String display() {
+            if (!stale || !"ready".equals(upper)) return upper;
+            if (permission == null || checks == 0) return "stale";
+            return checks == 1 ? "inspect1" : "inspect2";
+        }
+    }
+
+    private DeskWatch desk;
+
     private static Observer observer;
     private static ChainService current;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -273,6 +422,7 @@ public final class ChainService extends Service {
                 });
             });
         } else if (route == ROOT_BLE) {
+            desk = new DeskWatch();
             upper = "listen";
             log.record("app", "status", "desk_wait", -1, null);
         } else if (!origin.isEmpty()) {
@@ -302,7 +452,23 @@ public final class ChainService extends Service {
     private void startEntrance(final int run, final TraceLog log) {
         if (local != null || !active(run)) return;
         final int ticket = ++entrance;
+        final DeskWatch watch = desk;
         BleRelay.Events events = new BleRelay.Events() {
+            @Override public void deskTraffic() {
+                if (watch != null && ticket == entrance) watch.traffic();
+            }
+            @Override public void deskContact(boolean registration) {
+                long now = SystemClock.elapsedRealtime();
+                main.post(() -> {
+                    if (watch != null && ticket == entrance && active(run)) watch.verified(now, registration);
+                });
+            }
+            @Override public void deskInspection(boolean presentAndIdle) {
+                long now = SystemClock.elapsedRealtime();
+                main.post(() -> {
+                    if (watch != null && ticket == entrance && active(run)) watch.inspect(now, presentAndIdle);
+                });
+            }
             @Override public void trace(String event, String code, Frame frame) {
                 if (ticket == entrance) log.record("in", event, code, -1, frame);
             }
@@ -314,6 +480,7 @@ public final class ChainService extends Service {
                 });
             }
             @Override public void incoming(int port, Frame frame) {
+                deskTraffic();
                 main.post(() -> {
                     if (!active(run) || ticket != entrance) return;
                     received++;
@@ -340,6 +507,7 @@ public final class ChainService extends Service {
                     String input = value;
                     if (route == ROOT_BLE) {
                         boolean deskReady = (mask & (1 << Frame.DESK)) != 0;
+                        watch.state(deskReady, value);
                         String state = deskReady ? "ready" : "ready".equals(value) ? "listen" : value;
                         if (!upper.equals(state)) log.record("app", "status", deskReady ? "desk_ready" : "desk_wait", -1, null);
                         upper = state;
@@ -390,13 +558,14 @@ public final class ChainService extends Service {
 
     private void report() {
         if (observer != null) observer.report(settings(this).getBoolean("active", false),
-            position, size, origin, lower, upper, received, returned);
+            position, size, origin, lower, desk == null ? upper : desk.display(), received, returned);
     }
 
     private void closeLinks() {
         generation++;
         if (journal != null) journal.record("app", "stop", "service", -1, null);
         journal = null;
+        desk = null;
         if (next != null) next.close();
         if (network != null) network.close();
         closeEntrance();

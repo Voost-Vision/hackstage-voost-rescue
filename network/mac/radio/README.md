@@ -4,7 +4,7 @@
 
 ## Dacă stația continuă să caute
 
-După **15 s fără rădăcină validă**, stația oprește căutarea, așteaptă **1 s** și pornește un nou manager Bluetooth. Repetă cât timp Bluetooth este disponibil. Anunțurile respinse nu prelungesc intervalul. Când găsește rădăcina, stația anulează termenul căutării. Lipsa traficului pe o legătură înregistrată nu declanșează reconectarea.
+După **15 s fără rădăcină validă**, stația oprește căutarea, așteaptă **1 s** și pornește un nou manager Bluetooth. Repetă cât timp Bluetooth este disponibil. Anunțurile respinse nu prelungesc intervalul. Când găsește rădăcina, stația anulează termenul căutării. După 10 s de repaus pe o legătură înregistrată, stația verifică portul. La refuz, eroare sau după 8 s fără răspuns, reia conectarea. [Probele de repaus](resume/README.md) descriu și efectul asupra anunțurilor tabletei.
 
 Urmărește liniile `Voost BLE` din ieșirea locală de eroare (`stderr`) a gazdei, de exemplu în consola Xcode. Modulul scrie ora locală, etapele, motivul și duratele. Omite identificatorii, datele cazurilor, pachetele și descrierile de eroare ale sistemului.
 
@@ -14,6 +14,7 @@ Urmărește liniile `Voost BLE` din ieșirea locală de eroare (`stderr`) a gazd
 | `scan_empty` / `scan_no_root` | Niciun anunț furnizat de CoreBluetooth / numai anunțuri neeligibile. |
 | `restart`, apoi `powered_on` | A început o nouă încercare, apoi o nouă căutare. |
 | `root_found`, apoi `registered` | A găsit un capăt eligibil, apoi a primit confirmarea înregistrării. |
+| `idle_check`, apoi `port_ok` | Stația și-a verificat portul după o pauză. Nu s-a transmis o alertă. |
 | `timeout` | A expirat etapa din stânga săgeții, de exemplu `connect` sau `check_port`. |
 
 `elapsed_ms` măsoară etapa încheiată. `online_ms` sau `offline_ms` măsoară intervalul continuu cu sau fără legătură înregistrată până la acel moment. La `registered`, citește `offline_ms` pentru durata întregii așteptări, inclusiv reîncercările. Duratele folosesc un ceas monoton. `deadline_ms` este termenul programat pentru etapa următoare, cu zero când nu există termen. Aceste observații nu stabilesc cauza unei întreruperi.

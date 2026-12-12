@@ -106,6 +106,20 @@ class Contract(unittest.TestCase):
             with self.subTest(length=len(data)), self.assertRaises(Problem):
                 snapshot(data)
 
+    def test_radio_recovery_codes(self):
+        for name,side,code in (("status","app","desk_stale"), ("status","app","desk_cycle"),
+                               ("status","app","desk_failed"), ("found","out","shortcut"),
+                               ("subscribe","out","renew_0"), ("error","out","renew_133"),
+                               ("error","out","peer_missing"), ("error","in","register_timeout")):
+            mode = "auto_ble" if side == "app" else "auto_hop"
+            line = event(2, name, side, code, size=3, mode=mode)
+            self.assertEqual(snapshot(encode(line)).skipped, 0)
+            with self.assertRaises(Problem):
+                snapshot(encode(dict(line, code=code + "_unknown")))
+            if side == "app":
+                with self.assertRaises(Problem):
+                    snapshot(encode(dict(line, mode="auto_hop")))
+
     def test_transport_gate(self):
         for line in (PHONE, V2 * 2, V2 + PHONE.replace("FAKE_PHONE", "FAKE_V2"),
                      V2.replace("usb:1-2", ""), V2.replace("model:V2", "model:V2s"),

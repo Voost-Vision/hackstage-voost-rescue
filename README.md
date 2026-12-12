@@ -59,7 +59,7 @@ Voost Rescue Mesh și [Voost X](https://github.com/Voost-Vision/hackstage-voost-
 
 ## Surse, licențe și contribuții AI
 
-Echipa a stabilit scenariul și deciziile de produs. OpenAI Codex (GPT-6.3 Astra) a contribuit la implementare, interfețe, simulări, teste, documentație, grafică, animație și muzică. [Terminalele Mesh](web/mesh.js) folosesc Web Crypto. Simulatorul folosește date fictive. Pentru proba de teren, Codex a implementat [citirea unei poziții Android în prim-plan](tests/phone-fix/README.md), [pachetul geografic](tests/geo-packet/README.md), [probele pe traseu](chain/tests/geo-route/README.md), jurnalul local și afișarea offline. Poziția vine numai de la telefonul participantului.
+Echipa a stabilit scenariul și deciziile de produs. OpenAI Codex (GPT-6.3 Astra) a contribuit la implementare, interfețe, simulări, teste, documentație, grafică, animație și muzică. [Terminalele Mesh](web/mesh.js) folosesc Web Crypto. Simulatorul folosește date fictive. Pentru proba de teren, Codex a implementat [citirea unei poziții Android în prim-plan](tests/phone-fix/README.md), [pachetul geografic](tests/geo-packet/README.md), [probele pe traseu](chain/tests/geo-route/README.md), jurnalul local și afișarea offline. Poziția vine numai de la telefonul participantului. Codex a implementat și [revenirea pe T1 cu acord unic](chain/tests/t1-recovery/README.md), [verificările stației](network/mac/radio/resume/README.md) și [refacerea legăturii Android](chain/tests/central-resume/README.md).
 
 <details>
 <summary>Inventare de componente, surse și licențe</summary>

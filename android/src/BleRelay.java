@@ -39,6 +39,11 @@ final class BleRelay implements Closeable {
         default void released(int slot) {}
         // Local desk only, after responding to each valid registration or fragment.
         default void deskContact() {}
+        default void deskContact(boolean registration) { deskContact(); }
+        // The extra signals are for a local BLE desk only. Any pending or
+        // partial write must postpone a supervised radio intervention.
+        default void deskTraffic() {}
+        default void deskInspection(boolean presentAndIdle) {}
     }
 
     private static final UUID SERVICE = UUID.fromString("63c31e00-0b15-4f20-99e9-2b473c4e6300");
@@ -134,6 +139,7 @@ final class BleRelay implements Closeable {
         final Map<BluetoothDevice, Integer> misses = new HashMap<>();
         int checksToRefresh = REFRESH_CHECKS;
         int deskGrace;
+        boolean deskInSnapshot;
         boolean discoveryExtended;
         BleRelayProtocol.Notification<BluetoothDevice> inFlight;
         int lastMask = -1;
@@ -298,6 +304,7 @@ final class BleRelay implements Closeable {
         // Only trust the disappearance of a subscriber this API has actually
         // seen. A connection callback alone is neither a role nor a subscription.
         boolean reconcile() {
+            deskInSnapshot = false;
             List<BluetoothDevice> subscribers = links.subscribers();
             if (subscribers.isEmpty()) return false;
             List<BluetoothDevice> devices = connected();
@@ -307,6 +314,7 @@ final class BleRelay implements Closeable {
                 if (devices != null && devices.contains(device)) {
                     misses.put(device, 0);
                     if (links.port(device) >= 0) roleSeen = true;
+                    if (deskHere && links.port(device) == Frame.DESK) deskInSnapshot = true;
                 } else if (previous == null) {
                     continue;
                 } else if (devices == null || previous + 1 < MISSING_CHECKS) {
@@ -357,6 +365,8 @@ final class BleRelay implements Closeable {
                     advertise();
                 }
             }
+            if (active == this && deskHere && !closed)
+                events.deskInspection(deskInSnapshot && inFlight == null && (lastMask & (1 << Frame.DESK)) != 0);
             if (active == this) worker.postDelayed(checkAdapter, CHECK_MS);
         }
 
@@ -410,6 +420,7 @@ final class BleRelay implements Closeable {
         }
 
         @Override public void onConnectionStateChange(BluetoothDevice device, int status, int newState) {
+            if (deskHere && active == this && !closed) events.deskTraffic();
             post(() -> {
                 if (status == SUCCESS && newState == BluetoothProfile.STATE_CONNECTED) {
                     misses.remove(device);
@@ -462,6 +473,7 @@ final class BleRelay implements Closeable {
 
         @Override public void onDescriptorWriteRequest(BluetoothDevice device, int id,
                 BluetoothGattDescriptor descriptor, boolean prepared, boolean response, int offset, byte[] value) {
+            if (deskHere && active == this && !closed) events.deskTraffic();
             boolean enable = Arrays.equals(value, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
             boolean disable = Arrays.equals(value, BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE);
             post(() -> {
@@ -505,6 +517,7 @@ final class BleRelay implements Closeable {
 
         @Override public void onCharacteristicWriteRequest(BluetoothDevice device, int id,
                 BluetoothGattCharacteristic characteristic, boolean prepared, boolean response, int offset, byte[] value) {
+            if (deskHere && active == this && !closed) events.deskTraffic();
             byte[] copy = value == null ? null : value.clone();
             post(() -> {
                 if (prepared || !response || offset != 0 || !WRITE.equals(characteristic.getUuid())
@@ -529,7 +542,7 @@ final class BleRelay implements Closeable {
                 // Repeating it proves contact but must not hide a missing branch.
                 if (!fromDesk || copy.length != 2) checksToRefresh = REFRESH_CHECKS;
                 report();
-                if (fromDesk && !closed) events.deskContact();
+                if (fromDesk && !closed) events.deskContact(copy.length == 2);
                 if (frame != null && !closed) events.incoming(links.sendingPort(device), frame);
             });
         }
@@ -560,6 +573,7 @@ final class BleRelay implements Closeable {
         }
 
         @Override public void onNotificationSent(BluetoothDevice device, int status) {
+            if (deskHere && active == this && !closed) events.deskTraffic();
             post(() -> {
                 if (links.sent(device, status == SUCCESS)) {
                     if (status == SUCCESS && misses.containsKey(device)) misses.put(device, 0);
