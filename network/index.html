@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dispecerat · Exercițiu Voost Rescue Mesh</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/console.css">
+  <script defer src="/mesh.js"></script>
+  <script defer src="/desk.js"></script>
+  <script defer src="/console.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap mast">
+      <div class="brand">voost <small>Rescue Mesh</small></div>
+      <div class="labels"><b>Exercițiu</b><span>PC</span></div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="headline">
+      <h1>Dispecerat</h1>
+      <button class="link" id="reset" disabled>Resetare</button>
+    </div>
+    <p id="error" role="alert" hidden></p>
+    <div class="columns">
+      <section class="card desk stack" aria-labelledby="heading">
+        <div class="row">
+          <h2 id="heading">Alerte primite</h2>
+          <p class="fine" id="totals"></p>
+        </div>
+        <div id="cases" class="stack" aria-live="polite">
+          <div class="empty">
+            <h3>Nicio alertă primită</h3>
+            <p>După primire, alege cazul pe care îl preiei.</p>
+          </div>
+        </div>
+      </section>
+      <aside class="card stack">
+        <h2>Telefoane de probă</h2>
+        <p id="status" role="status" class="neutral">Se verifică legătura cu serviciul local…</p>
+        <div>
+          <p>Arată fiecărui participant doar codul său de 16 cifre.</p>
+          <details name="codes"><summary>Cod pentru A</summary><p class="codes" id="code0"></p></details>
+          <details name="codes"><summary>Cod pentru B</summary><p class="codes" id="code1"></p></details>
+        </div>
+        <p class="fine">Ține această filă deschisă. Telefonul primește vestea la o nouă încercare de transmitere. Verifică pe telefon ce s-a confirmat.</p>
+      </aside>
+    </div>
+    <footer>Doar date fictive. Exercițiul nu contactează serviciile de urgență.</footer>
+  </main>
+  <template id="case">
+    <article class="case stack">
+      <div class="row"><h3></h3><span class="fine"></span></div>
+      <div><strong></strong><p></p></div>
+      <button class="main"></button>
+      <div class="good" hidden></div>
+    </article>
+  </template>
+</body>
+</html>
