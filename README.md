@@ -1,12 +1,16 @@
 # Voost Rescue Mesh
 
+**Voost Vision** · HACKSTAGE 2026 · Live & Festivals
+
 **Cum ceri ajutor la un festival fără să-ți lași prietenul singur?**
 
-Sunteți lângă scenă. Prietenului tău i se face rău. Nu vezi niciun voluntar în mulțime, iar telefonul nu are semnal mobil.
+Lângă scenă, prietenului tău i se face rău. În zgomotul mulțimii, nimeni nu te aude strigând. Telefonul nu are semnal mobil.
 
-Cu **Voost Rescue Mesh**, ții apăsat **SOS** două secunde. Dispozitivele din apropiere cu funcția de releu activată pot transmite alerta prin Bluetooth până la dispeceratul festivalului, fără internet. Pe telefon afli mai întâi că mesajul a ajuns, apoi că un operator a preluat cazul.
+Cu **Voost Rescue Mesh**, ții apăsat **SOS** două secunde. Telefoanele voluntarilor din mulțime pot duce alerta prin Bluetooth până la dispeceratul festivalului, fără internet. Pe telefon afli mai întâi că mesajul a ajuns, apoi că un operator a preluat cazul.
 
 **[Încearcă simularea 3D în browser](https://voost-rescue-studio.ioan-cristian427.workers.dev/festival#sos)** · [Probe pe aparate reale](#ce-am-verificat-pe-aparate-reale) · [Demonstrație offline](#încearcă-offline-într-un-minut)
+
+**Dacă nu poți folosi telefonul**, poți ridica brațele în X deasupra capului. [Voost X](https://github.com/Voost-Vision/hackstage-voost-x), al doilea prototip al echipei, folosește AI pentru a semnala personalului unde și când apare gestul în imaginile camerelor, fără recunoaștere facială.
 
 <!-- Video de prezentare · adaugă aici linkul final după publicare. -->
 
@@ -18,7 +22,7 @@ Cu **Voost Rescue Mesh**, ții apăsat **SOS** două secunde. Dispozitivele din 
 
 *Același telefon în trei momente ale simulării locale.*
 
-> **Prototip de exercițiu · HACKSTAGE 2026.** Aplicația nu contactează 112. Preluarea confirmă că un operator și-a asumat cazul. Sosirea unei echipe rămâne neconfirmată.
+> **Prototip de exercițiu.** Aplicația nu contactează 112. Preluarea confirmă că un operator și-a asumat cazul. Sosirea unei echipe rămâne neconfirmată.
 
 ## Cum ajunge un SOS prin mulțime
 
@@ -57,7 +61,7 @@ Dacă legătura se întrerupe, telefonul păstrează [ultima stare confirmată](
 | [Mod avion, Wi-Fi oprit, Bluetooth reactivat](docs/PROBE.md#modul-avion-pe-participant-și-la-capăt) | În cazul nr. 7, cu aceste setări pe Motorola și pe ultimul releu, primirea s-a confirmat în **2,1 s**. Operatorul nu a preluat cazul în cele 120 s de observație. |
 | [Două dispozitive, un singur caz preluat](docs/PROBE.md#două-alerte-de-pe-două-aparate-o-singură-preluare-pe-calculator) | A a transmis prin Bluetooth către B. B a trimis ambele alerte la calculator prin HTTP pe USB. După reconectare, [A a primit preluarea](docs/probe-ble/after-A.png), [B doar primirea](docs/probe-ble/final-B.png). [Stația a păstrat două cazuri](docs/probe-ble/station.png). |
 
-**Limite.** Într-o [probă fără răspuns](docs/PROBE.md#alegerea-automată-și-proba-fără-răspuns), ultima tabletă indica o conexiune, deși Mac-ul căuta releul. Acoperirea într-o mulțime reală rămâne de măsurat. Pe iPhone am verificat fluxul [în simulator](docs/PROBE.md#ios-în-simulator).
+Într-o [probă fără răspuns](docs/PROBE.md#alegerea-automată-și-proba-fără-răspuns), ultima tabletă indica o conexiune, deși Mac-ul căuta releul. Acoperirea într-o mulțime reală rămâne de măsurat. Pe iPhone am verificat fluxul [în simulator](docs/PROBE.md#ios-în-simulator).
 
 Pentru un [prim pilot](docs/FEZABILITATE-FESTIVAL.md) propunem o zonă delimitată, cu participanți înscriși, relee Android verificate de organizator și un operator la stație. Am măsura câte alerte ajung și câte răspunsuri se întorc după întreruperi.
 
@@ -73,7 +77,7 @@ Descarcă proiectul din **Code → Download ZIP**, dezarhivează-l și deschide 
 
 ## Echipa, sursele și contribuțiile AI
 
-**Voost Vision · HACKSTAGE 2026** · Responsabil de proiect — **Radu**
+**Responsabil de proiect** — Radu
 
 Echipa a stabilit scenariul și deciziile de produs. Radu a condus probele din sală și a operat dispeceratul. OpenAI Codex (GPT-6.3 Astra) a contribuit la cod, interfețe, simulări, teste, configurarea aparatelor, analiza jurnalelor, documentație, grafică, animație și muzică. Capturile provin din simulatorul aplicației, din proba hărții și din exercițiul 3D al proiectului.
 
