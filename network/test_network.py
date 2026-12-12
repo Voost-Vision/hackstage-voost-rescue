@@ -3,6 +3,7 @@
 import base64
 import http.client
 import json
+import os
 import subprocess
 import threading
 import unittest
@@ -85,9 +86,12 @@ class HTTPTests(unittest.TestCase):
             conn.close()
 
     def test_separate_listeners_and_console_origin(self):
-        for path in ("/", "/mesh.js", "/desk.js", "/style.css", "/console.css", "/console.js"):
+        for path in ("/", "/mesh.js", "/desk.js", "/style.css", "/console.css", "/console.js",
+                     "/desktop/transport.js"):
             self.assertEqual(self.request(self.phones, path)[0], 404)
             self.assertEqual(self.request(self.desk, path)[0], 200)
+        for path in ("/desktop/", "/desktop/station.js", "/desktop/app.js", "/desktop/simulator.js"):
+            self.assertEqual(self.request(self.desk, path)[0], 404)
         self.assertEqual(self.request(self.desk, "/", Host="test.invalid")[0], 404)
         self.assertEqual(self.request(self.desk, "/v1/alert/0", packet(1))[0], 404)
         body = json.dumps({"action": "reset", "answers": {}})
@@ -128,6 +132,11 @@ class HTTPTests(unittest.TestCase):
     def test_two_phones(self):
         subprocess.run(["node", str(HERE / "test_e2e.cjs"), str(self.phones.server_address[1]),
                         str(self.desk.server_address[1])], check=True, timeout=20)
+
+    @unittest.skipUnless(os.environ.get("CHROME"), "Setează CHROME pentru proba consolei în browser.")
+    def test_browser(self):
+        subprocess.run(["node", str(HERE / "test_browser.cjs"), str(self.phones.server_address[1]),
+                        str(self.desk.server_address[1])], check=True, timeout=45)
 
 
 if __name__ == "__main__":

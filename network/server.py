@@ -27,6 +27,7 @@ ASSETS = {
     "/console.css": (HERE / "console.css", "text/css"),
     "/mesh.js": (WEB / "mesh.js", "text/javascript"),
     "/style.css": (WEB / "style.css", "text/css"),
+    "/desktop/transport.js": (HERE.parent / "desktop" / "transport.js", "text/javascript"),
 }
 
 

@@ -7,7 +7,9 @@
 }
 #error { margin-bottom: 18px }
 .card .row { flex-wrap: wrap }
+.radio { gap: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--line) }
 .case { border-left: 5px solid var(--sun) }
+.case .location { overflow-wrap: anywhere }
 .case.taken { border-left-color: var(--teal) }
 .case .good, .codes { font-variant-numeric: tabular-nums }
 .codes { font-size: clamp(1.05rem, 2vw, 1.32rem); margin-block: 10px 4px; color: var(--ink) }
