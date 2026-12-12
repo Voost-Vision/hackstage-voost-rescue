@@ -43,11 +43,18 @@
     return probeRadio && (typeof native.configureProbe === "function" ? epoch === probeEpoch : epoch === undefined);
   }
 
+  function canRepeat() {
+    const s = phones[orbitSlot]?.state;
+    return session.role === "phone" && s?.taken != null && s.until === null;
+  }
+
   function layout() {
     const visible = orbitSlot !== null;
     document.querySelector("html").classList.toggle("orbital", visible);
     $("overview").hidden = !grouped || !visible;
+    $("nextTrial").hidden = !canRepeat();
     $("reset").hidden = (grouped && visible) || (!session.role && !session.origin);
+    $("reset").textContent = session.role === "phone" ? "Schimbă stația sau rolul" : "Resetare";
     $("title").textContent = visible ? "Telefon " + name(orbitSlot) : panelTitle;
   }
 
@@ -147,9 +154,9 @@
     grouped = simulation || session.role === "combined";
     orbitSlot = session.role === "phone" ? Mesh.slotOf(session.code) : null;
     panelTitle = "Alege rolul";
+    document.querySelector(".headline").append($("reset"));
     layout();
     $("mode").textContent = simulation ? "Simulare" : session.origin ? "BLE + IP" : "Bluetooth";
-    $("reset").hidden = !session.role && !session.origin;
     document.querySelector("main").classList.toggle("single", !grouped);
     error();
     if (!session.role) {
@@ -213,6 +220,7 @@
       </div>
       ${simulation ? controls() : ["phone", "relay"].includes(session.role) ? options() : ""}`;
     populateOptions();
+    if (session.role === "phone") $("app").after($("reset"));
     if (session.role === "desk") {
       $("codes").innerHTML = `<details open><summary>Coduri de participant</summary>
         <p class="fine">Arată fiecărui participant doar codul său. Releul nu are nevoie de coduri.</p>
@@ -400,6 +408,7 @@
       <div><h2>Telefon ${name(i)}</h2><p class="fine">Scenariu · fără semnal mobil</p></div></div>
       <button data-orbit="${i}">Deschide Orbită · ${name(i)}</button>`;
     if (focused) {
+      $("nextTrial").hidden = !canRepeat();
       Orbit.draw({root, phone, fields, time, seconds,
         send: button => sendAlert(phone, button).catch(failure),
         detail: () => Mesh.places[Number($("place" + i).value)] + " · " +
@@ -552,7 +561,7 @@
       pendingOrigin = null;
       error();
       $("mode").textContent = session.origin ? "BLE + IP" : "Bluetooth";
-      $("reset").hidden = !session.role && !session.origin;
+      layout();
       if ($("origin")) $("origin").value = session.origin;
       drawLink();
       tick();
@@ -637,8 +646,21 @@
       native.setRoute(pendingOrigin);
       return;
     }
+    if (id === "nextTrial") {
+      if (!canRepeat()) return;
+      const next = { ...session };
+      delete next["phone" + orbitSlot];
+      persist(next);
+      start();
+      window.scrollTo(0, 0);
+      $("orbitTitle")?.focus({preventScroll: true});
+      return;
+    }
     if (id === "reset") {
-      if (!confirm("Ștergi datele acestei runde de pe acest dispozitiv?")) return;
+      const question = session.role === "phone"
+        ? "Ștergi legătura cu stația și alerta de pe acest telefon? Va fi nevoie de o configurare nouă."
+        : "Ștergi datele acestei runde de pe acest dispozitiv?";
+      if (!confirm(question)) return;
       if (canRelay) native.setRelay(false);
       if (canRoute) native.setRoute("");
       localStorage.removeItem(storageKey);
