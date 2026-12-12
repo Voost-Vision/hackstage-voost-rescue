@@ -1,0 +1,43 @@
+package ro.voost.mesh;
+
+import android.content.Context;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+final class BleRelay {
+    interface Events {
+        void incoming(int port, Frame frame);
+        void status(int mask, String state);
+        default void trace(String event, String code, Frame frame) {}
+    }
+
+    // Keep callbacks after close to inject late events from a specific peripheral.
+    static final List<Events> started = new ArrayList<>();
+    private final Events events;
+    private int id;
+    private boolean closed;
+
+    BleRelay(Context context, Events events, UUID service) { this.events = events; }
+
+    void start() {
+        if (closed) throw new AssertionError("Repornire pe periferic închis");
+        if (id == 0) {
+            started.add(events);
+            id = started.size();
+        }
+        // Count every call, even when the real worker would ignore a second start.
+        System.out.println("open " + id);
+    }
+
+    boolean send(int port, Frame frame) {
+        if (closed || id == 0) throw new AssertionError("Retur pe periferic inactiv");
+        System.out.println("return " + id + " " + port + " " + frame.slot + " " + frame.packet);
+        return true;
+    }
+
+    public void close() {
+        closed = true;
+        System.out.println("close " + id);
+    }
+}
