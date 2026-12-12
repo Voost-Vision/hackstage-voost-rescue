@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; connect-src 'none'">
+<title>Voost Rescue Mesh · Reconstrucție 3D</title>
+<style>/* STYLE */</style>
+</head>
+<body>
+<main id="stage">
+  <canvas id="view" aria-label="Decor 3D de exercițiu" tabindex="0"></canvas>
+  <div id="brand"><i></i> Exercițiu · Reconstrucție 3D <span>Fără date radio</span></div>
+  <div id="aim" hidden></div>
+  <div id="loading">Se pregătește decorul 3D…</div>
+  <div id="note" role="status" hidden></div>
+  <div class="chrome" id="telemetry"><b id="heading">N</b><span id="altitude"></span><span id="lens"></span></div>
+  <div class="chrome" id="views"></div>
+  <div class="chrome" id="track">
+    <button id="play" aria-label="Redă sau oprește traseul" title="Redă traseul (spațiu)">▶</button>
+    <output id="clock">00,0</output>
+    <input type="range" min="0" max="1" step=".001" value="0" id="scrub" aria-label="Poziția pe traseu">
+    <span id="end">16 s</span><button id="freeze" title="Oprește mișcarea în decor">Pauză decor</button>
+  </div>
+</main>
+<header class="chrome">
+  <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.7">
+    <path d="M2 6 15 28 29 5M10 6l5 9L21 5"/><circle cx="25" cy="21" r="2" fill="currentColor" stroke="none"/>
+  </svg>
+  <strong>Voost Rescue Mesh</strong><span class="division">Studio 3D</span>
+  <button id="guide" title="Ajutor">?</button><button id="clean" title="Cadru curat (F)">Film<span>are · F</span></button>
+  <button id="panel" aria-label="Panou de regie" title="Panou de regie">☰</button>
+</header>
+<aside class="chrome">
+  <div class="tabs"><button data-tab="light" class="selected">Lumină</button><button data-tab="set">Decor</button><button data-tab="camera">Cameră</button></div>
+  <div id="scroll">
+    <label class="stack">Configurație propusă
+      <select id="edition"><option value="festival">Beach, Please! · iulie 2026</option><option value="park">NIBIRU · vara 2026</option></select>
+    </label>
+    <section id="light">
+      <h2>Momentul zilei</h2>
+      <div class="row moments"><button data-n="0">Zi</button><button data-n=".45">Apus</button><button data-n="1">Noapte</button></div>
+      <div id="skyParams"></div>
+      <h2>Figurație simulată</h2>
+      <div id="people"></div>
+      <div class="row"><button id="empty">Fără oameni</button><button id="full">Maxim</button></div>
+      <h2>Randare</h2>
+      <select id="quality" aria-label="Calitate"><option value="high">Detaliu înalt · umbre</option><option value="low">Fluid · detaliu redus</option></select>
+    </section>
+    <section id="set" hidden>
+      <h2>Sectoare vizibile</h2>
+      <div id="layers"></div>
+      <h2>Obiecte de decor</h2>
+      <select id="object" aria-label="Alege un obiect"></select>
+      <div class="row"><button id="focus">Încadrează</button><button id="hide">Ascunde</button></div>
+      <div id="transform"></div>
+      <button id="undo">Restabilește obiectul</button>
+      <p>Dublu clic pe o piesă editabilă pentru selecție. Deplasările sunt locale, în metri.</p>
+    </section>
+    <section id="camera" hidden>
+      <div id="optics"></div>
+      <div class="row"><button id="eye">Ochi · 1,70 m</button><button id="fly">Ridică la 90 m</button></div>
+      <h2>Traseul de filmare</h2>
+      <select id="sequence" aria-label="Traseu"><option value="tour">Survol · dinspre mare</option><option value="walk">Promenadă · la pas</option><option value="mine">Cadrele mele</option></select>
+      <div id="seconds"></div>
+      <button id="saveShot">＋ Memorează cadrul</button>
+      <div id="shots"></div>
+      <p>Două cadre memorate sau mai multe definesc un traseu. Mută camera cu W A S D, urcă și coboară cu E și Q. Ține apăsat Shift pentru viteză.</p>
+    </section>
+    <h2>Proiect local</h2>
+    <div class="row"><button id="save">Salvează JSON</button><button id="load">Încarcă</button><input id="file" type="file" accept=".json" hidden></div>
+    <p>Exercițiu · Reconstrucție 3D. Decor estimat pentru filmări. Fără poziții reale de persoane. Inadecvat pentru orientare sau intervenții.</p>
+  </div>
+  <footer><button id="photo">PNG</button><button id="movie">● Video</button><button id="model">GLB</button></footer>
+</aside>
+<dialog id="manual"><button id="close">Închide</button><h1>Regia cadrului</h1>
+<p>Trage pentru orbită, folosește rotița pentru apropiere. Cu butonul drept schimbi direcția privirii. Pe ecran tactil folosește două degete pentru apropiere și deplasare.</p>
+<p><b>W A S D</b> deplasează camera. <b>Q E</b> schimbă înălțimea. <b>Shift</b> accelerează. <b>Spațiu</b> pornește sau oprește traseul. <b>F</b> ascunde comenzile. Revii prin F, Esc sau dublu clic.</p>
+<p>În Cameră, memorează două sau mai multe cadre și alege „Cadrele mele”. În Decor, selectează un stand și modifică poziția. Salvează în JSON pentru a păstra regia și decorul.</p>
+<p>Video înregistrează în timp real în WebM până la oprire. Pentru o mișcare uniformă, folosește captura MP4 din ghid. GLB conține geometria vizibilă statică, fără cer, efecte speciale sau figurație.</p>
+<p>Scara folosește metri. Axa −Z are azimutul estimat de 23° față de nord. Variantele din 2026 sunt reconstrucții vizuale. Amplasarea, animația, lumina și densitatea sunt estimări artistice. Portalul Mareelor este o recuzită fictivă. Fără legătură cu radioul sau cu o intervenție.</p>
+<p>Țărm generalizat după ESA WorldCover 2021 v200, Zanaga și colab., CC BY 4.0, doi:10.5281/zenodo.7254221. © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. Contains modified Copernicus Sentinel data (2026).</p></dialog>
+<script>/* LOGIC */</script>
+</body></html>

@@ -1,0 +1,367 @@
+import {houseLights,spill} from './effects.js';
+import {bearing} from './geo.js';
+import * as T from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {studio} from './light.js';
+import {views,tour,walk,pathAt} from './paths.js';
+import {download,makeGLB,printFrame} from './exports.js';
+
+const $=id=>document.getElementById(id);
+const $$=s=>[...document.querySelectorAll(s)];
+const clamp=T.MathUtils.clamp;
+const rad=T.MathUtils.degToRad;
+const V=T.Vector3;
+const labels={terrain:'Teren',edge:'Perimetru',main:'Scenă mare',arena:'Arenă',street:'Promenadă',rides:'Atracții',crowd:'Figurație',gate:'Portal fictiv',commons:'Spații comune'};
+const capture=new URLSearchParams(location.search).has('capture');
+function random(seed){
+  return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+}
+function button(parent,label,fn) {
+  const b=document.createElement('button');b.textContent=label;b.onclick=fn;$(parent).appendChild(b);return b;
+}
+let notifyTimer;
+function notify(s){
+  $('note').textContent=s;$('note').hidden=false;
+  clearTimeout(notifyTimer);notifyTimer=setTimeout(()=>$('note').hidden=true,3200);
+}
+function tab(name){
+  $$('[data-tab]').forEach(el=>{
+    const yes=el.dataset.tab===name;
+    el.classList.toggle('selected',yes);
+    $(el.dataset.tab).hidden=!yes;
+  });
+  $('scroll').scrollTop=0;
+}
+function slider(parent,name,min,max,step,get,set,format=String){
+  const label=document.createElement('label'),out=document.createElement('output'),input=document.createElement('input');
+  label.className='param';label.append(name,out,input);$(parent).append(label);
+  Object.assign(input,{type:'range',min,max,step});
+  function sync(){input.value=get();out.textContent=format(get())}
+  input.oninput=()=>{set(+input.value);sync()};
+  sync();return sync;
+}
+export function start(modules) {
+  const canvas=$('view');
+  let renderer;
+  try {renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance'})}
+  catch(e){$('loading').textContent='Este necesar WebGL 2. Deschide fișierul în Chrome cu accelerarea grafică activată.';throw e}
+  renderer.info.autoReset=false;
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(49,16/9,.16,5100);
+  const controls=new OrbitControls(camera,canvas);
+  controls.mouseButtons.RIGHT=null;
+  controls.maxDistance=1400;controls.minDistance=.8;
+  controls.zoomToCursor=true;controls.maxPolarAngle=Math.PI*.94;
+  const state={camera,night:.45,azimuth:0,haze:.78,exposure:1,quality:'high',crowd:.6,edition:'festival'};
+  const draw=studio(renderer,scene,camera,random(12));
+  const roots={},changes=[],entries=[],ticks=[],enabled={};
+  let timer=2,progress=0,playing=false,paused=false,duration=16,shots=[],recorder=null;
+  const keys=new Set();
+  for(const [id,create] of Object.entries(modules)){
+    const root=new T.Group();
+    root.name=labels[id];scene.add(root);roots[id]=root;
+    enabled[id]=id!=='gate';
+    const edit=(label,node)=>{
+      const key=id+'-'+entries.filter(e=>e.id===id).length;
+      node.name=label;
+      const e={key,id,node,label,base:node.position.clone(),yaw:node.rotation.y,shown:node.visible};
+      entries.push(e);
+      $('object').add(new Option(labels[id]+' · '+label,key));
+    };
+    const update=create({root,edit,rng:random(id.split('').reduce((n,c)=>n*31+c.charCodeAt(0),11))});
+    ticks.push(t=>{root.visible=enabled[id] && (id!=='main'||state.edition==='festival') && (id!=='crowd'||state.crowd>0);
+      if(root.visible)update?.(t,state)});
+    const label=document.createElement('label'),box=document.createElement('input');
+    box.type='checkbox';box.checked=true;
+    box.onchange=()=>{enabled[id]=box.checked;redraw()};
+    changes.push(()=>box.checked=enabled[id]);
+    label.append(box,labels[id]);$('layers').append(label);
+  }
+  ticks.push(houseLights(roots.crowd),spill(scene,entries));
+  function redraw(){renderer.shadowMap.needsUpdate=true}
+  function resize(){
+    const w=Math.max(2,canvas.clientWidth),h=Math.max(2,canvas.clientHeight);
+    const scale=capture?1:Math.min(devicePixelRatio,(state.quality==='high'?1920:1080)/w,1.5);
+    renderer.setSize(Math.max(2,Math.round(w*scale)),Math.max(2,Math.round(h*scale)),false);
+    camera.aspect=w/h;camera.updateProjectionMatrix();redraw();
+  }
+  const formatM=x=>x.toFixed(1).replace('.',',')+' m';
+  const percent=x=>Math.round(x*100)+' %';
+  const deg=x=>Math.round(x)+'°';
+  function pose(a){
+    if(!a)return;
+    camera.position.fromArray(a);controls.target.fromArray(a,3);
+    camera.fov=a[6];camera.updateProjectionMatrix();controls.update();
+  }
+  function current(){return [...camera.position.toArray(),...controls.target.toArray(),camera.fov]}
+  function route(){return $('sequence').value==='mine'?shots:$('sequence').value==='walk'?walk:tour}
+  function stop(){
+    playing=false;$('play').textContent='▶';$('play').title='Redă traseul';
+    $$('#views button').forEach(b=>b.classList.remove('selected'));
+  }
+  function seek(t){
+    progress=clamp(t,0,1);pose(pathAt(route(),progress));$('scrub').value=progress;
+    $('clock').textContent=(duration*progress).toFixed(1).replace('.',',');
+  }
+  function play(){
+    if(playing){stop();return}
+    if(route().length<2){notify('Memorează întâi cel puțin două cadre.');return}
+    stop();if(progress>=1)progress=0;
+    seek(progress);playing=true;$('play').textContent='Ⅱ';$('play').title='Oprește traseul';
+  }
+  function place(name){
+    stop();if(name==='Portal'||name==='Sport')enabled.gate=name==='Portal';pose(views[name]);$('views').querySelectorAll('button').forEach(b=>b.classList.toggle('selected',b.textContent===name));
+    sync();
+  }
+  for(const name of Object.keys(views))button('views',name,()=>place(name));
+  function adjustNight(n){
+    state.night=n;
+    $$('[data-n]').forEach(b=>b.classList.toggle('selected',+b.dataset.n===n));
+  }
+  $$('[data-n]').forEach(b=>b.onclick=()=>{adjustNight(+b.dataset.n);sync()});
+  $$('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+  function field(parent,id,name,min,max,step,format,fn=v=>state[id]=v){
+    changes.push(slider(parent,name,min,max,step,()=>state[id],fn,format));
+  }
+  field('skyParams','night','Întuneric',0,1,.01,percent,adjustNight);
+  field('skyParams','azimuth','Rotire soare',-180,180,1,deg);
+  field('skyParams','exposure','Expunere',.3,2,.01,percent);
+  field('skyParams','haze','Ceață',0,2,.01,percent);
+  field('people','crowd','Densitate',0,1,.01,percent);
+  changes.push(slider('optics','Unghi vertical',20,90,1,()=>camera.fov,v=>{stop();camera.fov=v;camera.updateProjectionMatrix()},deg));
+  changes.push(slider('seconds','Durată',4,90,1,()=>duration,v=>{duration=v;$('end').textContent=v+' s'},v=>v+' s'));
+  function sync(){
+    changes.forEach(update=>update());adjustNight(state.night);
+    $('quality').value=state.quality;$('edition').value=state.edition;$('end').textContent=duration+' s';
+  }
+  $('empty').onclick=()=>{state.crowd=0;sync()};
+  $('full').onclick=()=>{state.crowd=1;sync()};
+  $('edition').onchange=()=>{state.edition=$('edition').value;redraw()};
+  $('quality').onchange=()=>{state.quality=$('quality').value;resize()};
+  $('play').onclick=play;
+  $('sequence').onchange=()=>{stop();seek(0)};
+  $('scrub').oninput=()=>{stop();seek(+$('scrub').value)};
+  $('freeze').onclick=()=>{paused=!paused;$('freeze').textContent=paused?'Animă decor':'Pauză decor'};
+  function eye(h) {
+    stop();const d=camera.getWorldDirection(new V());d.y=h>4?-.6:0;
+    if(d.length()<.05)d.z=-1;
+    camera.position.y=h;controls.target.copy(camera.position).addScaledVector(d.normalize(),h>4?160:28);controls.update();
+  }
+  $('eye').onclick=()=>eye(1.7);$('fly').onclick=()=>eye(90);
+  function showShots(){
+    $('shots').replaceChildren();
+    shots.forEach((s,i)=>{
+      const row=document.createElement('div');row.className='row';row.id='s'+i;$('shots').append(row);
+      button(row.id,'Cadru '+(i+1)+' · '+formatM(s[1]),()=>{stop();pose(s);sync()});
+      button(row.id,'↑',()=>{[shots[i],shots[i-1]]=[shots[i-1],s];stop();showShots()}).disabled=i===0;
+      button(row.id,'×',()=>{stop();shots.splice(i,1);showShots()}).title='Șterge cadrul';
+    });
+  }
+  $('saveShot').onclick=()=>{
+    stop();if(shots.length>=80){notify('Traseul are deja 80 de cadre.');return}
+    shots.push(current());$('sequence').value='mine';showShots();progress=0;$('clock').textContent='0,0';$('scrub').value=0;
+  };
+  function selected(){return entries[$('object').selectedIndex]}
+  function transform(){
+    const e=selected();
+    $('transform').replaceChildren();
+    if(!e)return;
+    const {node,base}=e;
+    $('hide').textContent=node.visible?'Ascunde':'Arată';
+    for(const [axis,label] of [['x','X · transversal'],['y','Y · sus'],['z','Z · longitudinal']])
+      slider('transform',label,axis==='y'?-5:-150,axis==='y'?60:150,.1,()=>node.position[axis]-base[axis],
+        v=>{node.position[axis]=base[axis]+v;redraw()},formatM);
+    slider('transform','Rotire',-180,180,1,()=>T.MathUtils.radToDeg(node.rotation.y-e.yaw),v=>{node.rotation.y=e.yaw+rad(v);redraw()},deg);
+  }
+  $('object').onchange=transform;
+  $('hide').onclick=()=>{const {node}=selected();node.visible=!node.visible;transform();redraw()};
+  $('undo').onclick=()=>{
+    const e=selected();e.node.position.copy(e.base);e.node.rotation.y=e.yaw;e.node.visible=e.shown;transform();redraw();
+  };
+  $('focus').onclick=()=>{
+    stop();const e=selected();
+    for(let o=e.node;o;o=o.parent)if(!o.visible){notify('Piesa este ascunsă în configurația curentă.');return}
+    const sphere=new T.Box3().setFromObject(e.node).getBoundingSphere(new T.Sphere());
+    const r=Math.max(4,sphere.radius*1.28/Math.sin(rad(camera.fov/2)));
+    controls.target.copy(sphere.center);camera.position.copy(controls.target).addScaledVector(new V(.45,.32,-1).normalize(),r);controls.update();
+  };
+  function clean(on){document.body.classList.toggle('clean',on);canvas.focus();resize()}
+  $('panel').onclick=()=>{document.body.classList.toggle('collapsed');resize()};
+  $('clean').onclick=()=>clean(true);
+  $('guide').onclick=()=>$('manual').showModal();$('close').onclick=()=>$('manual').close();
+  canvas.ondblclick=ev=>{
+    if(document.body.classList.contains('clean')){clean(false);return}
+    const rect=canvas.getBoundingClientRect(),ray=new T.Raycaster();
+    ray.setFromCamera(new T.Vector2(2*(ev.clientX-rect.left)/rect.width-1,1-2*(ev.clientY-rect.top)/rect.height),camera);
+    const valid=entries.filter(e=>{for(let o=e.node;o;o=o.parent)if(!o.visible)return false;return true});
+    const hit=ray.intersectObjects(valid.map(e=>e.node),true)[0];
+    if(!hit)return;
+    for(let o=hit.object;o;o=o.parent){
+      const item=valid.find(e=>e.node===o);
+      if(item){$('object').value=item.key;transform();tab('set');document.body.classList.remove('collapsed');resize();break}
+    }
+  };
+  controls.addEventListener('start',stop);
+  canvas.addEventListener('contextmenu',e=>e.preventDefault());
+  canvas.addEventListener('pointermove',ev=>{
+    if(ev.buttons!==2)return;
+    stop();
+    const d=controls.target.clone().sub(camera.position),p=new T.Spherical().setFromVector3(d);
+    p.theta-=ev.movementX*.004;p.phi=clamp(p.phi+ev.movementY*.004,.05,Math.PI-.05);
+    controls.target.copy(camera.position).add(d.setFromSpherical(p));controls.update();
+  });
+  window.addEventListener('blur',()=>keys.clear());
+  window.addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.altKey||e.metaKey||$('manual').open)return;
+    if(e.code==='Escape'){clean(false);return}
+    if(e.code==='KeyF'){
+      e.preventDefault();
+      if(!e.repeat)clean(!document.body.classList.contains('clean'));
+      return;
+    }
+    if(e.target.matches('input,select') && !document.body.classList.contains('clean'))return;
+    if(e.code==='Space'){e.preventDefault();if(!e.repeat)play()}
+    if(/^Key[WASDEQ]$/.test(e.code))stop();
+    keys.add(e.code);
+  });
+  window.addEventListener('keyup',e=>keys.delete(e.code));
+  function move(dt){
+    if(!keys.size)return;
+    const a=Number(keys.has('KeyW'))-Number(keys.has('KeyS')),b=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
+    const up=Number(keys.has('KeyE'))-Number(keys.has('KeyQ'));
+    const f=camera.getWorldDirection(new V());f.y=0;f.normalize();
+    const step=f.clone().multiplyScalar(a).addScaledVector(new V(-f.z,0,f.x),b);step.y=up;
+    step.normalize().multiplyScalar((keys.has('ShiftLeft')||keys.has('ShiftRight')?43:camera.position.y>20?11:3.7)*dt);
+    camera.position.add(step);controls.target.add(step);controls.update();
+  }
+  function serialize(){
+    const {camera:_,prop:derived,...settings}=state;
+    return {format:'Voost Rescue Mesh · Exercițiu · Reconstrucție 3D',version:1,settings,enabled:{...enabled},
+      time:timer,camera:current(),sequence:$('sequence').value,duration,shots:shots.slice(),
+      objects:entries.map(({key,node,base,yaw})=>({key,position:node.position.clone().sub(base).toArray(),angle:node.rotation.y-yaw,visible:node.visible}))};
+  }
+  function restore(json){
+    const data=JSON.parse(json),s=data.settings;
+    const good=(n,lo,hi)=>Number.isFinite(n)&&lo<=n&&n<=hi;
+    const point=p=>Array.isArray(p)&&p.length===7&&p.slice(0,6).every(n=>good(n,-10000,10000))&&good(p[6],20,90);
+    if(data.version!==1||data.format!==serialize().format||!point(data.camera)||
+      !Array.isArray(data.shots)||data.shots.length>80||!data.shots.every(point)||
+      !good(s.night,0,1)||!good(s.crowd,0,1)||!good(s.azimuth,-180,180)||!good(s.haze,0,2)||!good(s.exposure,.3,2)||
+      !['festival','park'].includes(s.edition)||!['low','high'].includes(s.quality)||!['mine','walk','tour'].includes(data.sequence)||
+      !good(data.duration,4,90)||!good(data.time,0,1e9)||Object.keys(enabled).some(id=>typeof data.enabled[id]!=='boolean')||
+      !Array.isArray(data.objects)||data.objects.length!==entries.length||
+      data.objects.some((o,i)=>o.key!==entries[i].key||typeof o.visible!=='boolean'||!good(o.angle,-3.15,3.15)||
+        !Array.isArray(o.position)||o.position.length!==3||!o.position.every(n=>good(n,-151,151))))throw Error('Fișier de decor incompatibil');
+    stop();
+    for(const k of Object.keys(serialize().settings))state[k]=s[k];
+    for(const id of Object.keys(enabled))enabled[id]=data.enabled[id];
+    data.objects.forEach((o,i)=>{
+      const e=entries[i];e.node.position.fromArray(o.position).add(e.base);e.node.rotation.y=e.yaw+o.angle;e.node.visible=o.visible;
+    });
+    timer=data.time;progress=0;$('scrub').value=0;$('sequence').value=data.sequence;
+    $('clock').textContent='0,0';
+    shots=data.shots;duration=data.duration;pose(data.camera);
+    showShots();sync();transform();resize();
+  }
+  $('save').onclick=()=>download(JSON.stringify(serialize(),null,2),'regie-voost.json','application/json');
+  $('load').onclick=()=>$('file').click();
+  $('file').onchange=async()=>{
+    try {
+      const file=$('file').files[0];
+      if(!file||file.size>2e6)throw Error();
+      restore(await file.text());notify('Regia a fost încărcată.');
+    }catch{notify('Fișier incompatibil. Decorul a rămas neschimbat.')}
+    $('file').value='';
+  };
+  const still=document.createElement('canvas'),video=document.createElement('canvas');
+  function frame(){
+    renderer.info.reset();
+    if(camera.position.y<.46){
+      controls.target.y+=.46-camera.position.y;camera.position.y=.46;
+    }
+    // La altitudine crește precizia tamponului de adâncime pentru pavajele apropiate.
+    const near=clamp((camera.position.y-38)*.06,.16,32);
+    if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix()}
+    camera.updateMatrixWorld();
+    state.prop=enabled.gate&&roots.gate?.children[0]?.visible;
+    ticks.forEach(fn=>fn(timer,state));draw(timer,state);
+    if(recorder)printFrame(video,canvas,state.edition);
+  }
+  function photo(){
+    frame();
+    still.width=canvas.width;still.height=canvas.height;
+    return printFrame(still,canvas,state.edition);
+  }
+  $('photo').onclick=()=>photo().toBlob(blob=>download(blob,'cadru-voost.png'));
+  $('movie').onclick=()=>{
+    if(recorder){recorder.stop();return}
+    if(!window.MediaRecorder||!canvas.captureStream||!MediaRecorder.isTypeSupported('video/webm')){
+      notify('Înregistrarea WebM necesită un browser compatibil.');return
+    }
+    video.width=canvas.width&~1;video.height=canvas.height&~1;
+    const parts=[],stream=video.captureStream(30);
+    recorder=new MediaRecorder(stream,{mimeType:'video/webm',videoBitsPerSecond:10000000});
+    recorder.ondataavailable=ev=>{if(ev.data.size)parts.push(ev.data)};
+    recorder.onstop=()=>{
+      stream.getTracks().forEach(t=>t.stop());recorder=null;
+      $('movie').classList.remove('live');$('movie').textContent='● Video';
+      download(new Blob(parts,{type:'video/webm'}),'filmare-voost.webm');
+    };
+    recorder.start(1000);$('movie').classList.add('live');$('movie').textContent='■ Stop';frame();
+  };
+  $('model').onclick=async()=>{
+    const el=$('model');el.disabled=true;el.textContent='…';
+    try{frame();download(await makeGLB(roots),'decor-voost.glb','model/gltf-binary')}
+    catch(e){console.error(e);notify('Exportul GLB nu a reușit.')}
+    finally{el.disabled=false;el.textContent='GLB'}
+  };
+  function status(){
+    const d=camera.getWorldDirection(new V()),az=(Math.round(T.MathUtils.radToDeg(Math.atan2(d.x,-d.z))+bearing)+360)%360;
+    $('heading').textContent=['N','NE','E','SE','S','SV','V','NV'][Math.round(az/45)%8]+' '+az+'°';
+    $('altitude').textContent='↑ '+formatM(camera.position.y);$('lens').textContent=deg(camera.fov);
+  }
+  function setFrame({view,t,at,params,shot,sequence}={}){
+    if(params)Object.assign(state,params);
+    if(sequence)$('sequence').value=sequence;
+    if(t!=null)timer=t;
+    if(at!=null)seek(at);
+    if(view==='Portal'||view==='Sport')enabled.gate=view==='Portal';
+    if(view)pose(views[view]);
+    if(shot)pose(shot);
+    return photo().toDataURL('image/jpeg',.955).split(',')[1];
+  }
+  function inspect(){
+    const result={calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
+      objects:entries.length,sectors:{},camera:current(),failures:[]};
+    for(const [id,r] of Object.entries(roots)){
+      let meshes=0,instances=0;
+      r.traverseVisible(o=>{
+        if(!o.isMesh)return;
+        meshes++;instances+=o.isInstancedMesh?o.count:1;
+        if(!o.matrixWorld.elements.every(Number.isFinite)||!o.geometry.attributes.position.array.every(Number.isFinite)||
+           o.isInstancedMesh&&!o.instanceMatrix.array.every(Number.isFinite))result.failures.push(id+'/'+o.name);
+      });
+      result.sectors[id]={meshes,instances};
+    }
+    return result;
+  }
+  if(capture)window.film={frame:setFrame,inspect,serialize,restore};
+  canvas.addEventListener('webglcontextlost',()=>{$('loading').hidden=false;$('loading').textContent='Contextul grafic s-a oprit. Reîncarcă pagina.'});
+  window.addEventListener('resize',resize);
+  if(matchMedia('(max-width:760px)').matches){
+    document.body.classList.add('collapsed');
+    if(!capture)state.quality='low';
+  }
+  if(capture)clean(true);
+  resize();place('Survol');transform();frame();status();$('loading').hidden=true;
+  let previous=performance.now(),nextHUD=0;
+  function loop(now){
+    const dt=Math.min(.12,(now-previous)/1000);previous=now;
+    if(!paused)timer+=dt;
+    move(dt);
+    if(playing){seek(progress+dt/duration);if(progress>=1)stop()}
+    frame();
+    if(now>nextHUD){status();nextHUD=now+180}
+    requestAnimationFrame(loop);
+  }
+  if(!capture)requestAnimationFrame(loop);
+}
