@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; img-src 'self' file: data:; connect-src 'none'">
+  <title>Panoramă SOS · Dispecerat Voost · Exercițiu</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="../../../web/mesh.js"></script>
+  <script defer src="../../../network/desk.js"></script>
+  <script defer src="exercise.js"></script>
+  <script defer src="map.js"></script>
+  <script defer src="view.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="flask" viewBox="0 0 24 24"><path d="M9 3h6m-5 0v7l-6 9q-.6 2 2 2h12q2.6 0 2-2l-6-9V3M8 14h8"/></symbol>
+    <symbol id="signal" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M7.5 7.5q-4 4.5 0 9m9-9q4 4.5 0 9M4.6 4.6q-7 7.4 0 14.8M19.4 4.6q7 7.4 0 14.8"/></symbol>
+    <symbol id="controls" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+    <symbol id="watch" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="cell" viewBox="0 0 24 24"><rect x="5.6" y="2" width="12.8" height="20" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></symbol>
+    <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3"/></symbol>
+    <symbol id="accept" viewBox="0 0 24 24"><path d="M4 13l5 5L20 6"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="focus" viewBox="0 0 24 24"><path d="M3 9V4h5M16 4h5v5M3 15v5h5m8 0h5v-5"/><circle cx="12" cy="12" r="2.6"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+    <symbol id="undo" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7"/></symbol>
+  </svg>
+
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 44 38" aria-hidden="true">
+        <path d="M1 4h11l10 18L32 4h11L26 34a5 5 0 0 1-8 0Z" fill="currentColor"/>
+        <circle cx="22" cy="6.8" r="5.3" fill="#33ad86"/>
+      </svg>Voost
+    </div>
+    <h1>Panoramă SOS</h1>
+    <span class="exercise"><svg><use href="#flask"/></svg>Exercițiu</span>
+    <div class="spacer"></div>
+    <button id="link" class="link"><svg><use href="#signal"/></svg><span></span></button>
+    <span class="time" title="Ora simulată avansează la comenzi"><svg><use href="#watch"/></svg><time id="clock">21:14:55</time></span>
+    <button id="simulate" aria-expanded="false" aria-controls="sim"><svg><use href="#controls"/></svg>Simulare</button>
+  </header>
+
+  <main>
+    <section id="map" aria-label="Harta fictivă a festivalului">
+      <div id="scene">
+        <svg id="park" viewBox="0 0 1600 740" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <button id="pin0" class="sos" data-slot="0"></button>
+        <button id="pin1" class="sos" data-slot="1"></button>
+        <div id="fix" hidden><span class="dot"></span><div class="flag"><b></b><small></small></div></div>
+      </div>
+    </section>
+    <section class="panel cases" aria-label="Cazuri și confirmări pe telefoanele simulate" hidden>
+      <button id="fold" aria-controls="rows" aria-expanded="true">
+        <strong id="count"></strong><small id="taken"></small><svg><use href="#down"/></svg>
+      </button>
+      <div id="rows">
+        <button id="row0" class="choice" data-slot="0"></button>
+        <button id="row1" class="choice" data-slot="1"></button>
+      </div>
+    </section>
+    <nav aria-label="Scara hărții">
+      <svg class="north" viewBox="0 0 60 80" aria-label="Nord">
+        <text x="30" y="16" text-anchor="middle" fill="currentColor" font-weight="850" font-size="17">N</text>
+        <circle cx="30" cy="48" r="23" fill="#fffdf3" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M30 17 20 48 30 79 40 48Z" fill="#fffdf3" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M30 17 20 48 40 48Z" fill="currentColor"/>
+        <path d="M7 48h7m32 0h7" stroke="currentColor" stroke-width="2"/>
+      </svg>
+      <div class="panel zoom">
+        <button id="in" aria-label="Mărește harta" title="Mărește harta"><svg><use href="#plus"/></svg></button>
+        <button id="out" aria-label="Micșorează harta" title="Micșorează harta"><svg><use href="#minus"/></svg></button>
+        <button id="fit" aria-label="Arată toată harta" title="Arată toată harta"><svg><use href="#focus"/></svg></button>
+      </div>
+    </nav>
+
+    <aside id="sim" class="panel" aria-labelledby="simTitle" hidden>
+      <div class="sim-head">
+        <h2 id="simTitle">Simulare</h2>
+        <button id="reset"><svg><use href="#undo"/></svg>Resetare</button>
+        <button id="dismiss" aria-label="Închide simularea și păstrează runda"><svg><use href="#close"/></svg></button>
+      </div>
+      <p>Rapoarte fictive, fără urmărire în timp real. Ceasul avansează la comenzi.</p>
+      <div class="sim-actions">
+        <button id="report">Poziție nouă</button>
+        <button id="clear" title="Elimină doar rapoartele simulate pentru cazul selectat">Fără poziție</button>
+        <button id="old">Date vechi · +1 min</button>
+        <button id="late">Mesaj întârziat</button>
+        <button id="switch"></button>
+        <button id="repeat">Repetă SOS</button>
+      </div>
+      <p id="note" role="status"></p>
+      <h3>Telefoane simulate</h3>
+      <div class="readouts">
+        <button id="phone0" data-slot="0"></button>
+        <button id="phone1" data-slot="1"></button>
+      </div>
+      <div id="timing"></div>
+    </aside>
+
+    <section class="panel dock" aria-label="Caz selectat" hidden>
+      <div class="case">
+        <div class="caption"><span id="case"></span><span id="status"></span></div>
+        <strong id="reason"></strong>
+        <small id="received"></small>
+      </div>
+      <div class="origin">
+        <div class="caption"><svg><use href="#pin"/></svg>Locul SOS</div>
+        <strong id="place"></strong>
+        <small id="sent"></small>
+      </div>
+      <div class="position">
+        <div class="caption"><svg><use href="#target"/></svg>Ultima poziție <span id="stale" hidden>Veche</span></div>
+        <strong id="where"></strong>
+        <small id="details"></small>
+      </div>
+      <div class="action">
+        <button id="take"></button>
+        <small id="answer"></small>
+      </div>
+    </section>
+    <div id="toast" role="status" hidden></div>
+    <div id="loading" role="status">Se pregătesc telefoanele simulate…</div>
+    <noscript>Activează JavaScript pentru a porni exercițiul.</noscript>
+  </main>
+</body>
+</html>
