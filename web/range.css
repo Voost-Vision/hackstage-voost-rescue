@@ -4,6 +4,7 @@
   gap: 12px;
   max-width: 540px;
   margin: auto;
+  scroll-margin-top: calc(85px + env(safe-area-inset-top));
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -38,6 +39,7 @@
   padding: 16px;
 }
 .rp label { font-size: 1rem }
+.rp label small { display: block; font-weight: 500 }
 #rp-input {
   flex: none;
   width: 5.3em;
@@ -50,23 +52,27 @@
 }
 #rp-input[aria-invalid=true] { border-color: #a52e16 }
 #rp-invalid, #rp-storage { color: #92250f }
-.rp-presets, .rp-actions {
+.rp-relays, .rp-presets, .rp-actions {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
-.rp-presets button { border-color: #a8bdb8; padding-inline: 2px }
-.rp-presets button[aria-pressed=true], #rp-table[aria-pressed=true] {
+.rp-relays { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+#rp-relays-label { grid-column: 1 / -1; font-weight: 650 }
+.rp-relays button, .rp-presets button { border-color: #a8bdb8; padding-inline: 2px }
+#rp-setup button[aria-pressed=true] {
   background: var(--mint);
   color: #004136;
   border: 2px solid var(--teal);
 }
+.rp-relays button[aria-pressed=true] { box-shadow: inset 0 -3px var(--teal) }
 .rp-actions { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 .rp-actions button { min-height: 56px; font-size: 1.06rem }
 .rp-actions span { display: inline-block }
 .rp-rule { color: var(--ink); text-align: center; font-weight: 680 }
-#rp-run { color: white; background: var(--ink); scroll-margin-top: 85px }
-#rp-distance { font-size: 1.75rem; line-height: 1.1 }
+#rp-run { color: white; background: var(--ink) }
+#rp-run .rp-heading:first-child { flex-wrap: wrap; row-gap: 4px }
+#rp-distance { font-size: 1.35rem; line-height: 1.2 }
 #rp-bar { width: 100%; height: 12px; accent-color: #7eedbb }
 #rp-phase { font-weight: 650 }
 #rp-time { color: var(--sun); flex: none; font-size: 1.1rem }
@@ -92,6 +98,20 @@
 .rp details { margin: 0; padding-block: 4px }
 .rp summary { display: list-item; padding: 12px 0 }
 .rp details p { margin: 0 0 12px }
+#rp-attempts {
+  color: #d3eee3;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid #506666;
+  border-radius: 0;
+  padding: 0;
+}
+#rp-results { margin: 0; font-size: .9rem; padding-left: 1.7em }
+#rp-results div { display: flex; justify-content: space-between; gap: 8px }
+#rp-results b { white-space: nowrap; color: white }
+@media (max-width: 695px) {
+  .rp { scroll-margin-top: calc(70px + env(safe-area-inset-top)) }
+}
 @media (max-width: 380px) {
   #rp-setup, #rp-run, .rp article { padding: 12px; gap: 10px }
   .rp-numbers strong { font-size: 1.65rem }
