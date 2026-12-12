@@ -39,6 +39,11 @@ final class CentralChannel {
         return ready;
     }
 
+    // Both offer() and written() can return the first fragment of a packet.
+    String startingPacket() {
+        return sending == 0 && !outgoing.isEmpty() ? outgoing.getFirst().frame.packet : null;
+    }
+
     // The head stays in the queue until all four writes have succeeded.
     // A non-null result is the only write the caller should issue now.
     byte[] offer(int port, int slot, String packet) {

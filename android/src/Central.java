@@ -37,14 +37,14 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private static final UUID NOTIFY = UUID.fromString("63c31e02-0b15-4f20-99e9-2b473c4e6300");
     private static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
     private static final int TIMEOUT_MS = 12000;
-    private static final int MIN_SCAN_INTERVAL_MS = 7000;
+    private static final RelayChoice.ScanPacer SCANS = new RelayChoice.ScanPacer();
 
     private final Context context;
     private final int role;
     private final Radio.Events events;
+    private final RelayChoice<BluetoothDevice> choice;
     private volatile boolean closed;
     private Handler worker;
-    private long nextScan;
     private Search search;
     private BluetoothGatt link;
     private boolean discoveryStarted;
@@ -53,11 +53,13 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private BluetoothGattDescriptor subscription;
     private CentralChannel channel;
     private final Runnable timeout = () -> reset("retry");
+    private final Runnable retry = () -> scan(false);
 
     Central(Context context, int role, Radio.Events events) {
         this.context = context.getApplicationContext();
         this.role = role;
         this.events = events;
+        choice = role == 0 || role == 1 ? new RelayChoice<>() : null;
     }
 
     synchronized void start() {
@@ -70,13 +72,20 @@ final class Central extends BluetoothGattCallback implements Closeable {
         HandlerThread thread = new HandlerThread("mesh-central-" + role);
         thread.start();
         worker = new Handler(thread.getLooper());
-        worker.post(this::scan);
+        worker.post(retry);
     }
 
     synchronized void send(int port, int slot, String packet) {
         if (closed || worker == null || (port != role && role != Frame.COMBINED)) return;
         worker.post(() -> {
             if (!closed && channel != null) write(channel.offer(port, slot, packet));
+        });
+    }
+
+    synchronized void confirmed(int slot, String packet) {
+        if (closed || worker == null || choice == null || role != slot) return;
+        worker.post(() -> {
+            if (!closed && choice.confirmed(packet)) stopScan();
         });
     }
 
@@ -89,8 +98,8 @@ final class Central extends BluetoothGattCallback implements Closeable {
         });
     }
 
-    private void scan() {
-        if (closed) return;
+    private void scan(boolean probe) {
+        if (closed || search != null) return;
         try {
             if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED
                     || context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
@@ -109,49 +118,91 @@ final class Central extends BluetoothGattCallback implements Closeable {
             }
             BluetoothLeScanner scanner = adapter.getBluetoothLeScanner();
             if (scanner == null) {
-                reset("retry");
+                if (!probe) reset("retry");
                 return;
             }
-            events.status(0, 0, "dial");
+            long delay = SCANS.reserve(SystemClock.uptimeMillis());
+            if (delay > 0) {
+                if (!probe) worker.postDelayed(retry, delay);
+                return;
+            }
+            if (!probe) events.status(0, 0, "dial");
             ScanFilter filter = new ScanFilter.Builder().setServiceUuid(new ParcelUuid(SERVICE)).build();
             ScanSettings settings = new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build();
-            nextScan = SystemClock.uptimeMillis() + MIN_SCAN_INTERVAL_MS;
-            search = new Search(scanner);
+            search = new Search(scanner, probe);
             scanner.startScan(Collections.singletonList(filter), settings, search);
-            worker.postDelayed(timeout, TIMEOUT_MS);
+            worker.postDelayed(search.deadline, probe ? RelayChoice.SEARCH_MS : TIMEOUT_MS);
         } catch (SecurityException denied) {
             reset("permission");
         } catch (IllegalStateException unavailable) {
-            reset("retry");
+            if (probe) stopScan();
+            else reset("retry");
         }
     }
 
     private final class Search extends ScanCallback {
         final BluetoothLeScanner scanner;
+        final boolean probe;
+        final Runnable deadline = this::finish;
+        boolean waiting;
 
-        Search(BluetoothLeScanner scanner) {
+        Search(BluetoothLeScanner scanner, boolean probe) {
             this.scanner = scanner;
+            this.probe = probe;
         }
 
         @Override public void onScanResult(int type, ScanResult result) {
             worker.post(() -> {
                 if (closed || search != this || !result.isConnectable()) return;
-                stopScan();
-                request(() -> {
-                    link = result.getDevice().connectGatt(context, false, Central.this,
-                        BluetoothDevice.TRANSPORT_LE, BluetoothDevice.PHY_LE_1M_MASK, worker);
-                    return link != null;
-                });
+                BluetoothDevice device = result.getDevice();
+                boolean fresh = choice == null || choice.seen(device, SystemClock.uptimeMillis());
+                if (probe) {
+                    if (fresh) stopScan();
+                } else if (fresh) {
+                    connect(device);
+                } else if (!waiting) {
+                    // Allow another peer to advertise before reconnecting
+                    // to the same one. Keep the original deadline as a cap.
+                    waiting = true;
+                    worker.postDelayed(deadline, 2000);
+                }
             });
+        }
+
+        private void finish() {
+            if (closed || search != this) return;
+            if (probe) {
+                stopScan();
+                return;
+            }
+            BluetoothDevice fallback = choice == null ? null : choice.candidate(SystemClock.uptimeMillis());
+            if (fallback == null) reset("retry");
+            else connect(fallback);
         }
 
         @Override public void onScanFailed(int code) {
             worker.post(() -> {
                 if (!closed && search == this) {
-                    reset(code == SCAN_FAILED_FEATURE_UNSUPPORTED ? "unsupported" : "retry");
+                    if (code == SCAN_FAILED_SCANNING_TOO_FREQUENTLY) SCANS.throttled(SystemClock.uptimeMillis());
+                    if (probe) {
+                        stopScan();
+                        choice.forgetCandidate();
+                    } else reset(code == SCAN_FAILED_FEATURE_UNSUPPORTED ? "unsupported" : "retry");
                 }
             });
         }
+    }
+
+    private void connect(BluetoothDevice device) {
+        boolean switching = link != null;
+        release();
+        if (switching) events.status(0, 0, "dial");
+        if (choice != null) choice.connecting(device);
+        request(() -> {
+            link = device.connectGatt(context, false, this,
+                BluetoothDevice.TRANSPORT_LE, BluetoothDevice.PHY_LE_1M_MASK, worker);
+            return link != null;
+        });
     }
 
     // Every accepted operation has a deadline. An idle registered link does
@@ -227,6 +278,21 @@ final class Central extends BluetoothGattCallback implements Closeable {
     @SuppressWarnings("deprecation")
     private void write(byte[] value) {
         if (value == null) return;
+        String packet = channel.startingPacket();
+        if (choice != null && packet != null) {
+            long now = SystemClock.uptimeMillis();
+            if (choice.beginRequest(packet, now)) stopScan();
+            else if (choice.needsSearch(now)) scan(true);
+            if (channel == null) return;
+            // Give previously missed peers time to yield to a new one.
+            BluetoothDevice other = search == null ? choice.candidate(now) : null;
+            if (other != null) {
+                // A fresh ready event prompts the endpoint to resend, if still
+                // active. Never replay a queued packet on our own.
+                connect(other);
+                return;
+            }
+        }
         request(() -> {
             int type = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT;
             if (Build.VERSION.SDK_INT >= 33) return accepted(link.writeCharacteristic(tx, value, type));
@@ -256,19 +322,24 @@ final class Central extends BluetoothGattCallback implements Closeable {
     @Override public void onCharacteristicChanged(BluetoothGatt gatt, BluetoothGattCharacteristic source, byte[] value) {
         if (closed || link != gatt || source != rx || channel == null) return;
         Frame frame = channel.notification(value);
-        if (frame != null) events.packet(channel.receivingPort(), frame.slot, frame.packet);
+        if (frame != null) {
+            if (choice != null) choice.received(frame.packet);
+            events.packet(channel.receivingPort(), frame.slot, frame.packet);
+        }
     }
 
     private void stopScan() {
         Search active = search;
         if (active == null) return;
         search = null;
+        worker.removeCallbacks(active.deadline);
         try { active.scanner.stopScan(active); } catch (IllegalStateException | SecurityException ignored) {}
     }
 
     private void release() {
         worker.removeCallbacks(timeout);
         stopScan();
+        if (choice != null) choice.disconnected(closed);
         discoveryStarted = false;
         channel = null;
         tx = rx = null;
@@ -285,6 +356,6 @@ final class Central extends BluetoothGattCallback implements Closeable {
         if (closed) return;
         events.status(0, 0, status);
         if ("unsupported".equals(status) || "permission".equals(status)) close();
-        else worker.postAtTime(this::scan, Math.max(SystemClock.uptimeMillis() + 1500, nextScan));
+        else worker.postDelayed(retry, 1500);
     }
 }
