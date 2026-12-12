@@ -274,7 +274,16 @@ final class BleRelay implements Closeable {
         }
 
         boolean respond(BluetoothDevice device, int id, int status, int offset, byte[] value) {
-            if (gatt.sendResponse(device, id, status, offset, value)) return true;
+            try {
+                if (gatt.sendResponse(device, id, status, offset, value)) return true;
+            } catch (NullPointerException lostRequest) {
+                // A Sunmi V2 on Android 7.1.1 can lose the request inside
+                // IBluetoothGatt.sendResponse during a reconnection. Discard
+                // this server and its callbacks. Never count the frame as sent.
+                events.trace("error", "response_lost", null);
+                fail("retry");
+                return false;
+            }
             links.disconnect(device);
             report();
             gatt.cancelConnection(device);

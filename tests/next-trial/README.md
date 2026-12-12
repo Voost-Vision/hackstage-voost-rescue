@@ -22,6 +22,8 @@ Deschidem [pagina aplicației](../../web/index.html) prin `file://`. La prima na
 
 Pe `23e99104e383b96db5666b802c1c4e02e837464f` au trecut trei probe din cinci. Ambele variante cu telefoane separate au ajuns la prima preluare selectivă. Telefonul ales afișa „Alertă preluată”, celălalt „Alertă primită”. Lipsea butonul `#nextTrial`. Pașii de după apăsare au rămas neexecutați pe această versiune.
 
+Pe versiunea de integrare `8fbfafc` trec toate cele cinci probe, inclusiv apăsarea fără derulare, relansarea, câte trei runde pe fiecare slot și ignorarea preluării din prima rundă la cererea următoare.
+
 ## Limite, surse și contribuții
 
 - [Probele](next-trial.test.mjs) folosesc interfața, stocarea, Web Crypto și [terminalele Mesh](../../web/mesh.js) ale proiectului. Dispeceratul emite confirmarea după acțiunea din interfața sa. Puntea Android, legătura, trecerea pachetelor și atingerile sunt simulate conform [contractului de transport](../../docs/TRANSPORT.md). Adresa configurată este doar un șir în puntea simulată. Nu pornim un server și nu accesăm stații sau dispozitive.

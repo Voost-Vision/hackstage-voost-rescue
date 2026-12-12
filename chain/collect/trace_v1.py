@@ -39,7 +39,7 @@ CODES = {
     ("in", "disconnect"): f"gatt_{STATUS}",
     ("in", "drop"): "no_peer_or_full|notify_rejected",
     ("in", "notify"): "notify_0",
-    ("in", "error"): f"(?:advertise|notify)_(?:{STATUS}|timeout)|fragment_rejected",
+    ("in", "error"): f"(?:advertise|notify)_(?:{STATUS}|timeout)|fragment_rejected|response_lost",
     ("out", "scan"): "start",
     ("out", "found"): "service",
     ("out", "connect"): "ok",

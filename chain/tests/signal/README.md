@@ -2,7 +2,7 @@
 
 **Verde → MESAJ** arată că pe acest POS a ajuns un mesaj complet. **Albastru ← RĂSPUNS** arată un răspuns în sens invers, inclusiv în proba cu retur local. T1, T2 sau T3 identifică aparatul. Numai participantul poate verifica pe telefon primirea la dispecerat și preluarea de către operator.
 
-Primul semnal apare imediat. Pentru a evita pâlpâirea, ecranul păstrează fiecare sens cel puțin 700 ms în timpul traficului și grupează repetările. Semnalul lasă liberi 68 dp jos pentru oprire. La atingere sau după 3,6 s de trafic continuu se restrânge în antet și restabilește luminozitatea ferestrei. Atingerea ajunge la comenzile aplicației. După 2,4 s fără cadre, semnalul dispare.
+Primul semnal apare imediat. Pentru a evita pâlpâirea, ecranul păstrează fiecare sens cel puțin 700 ms în timpul traficului și grupează repetările. Din versiunea 0.8, semnalul acoperă tot ecranul în timpul traficului. Dispare după 4 s fără cadre. Atingerea îl ascunde timp de 6 s pentru acces la comenzi, fără a apăsa accidental un buton. Ieșirea din prim-plan restabilește barele de sistem și luminozitatea ferestrei. Setarea globală de luminozitate rămâne neschimbată.
 
 ## Probă locală
 
@@ -13,7 +13,7 @@ chain/tests/signal/run.sh
 node --test chain/tests/protocol/chain.test.cjs
 ```
 
-Pe `920aeb2f040a24c613d044671f91a5c32886f54c`, [proba ecranului](SignalProbe.java) a trecut cu [componenta reală](../../src/SignalScreen.java), o fereastră și un ceas simulate. Verifică textele, culorile, contrastul, săgețile, returul imediat, rafalele, atingerea și restabilirea luminozității inclusiv la dezactivare și închidere. AWT aproximează fontul la mai multe dimensiuni, inclusiv 720 × 1440 și 720 × 1296 la densitate 2. Componenta a trecut separat compilarea Java 8 cu SDK 33 și conversia D8 pentru API minim 24.
+Pe versiunea 0.9, [proba ecranului](SignalProbe.java) a trecut cu [componenta reală](../../src/SignalScreen.java), o fereastră și un ceas simulate. Verifică textele, culorile, contrastul, săgețile, returul imediat, rafalele, atingerea și restabilirea luminozității inclusiv la dezactivare și închidere. AWT aproximează fontul la mai multe dimensiuni, inclusiv 720 × 1440 și 720 × 1296 la densitate 2. Componenta a trecut separat compilarea Java 8 cu SDK 33 și conversia D8 pentru API minim 24.
 
 Cele 15 [probe separate de protocol](../protocol/README.md) au trecut. După reconectare, doar telefonul ales vede preluarea, iar celălalt păstrează primirea, în ambele variante A/B. Aceste probe nu pornesc interfața. Pe aparate rămân de verificat legarea la cadrele complete, luminozitatea și lizibilitatea din sală, atingerea comenzilor și revenirea la ieșirea din prim-plan.
 

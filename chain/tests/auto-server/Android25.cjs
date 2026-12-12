@@ -149,7 +149,7 @@ module.exports = dir => {
   bt("BluetoothGattServer", `
     public final BluetoothGattServerCallback callback;
     public BluetoothGattService service;
-    public boolean closed, responseOk = true;
+    public boolean closed, responseOk = true, lostRequest;
     public int lastId, lastStatus;
     public BluetoothDevice pending, cancelled;
     public byte[] part;
@@ -159,6 +159,7 @@ module.exports = dir => {
     public void close() { closed = true; }
     public boolean sendResponse(BluetoothDevice d, int id, int status, int offset, byte[] value) {
       assert !closed && id > lastId;
+      if (lostRequest) throw new NullPointerException("Android 7.1.1 sendResponse");
       lastId = id;
       lastStatus = status;
       return responseOk;

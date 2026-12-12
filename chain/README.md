@@ -1,10 +1,18 @@
 # Lanț BLE pentru tabletele de test
 
-**Voost · Lanț** este un APK separat pentru exercițiu, cu 1, 2 sau 3 tablete Android. Nu cere asociere între oameni. Alege **Ordine fixă** pentru a verifica un traseu anume sau **Automat** pentru a lăsa tabletele să caute o cale spre un singur capăt. Până acum numai ordinea fixă a fost probată pe Sunmi fizice.
+**Voost · Lanț** este un APK separat pentru exercițiu, cu 1, 2 sau 3 tablete Android. Nu cere asociere între oameni. Alege **Ordine fixă** pentru a verifica un traseu anume sau **Automat** pentru a lăsa tabletele să caute o cale spre un singur capăt. Am verificat fizic și legătura automată dintre două Sunmi și conectarea unui capăt la MacBook.
 
 ## Pornire
 
 Din rădăcina proiectului, cu același SDK și JDK ca la [APK-ul participantului](../android/README.md), rulează `chain/build.sh`. Rezultă `build/android/voost-sunmi.apk`, semnat local. Pe câte o tabletă de test autorizată prin cablu instalează cu `adb install -r build/android/voost-sunmi.apk` și deschide **Voost · Lanț**. Cele două aplicații au pachete diferite. Oprește întâi releul din **Voost · Exercițiu**. Niciun alt releu Voost obișnuit nu trebuie să fie activ în zonă.
+
+### Demonstrație prin Bluetooth cu un MacBook
+
+Alege pe o singură Sunmi **Automat → Capăt → Mac BLE** și pornește releul. Conectează dispeceratul prin Bluetooth. Pe celelalte alege **Automat → Releu → Dispecerat**. După pornire poți scoate cablurile. Verifică „Mac BLE · conectat” pe capăt și numărul de pași pe celelalte. Păstrează aplicațiile în prim-plan, cu **Semnal luminos · pornit**. Un ecran verde marchează un mesaj complet pe această tabletă, iar albastrul marchează răspunsul local. [Atingerea semnalului](tests/signal/README.md) redă accesul la comenzi.
+
+Pe participantul configurat ține **SOS** două secunde. Pe Mac apasă **Preiau cazul** pentru cazul dorit. După „Alertă preluată” folosește **Altă probă** pe telefon. Cazurile anterioare rămân pe Mac. În timpul demonstrației păstrează aceeași stație. Resetarea ei schimbă datele necesare configurării.
+
+Pe Sunmi V2 cu Android 7.1.1 am observat o excepție în apelul Android `sendResponse` la reconectare. Din versiunea 0.9 jurnalul o marchează prin `response_lost`. Aplicația închide intrarea afectată și încearcă din nou după două secunde. [Probele simulate](tests/auto-server/ServerProbe.java) acoperă eroarea la abonare și pe ultimul fragment. Timpul până la reconectarea efectivă depinde de dispozitive.
 
 ### Automat · de la versiunea 0.5
 

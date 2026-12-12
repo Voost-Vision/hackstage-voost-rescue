@@ -5,6 +5,12 @@ import android.graphics.Canvas;
 
 public class View {
     public static final int IMPORTANT_FOR_ACCESSIBILITY_YES = 1, IMPORTANT_FOR_ACCESSIBILITY_NO = 2;
+    public static final int SYSTEM_UI_FLAG_FULLSCREEN = 4, SYSTEM_UI_FLAG_HIDE_NAVIGATION = 2,
+            SYSTEM_UI_FLAG_IMMERSIVE_STICKY = 4096, SYSTEM_UI_FLAG_LAYOUT_STABLE = 256,
+            SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION = 512, SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN = 1024;
+    private int visibility = 16;
+    public void setSystemUiVisibility(int flags) { visibility = flags; }
+    public int getSystemUiVisibility() { return visibility; }
     public static final class Resources {
         public final float density = 2;
         public Resources getDisplayMetrics() { return this; }

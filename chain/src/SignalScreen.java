@@ -15,12 +15,12 @@ import android.view.WindowManager;
 /** Local frame indication only. All calls run on the activity's UI thread. */
 final class SignalScreen extends View {
     private static final int GREEN = 0xff52ff58, BLUE = 0xff42afff, INK = 0xff061d2b;
-    private static final int HOLD_MS = 700, QUIET_MS = 2400, LARGE_MS = 3600;
+    private static final int HOLD_MS = 700, QUIET_MS = 4000;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Window window;
-    private final float density;
-    private boolean active, closed, showing, large, reply, holding, lastReply;
+    private int previousFlags, previousTop, previousBottom;
+    private boolean active, closed, showing, controls, reply, holding, lastReply;
     private int currentLabel, pendingLabel, lastLabel;
     private float previousBrightness;
     private String tablet, banner;
@@ -28,7 +28,6 @@ final class SignalScreen extends View {
     SignalScreen(Activity activity) {
         super(activity);
         window = activity.getWindow();
-        density = getResources().getDisplayMetrics().density;
         paint.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
         paint.setTextAlign(Paint.Align.CENTER);
         setFocusable(false);
@@ -51,11 +50,18 @@ final class SignalScreen extends View {
         lastLabel = label;
         lastReply = isReply;
         if (!showing) {
-            showing = large = true;
+            if (controls) return;
+            showing = true;
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
             previousBrightness = window.getAttributes().screenBrightness;
             brightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL);
-            ui.postDelayed(this::compact, LARGE_MS);
+            previousFlags = window.getDecorView().getSystemUiVisibility();
+            previousTop = window.getStatusBarColor();
+            previousBottom = window.getNavigationBarColor();
+            window.getDecorView().setSystemUiVisibility(previousFlags | SYSTEM_UI_FLAG_FULLSCREEN
+                    | SYSTEM_UI_FLAG_HIDE_NAVIGATION | SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    | SYSTEM_UI_FLAG_LAYOUT_STABLE | SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    | SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
             display(label, isReply);
         } else if (reply != isReply && holding) {
             // Even a synchronous return must leave the outward signal visible.
@@ -73,6 +79,8 @@ final class SignalScreen extends View {
 
     private void display(int label, boolean isReply) {
         reply = isReply;
+        window.setStatusBarColor(reply ? BLUE : GREEN);
+        window.setNavigationBarColor(reply ? BLUE : GREEN);
         pendingLabel = lastReply != reply ? lastLabel : 0;
         holding = true;
         updateText(label);
@@ -96,18 +104,16 @@ final class SignalScreen extends View {
         window.setAttributes(attributes);
     }
 
-    private void compact() {
-        if (!large) return;
-        large = false;
-        brightness(previousBrightness);
-        invalidate();
-    }
-
     private void hide() {
         ui.removeCallbacksAndMessages(null);
+        controls = false;
+        if (!showing) return;
         showing = holding = false;
         pendingLabel = 0;
-        compact();
+        window.getDecorView().setSystemUiVisibility(previousFlags);
+        window.setStatusBarColor(previousTop);
+        window.setNavigationBarColor(previousBottom);
+        brightness(previousBrightness);
         setContentDescription(null);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         invalidate();
@@ -120,8 +126,13 @@ final class SignalScreen extends View {
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {
-        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) compact();
-        return false; // The original controls still receive the gesture.
+        if (!showing) return false;
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            hide();
+            controls = true;
+            ui.postDelayed(() -> controls = false, 6000);
+        }
+        return true; // Never trigger an obscured control with the same touch.
     }
 
     private void line(Canvas canvas, String text, float centerY, float size, float width) {
@@ -133,16 +144,11 @@ final class SignalScreen extends View {
 
     @Override protected void onDraw(Canvas canvas) {
         if (!showing) return;
-        float w = getWidth(), h = getHeight() - 68 * density; // Leave the stop button exposed.
-        boolean full = large && h > 180 * density;
-        if (!full) h = Math.min(getHeight(), 46 * density);
+        float w = getWidth(), h = getHeight();
+        if (h <= 0 || w <= 0) return;
         paint.setColor(reply ? BLUE : GREEN);
         canvas.drawRect(0, 0, w, h, paint);
         paint.setColor(INK);
-        if (!full) {
-            line(canvas, banner, h / 2, h * .42f, w * .94f);
-            return;
-        }
         line(canvas, "EXERCIȚIU", h * .08f, h * .05f, w * .72f);
         line(canvas, tablet, h * .35f, h * .49f, w * .88f);
 
@@ -156,6 +162,6 @@ final class SignalScreen extends View {
         canvas.drawLine(tip, y, tip - direction * r * .34f, y - r * .34f, paint);
         canvas.drawLine(tip, y, tip - direction * r * .34f, y + r * .34f, paint);
         line(canvas, reply ? "RĂSPUNS" : "MESAJ", h * .81f, h * .135f, w * .90f);
-        line(canvas, "Primit integral pe acest POS", h * .94f, h * .049f, w * .92f);
+        line(canvas, "Atinge pentru comenzi", h * .94f, h * .049f, w * .92f);
     }
 }

@@ -375,6 +375,41 @@ public final class ServerProbe implements BleRelay.Events, AutoCloseable {
         assert releases == 203;
     }
 
+    private int lostResponses;
+    @Override public void trace(String event, String code, Frame frame) {
+        if (event.equals("error") && code.equals("response_lost")) lostResponses++;
+    }
+
+    private void lostRequest() throws IOException {
+        ready();
+        Client client = new Client();
+        for (int attempt = 0; attempt < 2; attempt++) {
+            BluetoothGattServer old = gatt;
+            if (attempt == 0) {
+                gatt.lostRequest = true;
+                gatt.callback.onDescriptorWriteRequest(client.device, ++id, gatt.service.output.cccd,
+                        false, true, 0, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+            } else {
+                client.join(4, 5);
+                for (int i = 0; i < 3; i++) client.write(fragment(0, i), true);
+                gatt.lostRequest = true;
+                gatt.callback.onCharacteristicWriteRequest(client.device, ++id, gatt.service.input,
+                        false, true, 0, fragment(0, 3));
+            }
+            Handler.advance(0);
+            assert old.closed && mask == 0 && received == null && lostResponses == attempt + 1;
+            assert !relay.send(0, Frame.data(0, PACKET));
+            Handler.advance(2000);
+            addService();
+            ready();
+            client.connect();
+            old.callback.onConnectionStateChange(client.device, 0, BluetoothProfile.STATE_DISCONNECTED);
+            Handler.advance(0);
+        }
+        client.join(4, 5);
+        client.echo(0, 0, PACKET);
+    }
+
     private void restart() throws IOException {
         ready();
         Client client = new Client().join(4, 5);
@@ -486,12 +521,13 @@ public final class ServerProbe implements BleRelay.Events, AutoCloseable {
             advertisements();
             return;
         }
-        try (ServerProbe probe = new ServerProbe(args[0].equals("branches") || args[0].equals("restart") ? 5 : 9)) {
+        try (ServerProbe probe = new ServerProbe(args[0].equals("branches") || args[0].equals("restart") || args[0].equals("lost") ? 5 : 9)) {
             switch (args[0]) {
                 case "branches": probe.branches(); break;
                 case "separate": probe.separate(); break;
                 case "siblings": probe.siblings(); break;
                 case "restart": probe.restart(); break;
+                case "lost": probe.lostRequest(); break;
                 case "exercise": probe.exercise(false); break;
                 case "roam": probe.exercise(true); break;
                 case "move": probe.move(); break;

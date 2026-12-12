@@ -33,6 +33,7 @@ for (const [scenario, title] of Object.entries({
   siblings: "două ramuri extinse active, cereri intercalate și răspunsuri în ordine inversă",
   separate: "porturi individuale lângă un releu, ecou și anularea returului vechi",
   move: "mutarea unui singur telefon, cu ramurile active și returul celuilalt păstrat",
+  lost: "V2 recuperează abonarea și ultimul fragment după o excepție Android la răspuns",
   restart: "răspuns GATT eșuat, repornire și evenimente întârziate"
 })) {
   test("API 25 simulat · " + title, () => {
