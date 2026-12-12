@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="ro">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Voost Rescue Mesh · EXERCIȚIU · SIMULARE 3D</title>
+<style>
+*{box-sizing:border-box}
+:root{color:#102044;background:#f2f6fd;font:16px/1.45 system-ui,sans-serif;--blue:#2349ef}
+body{margin:0}main{max-width:1450px;margin:auto;padding:0 3vw 2rem}
+header,.row,.controls,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{margin:auto;justify-content:space-between;padding:18px 0}
+h1{font-size:clamp(19px,2.1vw,31px);letter-spacing:-.05em;margin:0}
+.exercise{position:absolute;top:15px;left:15px;background:#102044;color:white;
+font-weight:750;font-size:clamp(11px,1vw,15px);letter-spacing:.065em;
+border-radius:24px;padding:8px 15px;pointer-events:none}
+.exercise:before{content:"";display:inline-block;width:9px;height:9px;margin-right:9px;
+border-radius:100%;background:#ff935b}
+button{color:inherit;cursor:pointer;background:white;font:inherit;font-weight:650;
+border-radius:25px;border:1px solid #c6d4e9;padding:9px 16px;min-height:44px}
+button:focus-visible,canvas:focus-visible{outline:3px solid #dd4b18;outline-offset:3px}
+button:hover{border-color:var(--blue)}
+button[aria-pressed=true],button.next{color:white;background:var(--blue);border-color:var(--blue)}
+.stage{position:relative;background:radial-gradient(ellipse at 38% 30%,#fff,#d5e0f2);
+border-radius:24px;overflow:hidden}
+canvas{display:block;width:100%;height:clamp(335px,46vw,720px);cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+.controls{position:absolute;right:14px;bottom:14px;gap:7px}
+.controls button{min-width:44px;padding:6px 12px}
+#progress{position:absolute;inset:30% 10%;text-align:center;pointer-events:none}
+.row{margin:18px 0;justify-content:space-between}
+#caption{font-weight:730;font-size:clamp(19px,2vw,29px);letter-spacing:-.035em;margin:0}
+#detail{color:#435979;margin:4px 0;max-width:65ch}
+nav{gap:7px;padding-top:16px;border-top:1px solid #ccd9ed}
+#hint{font-size:.875rem;color:#475f7d}
+@media(max-width:650px){main{padding:0 12px 20px} header{gap:4px;padding:12px 0}
+nav button{font-size:14px;padding:7px 11px} .row{margin:14px 0}
+.controls{bottom:8px;right:8px;gap:4px}.controls button{font-size:14px}
+.exercise{top:9px;left:9px}#hint{font-size:13px}}
+</style>
+<main>
+<header>
+<h1>Voost Rescue Mesh</h1>
+<span id="hint">Trage pentru a roti macheta. Alege un moment din exercițiu.</span>
+</header>
+<section class="stage" aria-label="Macheta festivalului">
+<canvas tabindex="0" aria-label="Scena Licurici. Rotește cu săgețile și apropie cu plus sau minus."></canvas>
+<div class="exercise">EXERCIȚIU · SIMULARE 3D</div>
+<div id="progress" role="status">Se pregătește macheta…</div>
+<div class="controls">
+<button id="zoomout" aria-label="Depărtează">−</button>
+<button id="zoomin" aria-label="Apropie">+</button>
+<button id="overview">Ansamblu</button>
+<button id="reset">Reîncadrare</button>
+</div>
+</section>
+<div class="row"><div aria-live="polite">
+<p id="caption"></p><p id="detail"></p>
+</div><button class="next" id="next">Continuă →</button></div>
+<nav aria-label="Momentele simulării"></nav>
+</main>
+<script>
+"use strict";
+const offsets=__OFFSETS__;
+const imageData="__TEXTURE__";
+const geometry="__MODEL__";
+const chapters=[
+  ["Fără semnal","A nu are semnal mobil.","Telefonul A încearcă să trimită alerta de la Scena Licurici. Primirea nu e confirmată.",[-4.86,-.18,1.66,8.65,14,16]],
+  ["Releu","Un singur releu este activ.","Telefonul din apropiere poate retransmite fără să afișeze mesajul privat. Cel oprit nu retransmite.",[.84,.5,1.48,8.11,14,22]],
+  ["Bluetooth","A ajunge prin releul Bluetooth (BLE).","La dispecerat apare cazul A. Telefonul încă așteaptă confirmarea.",[.12,.1,1,16.9,-9,34]],
+  ["IP","B ajunge prin IP la același dispecerat.","Calea portocalie merge direct de la B la operator. Ambele alerte au ajuns.",[0,.05,.97,17.2,10,49]],
+  ["Primire","Ambele telefoane au primit confirmarea primirii.","Operatorul încă nu a preluat niciun caz.",[-3.63,-.12,1.56,7.63,9,16]],
+  ["Operator","Operatorul preia doar cazul A.","Pe ambele telefoane rămâne ultima stare confirmată până se întoarce răspunsul.",[4.68,-.15,1.45,7.22,-9,18]],
+  ["Preluare","Pe A se confirmă preluarea. Pe B, doar primirea.","Preluarea înseamnă că operatorul și-a asumat cazul. Nu confirmă sosirea ajutorului.",[-3.63,-.12,1.56,7.63,-5,16]]
+];
+const all=[0,.18,1,18.75,-19,37];
+const select=s=>document.querySelector(s);
+const canvas=select("canvas");
+let active=0,scene=[...all],drag,move=0,draw=()=>{};
+function update(index,animate=true){
+  active=index;
+  const [name,heading,detail,camera]=chapters[index];
+  select("#caption").textContent=heading;
+  select("#detail").textContent=detail;
+  select("#next").textContent=index===chapters.length-1?"Reia exercițiul ↺":"Continuă →";
+  document.querySelectorAll("nav button").forEach((el,k)=>el.setAttribute("aria-pressed",k===index));
+  fly(camera,animate);
+}
+function fly(end,animate=true){
+  const token=++move,beg=scene.slice(),start=performance.now();
+  function frame(t){
+    if(token!==move)return;
+    const u=Math.max(0,Math.min(1,(t-start)/560)),k=u*u*(3-2*u);
+    scene=beg.map((p,i)=>p+k*(end[i]-p));
+    draw();
+    if(u<1)requestAnimationFrame(frame);
+  }
+  if(!animate||matchMedia("(prefers-reduced-motion: reduce)").matches){
+    scene=end.slice();draw();
+  }else requestAnimationFrame(frame);
+}
+function adjust(dx,dy,scale=1){
+  ++move;
+  scene[3]=Math.min(28,Math.max(4.5,scene[3]*scale));
+  scene[4]+=dx;scene[5]=Math.max(6,Math.min(86,scene[5]+dy));
+  draw();
+}
+for(const [i,[name]] of chapters.entries()){
+  const b=document.createElement("button");b.textContent=name;b.onclick=()=>update(i);
+  select("nav").append(b);
+}
+select("#next").onclick=()=>update((active+1)%chapters.length);
+select("#overview").onclick=()=>fly(all);
+select("#reset").onclick=()=>fly(chapters[active][3]);
+select("#zoomin").onclick=()=>adjust(0,0,.81);
+select("#zoomout").onclick=()=>adjust(0,0,1.24);
+canvas.onpointerdown=e=>{
+  canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY];
+};
+canvas.onpointermove=e=>{
+  if(!drag||!canvas.hasPointerCapture(e.pointerId))return;
+  adjust((drag[0]-e.clientX)*.27,(e.clientY-drag[1])*.24);
+  drag=[e.clientX,e.clientY];
+};
+canvas.onlostpointercapture=()=>drag=undefined;
+canvas.onkeydown=e=>{
+  const delta={ArrowLeft:[-6,0],ArrowRight:[6,0],ArrowUp:[0,5],ArrowDown:[0,-5],
+    "+":[0,0,.82],"-":[0,0,1.22]}[e.key];
+  if(delta){e.preventDefault();adjust(...delta);}
+};
+canvas.onwheel=e=>{e.preventDefault();adjust(0,0,Math.exp(Math.sign(e.deltaY)*.11));};
+update(0,false);
+
+async function start(){
+  const gl=canvas.getContext("webgl2",{alpha:true,antialias:true});
+  if(!gl)throw Error("WebGL 2 este indisponibil.");
+  const img=new Image();
+  img.src="data:image/png;base64,"+imageData;
+  const binary=Uint8Array.fromBase64 ? Uint8Array.fromBase64(geometry)
+    : Uint8Array.from(atob(geometry),c=>c.charCodeAt(0));
+  const stream=new Response(binary).body.pipeThrough(new DecompressionStream("gzip"));
+  const bytes=await new Response(stream).arrayBuffer();
+  if(bytes.byteLength!==offsets.at(-1)*14)throw Error("Geometrie incompletă.");
+  const prog=gl.createProgram();
+  function shader(type,source){
+    const s=gl.createShader(type);
+    gl.shaderSource(s,source);gl.compileShader(s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
+    gl.attachShader(prog,s);
+  }
+  shader(gl.VERTEX_SHADER,`#version 300 es
+    layout(location=0) in vec3 point;
+    layout(location=1) in vec4 paint;
+    layout(location=2) in vec2 st;
+    uniform mat3 basis;
+    uniform vec3 target;
+    uniform vec2 lens;
+    out vec3 tint;
+    out vec2 uv;
+    flat out float tag;
+    void main(){
+      vec3 p=basis*(point/3000.-target);
+      float depth=lens.x-p.z;
+      gl_Position=vec4(3.4*p.x,3.4*lens.y*p.y,1.001*depth-.2001,depth);
+      tag=paint.w;tint=paint.xyz/255.;
+      uv=(vec2(mod(tag,5.),floor(tag/5.))*768.+vec2(4.5)+759.*st)/vec2(3840.,3072.);
+    }`);
+  shader(gl.FRAGMENT_SHADER,`#version 300 es
+    precision highp float;
+    uniform sampler2D art;
+    in vec3 tint;
+    in vec2 uv;
+    flat in float tag;
+    out vec4 pixel;
+    void main(){
+      pixel=vec4(tag<.5?tint:texture(art,uv,-.7).rgb,1.);
+    }`);
+  gl.linkProgram(prog);
+  if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
+  gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER,bytes,gl.STATIC_DRAW);
+  gl.vertexAttribPointer(0,3,gl.SHORT,false,14,0);
+  gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,false,14,6);
+  gl.vertexAttribPointer(2,2,gl.UNSIGNED_SHORT,true,14,10);
+  for(let i=0;i<3;i++)gl.enableVertexAttribArray(i);
+  if (!img.complete) await img.decode();
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  gl.enable(gl.DEPTH_TEST);
+  const lens=gl.getUniformLocation(prog,"lens"),basis=gl.getUniformLocation(prog,"basis");
+  const target=gl.getUniformLocation(prog,"target");
+  draw=()=>{
+    const [x,y,z,span,yaw,pitch]=scene,deg=Math.PI/180;
+    const a=Math.cos(yaw*deg),b=Math.sin(yaw*deg),c=Math.cos(pitch*deg),s=Math.sin(pitch*deg);
+    const ratio=canvas.width/canvas.height;
+    gl.uniformMatrix3fv(basis,false,[a,-b*s,b*c,b,a*s,-a*c,0,c,s]);
+    gl.uniform2f(lens,1.7*span*Math.max(1,ratio/2.09),ratio);
+    gl.uniform3f(target,x,y,z);
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.drawArrays(gl.TRIANGLES,0,offsets[1]);
+    gl.drawArrays(gl.TRIANGLES,offsets[active+1],offsets[active+2]-offsets[active+1]);
+  };
+  const resize=()=>{
+    const scale=Math.min(2,devicePixelRatio);
+    canvas.width=Math.round(canvas.clientWidth*scale);canvas.height=Math.round(canvas.clientHeight*scale);
+    gl.viewport(0,0,canvas.width,canvas.height);draw();
+  };
+  resize();
+  new ResizeObserver(resize).observe(canvas);
+  if(gl.getError()!==gl.NO_ERROR)throw Error("Randarea 3D este indisponibilă.");
+  select("#progress").hidden=true;
+}
+start().catch(e=>{
+  console.error(e);
+  select("#progress").textContent="Pentru machetă ai nevoie de WebGL 2 și de decomprimare gzip în browser. Poți urmări filmul local voost-atlas.mp4.";
+});
+</script>
+</html>
