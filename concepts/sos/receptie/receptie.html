@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Dispecerat · Voost · Exercițiu</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/atlas/ol.css">
+  <link rel="stylesheet" href="/receptie.css">
+  <script defer src="/atlas/coverage.js"></script>
+  <script defer src="/atlas/ol.js"></script>
+  <script defer src="/mesh.js"></script>
+  <script defer src="/cartografie.js"></script>
+  <script defer src="/receptie.js"></script>
+</head>
+<body data-mode="panorama">
+  <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="m2 5 7-2 6 2 7-2v16l-7 2-6-2-7 2zM9 3v16m6-14v16"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="i-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4 0a6 6 0 0 0 0-8.4M5 5a10 10 0 0 0 0 14m14 0a10 10 0 0 0 0-14"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="2.7"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v12h1"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="i-all" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-4v.5"/></symbol>
+  </svg>
+  <header>
+    <div class="brand"><svg viewBox="0 0 39 34" aria-hidden="true"><path d="M3 6l12 24L29 3M24 28 36 4"/></svg>voost</div>
+    <h1>Dispecerat</h1>
+    <span class="exercise">Exercițiu<span id="sim" hidden> · Simulare</span></span>
+    <nav aria-label="Mod de afișare">
+      <a href="#panorama"><svg><use href="#i-map"/></svg>Panoramă</a>
+      <a href="#detaliu"><svg><use href="#i-file"/></svg>Detaliu</a>
+      <a href="#simultan"><svg><use href="#i-grid"/></svg>Simultan</a>
+    </nav>
+    <div class="signal" role="status"><svg><use href="#i-radio"/></svg><span id="radio">Conectare…</span></div>
+    <time id="clock" aria-label="Ora locală"></time>
+  </header>
+  <div id="warning" role="alert" hidden></div>
+  <main>
+    <section id="map" aria-label="Hartă stradală">
+      <div id="streets" tabindex="0" aria-label="Hartă stradală. Folosește săgețile pentru deplasare și tastele plus sau minus pentru zoom."></div>
+      <div id="marker" hidden>
+        <div class="radius"></div><div class="dot"></div><b id="flag"></b>
+      </div>
+      <div id="legend" hidden>
+        <svg><use href="#i-pin"/></svg><b id="mapTitle"></b><span id="mapExtra"></span>
+      </div>
+      <div id="tools" hidden>
+        <button id="home" title="Centrează pe SOS" aria-label="Centrează pe SOS"><svg><use href="#i-target"/></svg></button>
+        <button id="fit" title="Încadrează toate punctele" aria-label="Încadrează toate punctele"><svg><use href="#i-all"/></svg></button>
+        <div>
+          <button id="plus" title="Mărește harta" aria-label="Mărește harta">+</button>
+          <button id="minus" title="Micșorează harta" aria-label="Micșorează harta">−</button>
+        </div>
+      </div>
+      <div id="fallback" role="status" hidden><svg><use href="#i-pin"/></svg><h2 id="lack"></h2><p id="explain"></p></div>
+      <span id="tileError" role="alert" hidden>Hartă locală incompletă</span>
+      <div id="credit" hidden>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Geofabrik</div>
+    </section>
+    <section id="detail" aria-label="Alerta selectată">
+      <div id="empty">
+        <svg><use href="#i-radio"/></svg><h2 id="standby">Aștept stația</h2>
+        <p id="waiting">Recepția se conectează automat.</p>
+      </div>
+      <div id="case" hidden>
+        <div class="title" aria-live="polite">
+          <div class="identity"><b id="caseName"></b><span id="state"></span></div>
+          <h2 id="reason"></h2>
+        </div>
+        <div class="facts">
+          <div><svg><use href="#i-clock"/></svg><span>Ora primirii</span><time id="stamp"></time></div>
+          <div><svg><use href="#i-target"/></svg><span>Precizie</span><strong id="accuracy"></strong></div>
+        </div>
+        <div class="position">
+          <div class="label"><svg><use href="#i-pin"/></svg>Poziție la SOS</div>
+          <div class="values"><strong id="coords"></strong>
+            <button id="copy" aria-label="Copiază coordonatele" title="Copiază coordonatele"><svg><use href="#i-copy"/></svg></button></div>
+          <p id="age"></p>
+        </div>
+        <div id="timeline">
+          <h3>Cronologia cazului</h3>
+          <div class="step"><b>Alertă primită</b><time id="received"></time></div>
+          <div class="step" id="step"><b id="next"></b><time id="operated"></time></div>
+          <p id="reaction"></p>
+        </div>
+        <div class="decision">
+          <button id="take" hidden></button>
+          <div id="taken" hidden><svg><use href="#i-check"/></svg><span id="note"></span></div>
+        </div>
+      </div>
+    </section>
+    <aside aria-label="Alerte la dispecerat">
+      <div class="queueTitle">
+        <h2><span id="group">De preluat</span> <span id="count"></span></h2>
+        <button id="history" aria-pressed="false"></button>
+      </div>
+      <div id="queue"></div>
+      <p id="none">Nu sunt alerte de preluat.</p>
+    </aside>
+  </main>
+  <footer>
+    <div><i id="link"></i><strong id="station">Se verifică stația</strong></div>
+    <span id="totals"></span>
+    <div class="limit"><svg><use href="#i-info"/></svg>Exercițiul nu contactează serviciile de urgență.</div>
+  </footer>
+  <div id="toast" role="status" hidden></div>
+  <template id="row">
+    <button class="row">
+      <span class="badge"></span>
+      <span class="line"><b></b><time></time></span>
+      <span class="summary"></span>
+      <svg><use href="#i-next"/></svg>
+    </button>
+  </template>
+</body>
+</html>
