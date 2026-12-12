@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
 // Chrome DevTools Protocol over the child's pipes. No listening socket.
-export async function openSimulator(t, viewport) {
+export async function openSimulator(t, viewport, startURL) {
   const profile = await mkdtemp(join(fileURLToPath(new URL(".", import.meta.url)), ".chrome-"));
   const chrome = spawn(process.env.CHROME || "google-chrome", [
     "--headless", "--no-first-run", "--no-default-browser-check",
@@ -66,7 +66,7 @@ export async function openSimulator(t, viewport) {
   await send("Emulation.setDeviceMetricsOverride", { ...viewport, deviceScaleFactor: 1 });
   if (viewport.mobile) await send("Emulation.setTouchEmulationEnabled", { enabled: true });
 
-  const url = new URL("../../web/index.html", import.meta.url).href;
+  const url = startURL || new URL("../../web/index.html", import.meta.url).href;
   async function load(method, params) {
     await Promise.all([waitFor("Page.loadEventFired"), send(method, params)]);
   }
@@ -110,5 +110,9 @@ export async function openSimulator(t, viewport) {
     await Promise.all([dialog, click("#reset")]);
   }
 
-  return { evaluate, click, reset, reload: () => load("Page.reload") };
+  async function capture() {
+    return Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64");
+  }
+
+  return { evaluate, click, reset, capture, reload: () => load("Page.reload") };
 }

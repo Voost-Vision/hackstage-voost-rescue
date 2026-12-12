@@ -16,3 +16,25 @@ Varianta `--screen-off` trimite comenzile Android de stingere și aprindere pe V
 Raportul include apăsările și citirile pe ceasul monoton al calculatorului. Duratele afișate la fiecare confirmare sunt ale aplicației de pe Motorola. Telefonul găzduiește ambele identități și stația. Numai legătura cu releul este fizic separată. Comenzile ADB nu transportă pachete ale aplicației în această probă. [Rezultate și limite](../../docs/PROBE.md).
 
 Cod original de exercițiu și probe realizate cu OpenAI Codex în acest proiect. Instrumente pe MacBook, Python 3.9.6 și biblioteca sa standard sub licență PSF, ADB 37.0.3 din Android SDK Platform Tools sub licența Android SDK, instrumentele integrate Android UI Automator, input și dumpsys. Nicio bibliotecă suplimentară.
+
+## Două dispozitive ca participanți, cu operator pe calculator
+
+Acest al doilea montaj folosește un client BLE real pe Motorola (A), un participant pe Sunmi (B) care retransmite și cadrele cifrate ale lui A, plus consola reală din Chrome pe calculator. Numai B folosește HTTP prin USB, cu port temporar prin ADB reverse. A nu are ruta IP configurată. Bluetooth rămâne neasociat. Verifică separat Wi-Fi și internetul înainte să faci afirmații despre ele.
+
+Pregătește Node.js 24+, Chrome, Python 3 și ADB pe același calculator. Deschide Voost pe ambele dispozitive și folosește **Resetare** pentru a încheia rundele vechi. Verifică local variabilele `MOTOROLA` și `SUNMI` pentru identificatorii ADB. Folosește exclusiv dispozitive de probă. Ambele trebuie să rămână în aplicație în timpul configurării.
+
+```sh
+export MOTOROLA SUNMI
+# Pe macOS, dacă executabilul lipsește din PATH
+export CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+node tests/devices/operator.mjs
+```
+
+1. Așteaptă mesajul „Stație pe loopback”. Apasă **Participant** pe ambele. Cu cursorul în caseta de cod pe fiecare aparat, tastează în terminal `code A`, apoi `code B`. Scriptul înscrie direct codurile generate în această rundă. Apasă **Continuă** pe fiecare. Nu salva capturi cu codurile.
+2. Numai pe B deschide **Stație prin Wi-Fi sau internet**. Cu cursorul în câmpul gol al adresei, rulează `address B`, apoi apasă **Salvează adresa**. Rulează `connect B`. Legătura explicită este de la portul 18787 al lui B la portul temporar al serviciului, exclusiv prin USB. Dacă portul e deja ocupat, scriptul refuză înlocuirea.
+3. Cu retransmiterea oprită pe B, trimite A. Verifică „Livrare neconfirmată” și `show` cu zero cazuri. Apasă **Permite retransmiterea** pe B, în pagina participantului. Trimite și alerta B de la același reper. Așteaptă două confirmări de primire și două cazuri.
+4. Tastează `disconnect B` și așteaptă „USB B întrerupt”. Tastează `take A`. Citește separat ambele ecrane. Doar consola arată preluarea. Păstrează consola deschisă. Opțional, stinge ecranul releului B, cu serviciul activ.
+5. Tastează `connect B`. Verifică preluarea pe A. Reaprinde B. Pe B trebuie să fie doar primirea. Repetă `show` după câteva retrimiteri, apoi `save` pentru o captură locală în `build/station.png`. Dacă încercarea expiră după 120 s, poți relua aceeași alertă.
+6. Cu `quit` se închid consola, profilul Chrome temporar și serviciul și se retrag legăturile create. Cu **Resetare** încheie exercițiul pe ambele aparate. Verifică starea releului. În caz de terminare brutală, verifică `adb -s "$SUNMI" reverse --list` și elimină doar legătura acestei probe, dacă a rămas, cu `adb -s "$SUNMI" reverse --remove tcp:18787`.
+
+[operator.mjs](operator.mjs) folosește consola și serviciul din [network](../../network/README.md), cu profil Chrome izolat și API standard DevTools pe pipe. Ceasul de la începutul fiecărei linii este cel monoton al calculatorului. Fișierele și codurile sunt locale. Terminalul execută explicit comanda de preluare dată de persoana care conduce proba. Nu introduce date reale. Cod original asistat de OpenAI Codex. Probă pe macOS cu Node.js 24.22.3 (MIT), Google Chrome 158.0.8127.108 (licența Google Chrome) și instrumentele deja menționate. Fără dependențe npm.

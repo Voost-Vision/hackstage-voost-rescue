@@ -40,3 +40,28 @@ Pe 12 decembrie 2026 am folosit Motorola și Sunmi din proba inițială, cu APK-
 În prima probă de diagnostic, la 12:02:43, căutarea releului nu a reușit înainte de expirarea celor 120 s. Pe ecran a rămas „Fără răspuns după 120,0 s”. În cursul diagnosticării am schimbat versiunile APK-ului, păstrând runda. La reluarea aceleiași alerte, cu Sunmi în repaus, A a văzut primirea la 12:05:33, după 170,1 s de la trimiterea inițială. Nu am inclus acest interval între măsurătorile pe versiunea fixă. Am păstrat anunțul BLE mai frecvent și la putere ridicată pentru demonstrație, cu un posibil cost de baterie. Nu izolăm o cauză a nereușitei inițiale.
 
 Ecran stins înseamnă `mWakefulness=Asleep` pe V2 înainte și după fiecare livrare și serviciu Android în prim-plan, cu aplicația în fundal. Releul a fost pornit cu acord în prim-plan înainte de stingere. Aparate pe USB, perioade scurte. Nu am verificat un cod de blocare, repaus profund de durată, restartul sistemului sau consumul de baterie.
+
+## Două alerte de pe două aparate, o singură preluare pe calculator
+
+Pe 12 decembrie 2026 am instalat versiunea `fe19b40`, SHA-256 APK `31dbf4886784958563ac1ea38d1f4ca6e289db5393d15b447687afe72ec5c395`, pe Motorola și Sunmi descrise mai sus. Am folosit [al doilea montaj ADB](../tests/devices/README.md#două-dispozitive-ca-participanți-cu-operator-pe-calculator). Pe MacBook, Chrome 158 în profil temporar a rulat consola de dispecerat. Operatorul de test a declanșat preluarea prin butonul consolei, comandat din terminal.
+
+- **A, Motorola** a avut activă în aplicație doar ruta BLE, fără asociere, către B. Conexiunea celulară a aparatului a rămas neschimbată. La trimitere, [livrarea era neconfirmată](probe-ble/first-A.png).
+- **B, Sunmi V2** a rămas în rolul de participant. Prin [acordul de retransmitere](probe-ble/relay-B.png) a pornit și releul, fără a deschide ecranul dedicat. B a trimis propria alertă și a transmis pachetele cifrate ale lui A la calculator. Ambele au folosit HTTP prin USB la ultima legătură. Consola nu a folosit Web Bluetooth.
+- **Stația** a primit două cazuri la Arcul de Mentă, cu același motiv fictiv. Pozițiile distincte erau la 10 m est și 12 m nord, respectiv 8 m vest și 6 m sud de reper. Precizia ±4 m și vechimea de 5 s la trimitere erau date de probă. Nu a existat acces GPS.
+
+| Observație | A | B |
+| --- | --- | --- |
+| Trimitere pe dispozitiv | 12:29:43 | 12:29:55 |
+| Primire indicată de stație | 12:29:55 | 12:29:56 |
+| Primire confirmată pe dispozitiv | 12:29:55, după 12,3 s | 12:29:56, după 1,3 s |
+| În pauza spre stație | [Doar primirea](probe-ble/paused-A.png) | [Doar primirea](probe-ble/paused-B.png) |
+| Acțiunea operatorului la stație | 12:30:16, după 21,1 s | Nicio acțiune |
+| După reconectare | [Preluare la 12:30:39, după 55,6 s](probe-ble/after-A.png) | [Doar primirea, fără preluare la 120,0 s](probe-ble/final-B.png) |
+
+[Stația a păstrat exact două cazuri, doar A preluat](probe-ble/station.png). Numărul a rămas același la ultima citire, la 555,61 s pe ceasul monoton al scriptului. Pe același ceas, legătura USB de date a fost întreruptă la 430,11 s, înainte de comanda de preluare, și refăcută la 452,54 s. În pauza de 22,43 s, BLE a rămas conectat. Înainte de reconectare și până după confirmarea pe A, V2 avea ecranul stins, `mWakefulness=Asleep`, serviciu `isForeground=true`. Nicio preluare livrată altui participant.
+
+Duratele fiecărui participant sunt calculate pe propriul dispozitiv, iar timpul de reacție este calculat la stație. Orele locale sunt transcrise separat, fără a scădea ceasurile unor dispozitive diferite. Așteptarea lui A include pornirea releului, intervenția de test și pauza. Rezultatele nu reprezintă un clasament al rutelor. Capturile originale din exercițiu au fost decupate pentru a elimina barele de sistem, apoi micșorate. Am retras legătura USB temporară și am resetat rundele.
+
+## iOS în simulator
+
+Pe aceeași versiune `fe19b40` au trecut probele Swift pentru client, releu și IP și [scenariul XCUITest](../ios/UITests/README.md) pe Mac Mini, Xcode 27.2, iPhone 17 virtual cu iOS 27.2. Rezultat Xcode de o probă trecută, zero eșecuri, 18 capturi din WKWebView. După reconectare, numai A a confirmat preluarea. B a rămas la primire. Redeschiderea și resetarea au fost verificate. Transportul în acest scenariu este simulat. Nu am avut iPhone fizic pentru a verifica BLE, permisiunile radio sau repausul.
