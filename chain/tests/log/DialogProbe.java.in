@@ -1,0 +1,59 @@
+package ro.voost.mesh;
+
+import android.content.Context;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.TimeUnit;
+
+// The runner inserts the unmodified showLog() from ChainActivity here.
+final class DialogProbe extends Context {
+    private final ArrayBlockingQueue<Runnable> ui = new ArrayBlockingQueue<>(1);
+    private boolean running;
+    private AlertDialog.Builder visible;
+
+    DialogProbe(Context app) { super(app.getFilesDir()); }
+    private boolean isFinishing() { return false; }
+    private boolean isDestroyed() { return false; }
+    private void runOnUiThread(Runnable action) { ui.add(action); }
+
+    /* SHOW_LOG */
+
+    interface Click { void run(Object dialog, int button); }
+    static class AlertDialog {
+        static class Builder {
+            final DialogProbe screen;
+            String message;
+            boolean canCancel;
+            Click neutral, positive, negative;
+            Builder(DialogProbe screen) { this.screen = screen; }
+            Builder setTitle(String text) { return this; }
+            Builder setMessage(String text) { message = text; return this; }
+            Builder setNeutralButton(String text, Click click) { neutral = click; return this; }
+            Builder setPositiveButton(String text, Click click) { positive = click; return this; }
+            Builder setNegativeButton(String text, Click click) { canCancel = true; negative = click; return this; }
+            void show() { screen.visible = this; }
+        }
+    }
+
+    String open(boolean active) throws InterruptedException {
+        running = active;
+        visible = null;
+        showLog();
+        Runnable render = ui.poll(5, TimeUnit.SECONDS);
+        if (render == null) throw new AssertionError("Jurnalul nu s-a deschis în 5 s");
+        render.run();
+        if (active && (visible.neutral != null || visible.positive != null || visible.negative != null))
+            throw new AssertionError("Ștergere disponibilă în timpul rulării");
+        return visible.message;
+    }
+
+    void chooseDelete(boolean confirm) throws InterruptedException {
+        open(false);
+        AlertDialog.Builder log = visible;
+        if (log.neutral == null) throw new AssertionError("Lipsește acțiunea de ștergere după oprire");
+        log.neutral.run(log, 0);
+        if (visible == log || visible.positive == null || !visible.canCancel)
+            throw new AssertionError("Lipsește confirmarea sau posibilitatea de a renunța");
+        Click action = confirm ? visible.positive : visible.negative;
+        if (action != null) action.run(visible, 0);
+    }
+}
