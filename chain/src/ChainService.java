@@ -186,7 +186,7 @@ public final class ChainService extends Service {
 
         String display() {
             if (!stale || !"ready".equals(upper)) return upper;
-            if (permission == null || checks == 0) return "stale";
+            if (!periodic || permission == null || checks == 0) return "stale";
             return checks == 1 ? "inspect1" : "inspect2";
         }
     }
