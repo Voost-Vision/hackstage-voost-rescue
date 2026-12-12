@@ -1,0 +1,178 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-195 0 780 268">
+  <title>Ecou, un mic nor cu căști, deasupra festivalului de la Scena Lunei</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#e6dfff"/><stop offset=".31" stop-color="#d1c2fb"/>
+      <stop offset=".62" stop-color="#ffcece"/><stop offset=".81" stop-color="#ffe2b7"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#fff5dd"/><stop offset=".62" stop-color="#ffe4ae"/><stop offset="1" stop-color="#ffa486"/>
+    </linearGradient>
+    <linearGradient id="lights" x2="0" y2="1">
+      <stop stop-color="#fff2cf" stop-opacity="0"/><stop offset="1" stop-color="#fff2cf"/>
+    </linearGradient>
+    <linearGradient id="slope" x2="0" y2="1">
+      <stop stop-color="#9782dc"/><stop offset="1" stop-color="#6253b2"/>
+    </linearGradient>
+    <linearGradient id="fade" x2="0" y2="1">
+      <stop stop-color="#f4f1ff" stop-opacity="0"/><stop offset="1" stop-color="#f4f1ff"/>
+    </linearGradient>
+    <path id="star" d="M0-10C1.5-2.8 1.8-1.6 8 0 1.8 1.6 1.5 2.8 0 10-1.5 2.8-1.8 1.6-8 0-1.8-1.6-1.5-2.8 0-10Z"/>
+    <g id="spoke">
+      <path d="M0 0v-44" fill="none" stroke="#9580d4" stroke-width="1.3"/>
+      <circle cy="-44" r="4.3" fill="#8064bf"/><circle cy="-44" r="2" fill="#ffe5ab"/>
+    </g>
+    <g id="wheel">
+      <circle r="44" stroke="#9277cc" stroke-width="2.2" fill="none"/>
+      <circle r="39" stroke="#a88dda" stroke-width="1.25" fill="none"/>
+      <circle r="25" stroke="#fff9cd" stroke-width="1.8" stroke-dasharray="1 5" stroke-linecap="round" fill="none"/>
+      <use xlink:href="#spoke"/><use xlink:href="#spoke" transform="rotate(30)"/>
+      <use xlink:href="#spoke" transform="rotate(60)"/><use xlink:href="#spoke" transform="rotate(90)"/>
+      <use xlink:href="#spoke" transform="rotate(120)"/><use xlink:href="#spoke" transform="rotate(150)"/>
+      <use xlink:href="#spoke" transform="rotate(180)"/><use xlink:href="#spoke" transform="rotate(210)"/>
+      <use xlink:href="#spoke" transform="rotate(240)"/><use xlink:href="#spoke" transform="rotate(270)"/>
+      <use xlink:href="#spoke" transform="rotate(300)"/><use xlink:href="#spoke" transform="rotate(330)"/>
+      <path d="M-21 62 0 0l21 62" fill="none" stroke="#8165c3" stroke-width="4"/>
+      <circle r="6" fill="#6957b3"/><circle r="3" fill="#ffdfa1"/>
+    </g>
+    <g id="fir">
+      <path d="M0 0-5.8 17h3L-9 29h5l-7 11h22L4 29h5L3 17h3Z"/>
+      <path d="M-1 35h2v13h-2z"/>
+    </g>
+    <g id="canopy">
+      <path d="M0-16V8" stroke="#6050aa" stroke-width="2"/>
+      <path d="M1-16c11 3 12-4 23-1-8 4-10 10-23 9Z" fill="#fc806a"/>
+      <path d="M-43 33h86v24h-86z" fill="#ffd7a3"/>
+      <path d="M-30 34h60v24h-60z" fill="#f69787"/>
+      <path d="M-17 58Q-4 45 0 26q4 19 17 32" fill="#8b659e"/>
+      <path d="M-48 34Q-15 28 0 0q15 28 48 34v3h-96Z" fill="#fff1cd"/>
+      <path d="M0 0q-10 25-32 34h-16Q-15 28 0 0q15 28 48 34H32Q10 25 0 0Z" fill="#f4847a"/>
+      <path d="M0 0q1 23 13 34h-26Q-1 23 0 0Z" fill="#ff9f7b"/>
+      <path d="M-48 34h96v5h-96Z" fill="#d37486"/>
+      <path d="M-42 37h84" stroke="#fff8b6" stroke-dasharray=".1 8.3" stroke-width="3.5" stroke-linecap="round"/>
+    </g>
+    <g id="bulb">
+      <path d="M0 0v5" stroke="#7050a1" stroke-width="1.5"/>
+      <circle cy="6" r="6" fill="#fff9c3" opacity=".27"/><circle cy="6" r="3" fill="#fff8aa"/>
+    </g>
+  </defs>
+
+  <rect x="-195" width="780" height="268" fill="url(#sky)"/>
+  <circle cx="193" cy="158" r="120" fill="#ffe9eb" opacity=".25"/>
+  <circle cx="193" cy="158" r="107" fill="url(#sun)" opacity=".87"/>
+  <path fill="#fff3ef" opacity=".53" d="M-65 87q24-29 43-11 13-8 22 1 11-35 42-11 20-9 32 12 16-3 27 9ZM390 45q-26-8-35 12-15-9-24 9-13-3-18 7h134q-3-15-23-15-13-19-34-13ZM10 107q15-9 32-6 21-26 52-6 16-2 26 12Z"/>
+  <path d="M43 180 109 54 85 180Zm19 0L45 74l39 106Zm246 15L270 20l64 155Zm-13-17L383 64l-50 114Z" fill="url(#lights)" opacity=".5"/>
+  <path d="M-195 131Q-163 110-101 137T0 143Q24 129 65 144T154 162Q204 133 246 145T335 132T390 124Q435 142 493 124T585 132V268H-195Z" fill="#c6a9dd"/>
+  <path d="M-195 148Q-108 166-68 150T0 140q43-4 108 31t132-1q60-43 150-21q44 12 111-8t84 0V268H-195Z" fill="#ae95dc"/>
+  <use xlink:href="#wheel" transform="translate(346 145)"/>
+  <g fill="#9277c9">
+    <use xlink:href="#fir" transform="translate(9 128)"/><use xlink:href="#fir" transform="translate(95 149) scale(.8)"/>
+    <use xlink:href="#fir" transform="translate(108 154) scale(.68)"/><use xlink:href="#fir" transform="translate(272 137) scale(.9)"/>
+    <use xlink:href="#fir" transform="translate(282 151) scale(.67)"/><use xlink:href="#fir" transform="translate(378 140) scale(.94)"/>
+  </g>
+  <path d="M-195 169Q-135 128-89 149T0 159q60 0 124 22t126-1q45-23 140-5q50 7 110-14t85 11V268H-195Z" fill="url(#slope)"/>
+  <use xlink:href="#canopy" transform="translate(46 116) scale(1.05)"/>
+  <use xlink:href="#canopy" transform="translate(302 148) scale(.67)"/>
+  <path d="M-195 176Q-159 160-85 174T0 172q68-10 126 26t134 0q51-28 130-29Q430 163 498 178T585 164V268H-195Z" fill="#6957b7"/>
+  <g fill="#5745a2">
+    <use xlink:href="#fir" transform="translate(0 134) scale(1.2)"/><use xlink:href="#fir" transform="translate(14 153) scale(.9)"/>
+    <use xlink:href="#fir" transform="translate(382 135) scale(1.24)"/><use xlink:href="#fir" transform="translate(363 155) scale(.83)"/>
+  </g>
+  <path d="M-195 152Q-110 131 0 179q102 62 194 43t196-42q82-53 195-30V268H-195Z" fill="#51479f"/>
+  <g fill="#534599">
+    <use xlink:href="#fir" transform="translate(-34 116) scale(1.4)"/>
+    <use xlink:href="#fir" transform="translate(-111 102) scale(1.85)"/>
+    <use xlink:href="#fir" transform="translate(-81 131) scale(1.3)"/>
+    <use xlink:href="#fir" transform="translate(431 125) scale(1.6)"/>
+    <use xlink:href="#fir" transform="translate(467 92) scale(1.8)"/>
+    <use xlink:href="#fir" transform="translate(489 105) scale(1.4)"/>
+  </g>
+  <path d="M-5 181v-80m402 80v-68" fill="none" stroke="#584999" stroke-width="4" stroke-linecap="round"/>
+  <path d="M-4 107q86 76 189 42m211-30q-47 41-115 40" fill="none" stroke="#765aa7" stroke-width="1.7"/>
+  <use xlink:href="#bulb" x="5" y="115"/><use xlink:href="#bulb" x="22" y="127"/>
+  <use xlink:href="#bulb" x="41" y="138"/><use xlink:href="#bulb" x="61" y="146"/>
+  <use xlink:href="#bulb" x="82" y="152"/><use xlink:href="#bulb" x="105" y="156"/>
+  <use xlink:href="#bulb" x="386" y="127"/><use xlink:href="#bulb" x="368" y="139"/>
+  <use xlink:href="#bulb" x="348" y="148"/><use xlink:href="#bulb" x="327" y="154"/>
+  <use xlink:href="#bulb" x="306" y="158"/><use xlink:href="#bulb" x="284" y="159"/>
+  <rect y="163" x="-195" width="780" height="105" fill="url(#fade)"/>
+
+  <g fill="#fffdf3">
+    <use xlink:href="#star" transform="translate(-88 35) scale(.8)"/>
+    <use xlink:href="#star" transform="translate(446 88) scale(.65)"/>
+    <use xlink:href="#star" transform="translate(489 42) scale(.8)"/>
+    <use xlink:href="#star" transform="translate(30 45) scale(.48)"/>
+    <use xlink:href="#star" transform="translate(121 24) scale(.62)"/>
+    <use xlink:href="#star" transform="translate(275 39)"/>
+    <use xlink:href="#star" transform="translate(374 35) scale(.5)"/>
+    <use xlink:href="#star" transform="translate(102 130) scale(.6)"/>
+    <use xlink:href="#star" transform="translate(310 85) scale(.6)"/>
+    <use xlink:href="#star" transform="translate(265 164) scale(.6)"/>
+    <circle cx="58" cy="21" r="2"/><circle cx="107" cy="41" r="2.7"/>
+    <circle cx="251" cy="17" r="1.7"/><circle cx="299" cy="54" r="2.5"/><circle cx="356" cy="25" r="1.6"/>
+  </g>
+  <g fill="#ff865b">
+    <use xlink:href="#star" transform="translate(81 48) scale(1.05)"/>
+    <use xlink:href="#star" transform="translate(357 86) scale(.7)"/>
+    <use xlink:href="#star" transform="translate(71 101) scale(.53)"/>
+  </g>
+  <path d="M66 70q-10 1-9 9t10 3q4-3 3-10l-2-14-4 1Z" transform="rotate(-13 64 72)" fill="#8a6be6"/>
+  <g transform="translate(324 45) rotate(13)" fill="#7857cd">
+    <path d="M0 0v-17l19-5V-5h-3v-10L3-12V0Z"/>
+    <ellipse cx="-2.5" rx="5.6" ry="4.3" transform="rotate(-22)"/>
+    <ellipse cx="-2.5" rx="5.6" ry="4.3" transform="translate(16 -5) rotate(-22)"/>
+  </g>
+
+  <defs>
+    <radialGradient id="face" cx=".49" cy=".29" r=".72">
+      <stop stop-color="#fffef3"/><stop offset=".58" stop-color="#fffcf4"/>
+      <stop offset=".81" stop-color="#ffe2d6"/><stop offset="1" stop-color="#d8bef6"/>
+    </radialGradient>
+    <linearGradient id="band" x2="0" y2="1">
+      <stop stop-color="#a694fa"/><stop offset=".22" stop-color="#7659e6"/><stop offset="1" stop-color="#413291"/>
+    </linearGradient>
+    <linearGradient id="ear" x2=".8" y2="1">
+      <stop stop-color="#c1b6ff"/><stop offset=".31" stop-color="#8f78f6"/>
+      <stop offset=".72" stop-color="#6246cd"/><stop offset=".99" stop-color="#362985"/>
+    </linearGradient>
+    <linearGradient id="shell" x2=".7" y2="1">
+      <stop stop-color="#ffcca0"/><stop offset=".56" stop-color="#ff946f"/><stop offset="1" stop-color="#fe7161"/>
+    </linearGradient>
+    <radialGradient id="blush">
+      <stop stop-color="#ff976b" stop-opacity=".85"/><stop offset="1" stop-color="#ff9572" stop-opacity="0"/>
+    </radialGradient>
+    <g id="earpiece">
+      <rect x="-7" y="-25" width="21" height="51" rx="10.5" fill="#362977"/>
+      <rect x="-16" y="-23" width="23" height="47" rx="11.5" fill="url(#ear)"/>
+      <path d="M-13 1v-10q0-9 9-11" fill="none" stroke="#d7ccff" stroke-width="2.2" stroke-linecap="round"/>
+      <rect x="-20" y="-13" width="12" height="28" rx="6" fill="#5138b0"/>
+      <rect x="-20" y="-14" width="10" height="25" rx="5" fill="url(#shell)"/>
+      <path d="M-17-7v4" stroke="#ffe8bf" stroke-linecap="round" stroke-width="2.4"/>
+    </g>
+    <g id="eye">
+      <ellipse rx="5.6" ry="8.2" fill="#2f2459"/>
+      <circle cx="-1.7" cy="-3.3" r="1.65" fill="#fff"/>
+    </g>
+  </defs>
+
+  <g fill="none" stroke-linecap="round" stroke-width="4">
+    <path d="M105 69q-8 9-7 21m-3-31Q82 72 83 92" stroke="#896cdc"/>
+    <path d="M288 84q7 9 5 21m7-30q10 16 7 31" stroke="#896cdc"/>
+  </g>
+  <g transform="rotate(6 195 104)">
+    <path d="M123 107c-6-111 151-111 144 0" fill="none" stroke="#3d3079" stroke-width="17"/>
+    <path d="M121 98c-4-108 151-108 148 0" fill="none" stroke="url(#band)" stroke-width="13"/>
+    <path d="M136 48q17-27 56-28" fill="none" stroke="#d6c9ff" stroke-linecap="round" stroke-width="3"/>
+    <path d="M145 145C94 89 144 39 195 39c41 0 75 28 75 66 0 41-41 71-91 63q-18 17-44 12-6-2-1-7 14-13 11-28" fill="#9e7eda" opacity=".55"/>
+    <path d="M147 143C93 94 137 37 195 37c42 0 75 27 75 64 0 44-44 72-92 63q-18 17-42 12-6-2-1-7 13-12 12-26" fill="url(#face)"/>
+    <path d="M146 68c14-18 34-24 50-24" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round"/>
+    <ellipse cx="157" cy="114" rx="16" ry="10" fill="url(#blush)"/>
+    <ellipse cx="233" cy="114" rx="16" ry="10" fill="url(#blush)"/>
+    <use xlink:href="#eye" x="169" y="98"/>
+    <use xlink:href="#eye" x="221" y="98"/>
+    <path d="M186 109c2.5 9.5 15.5 9.5 18 0" fill="none" stroke="#36255c" stroke-width="4.4" stroke-linecap="round"/>
+    <use xlink:href="#earpiece" transform="translate(124 102) rotate(-6)"/>
+    <use xlink:href="#earpiece" transform="translate(266 102) scale(-1 1) rotate(-6)"/>
+  </g>
+  <use xlink:href="#star" transform="translate(232 50) scale(1.1)" fill="#fff"/>
+</svg>

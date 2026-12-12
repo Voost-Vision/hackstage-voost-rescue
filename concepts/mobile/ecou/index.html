@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e6dfff">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Ecou · Voost Rescue Mesh · Exercițiu</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="ecou.css">
+  <script defer src="ecou.js"></script>
+</head>
+<body data-state="ready">
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="wave" viewBox="0 0 24 24">
+      <path d="M3 10v4m4.5-8v12M12 3v18m4.5-14v10M21 10v4" stroke-width="2.8"/>
+    </symbol>
+    <symbol id="pin" viewBox="0 0 24 24">
+      <path d="M20 10c0 5.2-6 10.1-7.6 11.4a.7.7 0 0 1-.8 0C10 20.1 4 15.2 4 10a8 8 0 0 1 16 0Z"/>
+      <circle cx="12" cy="10" r="2.8"/>
+    </symbol>
+    <symbol id="person" viewBox="0 0 24 24">
+      <circle cx="12" cy="7" r="4"/>
+      <path d="M4.5 21v-1a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6v1"/>
+    </symbol>
+    <symbol id="people" viewBox="0 0 24 24">
+      <circle cx="9" cy="7" r="3.8"/>
+      <path d="M2 20.5v-.7a5.6 5.6 0 0 1 5.6-5.6h2.8a5.6 5.6 0 0 1 5.6 5.6v.7M16.4 3.6a3.7 3.7 0 0 1 0 7.1M18.5 14.5c2.1.9 3.5 2.8 3.5 5.3v.7"/>
+    </symbol>
+    <symbol id="send" viewBox="0 0 24 24">
+      <path d="M21 4.5 15.6 20a1.2 1.2 0 0 1-2.2.1l-3.1-6.4-6.4-3.1a1.2 1.2 0 0 1 .1-2.2L19.5 3c1-.4 1.9.5 1.5 1.5ZM10.3 13.7 20.6 3.4"/>
+    </symbol>
+    <symbol id="reset" viewBox="0 0 24 24">
+      <path d="M3 4v6h6M3 10a9 9 0 1 1 1.6 7"/>
+    </symbol>
+    <symbol id="sliders" viewBox="0 0 24 24">
+      <path d="M3 7h3m5 0h10M3 17h10m5 0h3"/>
+      <circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>
+    </symbol>
+    <symbol id="shield" viewBox="0 0 24 24">
+      <path d="M12 2.5c2.2 2 5.5 3 8 3v5.1c0 4.9-3 8.5-8 11-5-2.5-8-6.1-8-11V5.5c2.5 0 5.8-1 8-3Z"/>
+      <path d="m8.6 11.6 2.4 2.5 4.6-5"/>
+    </symbol>
+    <symbol id="check" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9.5"/><path d="m7.8 12.2 2.8 2.9 5.8-6.2"/>
+    </symbol>
+    <symbol id="operator" viewBox="0 0 24 24">
+      <path d="M3 15v-3.5a9 9 0 1 1 18 0v4.3c0 3-1.6 5.2-5 5.2h-4"/>
+      <rect x="3" y="11" width="4.5" height="6.8" rx="2"/><rect x="16.5" y="11" width="4.5" height="6.8" rx="2"/>
+    </symbol>
+    <symbol id="clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9.5"/><path d="M12 6.8V12l3.6 2.4"/>
+    </symbol>
+  </svg>
+
+  <div class="app">
+    <header>
+      <div class="brand">
+        <svg aria-hidden="true" viewBox="0 0 36 32" width="34" height="30">
+          <path fill="#6550d6" d="M1 6Q.1 3 3.6 3H8q2.2 0 3.2 2.5L17 19l-3.1 7.4Q12.4 30 10.7 26Z"/>
+          <path fill="#39268a" d="M12.3 28.1q1.5 0 2.4-2.4l9-21Q24.9 2 27.1 2h5q3 0 1.6 3.4l-9.5 21q-1 2.3-3.6 2.3h-6q-1.4 0-2.3-.6"/>
+          <circle fill="#fa976f" cx="17.4" cy="5.6" r="3.3"/>
+        </svg>
+        <span><strong>Voost</strong> Rescue Mesh</span>
+      </div>
+      <span class="exercise">EXERCIȚIU</span>
+    </header>
+
+    <main tabindex="-1" aria-label="Conversație cu Ecou">
+      <div class="panorama">
+        <img class="scene" src="festival.svg" alt="" width="780" height="268">
+      </div>
+      <div class="thread">
+        <section class="bubble intro">
+          <div class="sender">
+            <svg class="icon" aria-hidden="true"><use href="#wave"/></svg>
+            Ecou <span class="role">Asistent automat</span>
+          </div>
+          <h1>Cine are nevoie de ajutor?</h1>
+          <p>Fără semnal mobil, alerta poate trece prin telefoanele din apropiere.</p>
+          <div class="place">
+            <svg class="icon" aria-hidden="true"><use href="#pin"/></svg>
+            <strong>Scena Lunei</strong> <span>±18 m · acum 12 s</span>
+          </div>
+        </section>
+
+        <div class="replies" role="group" aria-labelledby="hint">
+          <p id="hint">O atingere trimite alerta</p>
+          <button type="button" class="reply" data-action="send">
+            <svg class="icon" aria-hidden="true"><use href="#person"/></svg>
+            Am nevoie de ajutor
+            <svg class="icon plane" aria-hidden="true"><use href="#send"/></svg>
+          </button>
+          <button type="button" class="reply other" data-action="other">
+            <svg class="icon" aria-hidden="true"><use href="#people"/></svg>
+            Ajut pe altcineva
+            <svg class="icon plane" aria-hidden="true"><use href="#send"/></svg>
+          </button>
+        </div>
+
+        <div id="history" role="log" aria-label="Istoricul alertei" aria-relevant="additions"></div>
+        <button type="button" class="reply" data-action="retry" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#reset"/></svg>
+          Încearcă din nou
+          <svg class="icon plane" aria-hidden="true"><use href="#send"/></svg>
+        </button>
+        <p class="notice">
+          <svg class="icon" aria-hidden="true"><use href="#shield"/></svg>
+          Nu se trimite nicio alertă reală.
+        </p>
+      </div>
+    </main>
+
+    <footer aria-label="Comenzi de simulare">
+      <div class="bar">
+        <strong><svg class="icon" aria-hidden="true"><use href="#sliders"/></svg> SIMULARE</strong>
+        <button type="button" data-action="reset">
+          <svg class="icon" aria-hidden="true"><use href="#reset"/></svg>
+          Resetează
+        </button>
+      </div>
+      <div class="controls">
+        <button type="button" data-action="receive" hidden>Confirmă primirea</button>
+        <button type="button" data-action="expire" hidden>Expiră încercarea</button>
+        <button type="button" data-action="take" hidden>Confirmă preluarea</button>
+      </div>
+    </footer>
+  </div>
+
+  <template id="response">
+    <article class="bubble" tabindex="-1">
+      <div class="sender">
+        <svg class="icon" aria-hidden="true"><use/></svg>
+        <span></span>
+      </div>
+      <h2></h2>
+      <p></p>
+    </article>
+  </template>
+</body>
+</html>
