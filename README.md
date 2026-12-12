@@ -12,7 +12,9 @@ Folosim doar alerte fictive, fără legătură cu serviciile de urgență.
 
 ## Lucru în echipă
 
-[Reguli și componente](AGENTS.md) · [Glosar](GLOSSARY.md) · [Prompt de lucru](docs/PROMPT.md) · [Decizii de produs](docs/adr/)
+**Responsabil de proiect** — De stabilit de Radu și Alex
+
+[Reguli de lucru](AGENTS.md) · [Glosar](GLOSSARY.md) · [Prompt de lucru](docs/PROMPT.md) · [Decizii de produs](docs/adr/)
 
 **Punct de plecare.** [Când pot spune că un om mi-a preluat alerta?](docs/adr/0001-primire-si-preluare.md)
 

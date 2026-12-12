@@ -1,20 +1,20 @@
-# Voost Rescue · lucru în paralel
+# Voost Rescue · un singur responsabil
 
-Începe cu [scenariul](README.md), [termenii produsului](GLOSSARY.md) și [deciziile din proiect](docs/adr/). [Promptul](docs/PROMPT.md) descrie demonstrația completă. Lucrează doar la partea preluată de tine.
+Citește [scenariul și responsabilul proiectului](README.md), [glosarul](GLOSSARY.md), [deciziile de produs](docs/adr/) și [promptul](docs/PROMPT.md).
 
-## Două componente
+## Cine decide
 
-- **Participant și releu**. Trimiterea alertei, ajutorul oferit de un telefon din apropiere și ce află participantul pe parcurs.
-- **Dispecerat**. Alertele văzute de operator, alegerea cazului și momentul în care îl preia.
+Un singur om răspunde de proiect, de la experiența participantului până la demonstrație. El alege prioritățile, împarte sarcinile agenților, decide ce intră în produs și validează rezultatul. Poate conduce mai multe proiecte. Pentru o decizie din acest proiect este suficient acordul responsabilului.
 
-**Proba comună.** Operatorul preia doar una dintre două alerte. Verificați pe ambele telefoane cine primește confirmarea.
+Înainte să începi, verifică numele din README și instrucțiunile primite. Când echipa confirmă atribuirea sau o schimbare, actualizează acel singur loc. Un plan salvat local nu schimbă atribuirea. Agenții colegului lucrează aici numai la cererea responsabilului, pe o sarcină delimitată.
 
-## Înainte de lucru
+## Cum lucrează agenții
 
-1. Confirmă pentru cine lucrezi și ce componentă ai primit. Verifică ultima versiune de pe `main`, ramurile active și cererile de integrare deschise. Ține cont de împărțirea convenită de Radu și Alex. O schiță de roluri rămâne propunere până la acordul lor.
-2. Lucrează pe o ramură proprie, într-o copie separată de cea a altui agent activ. Folosește numele `radu/<componentă>/<scop>` sau `alex/<componentă>/<scop>` pentru ramură. Înainte de editare, anunță în spațiul comun autorizat ce preiei, ce fișiere atingi și ce probă vei face. Fiecare zonă are un singur autor activ. Dacă se suprapun două sarcini, continuă pe partea independentă și clarifică cine modifică zona comună.
-3. Fiecare echipă decide detaliile interne. Schimbările interfețelor comune cer acordul ambelor părți înainte de implementare. Detaliile tehnice rămân în discuția lucrării. Păstrați ce folosește deja cealaltă componentă până când ambele părți sunt pregătite. Nu rescrie istoricul altui agent.
-4. Înainte de integrare, verifică ce s-a schimbat pe `main`, recitește deciziile și repetă proba comună. Precizează ce ai verificat și ce a rămas simulat. Nu declara acordul în numele celuilalt.
+- Verifică ultima versiune de pe `main`, ramurile active și lucrările în curs. Dacă mai mulți agenți lucrează simultan, fiecare are o sarcină distinctă, o ramură proprie și o copie de lucru separată.
+- Un singur agent modifică un fișier la un moment dat. În caz de suprapunere, responsabilul repartizează zona respectivă. Continuă între timp cu restul sarcinii. Nu rescrie munca altui agent.
+- Înainte de integrare, verifică schimbările recente și repetă proba de mai jos. Specifică ce a fost verificat și ce a rămas simulat.
+
+**Probă pentru întregul produs.** Operatorul preia doar una dintre două alerte. Verificați pe ambele telefoane cine primește confirmarea.
 
 ## Ce intră într-un ADR
 
@@ -22,7 +22,7 @@
 
 **Exemplu de întrebare deschisă.** Ce îi spunem participantului când nu mai putem afla dacă mesajul a ajuns?
 
-Propune răspunsul în ramura ta. Pentru o schimbare comună, obține acordul explicit al lui Radu și al lui Alex înainte de a o trata drept decisă. Poți continua între timp lucrul independent.
+Discută alegerea cu responsabilul proiectului. Înregistrează decizia când acesta o confirmă. Păstrează propunerile deschise distincte de deciziile luate.
 
 - Creează în `docs/adr/` un fișier `NNNN-titlu-scurt.md`. Alege următorul număr liber și verifică din nou înainte de integrare.
 - Folosește o întrebare a utilizatorului ca titlu. În una până la trei propoziții, explică situația, alegerea și motivul. Adaugă un exemplu concret dacă lămurește limita. [Exemplu din proiect](docs/adr/0001-primire-si-preluare.md).
