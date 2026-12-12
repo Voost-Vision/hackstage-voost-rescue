@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f7fa">
+  <title>Voost Rescue Mesh · Propuneri pentru participant</title>
+  <link rel="stylesheet" href="galerie.css">
+  <script defer src="galerie.js"></script>
+</head>
+<body>
+  <svg class="icons" aria-hidden="true">
+    <symbol id="open" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="pair" viewBox="0 0 24 24"><rect x="2" y="4" width="8" height="16" rx="1.8"/><rect x="14" y="4" width="8" height="16" rx="1.8"/></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+  </svg>
+  <header>
+    <div class="top">
+      <div class="brand">
+        <svg viewBox="0 0 38 32" aria-hidden="true"><path d="m3 9 8 14M11 5l12 21L35 5M21 5l3 5" stroke-width="5.2"/></svg>
+        Voost Rescue Mesh
+      </div>
+      <strong class="mode">Exercițiu · Simulare</strong>
+    </div>
+  </header>
+  <main>
+    <section id="gallery">
+      <div class="intro">
+        <div>
+          <h1 tabindex="-1">Cum ceri ajutor?</h1>
+          <p>Încearcă patru propuneri pentru o alertă fără semnal mobil.</p>
+        </div>
+        <a id="compare" href="#compara" hidden><svg aria-hidden="true"><use href="#pair"/></svg>Compară două</a>
+      </div>
+      <nav class="cards" aria-label="Propuneri pentru participant">
+        <a id="orbita" href="orbita/index.html">
+          <img width="390" height="844" alt="" src="previews/orbita.png">
+          <h2>Orbită<svg aria-hidden="true"><use href="#open"/></svg></h2>
+          <p>Ține apăsat SOS sau trimite în doi pași.</p>
+        </a>
+        <a id="atlas" href="atlas/index.html">
+          <img width="390" height="844" alt="" src="previews/atlas.png">
+          <h2>Atlas<svg aria-hidden="true"><use href="#open"/></svg></h2>
+          <p>Verifică reperul pe hartă și glisează pentru alertă.</p>
+        </a>
+        <a id="bilet" href="bilet/index.html">
+          <img width="390" height="844" alt="" src="previews/bilet.png">
+          <h2>Bilet<svg aria-hidden="true"><use href="#open"/></svg></h2>
+          <p>Desprinde talonul și urmărește ștampilele.</p>
+        </a>
+        <a id="ecou" href="ecou/index.html">
+          <img width="390" height="844" alt="" src="previews/ecou.png">
+          <h2>Ecou<svg aria-hidden="true"><use href="#open"/></svg></h2>
+          <p>Alege un răspuns rapid și urmărește conversația.</p>
+        </a>
+      </nav>
+      <footer>
+        <strong>Scena Lunei · reper fictiv</strong>
+        <p>Simulează primirea, apoi preluarea. Repetă fără confirmare. Nicio alertă nu părăsește pagina.</p>
+      </footer>
+    </section>
+    <section id="comparison" hidden aria-label="Comparație interactivă">
+      <div class="controls">
+        <a href="#galerie" class="back"><svg aria-hidden="true"><use href="#back"/></svg>Galerie</a>
+        <h1 tabindex="-1">Compară propunerile</h1>
+        <div class="switcher" role="group" aria-label="Alege ecranul activ">
+          <button type="button" aria-pressed="true" aria-controls="first">1</button>
+          <button type="button" aria-pressed="false" aria-controls="second">2</button>
+        </div>
+      </div>
+      <div class="panels">
+        <article id="first" class="active">
+          <div class="toolbar">
+            <label>1<select aria-label="Prima propunere"></select></label>
+            <a>Deschide<svg aria-hidden="true"><use href="#open"/></svg></a>
+          </div>
+          <iframe title="Prima propunere"></iframe>
+        </article>
+        <article id="second">
+          <div class="toolbar">
+            <label>2<select aria-label="A doua propunere"></select></label>
+            <a>Deschide<svg aria-hidden="true"><use href="#open"/></svg></a>
+          </div>
+          <iframe title="A doua propunere"></iframe>
+        </article>
+      </div>
+    </section>
+    <section id="viewer" hidden aria-label="Propunere activă">
+      <div>
+        <a href="#galerie" class="back"><svg aria-hidden="true"><use href="#back"/></svg>Galerie</a>
+        <strong></strong>
+      </div>
+      <iframe title="Propunere"></iframe>
+    </section>
+  </main>
+</body>
+</html>

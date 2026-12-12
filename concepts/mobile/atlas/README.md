@@ -28,7 +28,7 @@ Am verificat în Chrome 158.0.8127.107 cu Node.js 26.14.0, la 320 × 568, 360 ×
 
 ## Origine, licențe și contribuții
 
-- Radu a stabilit cerințele, poziția fictivă, precizia și vechimea. Vocabularul și diferența dintre primire și preluare urmează [glosarul](../../../GLOSSARY.md) și [deciziile proiectului](../../../docs/adr/).
+- Radu a stabilit cerințele. Codex a ales reperul fictiv, precizia și vechimea comune propunerilor. Vocabularul și diferența dintre primire și preluare urmează [glosarul](../../../GLOSSARY.md) și [deciziile proiectului](../../../docs/adr/).
 - OpenAI Codex (GPT-6.3 Astra) a creat aici interfața, textele, grafica SVG, pictogramele, reperele suplimentare, logica simulării, proba și documentația. Imaginea galeriei este o captură Chrome a interfeței locale.
 - Pagina folosește HTML, CSS, SVG și JavaScript standard. Nu include cod, hărți, fonturi, seturi de date ori biblioteci terțe. Folosește fonturile disponibile pe sistem. Nu adaugă o licență separată.
 - Instrumentele de probă sunt Node.js (licență MIT, module standard) și Google Chrome (licența Google Chrome), la versiunile de mai sus. Nu sunt redistribuite.

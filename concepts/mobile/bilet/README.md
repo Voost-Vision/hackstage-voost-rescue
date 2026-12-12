@@ -37,6 +37,6 @@ Captura inițială de 390 × 844, la scara 1, are 203 421 octeți și a fost i
 
 ## Surse și contribuții
 
-- Scenariul și distincția dintre confirmări provin din [scenariul proiectului](../../../README.md), [glosar](../../../GLOSSARY.md), [prompt](../../../docs/PROMPT.md) și [deciziile de produs](../../../docs/adr/). Radu a stabilit cerințele vizuale, interacțiunile și datele fictive. „Scena Lunei”, precizia ±18 m, vechimea de 12 s și lipsa semnalului sunt valori fixe de exercițiu.
+- Scenariul și distincția dintre confirmări provin din [scenariul proiectului](../../../README.md), [glosar](../../../GLOSSARY.md), [prompt](../../../docs/PROMPT.md) și [deciziile de produs](../../../docs/adr/). Radu a cerut propuneri distincte. Codex a propus talonul detașabil, ștampilele și datele comune de exercițiu. „Scena Lunei”, precizia ±18 m, vechimea de 12 s și lipsa semnalului sunt valori fixe de exercițiu.
 - OpenAI Codex (GPT-6.3 Astra) a creat aici interfața, textele, desenele SVG, textura procedurală, logica, testele și documentația. Literele SOS, emblema, pictogramele, ștampilele și codul de bare decorativ au fost desenate pentru această propunere. Captura provine din pagina locală.
 - Pagina folosește HTML, CSS, JavaScript, SVG, Canvas și fonturi de sistem. Testele folosesc numai modulele standard Node.js și executabilul Chrome instalat local. Nu sunt incluse biblioteci externe, fișiere de font, imagini, seturi de date sau alte componente terțe cu licențe de redistribuit.
