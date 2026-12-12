@@ -14,8 +14,44 @@ function inject(name, changes, from = build) {
 }
 
 inject("Field.java", [
+  ['case "reply":', 'case "check": mac.checkPort(); break;\n                case "reply":'],
   ['case "advance":', 'case "fault": System.setProperty("fault." + id, "yes"); return;\n            case "advance":']
 ]);
+
+inject("BluetoothManager.java", [
+  ["return RootRadio.snapshot(host, connections(profile));", `List<BluetoothDevice> list = RootRadio.snapshot(host, connections(profile));
+    if (host.name.equals("R") && System.getProperty("fault.observe") != null) {
+        List<String> names = new ArrayList<>();
+        for (BluetoothDevice device : list) names.add(device.name);
+        Collections.sort(names);
+        host.log("snapshot " + String.join(",", names));
+    }
+    return list;`]
+]);
+
+// Hypothesis only. Use the existing, acknowledged desk registration between
+// replies. A reply arriving during the check stays queued until its completion.
+inject("Mac.java", [
+  ["private boolean ready;", `private boolean ready, checking;
+    void checkPort() {
+        if (!ready || checking || fragment() != null) {
+            context.hardware.log("check-skipped");
+            return;
+        }
+        checking = true;
+        write(new byte[]{(byte)0xf0, 2});
+    }`],
+  ["ready = false;", "ready = checking = false;"],
+  ["if (ready ? !complete(status)", `if (checking) {
+            checking = false;
+            if (status != 0) throw new AssertionError("Desk port check failed");
+            context.hardware.log("check-ok");
+            write(fragment());
+            return;
+        }
+        if (ready ? !complete(status)`],
+  ["if (count == 1) write(fragment());", "if (count == 1 && !checking) write(fragment());"]
+], "../recovery");
 
 inject("BluetoothGatt.java", [
   ["server.host.callbacks.postDelayed(() -> server.callback.onConnectionStateChange(client, 0, 2), 1);",

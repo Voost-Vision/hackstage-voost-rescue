@@ -59,7 +59,7 @@ async function exercise(t, api, chosen, fault) {
   const desk = new Mesh.Desk(codes, [], undefined, now);
   for (const phone of phones) assert.ok(await phone.send(1, 2));
   const requests = phones.map(phone => phone.outgoing());
-  async function exchange() {
+  async function exchange(checkWhileReplying = false) {
     const up = await step(...slots.map(i => "send " + "AB"[i] + " " + requests[i]), "advance 100");
     const replies = [];
     for (const i of slots) {
@@ -67,7 +67,16 @@ async function exercise(t, api, chosen, fault) {
       replies[i] = await desk.receive(i, requests[i]);
       assert.ok(replies[i]);
     }
-    const down = await step(...slots.map(i => "reply D " + i + " " + replies[i]), "advance 100");
+    const commands = slots.map(i => "reply D " + i + " " + replies[i]);
+    if (checkWhileReplying) {
+      commands.unshift("check D");
+      commands.push("advance 3", "check D");
+    }
+    const down = await step(...commands, "advance 100");
+    if (checkWhileReplying) {
+      exactly(down, "D check-ok");
+      exactly(down, "D check-skipped");
+    }
     for (const i of slots) {
       const target = "AB"[i];
       exactly(down, [target, "packet", i, i, replies[i]].join(" "));
@@ -86,13 +95,13 @@ async function exercise(t, api, chosen, fault) {
   const start = now();
   log.length = 0;
   assert.ok(desk.take(phones[chosen].state.id, chosen));
-  await fault(sim, requests[0]);
+  const checkWhileReplying = await fault(sim, requests[0]);
   assert.ok(phones.every(p => p.state.taken === null));
   for (const i of slots) {
     if (!phones[i].outgoing()) phones[i].resume();
     assert.equal(phones[i].outgoing(), requests[i]);
   }
-  await exchange();
+  await exchange(checkWhileReplying);
   assert.deepEqual(cases(), before);
   assert.deepEqual(phones.map(p => p.state.received), receipts);
   assert.deepEqual(desk.state.filter(c => c.taken !== null).map(c => c.slot), [chosen]);
@@ -104,6 +113,18 @@ async function exercise(t, api, chosen, fault) {
 }
 
 const faults = {
+  async "reînregistrări la 10 s, anunț pierdut și două răspunsuri"({ step, log }) {
+    await step("cut MR", "advance 50", "radio hidden", "radio on");
+    for (let n = 0; n < 5; n++) await step("advance 10000", "check D", "advance 2");
+    exactly(log, "D check-ok", 5);
+    exactly(log, "D registered R f002", 5);
+    exactly(log, "R ad ");
+    for (const key of ["R open", "R status desk_wait", "D lost R"]) exactly(log, key, 0);
+    await step("restore MR", "advance 12000");
+    exactly(log, "M registered R f00472");
+    return true;
+  },
+
   async "anunț dispărut cu cereri succesive la 1,5 s"({ step, log }, packet) {
     await step("radio hidden", "cut DR", "advance 1000", "radio on", "advance 5500");
     exactly(log, "R status desk_wait");
@@ -157,6 +178,39 @@ const faults = {
     exactly(log, "M registered R f00472");
   }
 };
+
+// Both silent cases must have identical local observations for 8 min 30 s.
+// In the third case the desk has also demonstrated periodic port checks before
+// the loss. A past sequence of registrations is not a negotiated lease.
+for (const mode of ["repaus sănătos", "server pierdut", "server pierdut după reînregistrări"]) {
+  faults["8 min 30 s · " + mode] = async ({ step, log }) => {
+    const lost = mode !== "repaus sănătos";
+    const checking = mode.includes("reînregistrări");
+    if (checking) {
+      for (let n = 0; n < 5; n++) await step("advance 10000", "check D", "advance 2");
+      exactly(log, "D check-ok", 5);
+    }
+    await step("fault observe", "profile frozen");
+    const commands = lost ? ["radio silent-service", "advance 1000", "radio on"] : ["advance 1000"];
+    if (checking) for (let n = 0; n < 50; n++) commands.push("check D", "advance 10000");
+    commands.push(checking ? "advance 9000" : "advance 509000");
+    const window = await step(...commands);
+    const snapshots = matches(window, "R snapshot ");
+    assert.equal(snapshots.length, 255);
+    assert.ok(snapshots.every((e, i) => e.text === "R snapshot D,M" && e.time === snapshots[0].time + i * 2000));
+    exactly(window, "R poll true", 255);
+    for (const key of ["R open", "R ad ", "R disconnect", "R status desk_wait", "D registered R"])
+      exactly(window, key, 0);
+    exactly(window, "D check-skipped", checking ? 50 : 0);
+    for (const id of ["D", "M"]) {
+      exactly(window, id + " lost R", lost ? 1 : 0);
+      if (lost) assert.ok(matches(window, id + " scan").length);
+    }
+    const after = await step("profile normal", "advance 30000");
+    for (const key of ["R open", "D registered R f002", "M registered R f00472"])
+      exactly(after, key, lost ? 1 : 0);
+  };
+}
 
 for (const [name, marker] of [
   ["connect", "R no-connect-callback"], ["duplicate", "R duplicate-service"],

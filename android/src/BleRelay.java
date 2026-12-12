@@ -37,6 +37,8 @@ final class BleRelay implements Closeable {
         void status(int connectedMask, String state);
         default void trace(String event, String code, Frame frame) {}
         default void released(int slot) {}
+        // Local desk only, after responding to each valid registration or fragment.
+        default void deskContact() {}
     }
 
     private static final UUID SERVICE = UUID.fromString("63c31e00-0b15-4f20-99e9-2b473c4e6300");
@@ -510,8 +512,12 @@ final class BleRelay implements Closeable {
                 }
                 if (!respond(device, id, SUCCESS, 0, null)) return;
                 if (misses.containsKey(device)) misses.put(device, 0);
-                checksToRefresh = REFRESH_CHECKS;
+                boolean fromDesk = deskHere && links.port(device) == Frame.DESK;
+                // The only accepted two-byte desk write is its registration.
+                // Repeating it proves contact but must not hide a missing branch.
+                if (!fromDesk || copy.length != 2) checksToRefresh = REFRESH_CHECKS;
                 report();
+                if (fromDesk && !closed) events.deskContact();
                 if (frame != null && !closed) events.incoming(links.sendingPort(device), frame);
             });
         }
