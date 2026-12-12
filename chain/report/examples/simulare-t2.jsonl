@@ -1,0 +1,16 @@
+{"v":1,"session":"simulare-t2","node":2,"size":2,"mode":"usb","seq":1,"wall":1797067000000,"t":0,"event":"start","side":"app","code":"","ms":-1,"ref":"","port":-1,"slot":-1,"battery":88}
+{"v":1,"session":"simulare-t2","node":2,"size":2,"mode":"usb","seq":2,"wall":1797067000110,"t":110,"event":"register","side":"in","code":"0","ms":-1,"ref":"","port":0,"slot":-1,"battery":88}
+{"v":1,"session":"simulare-t2","node":2,"size":2,"mode":"usb","seq":3,"wall":1797067000882,"t":882,"event":"status","side":"net","code":"ready","ms":-1,"ref":"","port":-1,"slot":-1,"battery":88}
+{"v":1,"session":"simulare-t2","node":2,"size":2,"mode":"usb","seq":4,"wall":1797067001020,"t":1020,"event":"receive","side":"in","code":"","ms":-1,"ref":"aaaaaaaaaaaaaaaa","port":0,"slot":0,"battery":88}
+{"v":1,"session":"simulare-t2","node":2,"size":2,"mode":"usb","seq":5,"wall":1797067001025,"t":1025,"event":"send","side":"net","code":"","ms":-1,"ref":"aaaaaaaaaaaaaaaa","port":-1,"slot":0,"battery":88}
+{"v":1,"session":"simulare-t2","node":2,"size":2,"mode":"usb","seq":6,"wall":1797067001041,"t":1041,"event":"reply","side":"net","code":"","ms":-1,"ref":"aaaaaaaaaaaaaaaa","port":-1,"slot":0,"battery":88}
+{"v":1,"session":"simulare-t2","node":2,"size":2,"mode":"usb","seq":7,"wall":1797067001045,"t":1045,"event":"return","side":"in","code":"","ms":-1,"ref":"aaaaaaaaaaaaaaaa","port":0,"slot":0,"battery":88}
+{"v":1,"session":"simulare-t2","node":2,"size":2,"mode":"usb","seq":8,"wall":1797067001115,"t":1115,"event":"receive","side":"in","code":"","ms":-1,"ref":"bbbbbbbbbbbbbbbb","port":0,"slot":1,"battery":88}
+{"v":1,"session":"simulare-t2","node":2,"size":2,"mode":"usb","seq":9,"wall":1797067001125,"t":1125,"event":"send","side":"net","code":"","ms":-1,"ref":"bbbbbbbbbbbbbbbb","port":-1,"slot":1,"battery":88}
+{"v":1,"session":"simulare-t2","node":2,"size":2,"mode":"usb","seq":10,"wall":1797067001141,"t":1141,"event":"reply","side":"net","code":"","ms":-1,"ref":"bbbbbbbbbbbbbbbb","port":-1,"slot":1,"battery":88}
+{"v":1,"session":"simulare-t2","node":2,"size":2,"mode":"usb","seq":11,"wall":1797067001145,"t":1145,"event":"return","side":"in","code":"","ms":-1,"ref":"bbbbbbbbbbbbbbbb","port":0,"slot":1,"battery":88}
+{"v":1,"session":"simulare-t2","node":2,"size":2,"mode":"usb","seq":12,"wall":1797067002300,"t":2300,"event":"receive","side":"in","code":"","ms":-1,"ref":"aaaaaaaaaaaaaaaa","port":0,"slot":0,"battery":88}
+{"v":1,"session":"simulare-t2","node":2,"size":2,"mode":"usb","seq":13,"wall":1797067002305,"t":2305,"event":"send","side":"net","code":"","ms":-1,"ref":"aaaaaaaaaaaaaaaa","port":-1,"slot":0,"battery":88}
+{"v":1,"session":"simulare-t2","node":2,"size":2,"mode":"usb","seq":14,"wall":1797067002321,"t":2321,"event":"reply","side":"net","code":"","ms":-1,"ref":"aaaaaaaaaaaaaaaa","port":-1,"slot":0,"battery":88}
+{"v":1,"session":"simulare-t2","node":2,"size":2,"mode":"usb","seq":15,"wall":1797067002325,"t":2325,"event":"return","side":"in","code":"","ms":-1,"ref":"aaaaaaaaaaaaaaaa","port":0,"slot":0,"battery":88}
+{"v":1,"session":"simulare-t2","node":2,"size":2,"mode":"usb","seq":16,"wall":1797067002900,"t":2900,"event":"stop","side":"app","code":"","ms":-1,"ref":"","port":-1,"slot":-1,"battery":88}
