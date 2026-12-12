@@ -1,0 +1,144 @@
+id,nume,u,v,latime_px,adancime_px,unghi_grade
+B01,Berărie · Cartofisserie,1710.5,631.5,33,21,0
+B02,Berărie · Plescavita,1740.5,630.5,25,19,0
+B03,Berărie · front superior central,1775.5,632,21,16,0
+B04,Berărie · front superior dreapta,1854.5,635,30,21,90
+B05,Berărie · Pizza Mafia,1702.5,690,44,11,90
+B06,Berărie · bar stânga,1697.5,734.5,43,21,90
+B07,Berărie · bar dreapta,1854.5,734.5,43,21,90
+B08,Berărie · front inferior,1775.5,845.5,147,11,0
+B09,Berărie · corp central inferior,1776,828,42,24,0
+N01,Front lângă parc · corp 1,2026.5,633.5,27,21,0
+N02,Galactic Popcorn,2054,628.5,24,13,0
+N03,Front lângă parc · corp 2,2080.5,633,21,20,0
+N04,Front lângă parc · corp 3,2104.5,633,21,20,0
+N05,Front lângă parc · corp 4,2128,633,20,20,0
+N06,Front lângă parc · corp 5,2155.5,631,27,16,0
+N07,Front lângă parc · corp 6,2198.5,633,23,20,0
+N08,Bar lângă parc · corp îngust,2162,583.5,41,20,90
+N09,Bar lângă parc · corp de colț,2199,597,44,24,90
+N10,Front de bar lângă Pizza Vibe,2289.5,614.5,49,21,0
+N11,Pizza Vibe,2341,614,42,22,0
+N12,Pizza Vibe · extensie,2328,598,16,10,0
+N13,Nikos Greek Taverna,2390.5,614.5,47,21,0
+N14,Nikos Greek Taverna · extensie superioară,2399,598,22,12,0
+N15,Nikos Greek Taverna · extensie inferioară,2377.5,630,21,10,0
+N16,Burgr Factory,2437.5,614.5,45,21,0
+N17,Burgr Factory · extensie superioară,2426.5,598,23,12,0
+N18,Burgr Factory · extensie inferioară,2437.5,630,45,10,0
+N19,August Rumenit,2535,614,48,22,0
+N20,Splendid Chicken,2584,608.5,44,33,0
+N21,Splendid Chicken · extensie,2584,630,44,10,0
+N22,Cartofisserie,2631.5,614,51,22,0
+N23,Cartofisserie · extensie superioară,2625,597.5,22,11,0
+N24,Cartofisserie · extensie inferioară,2646,630,22,10,0
+N25,La Mici,2681.5,614,43,22,0
+N26,La Mici · extensie,2674,597.5,22,11,0
+N27,Treevi & Bao House,2743.5,614,67,22,0
+N28,Treevi & Bao House · extensie,2766,630,22,10,0
+N29,The Food Story,2801.5,614,45,22,0
+N30,The Food Story · extensie,2790,597.5,22,11,0
+N31,Sea You Noodles,2847,614,44,22,0
+V01,Pavilion în trepte lângă American Ice Cream · aripă,2081,741.5,62,11,0
+V02,Pavilion în trepte lângă American Ice Cream · corp,2091,752,42,10,0
+V03,Pavilion în trepte lângă American Ice Cream · capăt,2104,762.5,16,11,0
+V04,American Ice Cream și Eat Here Donuts,2135,752,44,32,0
+V05,Famous Waffles,2168.5,748,24,23,90
+V06,Pavilion Velo · corp,2181.5,780.5,47,39,0
+V07,Pavilion Velo · extensie,2193.5,749.5,23,23,0
+V08,Ursus Cooler,2228.5,762,52,43,90
+V09,Pavilion lângă terenul de baschet,2228.5,814,48,43,90
+V10,KAF,2277,750.5,29,26,90
+V11,Ursus Sports Bar,2337,752,46,32,0
+V12,Dominos,2385,752,48,32,0
+V13,Porc,2433,752,42,32,0
+V14,Bogas · bandă superioară,2332.5,875.5,63,11,0
+V15,Bogas · corp,2343,886.5,42,11,0
+V16,Bogas · capăt,2353.5,896.5,21,9,0
+V17,Bogas · retur,2373.5,903,20,19,90
+V18,Pizza Mafia · front spre padel,2406,881,84,22,0
+V19,Pizza Mafia · extensie,2396,902.5,24,21,0
+V20,Trenta Pizza,2532.5,740.5,53,21,0
+V21,Trenta Pizza · extensie,2538,756,24,10,0
+V22,Shaormeria Băneasa,2597,740.5,54,21,0
+V23,Shaormeria Băneasa · extensie,2581,756,22,10,0
+V24,Book Zone + cafenea,2516.5,783,42,21,90
+V25,Book Zone + cafenea · extensie,2533,772.5,21,12,90
+C01,5 to go · lângă Altos Bar,2629.5,860,21,20,0
+C02,Altos Bar,2629.5,881.5,21,21,0
+C03,Altos Bar · retur,2624,903,22,10,90
+C04,Front îngust lângă Burgerini,2646,872,44,12,90
+C05,Burgerini și Dabo,2687,850.5,63,42,90
+C06,KFC și Taco Bell · legătură,2770.5,835,105,10,0
+C07,KFC,2739.5,866,52,43,90
+C08,Taco Bell,2802,861,42,42,0
+C09,Fashion Street · front Barner – Miniso,2729.5,903.5,125,21,0
+C10,Tanz,2803,903,22,22,0
+C11,Hamza,2828,903,28,22,0
+C12,Young Rich White și Ice Concept,2549.5,961.5,43,21,0
+C13,Domeniile Ostrov,2582.5,961.5,21,21,0
+C14,Fashion Street · front Eau Dubai – Signature by G,2643.5,961.5,67,21,0
+C15,Fashion Street · front Modish – Urban Brands,2725,960.5,66,21,0
+C16,Bar lângă Maws Shop,2772.5,960.5,29,21,0
+C17,Front îngust lângă Waves,2793.5,960.5,21,13,90
+C18,Waves și Girl Code,2822,960.5,44,21,0
+C19,5 to go · lângă Japanos,2519,998.5,31,18,90
+C20,Japanos și Gold Baklava,2553,1004,50,20,0
+C21,Sombrero,2585.5,1003,18,15,90
+C22,Front îngust între Sombrero și Ikaria,2656,997,86,10,0
+C23,Front Ikaria – Krust,2760.5,1004,85,20,0
+E01,Famous Waffles · cotul aleii,2853.42,815.61,21,21,16
+E02,Daiana Dines · front scurt,2848.54,830.86,20,11,16
+E03,5 to go · cotul aleii,2868.81,820.03,21,11,106
+E04,Cannoleria și Macaroni,2893.12,833.24,43,11,16
+E05,Neovista,2879.98,855.48,32,21,16
+E06,Reina,2947.12,861.82,37,21,135
+E07,Pavilion Promotors,2924.13,884.81,28,21,135
+E08,Bulevard Doner,2958.44,880.2,47,21,135
+E09,Texas BBQ,2993.43,901.76,28,25,135
+E10,Texas BBQ și American Ice Cream · retur,3006.16,921.57,38,21,135
+E11,Bar la cotul aleii,2977.17,935.71,42,21,45
+E12,Meat Inc,3047,958,28,22,0
+E13,Panadrino,3049.5,979.5,33,21,0
+E14,Vafe Obraznice,3007,1017.5,21,10,90
+E15,Pick Up Coffee,3007,1039,22,10,90
+E16,Front Pure Vibe și Internet Cafe,3034.5,1028.5,43,43,0
+E17,Pokka Churros,3081,1016.5,32,21,0
+E18,Front lângă Pokka Churros,3081,1039.5,32,21,0
+E19,Buzz Over,3044,1102,22,10,0
+E20,Ruby,3044,1113,22,10,0
+E21,Kranz,3060,1086,20,10,90
+E22,Soundwaves Tattoo,3097,1086,42,20,0
+E23,Lotto,3102,1107,32,22,0
+E24,Bar lângă Dooz,3081,1147,74,22,0
+E25,Front îngust lângă Dooz,3083,1179,42,6,90
+E26,Made by Society,3102,1179,42,32,90
+E27,Vitium Burgers,3003.9,1190.65,22,21,45
+E28,Boutique Sweet · corp central,2985.86,1202.32,31,21,45
+E29,Boutique Sweet · retur,3008.14,1216.83,21,10,45
+E30,La Balci și Love Beach · aripă,2983.38,1238.74,25,10,45
+E31,Bar în unghi · latura de sus,3075.32,1241.04,53,10,41
+E32,Bar în unghi · latura dreaptă,3077.11,1271.75,34,10,131
+E33,Bar în unghi · latura de jos,3046.44,1274.25,53,10,41
+D01,Magazin Lidl,3412.5,839.5,143,107,0
+D02,Bar lângă magazin,3217.55,876.22,25,20,154
+D03,Pavilion Ursus Remix,3277.5,1050.5,35,33,90
+D04,Bar între pavilioane,3274.5,1096.5,37,37,0
+D05,Pavilion Red Bull,3272,1141.5,37,36,90
+D06,Noriel,3273.5,1214,64,33,90
+D07,Bar lângă Noriel,3234,1280,46,24,90
+D08,Bar lângă capătul tirolianei,3035.44,694.23,22,19,118
+P01,Pavilion Coca-Cola,1843.5,971,73,54,0
+P02,Pavilion lângă Coca-Cola,1861.5,1030,37,36,0
+P03,Pavilion BT,1993,971,72,54,0
+P04,Pavilion Bump App,2088,843,30,26,90
+P05,Pavilion Takis,2090,899,34,30,90
+P06,Pavilion Bumbu,2158.5,897.5,35,31,0
+P07,Bar lângă tiroliană · traversă,2255.5,947.5,53,9,0
+P08,Bar lângă tiroliană · braț stâng,2233.5,974,44,9,90
+P09,Bar lângă tiroliană · braț drept,2277.5,974,44,9,90
+P10,Bar pe aleea spre arenă · corp superior,2386,1107,70,36,90
+P11,Pavilion Jägermeister,2436,1141,36,36,0
+P12,Pavilion lângă Red Bull,2436,1245.5,37,36,90
+P13,Bar pe aleea spre arenă · șir inferior,2377,1273.5,149,18,90
+P14,Pavilion cu bar înainte de zona UVIP,2403,1441.5,81,70,90
