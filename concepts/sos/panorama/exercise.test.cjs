@@ -54,6 +54,9 @@ test("Reper fix, lipsă poziție, precizie necunoscută și pragul de 60 s", asy
   const round = await begin();
   const origins = structuredClone(round.origins);
   assert.equal(round.latest[1], null);
+  assert.deepEqual(round.entry(0).point, { x: 29, y: 16, quality: 1 });
+  assert.equal(round.origins[0].x, 650);
+  assert.match(Mesh.locationLabel(round.entry(0)), /26 m est.*±4 m/);
   assert.equal(round.entry(1).point, null);
   assert.equal(round.latest[0].accuracy, 8);
   assert.equal(Panorama.age(round.time - round.latest[0].measured), "18 s");

@@ -161,7 +161,7 @@
         <path d="M0-14Q9 0 0 14Q-9 0 0-14Z" fill="#e99159" stroke-width="1.4"/>
         <path d="M-6-2H6"/>
       </g>
-      <path id="waterName" d="M1195 421Q1204 478 1288 589"/>
+      <path id="waterName" d="M1195 438Q1204 478 1288 589"/>
       <path id="walkName" d="M622 552Q781 523 944 494"/>
       <path id="northName" d="M610 183Q732 148 831 162"/>
     </defs>
@@ -293,7 +293,7 @@
     ${label("Scena Licurici", 260, 485, 25)}
     ${label("Scena Mareei", 1422, 526, 23)}
     ${label("Arcul de Mentă", 539, 455, 24)}
-    ${label("Podul Indigo", 1205, 411, 23)}
+    ${label("Podul Indigo", 1205, 426, 23)}
     ${label("Roata Soarelui", 891, 224, 21)}
     ${label("Piața Gustului", 507, 180, 21, -6)}
     ${label("Prim ajutor", 389, 272, 19)}

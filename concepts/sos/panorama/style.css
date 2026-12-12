@@ -230,6 +230,21 @@ nav { position: absolute; top: var(--pad); right: var(--pad); display: grid; jus
 .sos[aria-pressed="true"] .tag strong { font-size: 2.65rem; letter-spacing: -.055em }
 .sos[aria-pressed="true"] time { font-size: 1rem }
 .sos[aria-pressed="true"] .tag::after { width: 1.18rem; height: 1.18rem }
+/* Când avem doar reperul, conturăm tot podul, fără țintă centrală. */
+.sos.zone { width: 15%; height: 12.5%; transform: translate(-50%, -50%) }
+.zone .outline {
+  position: absolute;
+  inset: 0;
+  border: .19rem dashed #cd3523;
+  background: #e832271c;
+  box-shadow: 0 0 0 2px #fff9;
+  transform: rotate(14deg);
+  border-radius: 1.15rem;
+}
+.zone[aria-pressed="true"] .outline { background: #e8322730; border-style: solid }
+.zone .tag, .sos.zone[aria-pressed="true"] .tag { bottom: 94%; transform: translateX(-50%) scale(var(--scale)); transform-origin: bottom }
+.zone .tag::after { display: none }
+.zone .tag small { color: inherit; font-size: .73rem; font-weight: 720; text-transform: uppercase; letter-spacing: .08em }
 .sos:hover .tag { filter: brightness(.95) }
 .sos:focus-visible .tag { outline: 4px solid #183fbd; outline-offset: 3px }
 .sos:focus-visible { outline: none }
@@ -407,7 +422,7 @@ h3 { font-size: .99rem; margin: .87rem 0 .45rem }
   .brand svg { width: 27px }
   .exercise { padding: .33rem }
   #simulate { padding: .6rem .45rem }
-  #simulate svg { display: none }
+  #simulate svg, .time, .exercise svg { display: none }
   .link { padding: .3rem }
   .dock { padding-block: .7rem }
   .dock > div { padding-inline: .65rem }
