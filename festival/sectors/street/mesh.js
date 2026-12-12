@@ -133,20 +133,22 @@ export class Block {
   halo(x,y,z,size,color) {
     this.lights.panel(x,y,z,size,size,color,full)
   }
-  mount(parent,materials,levels,{distance,cast=false,gap}) {
+  mount(parent,materials,levels,{distance,cast=false}) {
     const {base,detail}=this
     const mesh=new T.Mesh(base.geometry(detail),materials.cladding)
     mesh.castShadow=cast
     mesh.receiveShadow=true
     mesh.name='Volume și finisaje'
     parent.add(mesh)
-    if(detail.indices.length) levels.push({mesh,distance,gap,count:base.indices.length})
+    const level={mesh,distance,count:base.indices.length}
+    levels.push(level)
     for(const [batch,material,title] of [
       [this.shadows,materials.shadow,'Umbre de contact'],
       [this.lights,materials.glow,'Reflexe și halouri']
     ]){
       if(!batch.indices.length) continue
       const effect=new T.Mesh(batch.geometry(),material)
+      if(batch===this.shadows) level.shadow=effect
       effect.name=title
       effect.userData.noExport=true
       effect.renderOrder=batch===this.shadows?1:2

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as T from 'three'
 import { create } from './index.js'
+import { front, market, food, cafe, fashion, north, lane, crescent, south } from './market.js'
 
 const camera = new T.PerspectiveCamera(48,16/9,.08,780)
 const root = new T.Group()
@@ -32,14 +33,14 @@ function frame(time,night,edition='festival',quality='high') {
 }
 function triangles() {
   let total=0
-  for(const {geometry,material} of meshes) {
-    if(material.visible) total+=Math.min(geometry.drawRange.count,geometry.index.count)/3
+  for(const {geometry,material,visible} of meshes) {
+    if(visible && material.visible) total+=Math.min(geometry.drawRange.count,geometry.index.count)/3
   }
   return total
 }
 
 test('geometrie finită în cele două amprente, culoare libere pe toată înălțimea',()=>{
-  assert.equal(stands.size,18)
+  assert.equal(stands.size,24)
   const p=new T.Vector3(), q=new T.Vector3(), r=new T.Vector3()
   for(const mesh of meshes) {
     const {geometry,material,matrixWorld}=mesh
@@ -61,7 +62,7 @@ test('geometrie finită în cele două amprente, culoare libere pe toată înăl
       const bounds=()=>[mesh.parent.name,mesh.name,l,e,n,s].join(' ')
       if(!((l>=-38 && e<=252 && n>=-100 && s<=49) ||
            (l>=-85 && e<=157 && n>=-186 && s<=-102))) assert.fail(bounds())
-      if(l< -22 && s> -42) assert.fail('Intră pe platoul principal '+bounds())
+      if(l<1 && s> -100) assert.fail('Intră peste cinema sau cupole '+bounds())
       if(Math.max(p.y,q.y,r.y)<.04) continue
       if((l<235 && e> -25 && n< -23 && s> -35) ||
          (l<50 && e>37 && n<49 && s> -152)) assert.fail('Obstacol '+bounds())
@@ -76,7 +77,7 @@ test('la 1,66 m se vede firma CAISĂ și pavajul este la 25 mm',t=>{
   frame(8,1)
   const matrix=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
   const frustum=new T.Frustum().setFromProjectionMatrix(matrix)
-  const visible=meshes.filter(o=>o.material.visible && frustum.intersectsObject(o))
+  const visible=meshes.filter(o=>o.visible && o.material.visible && frustum.intersectsObject(o))
   const faces=visible.reduce((sum,{geometry:g})=>sum+Math.min(g.index.count,g.drawRange.count)/3,0)
   t.diagnostic(JSON.stringify({calls:visible.length,triangles:faces}))
   const ray=new T.Raycaster()
@@ -116,11 +117,12 @@ test('zi, apus, noapte și derulare înapoi cu aceleași grupuri în ambele edi�
 })
 
 test('buget pe grilă de 1 m, inclusiv volumele din spatele camerei',t=>{
-  let peak=0, where
+  let peak=0, calls=0, where
   for(let x=-38;x<=252;x++) for(let z=-186;z<=49;z++){
     camera.position.set(x,1.66,z)
     frame(0,1)
     const total=triangles()
+    calls=Math.max(calls,meshes.filter(o=>o.visible && o.material.visible).length)
     if(total>peak) {
       peak=total
       where=[x,z]
@@ -134,8 +136,8 @@ test('buget pe grilă de 1 m, inclusiv volumele din spatele camerei',t=>{
   camera.position.set(95,250,-28)
   frame(0,1)
   const far=triangles()
-  t.diagnostic(JSON.stringify({meshes:meshes.length,peak,where,close,low,far}))
-  assert.ok(meshes.length<70 && peak<90000)
+  t.diagnostic(JSON.stringify({meshes:meshes.length,calls,peak,where,close,low,far}))
+  assert.ok(calls<70 && peak<90000)
   assert.ok(close>low && low>far)
 })
 
@@ -152,4 +154,66 @@ test('editarea unui stand rămâne locală și supraviețuiește schimbării edi
   assert.equal(edited.position.x,85)
   assert.equal(edited.rotation.y,.71)
   assert.ok(other.visible && other.position.equals(before))
+  edited.visible=true
+  edited.rotation.y=0
+  edited.position.x=83
+  root.updateMatrixWorld(true)
+})
+
+test('83 de firme distincte, cu numerele complete pe fiecare categorie și ID-urile inițiale',()=>{
+  const vendors=[...front,...market]
+  assert.equal(new Set(vendors.map(o=>o.name)).size,83)
+  for(const [kind,start,count] of [[food,1,48],[cafe,49,8],[fashion,1,27]]){
+    assert.deepEqual(vendors.filter(o=>o.kind===kind).map(o=>o.number).sort((a,b)=>a-b),
+      Array.from({length:count},(_,i)=>start+i))
+  }
+  assert.deepEqual([...stands.keys()].slice(0,18),[
+    'NISIP FIN','VAL DE SEARĂ','JAR ȘI SARE','CAISĂ','MAREA MICĂ','ORA ALBASTRĂ',
+    'FRUNZĂ','COAJĂ','SÂMBURE','LUNĂ PLINĂ','FOC DOMOL','ROUĂ','FELIE DE SOARE',
+    'VIOREA','ZORI DE ZI','CIMBRU','STROP','SPUMĂ DE MARE'
+  ].map(name=>'Stand · '+name))
+  for(const [i,vendor] of vendors.entries()) assert.equal(vendor.id,i)
+})
+
+test('amprentele tarabelor și ale standurilor sunt disjuncte',()=>{
+  // Proiecții pe normalele a două dreptunghiuri orientate, inclusiv copertine.
+  const footprints=[...front,...market].map(({x,z,width,depth=8.83,angle=z< -29?0:Math.PI,name})=>{
+    const u=new T.Vector2(Math.cos(angle),-Math.sin(angle))
+    const v=new T.Vector2(Math.sin(angle),Math.cos(angle))
+    const points=[]
+    for(const a of [-1,1]) for(const b of [-depth,1.9]) {
+      points.push(new T.Vector2(x,z).addScaledVector(u,a*(width/2+.14)).addScaledVector(v,b))
+    }
+    return {points,u,v,name}
+  })
+  for(const [i,a] of footprints.entries()) for(const b of footprints.slice(0,i)){
+    assert.ok([a.u,a.v,b.u,b.v].some(axis=>{
+      const A=a.points.map(p=>axis.dot(p)), B=b.points.map(p=>axis.dot(p))
+      return Math.max(...A)<=Math.min(...B) || Math.max(...B)<=Math.min(...A)
+    }),a.name+' / '+b.name)
+  }
+})
+
+test('cadrele noi au deschidere spre firme și spre ambele scene, în fiecare ediție',()=>{
+  const ray=new T.Raycaster()
+  for(const [label,eye,target] of [
+    [north,[67,2.1,-145],[78,3.535,-163.048]],
+    [north,[98,2,-141],[106,3.535,-122.352]],
+    [lane,[122,2,-72.6],[113.5,3.535,-57.552]],
+    [crescent,[199,4.5,-52],[212.835,3.535,-68.689]],
+    [south,[211,3.5,15],[194.352,3.535,19.6]],
+    ['Amfiteatrul The Fool',[145,7.3,14],[155,6.285,45.41]],
+    ['Piațeta Nibiru',[151,4.7,10.5],[131.35,2.375,6]]
+  ]){
+    camera.position.fromArray(eye)
+    camera.lookAt(...target)
+    camera.updateMatrixWorld()
+    for(const edition of ['park','festival']){
+      frame(12,.75,edition)
+      ray.setFromCamera(new T.Vector2(),camera)
+      const [hit]=ray.intersectObjects(solids,false)
+      assert.ok(hit?.object.parent===stands.get(label) && hit.point.distanceTo(new T.Vector3(...target))<.01,
+        label+' '+hit?.object.parent.name+' '+hit?.point.toArray())
+    }
+  }
 })
