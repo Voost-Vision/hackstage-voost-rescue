@@ -28,10 +28,10 @@ test("Pornire fără callback, Bluetooth indisponibil, repaus, coadă plină și
   execFileSync(probe);
 });
 
-const elapsed = { first: 0, idle: 10100, lost: 35700, reset: 43700, refused: 35800, error: 35800, timeout: 43700 };
+const elapsed = { first: 0, known: 5100, idle: 10100, lost: 35700, reset: 43700, refused: 35800, error: 35800, timeout: 43700 };
 const slots = [0, 1];
 
-for (const fault of ["idle", "lost", "reset", "refused", "error", "timeout"]) {
+for (const fault of ["known", "idle", "lost", "reset", "refused", "error", "timeout"]) {
   for (const chosen of slots) test(`${fault} · preluare doar ${"AB"[chosen]}`, async t => {
     let time = 0;
     const now = () => time;
@@ -48,8 +48,10 @@ for (const fault of ["idle", "lost", "reset", "refused", "error", "timeout"]) {
       const line = trace.indexOf(10);
       assert.equal(Number(trace.toString("ascii", 0, line)), elapsed[scenario]);
       const writes = trace.subarray(line + 1);
-      assert.equal(writes.length, 2 + 8 * 18);
-      const input = Buffer.concat([writes.subarray(0, 2), Buffer.from(requests.join("")), writes.subarray(2)]);
+      const registrationLength = scenario === "known" ? 9 : 2;
+      assert.equal(writes.length, registrationLength + 8 * 18);
+      const input = Buffer.concat([writes.subarray(0, registrationLength), Buffer.from(requests.join("")),
+        writes.subarray(registrationLength)]);
       const output = execFileSync(tool("java"), ["-ea", "-cp", dir, "ro.voost.mesh.Port", scenario], { input });
       assert.equal(output.toString("ascii", 0, 128), requests.join(""));
       assert.equal(output.toString("ascii", 128), replies.join(""));
@@ -62,9 +64,10 @@ for (const fault of ["idle", "lost", "reset", "refused", "error", "timeout"]) {
     for (const slot of slots) assert.ok(await phones[slot].confirm(first[slot]));
     const cases = () => desk.state.map(c => [c.id, c.slot, c.received]);
     const original = cases();
-    time = 700;
+    const takenAt = fault === "known" ? 3500 : 700;
+    time = takenAt;
     assert.ok(desk.take(phones[chosen].state.id, chosen));
-    time = 200 + elapsed[fault];
+    time = (fault === "known" ? 0 : 200) + elapsed[fault];
     for (const { state } of phones) assert.deepEqual([state.received, state.taken], [200, null]);
     const after = await exchange(fault);
     time += 100;
@@ -78,6 +81,6 @@ for (const fault of ["idle", "lost", "reset", "refused", "error", "timeout"]) {
     assert.deepEqual(desk.state.filter(c => c.taken !== null).map(c => c.slot), [chosen]);
     assert.deepEqual(phones.map(p => p.state.received), [200, 200]);
     assert.deepEqual(phones.map(p => p.state.taken), chosen ? [null, time] : [time, null]);
-    t.diagnostic(`După alegere până la preluare pe telefon · ${time - 700} ms simulate`);
+    t.diagnostic(`După alegere până la preluare pe telefon · ${time - takenAt} ms simulate`);
   });
 }

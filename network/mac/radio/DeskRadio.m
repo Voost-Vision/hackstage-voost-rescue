@@ -32,6 +32,10 @@ static VSTInspection VSTInspect(const VSTRecovery *state, uint64_t ticket,
     return linked ? VSTProbePort : VSTLinkLost;
 }
 
+static inline bool VSTMayReconnect(VSTPhase phase, VSTAdvertisement root, CBManagerState power) {
+    return VSTOnline(phase) && VSTIsRoot(root) && power == CBManagerStatePoweredOn;
+}
+
 static bool VSTCompleteWrite(VSTPhase phase, VSTChannel *channel, VSTWriteResult result) {
     // An idle check, unlike the check after ATT rejection, owns no queue head.
     if (phase == VSTCheckingPort && !channel->checkingPort) return result == VSTWriteOK;
@@ -60,6 +64,9 @@ static VSTSubmission VSTSubmit(VSTPhase phase, VSTChannel *channel, intptr_t slo
     CBPeripheral *_peer;
     CBService *_service;
     CBCharacteristic *_write, *_notify;
+    NSUUID *_reconnectID;
+    VSTAdvertisement _root;
+    BOOL _verifyRoute;
     VSTRecovery _recovery;
     VSTChannel _channel;
 }
@@ -92,6 +99,9 @@ static VSTSubmission VSTSubmit(VSTPhase phase, VSTChannel *channel, intptr_t slo
     _peer = nil;
     _service = nil;
     _write = _notify = nil;
+    _reconnectID = nil;
+    _root = (VSTAdvertisement){0};
+    _verifyRoute = NO;
     _channel = (VSTChannel){0};
 }
 
@@ -115,7 +125,18 @@ static VSTSubmission VSTSubmit(VSTPhase phase, VSTChannel *channel, intptr_t slo
 
 // A new manager separates late callbacks from a new attempt on the same device.
 - (void)retry:(const char *)reason {
+    [self retry:reason reconnect:NO];
+}
+
+- (void)retry:(const char *)reason reconnect:(BOOL)reconnect {
+    NSUUID *identifier = reconnect && VSTMayReconnect(_recovery.phase, _root, _central.state)
+                         ? _peer.identifier : nil;
+    VSTAdvertisement root = _root;
     [self close];
+    if (identifier) {
+        _reconnectID = identifier;
+        _root = root;
+    }
     [self enter:VSTRetry reason:reason];
     _status(@"Reîncerc conectarea");
 }
@@ -154,7 +175,9 @@ static VSTSubmission VSTSubmit(VSTPhase phase, VSTChannel *channel, intptr_t slo
         case VSTRecheck: [self armTimer]; return;
         case VSTPowerChanged: [self updatePower:power]; return;
         case VSTPowerTimeout: [self retry:"power_timeout"]; return;
-        case VSTLinkLost: [self retry:"link_lost"]; return;
+        case VSTLinkLost:
+            [self retry:"link_lost" reconnect:_peer.state == CBPeripheralStateDisconnected];
+            return;
         case VSTProbePort:
             [self enter:VSTCheckingPort reason:"idle_check"];
             [self writeRegistration];
@@ -171,6 +194,18 @@ static VSTSubmission VSTSubmit(VSTPhase phase, VSTChannel *channel, intptr_t slo
     _observedPower = power;
     if (power == CBManagerStatePoweredOn) {
         if (_recovery.phase != VSTPower) return;
+        if (_reconnectID) {
+            // Consume the attempt before connecting. A failure goes back to scanning.
+            NSUUID *identifier = _reconnectID;
+            _reconnectID = nil;
+            CBPeripheral *peer = [_central retrievePeripheralsWithIdentifiers:@[identifier]].firstObject;
+            if ([peer.identifier isEqual:identifier]) {
+                _verifyRoute = YES;
+                [self connect:peer reason:"known_root_retry"];
+                return;
+            }
+            _root = (VSTAdvertisement){0};
+        }
         [self enter:VSTScanning reason:"powered_on"];
         [_central scanForPeripheralsWithServices:@[_serviceID]
                                         options:@{ CBCentralManagerScanOptionAllowDuplicatesKey: @YES }];
@@ -209,11 +244,16 @@ static VSTSubmission VSTSubmit(VSTPhase phase, VSTChannel *channel, intptr_t slo
         VSTObserve(&ad, [uuid isEqual:_serviceID], bytes.bytes, bytes.length);
     }
     if (!VSTIsRoot(ad)) return;
-    [self enter:VSTConnecting reason:"root_found"];
     [central stopScan];
+    _root = ad;
+    [self connect:peer reason:"root_found"];
+}
+
+- (void)connect:(CBPeripheral *)peer reason:(const char *)reason {
+    [self enter:VSTConnecting reason:reason];
     _peer = peer;
     peer.delegate = self;
-    [central connectPeripheral:peer options:nil];
+    [_central connectPeripheral:peer options:nil];
     _status(@"Conectare");
 }
 
@@ -226,7 +266,7 @@ static VSTSubmission VSTSubmit(VSTPhase phase, VSTChannel *channel, intptr_t slo
 - (void)centralManager:(CBCentralManager *)central didDisconnectPeripheral:(CBPeripheral *)peer
                  error:(NSError *)error {
     if (central == _central && peer == _peer)
-        [self retry:error ? "disconnect_error" : "disconnected"];
+        [self retry:error ? "disconnect_error" : "disconnected" reconnect:YES];
 }
 
 - (void)centralManager:(CBCentralManager *)central didConnectPeripheral:(CBPeripheral *)peer {
@@ -287,8 +327,22 @@ static VSTSubmission VSTSubmit(VSTPhase phase, VSTChannel *channel, intptr_t slo
 - (void)peripheral:(CBPeripheral *)peer didUpdateNotificationStateForCharacteristic:(CBCharacteristic *)item
              error:(NSError *)error {
     if (peer != _peer || item != _notify) return;
+    if (_recovery.phase == VSTUnsubscribing) {
+        if (error || item.isNotifying) { [self retry:"route_release_failed"]; return; }
+        _verifyRoute = NO;
+        [self enter:VSTSubscribing reason:NULL];
+        [peer setNotifyValue:YES forCharacteristic:item];
+        return;
+    }
     if (error || !item.isNotifying) { [self retry:"notification_disabled"]; return; }
     if (_recovery.phase != VSTSubscribing) return;
+    if (_verifyRoute) {
+        uint8_t proof[VSTRouteProofLength];
+        VSTRouteProof(&_root, proof);
+        [self enter:VSTVerifyingRoute reason:NULL];
+        [self writeBytes:proof length:sizeof proof];
+        return;
+    }
     [self enter:VSTRegistering reason:NULL];
     [self writeRegistration];
     _status(@"Înregistrare");
@@ -312,6 +366,14 @@ static VSTSubmission VSTSubmit(VSTPhase phase, VSTChannel *channel, intptr_t slo
 - (void)peripheral:(CBPeripheral *)peer didWriteValueForCharacteristic:(CBCharacteristic *)item
              error:(NSError *)error {
     if (peer != _peer || item != _write) return;
+    if (_recovery.phase == VSTVerifyingRoute) {
+        if (error) { [self retry:"route_proof_failed"]; return; }
+        // The proof briefly registers a combined role. CCCD off releases it
+        // before another subscription can register the actual desk port.
+        [self enter:VSTUnsubscribing reason:"route_verified"];
+        [peer setNotifyValue:NO forCharacteristic:_notify];
+        return;
+    }
     if (_recovery.phase == VSTRegistering) {
         if (error) { [self retry:"registration_failed"]; return; }
         [self enter:VSTReady reason:"registered"];

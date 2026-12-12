@@ -8,7 +8,8 @@
 
 typedef enum {
     VSTStopped, VSTPower, VSTScanning, VSTConnecting, VSTServices, VSTCharacteristics,
-    VSTSubscribing, VSTRegistering, VSTReady, VSTWriting, VSTCheckingPort, VSTRetry
+    VSTSubscribing, VSTVerifyingRoute, VSTUnsubscribing, VSTRegistering, VSTReady,
+    VSTWriting, VSTCheckingPort, VSTRetry
 } VSTPhase;
 
 typedef struct {
@@ -29,6 +30,8 @@ static const struct { const char *name; unsigned seconds; } VSTPhases[] = {
     [VSTServices] = {"services", 8},
     [VSTCharacteristics] = {"characteristics", 8},
     [VSTSubscribing] = {"subscribe", 8},
+    [VSTVerifyingRoute] = {"verify_route", 8},
+    [VSTUnsubscribing] = {"unsubscribe", 8},
     [VSTRegistering] = {"register", 8},
     [VSTReady] = {"ready", 0},
     [VSTWriting] = {"write", 8},

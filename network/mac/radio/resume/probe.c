@@ -217,12 +217,40 @@ static void presentation(void) {
     quiet();
 }
 
+static void reconnectKnown(const VSTAdvertisement *root, const uint8_t *body) {
+    assert(VSTMayReconnect(state.phase, *root, on));
+    assert(!VSTMayReconnect(state.phase, *root, CBManagerStatePoweredOff));
+    assert(!VSTMayReconnect(state.phase, (VSTAdvertisement){0}, on));
+    now += 3300;
+    uint64_t idle = state.ticket;
+    enter(VSTRetry);
+    timer(VSTRestart);
+    enter(VSTPower);
+    VSTPhase steps[] = {VSTConnecting, VSTServices, VSTCharacteristics, VSTSubscribing,
+                        VSTVerifyingRoute, VSTUnsubscribing, VSTSubscribing, VSTRegistering};
+    for (size_t i = 0; i < sizeof steps / sizeof *steps; ++i) {
+        enter(steps[i]);
+        assert(!VSTMayReconnect(state.phase, *root, on));
+        assert(VSTSubmit(state.phase, &queue, 0, body, VSTLength) == VSTNotQueued);
+        assert(VSTExpire(&state, state.ticket) == VSTTimedOut);
+        assert(VSTInspect(&state, idle, on, on, false) == VSTNoAction);
+        now += 100;
+    }
+    enter(VSTReady);
+}
+
 static void send(const char *scenario) {
     uint8_t body[VSTLength], value[VSTPart + 2];
     assert(fread(body, 1, sizeof body, stdin) == sizeof body);
     enter(VSTReady);
     bool checking = !strcmp(scenario, "idle");
-    if (!strcmp(scenario, "reset")) {
+    bool known = !strcmp(scenario, "known");
+    const uint8_t uuid[16] = {'V', 'R', 'M', 0x72, 1, 0, 0, 0};
+    VSTAdvertisement root = {.service = true};
+    if (known) {
+        VSTObserve(&root, false, uuid, sizeof uuid);
+        reconnectKnown(&root, body);
+    } else if (!strcmp(scenario, "reset")) {
         assert(inspect(on, CBManagerStateResetting, false) == VSTPowerChanged);
         enter(VSTPower);
         assert(inspect(CBManagerStateResetting, CBManagerStateResetting, false) == VSTPowerTimeout);
@@ -258,6 +286,12 @@ static void send(const char *scenario) {
     }
     assert(queue.count == 2 && queue.part == 0);
     printf("%" PRIu64 "\n", now);
+    if (known) {
+        uint8_t proof[VSTRouteProofLength];
+        VSTRouteProof(&root, proof);
+        assert(!memcmp(proof + 2, uuid + 3, VSTRootLength));
+        fwrite(proof, 1, sizeof proof, stdout);
+    }
     fwrite(VSTDeskRegistration, 1, sizeof VSTDeskRegistration, stdout);
     while (queue.count) {
         enter(VSTWriting);

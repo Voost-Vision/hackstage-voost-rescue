@@ -4,7 +4,9 @@
 
 ## Dacă stația continuă să caute
 
-După **15 s fără rădăcină validă**, stația oprește căutarea, așteaptă **1 s** și pornește un nou manager Bluetooth. Repetă cât timp Bluetooth este disponibil. Anunțurile respinse nu prelungesc intervalul. Când găsește rădăcina, stația anulează termenul căutării. După 10 s de repaus pe o legătură înregistrată, stația verifică portul. La refuz, eroare sau după 8 s fără răspuns, reia conectarea. [Probele de repaus](resume/README.md) descriu și efectul asupra anunțurilor tabletei.
+După deconectarea unui capăt înregistrat, stația așteaptă **1 s** și încearcă o dată să se conecteze la același periferic cunoscut de CoreBluetooth. Această încercare nu așteaptă un nou rezultat al scanării. Controlerul BLE are în continuare nevoie de un periferic disponibil pentru conectare. După conectare, stația descoperă din nou serviciul și caracteristicile și verifică prin GATT ruta exactă din anunțul anterior. Pentru verificare folosește temporar rolul grupat. Îl eliberează prin dezabonare, se abonează din nou și afișează **Conectat** numai după succesul înregistrării `F0 02`. T1 poate raporta pentru scurt timp rolurile de participant ale legăturii grupate. Stația nu schimbă pachete de alertă în această etapă.
+
+Dacă perifericul nu mai este cunoscut, ruta s-a schimbat sau încercarea eșuează, stația revine la căutarea obișnuită. După **15 s fără rădăcină validă**, oprește căutarea, așteaptă **1 s** și pornește un nou manager Bluetooth. Anunțurile respinse nu prelungesc intervalul. Când găsește rădăcina, stația anulează termenul căutării. După 10 s de repaus pe o legătură înregistrată, verifică portul. La refuz, eroare sau după 8 s fără răspuns, reia conectarea. [Probele de repaus](resume/README.md) descriu și efectul asupra anunțurilor tabletei.
 
 Urmărește liniile `Voost BLE` din ieșirea locală de eroare (`stderr`) a gazdei, de exemplu în consola Xcode. Modulul scrie ora locală, etapele, motivul și duratele. Omite identificatorii, datele cazurilor, pachetele și descrierile de eroare ale sistemului.
 
@@ -14,6 +16,7 @@ Urmărește liniile `Voost BLE` din ieșirea locală de eroare (`stderr`) a gazd
 | `scan_empty` / `scan_no_root` | Niciun anunț furnizat de CoreBluetooth / numai anunțuri neeligibile. |
 | `restart`, apoi `powered_on` | A început o nouă încercare, apoi o nouă căutare. |
 | `root_found`, apoi `registered` | A găsit un capăt eligibil, apoi a primit confirmarea înregistrării. |
+| `known_root_retry`, `route_verified`, apoi `registered` | A regăsit perifericul în CoreBluetooth, ruta a răspuns și portul de dispecerat s-a înregistrat. |
 | `idle_check`, apoi `port_ok` | Stația și-a verificat portul după o pauză. Nu s-a transmis o alertă. |
 | `timeout` | A expirat etapa din stânga săgeții, de exemplu `connect` sau `check_port`. |
 
@@ -43,6 +46,8 @@ xcrun --sdk macosx clang -mmacosx-version-min=13.0 -fobjc-arc -fblocks \
 Se folosește [protocolul existent](../../../docs/TRANSPORT.md#cadre-ble). Un răspuns are patru scrieri de câte 18 octeți. Fiecare așteaptă confirmarea celei anterioare. O notificare cu index zero începe un pachet nou. Schimbarea slotului în curs, un fragment lipsă sau formatul greșit anulează asamblarea. La deconectare, invalidarea serviciului, eroare GATT sau depășirea termenului (12 s la conectare, 8 s pentru fiecare operație GATT), clientul aruncă datele legăturii și reîncearcă după o secundă. Dacă Bluetooth este oprit, așteaptă repornirea.
 
 ## Probe locale
+
+Proba `known` din `node --test network/mac/radio/resume/resume.test.cjs` simulează deconectarea la 3,3 s după înregistrare și reconectarea fără un nou rezultat al scanării. Verifică ruta exactă în protocolul Android existent, păstrează două cazuri și livrează preluarea numai pe telefonul ales. În simulare, primirea apare la 200 ms pe ambele telefoane, iar preluarea la 1,7 s după alegerea făcută în pauză, atât pentru A, cât și pentru B. Pentru radio fizic rămân de măsurat disponibilitatea perifericului, reconectarea și timpii.
 
 Pentru reluare și A/B rulează `node --test network/mac/radio/tests/radio.test.cjs` din rădăcina proiectului. Pe Linux, cele șase teste au trecut pe `62e6c49`. [Proba de reluare](tests/recovery.c) execută logica C de temporizare și diagnostic cu evenimente simulate. Verifică 20 de căutări goale consecutive, oprirea, dezactivarea Bluetooth și expirările întârziate. În proba A/B lungă, după o căutare goală și una cu un descendent, rădăcina apare cu 1 ms înaintea expirării. Ambele telefoane păstrează doar primirea până la revenire. Rezultatele din tabel se aplică și revenirii rapide.
 
@@ -75,3 +80,4 @@ Am verificat ambele probe C cu AddressSanitizer și UndefinedBehaviorSanitizer. 
 - Verificări locale cu GCC 13.3.0 (GPLv3+ și excepția GCC Runtime Library pentru runtime), libclang 18.1.3 (Apache-2.0 cu excepții LLVM), Node.js 26.14.0 (MIT și licențele componentelor incluse) și Temurin OpenJDK 17.0.21+9 (GPLv2 cu Classpath Exception).
 - Reluarea și diagnosticul pornesc de la codul local `a6b4d30`. Folosesc ceasurile și ieșirea standard de eroare ale sistemului. Simularea pe Linux a folosit glibc 2.39 (LGPL-2.1+) și versiunile GCC, libclang și Node.js de mai sus. Nicio dependență nouă.
 - OpenAI Codex (GPT-6.3 Astra) a scris transportul, reluarea, diagnosticul, probele noi și această documentație la cererea echipei. Testele folosesc date fictive generate în proiect.
+- OpenAI Codex (GPT-6.2 Sol) a implementat reconectarea la perifericul cunoscut pe baza înregistrării grupate existente din `BleRelayProtocol.java` la `ed4b05b` și a adăugat proba A/B și verificările de rută. Nu a adăugat date sau biblioteci externe.
