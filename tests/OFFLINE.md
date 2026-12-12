@@ -30,7 +30,7 @@ Caută în ieșire `preluare doar A` și `preluare doar B`. [Proba de protocol](
 
 | Grup | Probe incluse |
 | --- | --- |
-| Node și Java | `tests/mesh.test.cjs`, `BleRelay`, `Central`, `RelayChoice`, [receptorul desktop](../desktop/tests/receiver.test.cjs), `lab/*.test.mjs`, `hall/formulas.test.mjs`, [lanțul](../chain/tests/protocol/chain.test.cjs) și [jurnalul](../chain/tests/log/README.md), inclusiv `incidents.cjs`. |
+| Node și Java | `tests/mesh.test.cjs`, `BleRelay`, `Central`, `RelayChoice`, [receptorul desktop](../desktop/tests/receiver.test.cjs), `lab/*.test.mjs`, `hall/formulas.test.mjs`, [lanțul](../chain/tests/protocol/chain.test.cjs), [recuperarea serviciului](../chain/tests/service/README.md) și [jurnalul](../chain/tests/log/README.md), inclusiv `incidents.cjs`. |
 | JVM cu aserțiuni active | `Frames`, `Combined`, `NetworkRouteTest`. Dacă există `chain/wireless/hub/tests/HotspotTest.java`, se compilează și simularea hotspotului cu dublurile Android și serverul fictiv. |
 | HTTP pe același calculator | [Testele stației](../network/test_network.py) pornesc și `test_e2e.cjs`. `ios/Network/Tests/exercise.cjs --server-only` exercită stația prin Node, fără clientul Swift. |
 | Python | Fișierele `test*.py` din `chain/collect`, `chain/report`, `tests/devices/chain`, `chain/wireless` și `chain/wired`, inclusiv subdirectoare. Ultimele două grupuri sunt opționale. [Cititorul wireless](../chain/wireless/reader/test_read.py) folosește jurnale fictive. |
@@ -44,7 +44,9 @@ Nu se instalează pachete, nu se construiesc sau semnează aplicații și nu sun
 
 Am rulat ambele moduri pe sursele din `0493a5d` și pe o copie temporară a surselor de produs din `f19c8d0`, fără exporturi ignorate. Ambele au trecut. Pe a doua versiune au trecut inclusiv `HotspotTest`, cele 22 de probe din grupul Chrome și cele două probe Chrome pornite separat de suita HTTP. În ambele alegeri A/B am observat stările din tabel. Raportul HTTP a indicat zero confirmări greșite și zero cazuri în plus.
 
-Prima versiune nu conținea `HotspotTest`. Niciuna nu conținea `chain/wired`, deci descoperirea este pregătită, iar probele viitoare rămân de rulat. Pe `5459c22` am repetat doar grupul afectat de schimbarea jurnalului, cu 29 de probe trecute pentru Mesh, protocol și jurnal.
+Prima versiune nu conținea `HotspotTest`. Niciuna nu conținea `chain/wired`. Pe `5459c22` am repetat doar grupul afectat de schimbarea jurnalului, cu 29 de probe trecute pentru Mesh, protocol și jurnal.
+
+Pe baza `86cbde2` am repetat `--browser` cu [recuperarea serviciului](../chain/tests/service/README.md) inclusă. Au trecut cele 84 de teste din primul grup Node, cele 24 din ultimul, probele Java, HTTP și toate grupurile Python, inclusiv cele 8 pentru [citirea prin al doilea laptop](../chain/wired/README.md). USB, SSH și Bluetooth au fost simulate.
 
 ## Surse și contribuții
 

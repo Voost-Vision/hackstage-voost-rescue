@@ -82,7 +82,7 @@ fi
 section 'Mesh A/B, BLE, dispecerat, laborator, sală, protocolul și jurnalul lanțului'
 node --test tests/mesh.test.cjs tests/{BleRelay,Central,RelayChoice}.test.cjs \
     desktop/tests/receiver.test.cjs lab/*.test.mjs hall/formulas.test.mjs \
-    chain/tests/protocol/chain.test.cjs chain/tests/log/{log.test,incidents}.cjs
+    chain/tests/protocol/chain.test.cjs chain/tests/service/service.test.cjs chain/tests/log/{log.test,incidents}.cjs
 
 section 'Java · cadre, roluri grupate și ruta HTTP pe loopback'
 javac --release 8 -encoding UTF-8 -d "$work" \
