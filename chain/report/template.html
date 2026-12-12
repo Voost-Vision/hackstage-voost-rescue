@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-$digest'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${simulation}Diagnostic relee · Voost Rescue Mesh · Exercițiu</title>
+<style>
+:root { --ink:#142e38; --muted:#48636c; --edge:#d7e3e3; --teal:#086956; --rust:#91380e; --pale:#f1f6f6 }
+* { box-sizing:border-box }
+[hidden] { display:none!important }
+body { margin:0; color:var(--ink); background:var(--pale); font:16px/1.5 system-ui,sans-serif; overflow-wrap:anywhere; font-variant-numeric:tabular-nums }
+.wrap { width:min(1136px,92%); margin:auto }
+header { background:radial-gradient(ellipse at 86% 20%,#195250,transparent 58%),#0e2935; color:white; padding:24px 0 34px }
+.line,nav,.brand,.filters { display:flex; flex-wrap:wrap; align-items:center; gap:10px }
+.brand { font-weight:700; letter-spacing:.025em; margin-right:auto }
+.brand svg { width:40px; height:26px }
+header small,.eyebrow { font-weight:700; letter-spacing:.11em; text-transform:uppercase; font-size:.75rem; color:#96eadb }
+h1,h2,h3,p { margin:0 }
+h1 { font-size:clamp(2rem,4vw,3rem); letter-spacing:-.04em; line-height:1.13; margin:34px 0 8px }
+h2 { font-size:1.45rem; letter-spacing:-.025em; line-height:1.25 }
+h3 { font-size:1.08rem; margin-right:4px }
+header p { color:#c3dadc }
+.metrics { display:grid; grid-template-columns:repeat(4,1fr); margin-top:26px; border:1px solid #ffffff36; border-radius:14px; overflow:hidden; gap:1px; background:#ffffff21 }
+.metrics a { background:#173946; padding:16px 20px; color:#d5e8e9; font-size:.88rem; text-decoration:none }
+.metrics a:hover,.metrics a:focus-visible { background:#225061 }
+.metrics b { display:block; font-size:2rem; line-height:1.1; color:#9cebd9; margin-bottom:5px }
+.metrics .attention b { color:#ffc081 }
+nav { padding:18px 0; gap:12px 24px; font-size:.93rem }
+a,button,summary { color:var(--teal); font-weight:650; cursor:pointer; text-underline-offset:.2em }
+:focus-visible { outline:3px solid #0086b6; outline-offset:3px }
+aside { padding:15px 20px; background:#ddf0eb; border-left:4px solid #127f70; border-radius:4px 12px 12px 4px }
+main>section { margin:34px 0; scroll-margin-top:12px }
+.eyebrow { color:var(--teal); margin-bottom:5px }
+.hint,small,.small,dt,footer { color:var(--muted); font-size:.89rem }
+.hint { margin:7px 0 15px; max-width:90ch }
+.filters { margin:16px 0; align-items:end }
+label { font-size:.85rem; font-weight:650; display:block; max-width:100% }
+input,select,button { background:white; color:var(--ink); border:1px solid #abc0c1; padding:9px 13px; border-radius:8px; max-width:100%; min-height:44px; font:inherit; font-size:1rem }
+input[type=search],select { display:block; margin-top:4px; width:19rem }
+input[type=checkbox] { min-height:0; width:19px; height:19px; accent-color:var(--teal); vertical-align:middle }
+.check { margin:auto 0 9px }
+button { color:var(--teal); font-weight:650; font-size:.9rem }
+button:hover { background:#e9f7f3 }
+output { color:var(--muted); margin:auto 0 10px; font-size:.88rem }
+article,.sheet,.sources { background:white; padding:20px; border:1px solid var(--edge); border-radius:14px; box-shadow:0 3px 6px #17394605; min-width:0 }
+article .line { justify-content:space-between }
+.packet { margin:12px 0 }
+.packet .line { justify-content:start }
+.packet p { margin:9px 0 13px; font-size:.95rem }
+button.pick { margin-left:auto; border:0; padding:5px 8px; min-height:36px }
+.badge { display:inline-block; font-size:.78rem; font-weight:700; border-radius:20px; padding:4px 10px; background:#e9f0f3; color:#35535f }
+.amber,.incident { color:var(--rust); background:#fff0dd }
+.teal { background:#def6eb; color:#095f50 }
+.lilac { background:#efe8ff; color:#624299 }
+.warn { color:var(--rust); margin:10px 0 0!important; font-size:.87rem!important }
+.grid { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,276px),1fr)) }
+.trace { background:var(--pale); padding:12px 14px; border-radius:9px; font-size:.9rem; min-width:0 }
+.absent { border:1px dashed #b5c8ca; background:transparent; color:var(--muted) }
+.trace ol,.sources ul { margin:0; padding:0; list-style:none }
+.trace li { padding-top:7px }
+.trace li b { color:var(--teal); margin-right:5px }
+.trace small { display:block; font-size:.8rem; margin-top:3px }
+dl { margin:12px 0 0; display:grid; grid-template-columns:auto 1fr; gap:6px; font-size:.9rem }
+dd { text-align:right; margin:0; font-weight:600 }
+.sheet { padding:0; overflow:auto; max-height:72vh }
+table { border-collapse:separate; border-spacing:0; width:100%; font-size:.88rem; text-align:left }
+td,th { padding:11px 14px; border-bottom:1px solid var(--edge); min-width:max-content; white-space:nowrap }
+th { position:sticky; top:0; background:#e2ecee; color:#34525f }
+tr:last-child td { border:0 }
+tr:hover td { background:#177a720d }
+code { font-family:ui-monospace,monospace }
+.sources { margin-top:14px; font-size:.92rem }
+.sources details { margin-top:12px }
+.sources details li { margin-top:6px; color:var(--rust) }
+footer { border-top:1px solid var(--edge); padding:18px 0 36px }
+@media(max-width:720px) {
+  header { padding:17px 0 24px }
+  .metrics { grid-template-columns:1fr 1fr }
+  .metrics a { padding:13px }
+  .metrics b { font-size:1.7rem }
+  article,.sources { padding:14px }
+  nav { gap:8px 14px }
+  button.pick { margin:0; padding-left:0 }
+  .packet h3 { width:100% }
+  input[type=search],select,.filters label { width:100%; min-width:0 }
+  .check { margin:0 }
+}
+@media print {
+  header,body,.metrics a,header p,header small,.metrics b,.metrics .attention b { background:white; color:black }
+  .wrap { width:100% }
+  nav,.filters,button,.pick,svg { display:none }
+  .sheet { overflow:visible; max-height:none }
+  td,th { white-space:normal; padding:2px; min-width:0; font-size:7pt; position:static }
+  table { table-layout:fixed }
+  article,tr { break-inside:avoid }
+}
+</style>
+</head>
+<body>
+<header id="sus"><div class="wrap">
+<div class="line"><div class="brand">
+<svg viewBox="0 0 40 26" fill="none" stroke="#96eadb" stroke-width="2.8" aria-hidden="true">
+<path d="M5 19 20 6 35 19"/><g fill="#173946"><circle cx="5" cy="19" r="3.6"/><circle cx="20" cy="6" r="3.6"/><circle cx="35" cy="19" r="3.6"/></g>
+</svg> Voost Rescue Mesh</div><small>${simulation}Exercițiu · Offline</small></div>
+<h1>Diagnostic relee</h1>
+<p>Evenimente $events &nbsp;·&nbsp; Sesiuni $sessions &nbsp;·&nbsp; Fișiere $files</p>
+<div class="metrics">$metrics</div>
+</div></header>
+<main class="wrap">
+<nav aria-label="Secțiunile raportului"><a href="#trasee">Trasee</a><a href="#sesiuni">Tablete</a>
+<a href="#incidente">Incidente</a><a href="#jurnal">Jurnal</a><a href="#surse">Surse</a></nav>
+<aside><strong>Ce dovedește un retur?</strong> Tableta a pus răspunsul în coadă. În modul <code>loop</code> se întoarce un ecou de probă. Din jurnalele releelor nu putem confirma primirea la dispecerat, preluarea de către operator sau afișarea pe telefon.</aside>
+<section id="trasee">
+<div class="eyebrow">01 · Pachete</div>
+<h2>Unde s-a oprit traseul?</h2>
+<p class="hint">Mai întâi apar pachetele fără retur la prima tabletă. Etapele urmează ordinea logică a traseului. Un pas absent poate însemna și un jurnal incomplet. R indică o rundă locală, S o sesiune.</p>
+<details class="hint"><summary>Cum citesc etapele?</summary>
+<p><code>receive</code> · pachet sosit de la dispozitivul precedent<br>
+<code>send</code> · pachet oferit mai departe<br>
+<code>reply</code> · răspuns întors de la următorul dispozitiv<br>
+<code>return</code> · răspuns pus în coada de retur</p>
+<p>Intervalele se măsoară în aceeași sesiune pe aceeași tabletă. Întreruperile din secvență și rundele suprapuse pot face durata incertă.</p></details>
+<div class="filters" hidden>
+<label>Referință în trasee și jurnal<input id="ref" type="search" autocomplete="off" placeholder="Caută în cele 16 caractere…" maxlength="16" spellcheck="false"></label>
+<button id="clear" type="button">Șterge filtrele</button>
+<output id="found" aria-live="polite"></output>
+</div>
+<noscript><p>Toate datele sunt vizibile. Filtrarea necesită JavaScript.</p></noscript>
+$empty
+<div id="paths">$packets</div>
+</section>
+<section id="sesiuni">
+<div class="eyebrow">02 · Sesiuni locale</div>
+<h2>Ce a înregistrat fiecare tabletă?</h2>
+<p class="hint">T este poziția în lanț. La repornire începe o nouă sesiune. Două sesiuni de pe aceeași poziție pot proveni de pe aparate diferite.</p>
+<div class="grid">$tablets</div>$missing
+</section>
+<section id="incidente">
+<div class="eyebrow">03 · Întreruperi și erori</div>
+<h2>Ce merită verificat?</h2>
+<p class="hint">O deconectare poate fi intenționată. Verifică în jurnal codul GATT brut și evenimentele din aceeași sesiune. Fără referință comună, nu putem atribui incidentul unui pachet.</p>
+<div class="sheet" tabindex="0" role="region" aria-label="Incidente grupate, fără filtre">
+<table><thead><tr><th>Releu</th><th>Observație</th><th>Eveniment</th><th>Sens</th><th>Cod</th><th>Apariții</th></tr></thead>
+<tbody>$incidents</tbody></table></div>
+</section>
+<section id="jurnal">
+<div class="eyebrow">04 · Dovezi locale</div>
+<h2>Jurnal pe sesiuni</h2>
+<p class="hint">În fiecare sesiune, # este ordinea locală, t este timpul monoton de la pornire, iar ms este durata operației. Ceasul local (wall) apare doar ca reper brut. Toate valorile de timp sunt în milisecunde. Liniuța indică date indisponibile.</p>
+<div class="filters" hidden>
+<label>Referință în trasee și jurnal<input id="journal-ref" type="search" maxlength="16" autocomplete="off" placeholder="Toate pachetele" spellcheck="false"></label>
+<label>Etapă în jurnal<select id="stage"><option value="">Toate etapele</option>$stages</select></label>
+<label class="check"><input type="checkbox" id="problems"> Doar incidente</label>
+<button id="reset" type="button">Șterge filtrele</button>
+<output aria-live="polite" id="total"></output>
+</div>
+<div class="sheet" id="scroll" tabindex="0" role="region" aria-label="Toate câmpurile, derulare orizontală">
+<table><thead><tr><th>Releu</th><th>#</th><th>t</th><th>Eveniment</th><th>Sens</th><th>Cod</th>
+<th>Referință</th><th>ms</th><th>Port / slot</th><th>Baterie</th><th>wall</th><th>Sursă</th></tr></thead>
+<tbody id="events">$rows</tbody></table></div>
+</section>
+<section id="surse">
+<div class="eyebrow">05 · Calitatea datelor</div>
+<h2>Fișiere și avertismente</h2>
+<div class="sources"><ul>$sources</ul>
+<p>Copii identice ignorate la import · $duplicates</p>
+<details><summary>Avertismente la import · $warning_count</summary><ul>$warnings</ul></details>
+</div>
+<p class="hint">Filtrele restrâng doar traseele și jurnalul. Totalurile, tabletele și incidentele descriu întregul export. Fiecare traseu grupează aceeași referință și lungime de lanț. Rundele de pe tablete diferite nu au un identificator comun.</p>
+</section>
+<footer class="line"><span class="brand">Voost Rescue Mesh · Exercițiu</span><a href="#sus">Înapoi sus ↑</a></footer>
+</main>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const cards = Array.from(document.querySelectorAll(".packet"));
+const rows = Array.from(byId("events").rows);
+const ref = byId("ref"), journal = byId("journal-ref");
+const stage = byId("stage"), problems = byId("problems");
+function filter() {
+  const match = ref.value.trim().toLowerCase();
+  let paths = 0, events = 0;
+  for (const card of cards) {
+    card.hidden = !card.dataset.ref.includes(match);
+    if (!card.hidden) paths++;
+  }
+  for (const row of rows) {
+    row.hidden = !row.dataset.ref.includes(match) ||
+      (stage.value !== "" && row.dataset.event !== stage.value) ||
+      (problems.checked && !row.classList.contains("incident"));
+    if (!row.hidden) events++;
+  }
+  byId("found").textContent = "Trasee vizibile · " + paths + " / " + cards.length;
+  byId("total").textContent = "Evenimente vizibile · " + events + " / " + rows.length;
+  byId("scroll").scrollTop = 0;
+}
+function reset(value) {
+  ref.value = journal.value = value;
+  stage.value = "";
+  problems.checked = false;
+  filter();
+}
+for (const input of [ref, journal]) {
+  input.addEventListener("input", () => {
+    ref.value = journal.value = input.value;
+    filter();
+  });
+}
+for (const input of [stage, problems]) input.addEventListener("change", filter);
+for (const id of ["clear", "reset"]) byId(id).addEventListener("click", () => reset(""));
+for (const button of document.querySelectorAll(".pick")) {
+  button.addEventListener("click", () => {
+    reset(button.closest(".packet").dataset.ref);
+    byId("jurnal").scrollIntoView();
+    journal.focus({preventScroll:true});
+  });
+}
+for (const el of document.querySelectorAll(".filters,.pick")) el.hidden = false;
+filter();
+</script>
+</body>
+</html>

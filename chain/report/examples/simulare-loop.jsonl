@@ -1,0 +1,5 @@
+{"v":1,"session":"simulare-loop","node":1,"size":1,"mode":"loop","seq":1,"wall":1797085000000,"t":0,"event":"start","side":"app","code":"","ms":-1,"ref":"","port":-1,"slot":-1,"battery":89}
+{"v":1,"session":"simulare-loop","node":1,"size":1,"mode":"loop","seq":2,"wall":1797085000010,"t":10,"event":"status","side":"app","code":"loop","ms":-1,"ref":"","port":-1,"slot":-1,"battery":89}
+{"v":1,"session":"simulare-loop","node":1,"size":1,"mode":"loop","seq":3,"wall":1797085000070,"t":70,"event":"receive","side":"in","code":"","ms":-1,"ref":"dddddddddddddddd","port":0,"slot":0,"battery":89}
+{"v":1,"session":"simulare-loop","node":1,"size":1,"mode":"loop","seq":4,"wall":1797085000072,"t":72,"event":"return","side":"in","code":"","ms":-1,"ref":"dddddddddddddddd","port":0,"slot":0,"battery":89}
+{"v":1,"session":"simulare-loop","node":1,"size":1,"mode":"loop","seq":5,"wall":1797085000110,"t":110,"event":"stop","side":"app","code":"","ms":-1,"ref":"","port":-1,"slot":-1,"battery":89}
