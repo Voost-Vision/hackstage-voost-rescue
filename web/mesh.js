@@ -4,6 +4,22 @@
 globalThis.Mesh = (() => {
   const places = ["Arcul de Mentă", "Scena Licurici", "Podul Indigo"];
   const reasons = ["Mă simt rău", "M-am rătăcit", "Am nevoie de sprijin"];
+  // A 64 m fictional square around each landmark. Coordinates are relative
+  // to that landmark, never latitude/longitude or readings from a sensor.
+  const fixes = ["Doar reperul", "±4 m · veche de 5 s", "±24 m · veche de 40 s", "±65 m · veche de 5 min"];
+  const cell = n => Number.isInteger(n) && n >= 0 && n < 32;
+  function validPoint(point) {
+    return point && Number.isInteger(point.quality) && point.quality >= 1 && point.quality <= 3 &&
+      cell(point.x) && cell(point.y);
+  }
+  function locationLabel({ point }) {
+    if (!validPoint(point)) return "Doar reperul · fără poziție suplimentară.";
+    const east = 2 * (point.x - 16), north = 2 * (16 - point.y);
+    const axes = [east && Math.abs(east) + (east > 0 ? " m est" : " m vest"),
+      north && Math.abs(north) + (north > 0 ? " m nord" : " m sud")].filter(Boolean);
+    return "Poziție fictivă · " + (axes.join(", ") || "la reper") + " · " +
+      fixes[point.quality] + " la trimitere";
+  }
   const windowMs = 120000;
   const bytes = n => crypto.getRandomValues(new Uint8Array(n));
   const encode = value => btoa(String.fromCharCode(...value));
@@ -82,14 +98,20 @@ globalThis.Mesh = (() => {
       this.key = keyFor(code);
     }
 
-    async send(place, reason) {
-      if (this.state || !places[place] || !reasons[reason]) return false;
+    async send(place, reason, point = null) {
+      if (this.state || !Number.isInteger(place) || !places[place] ||
+          !Number.isInteger(reason) || !reasons[reason] || (point !== null && !validPoint(point))) return false;
       const sent = this.now();
       const id = bytes(16);
-      const packet = await seal(await this.key, "alert", this.slot, new Uint8Array([...id, place, reason]));
+      const position = point && { x: point.x, y: point.y, quality: point.quality };
+      // Low two bits keep the original place/reason. Twelve spare bits carry
+      // the quality preset and two five-bit grid coordinates within the tag.
+      const a = position ? place | (position.quality << 2) | ((position.x & 15) << 4) : place;
+      const b = position ? reason | ((position.x >>> 4) << 2) | (position.y << 3) : reason;
+      const packet = await seal(await this.key, "alert", this.slot, new Uint8Array([...id, a, b]));
       if (this.state) return false;
       this.commit({
-        id: encode(id), place, reason, packet, sent, until: sent + windowMs,
+        id: encode(id), place, reason, point: position, packet, sent, until: sent + windowMs,
         received: null, taken: null, stops: []
       });
       return true;
@@ -145,11 +167,16 @@ globalThis.Mesh = (() => {
       const key = await this.keys[slot];
       if (!key) return null;
       const data = await open(key, "alert", slot, packet);
-      if (!data || !places[data[16]] || !reasons[data[17]]) return null;
+      if (!data) return null;
+      const place = data[16] & 3, reason = data[17] & 3;
+      const quality = (data[16] >>> 2) & 3;
+      const x = (data[16] >>> 4) | ((data[17] & 4) << 2), y = data[17] >>> 3;
+      if (!places[place] || !reasons[reason] || (!quality && (x || y))) return null;
+      const point = quality ? { x, y, quality } : null;
       const id = encode(data.slice(0, 16));
       let entry = this.state.find(c => c.id === id && c.slot === slot);
       if (!entry) {
-        entry = { id, slot, place: data[16], reason: data[17], received: this.now(), taken: null };
+        entry = { id, slot, place, reason, point, received: this.now(), taken: null };
         this.commit([...this.state, entry]);
       }
       // A new authenticated snapshot answers each retry, including after a lost reply.
@@ -165,5 +192,5 @@ globalThis.Mesh = (() => {
     }
   }
 
-  return { Phone, Desk, places, reasons, newCode, slotOf, windowMs };
+  return { Phone, Desk, places, reasons, fixes, locationLabel, newCode, slotOf, windowMs };
 })();

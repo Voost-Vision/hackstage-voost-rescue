@@ -222,6 +222,66 @@
   }
 
   const choices = values => values.map((value, i) => '<option value="' + i + '">' + value + '</option>').join("");
+  function locate(i) {
+    const grid = $("grid" + i);
+    const quality = Number($("fix" + i).value);
+    grid.toggleAttribute("hidden", !quality);
+    const point = quality ? { x: Number(grid.dataset.x), y: Number(grid.dataset.y), quality } : null;
+    $("position" + i).textContent = quality ? "Poziție fictivă · " + Mesh.fixes[quality].split(" · ")[0] : "Doar reperul fictiv";
+    $("point" + i).textContent = Mesh.locationLabel({ point });
+    if (point) {
+      $("dot" + i).setAttribute("cx", String(5 + point.x * 10));
+      $("dot" + i).setAttribute("cy", String(5 + point.y * 10));
+    }
+    return point;
+  }
+
+  function positionForm(i) {
+    return `<details class="location"><summary id="position${i}">Poziție fictivă</summary>
+      <div class="stack">
+        <label>Precizie la trimitere<select id="fix${i}" data-fix="${i}">${choices(Mesh.fixes)}</select></label>
+        <svg id="grid${i}" class="gridmap" data-map="${i}" data-x="${i ? 12 : 21}" data-y="${i ? 19 : 10}"
+            viewBox="0 0 320 320" role="group" aria-label="Poziție fictivă. Mută punctul prin atingere sau cu săgețile." tabindex="0">
+          <defs><pattern id="cells${i}" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M40 0H0V40" fill="none" stroke="#88ac9c" stroke-width="1"/></pattern></defs>
+          <rect width="320" height="320" fill="url(#cells${i})"/>
+          <path d="M0 165H320M165 0V320" stroke="#65877b" stroke-dasharray="4 4"/>
+          <path fill="#123d36" d="M165 151l14 14-14 14-14-14z"/>
+          <path d="M32 36V12l-6 10m6-10 6 10" stroke="#123d36" stroke-width="3" fill="none"/>
+          <text x="23" y="58" fill="#123d36" font-size="17">N</text>
+          <circle id="dot${i}" cx="0" cy="0" r="10" fill="#bf4114" stroke="white" stroke-width="3"/>
+        </svg>
+        <p class="fine" id="point${i}" aria-live="polite"></p>
+        <p class="fine">Atinge grila sau folosește săgețile. Rombul este reperul. Un pătrat are 8 m. Nu folosim GPS.</p>
+      </div></details>`;
+  }
+
+  document.addEventListener("change", event => {
+    if (event.target.dataset.fix !== undefined) locate(Number(event.target.dataset.fix));
+  });
+
+  function movePoint(event) {
+    const grid = event.target.closest("[data-map]");
+    if (!grid) return;
+    let x, y;
+    if (event.type === "click") {
+      const area = grid.getBoundingClientRect();
+      x = Math.floor((event.clientX - area.left) * 32 / area.width);
+      y = Math.floor((event.clientY - area.top) * 32 / area.height);
+    } else {
+      const shift = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+      if (!shift) return;
+      event.preventDefault();
+      x = Number(grid.dataset.x) + shift[0];
+      y = Number(grid.dataset.y) + shift[1];
+    }
+    grid.dataset.x = Math.min(31, Math.max(0, x));
+    grid.dataset.y = Math.min(31, Math.max(0, y));
+    locate(Number(grid.dataset.map));
+  }
+  document.addEventListener("click", movePoint);
+  document.addEventListener("keydown", movePoint);
+
   function step(label, at, s, index) {
     const confirmed = at !== null;
     const detail = confirmed ? time(at) + (index ? " · după " + seconds(at - s.sent) : "") : "Fără confirmare";
@@ -239,6 +299,7 @@
       html += `<div class="stack form">
         <label>Reper fictiv<select id="place${i}">${choices(Mesh.places)}</select></label>
         <label>Ce se întâmplă?<select id="reason${i}">${choices(Mesh.reasons)}</select></label>
+        ${positionForm(i)}
         <button class="main" data-send="${i}">Trimite alerta ${name(i)}</button>
         <p class="fine">Mesajul este criptat. Voluntarul nu îi poate citi conținutul.</p></div>`;
     } else {
@@ -249,7 +310,7 @@
       const note = taken ? "Un operator a preluat cazul. Sosirea ajutorului nu este confirmată." :
         received ? "Alerta a ajuns la dispecerat. Încă nu ai confirmarea preluării." :
         active ? "Telefonul reîncearcă automat. Caută un releu în apropiere." : "Poți relua aceeași alertă când ai un releu în apropiere.";
-      html += `<div><strong>${Mesh.places[s.place]}</strong><p>${Mesh.reasons[s.reason]}</p></div>
+      html += `<div><strong>${Mesh.places[s.place]}</strong><p>${Mesh.reasons[s.reason]}</p><p class="fine location-text">${Mesh.locationLabel(s)}</p></div>
         <div class="${received ? "good" : "wait"}" role="status"><strong>${label}</strong><p>${note}</p></div>
         <ol class="timeline">
           ${step("Trimitere inițiată", s.sent, s, 0)}
@@ -266,6 +327,10 @@
       }
     }
     root.innerHTML = html;
+    if (!s) {
+      $("fix" + i).value = "1";
+      locate(i);
+    }
     timer(phone);
     updateCount();
   }
@@ -283,7 +348,7 @@
       " · " + (taken === 1 ? "1 preluat" : taken + " preluate");
     $("cases").innerHTML = cases.length ? cases.map((c, i) => `<article class="case stack">
       <div class="row"><h3>Caz ${name(c.slot)}</h3><span class="fine">Primit la ${time(c.received)}</span></div>
-      <div><strong>${Mesh.places[c.place]}</strong><p>${Mesh.reasons[c.reason]}</p></div>
+      <div><strong>${Mesh.places[c.place]}</strong><p>${Mesh.reasons[c.reason]}</p><p class="fine location-text">${Mesh.locationLabel(c)}</p></div>
       ${c.taken === null ? '<button class="main" data-take="' + i + '">Preiau cazul ' + name(c.slot) + '</button>' :
         '<div class="good"><strong>Preluat la ' + time(c.taken) + '</strong><small class="stamp">Reacție operator · ' +
         seconds(c.taken - c.received) + '</small></div>'}
@@ -367,7 +432,7 @@
     }
     if ($("network")) $("network").textContent = ({
       off: "Ruta IP este oprită.", configured: "Adresă salvată. Conexiunea se verifică la trimitere.",
-      ready: "Răspuns IP primit. Telefonul verifică mesajul.", retry: "Încă nu avem un răspuns IP valid."
+      ready: "Stația IP a răspuns. Confirmările apar separat pe telefon.", retry: "Încă nu avem un răspuns IP valid."
     })[state] || "";
   };
 
@@ -458,7 +523,7 @@
       if (busy[slot]) return;
       busy[slot] = button.disabled = true;
       try {
-        await phone.send(Number($("place" + slot).value), Number($("reason" + slot).value));
+        await phone.send(Number($("place" + slot).value), Number($("reason" + slot).value), locate(slot));
         if (phones[slot] === phone) { drawPhone(phone); attempt(phone); }
       } finally {
         busy[slot] = button.disabled = false;

@@ -135,3 +135,9 @@ details li { margin-bottom: 8px }
 .consent { margin-top: 18px }
 #background:empty { display: none }
 #origin { letter-spacing: normal }
+
+.location { margin: 0; padding: 8px 13px; border-radius: 12px }
+.location summary { font-size: .92rem; color: var(--teal) }
+.location-text { margin-top: 5px }
+.gridmap { align-self: center; display: block; width: min(100%, 290px); background: #e7f2eb; cursor: crosshair; border-radius: 12px }
+.gridmap:focus-visible { outline: 3px solid #279fbc; outline-offset: 3px }

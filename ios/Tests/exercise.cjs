@@ -37,7 +37,7 @@ function checkStartup(codes) {
       document: {
         addEventListener() {},
         querySelector: () => ({ classList: { toggle() {} } }),
-        getElementById: id => elements[id] ??= {}
+        getElementById: id => elements[id] ??= { dataset: { x: "12", y: "19" }, toggleAttribute() {}, setAttribute() {} }
       }
     };
     context.window = context;

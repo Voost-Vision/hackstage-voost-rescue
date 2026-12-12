@@ -105,3 +105,26 @@ test("unanswered attempt, late evidence and a typo in the pairing code", async (
   const typo = codes[0].slice(0, -1) + (Number(codes[0][15]) + 1) % 10;
   assert.throws(() => Mesh.slotOf(typo));
 });
+
+test("fictitious fixes cross the radio encrypted without changing its size or slot", async () => {
+  const { desk } = trial();
+  for (const point of [null, { x: 0, y: 31, quality: 1 }, { x: 15, y: 16, quality: 2 },
+                       { x: 16, y: 15, quality: 3 }, { x: 31, y: 0, quality: 1 }]) {
+    const phone = new Mesh.Phone(codes[1]);
+    assert.ok(await phone.send(2, 1, point));
+    assert.equal(phone.outgoing().length, 64);
+    assert.ok(!phone.outgoing().includes(Mesh.places[2]));
+    const reply = await desk.receive(1, phone.outgoing());
+    assert.ok(await phone.confirm(reply));
+    const entry = desk.state.at(-1);
+    assert.deepEqual(entry.point, point);
+    assert.deepEqual([entry.place, entry.reason], [2, 1]);
+    assert.equal(Mesh.locationLabel(entry), Mesh.locationLabel(phone.state));
+    assert.match(Mesh.locationLabel(entry), point ? /la trimitere/ : /fără poziție/);
+  }
+  assert.equal(desk.state.length, 5);
+  const a = new Mesh.Phone(codes[0]);
+  for (const x of [-1, 32, 1.5, "1", NaN]) assert.equal(await a.send(0, 0, { x, y: 0, quality: 1 }), false);
+  assert.equal(await a.send(0, 0, { x: 0, y: 0, quality: 4 }), false);
+  assert.equal(a.outgoing(), null);
+});
