@@ -13,6 +13,10 @@ else:
     from maps.atlas import Atlas
 
 server = show.server
+# Publicăm întreaga rundă, inclusiv fișele preluate și pozițiile de la SOS.
+MAX_SCREEN_BYTES = 1 << 20
+MAX_CARDS = 4096
+POST_SECONDS = 1.4  # aceeași durată ca în screen.js
 BOARD = {
     "/harta": ("board.html", "text/html"),
     "/board.css": ("board.css", "text/css"),
@@ -35,7 +39,8 @@ def valid_fix(fix):
 def valid_view(view):
     if not isinstance(view, dict) or set(view) != {"radio", "ready", "total", "cards"}:
         return False
-    if not isinstance(view["ready"], bool) or not isinstance(view["cards"], list):
+    if (not isinstance(view["ready"], bool) or not isinstance(view["cards"], list)
+            or len(view["cards"]) > MAX_CARDS):
         return False
     if not all(isinstance(view[k], str) and len(view[k]) <= 160 for k in ("radio", "total")):
         return False
@@ -51,6 +56,23 @@ def valid_view(view):
 
 
 class Screen(server.Handler):
+    def read_message(self):
+        # Cititorul comun admite cinci cifre în Content-Length. Numai /screen
+        # are nevoie de mai mult, cu aceleași restricții pentru tip și lungime.
+        lengths = self.headers.get_all("Content-Length", [])
+        types = self.headers.get_all("Content-Type", [])
+        if ("Transfer-Encoding" in self.headers or len(lengths) != 1
+                or not re.fullmatch(r"[0-9]{1,7}", lengths[0])
+                or len(types) != 1 or types[0].split(";", 1)[0].strip().lower() != "application/json"):
+            raise ValueError
+        size = int(lengths[0])
+        if not 0 < size <= MAX_SCREEN_BYTES:
+            raise ValueError
+        body = self.rfile.read(size)
+        if len(body) != size:
+            raise ValueError
+        return json.loads(body.decode("utf-8"))
+
     def do_GET(self):
         if not self.console():
             return self.respond(404)
@@ -74,17 +96,20 @@ class Screen(server.Handler):
         if self.headers.get_all("Origin") != ["http://" + self.server.authority]:
             return self.respond(403)
         try:
-            msg = json.loads(self.read_body("application/json", 95000, "utf-8"))
-            if not isinstance(msg, dict):
+            deadline = time.monotonic() + POST_SECONDS
+            msg = self.read_message()
+            if not isinstance(msg, dict) or ("view" in msg and not valid_view(msg["view"])):
                 raise ValueError
             with self.server.guard:
                 now = time.monotonic()
+                # O cerere completată după expirare nu înlocuiește starea
+                # curentă și nu pornește un nou interval de preluare.
+                if now >= deadline:
+                    raise ValueError
                 if now >= self.server.expiry:
                     self.server.pending = None
                 if set(msg) == {"view"}:
                     view = msg["view"]
-                    if not valid_view(view):
-                        raise ValueError
                     if not self.server.geo_publisher and self.headers.get("X-Voost-Format") == "geo-1":
                         self.server.geo_publisher = True
                         print("Stație · format SOS geografic", flush=True)
@@ -108,16 +133,18 @@ class Screen(server.Handler):
                             self.server.chrome[page] = totals
                     if msg:
                         key = msg["take"]
-                        if not result or not isinstance(key, str) or not key or not any(
-                                c[0] == key and c[6] for c in result["cards"]):
-                            return self.respond(409)
-                        if self.server.pending and self.server.pending != key:
-                            return self.respond(409)
-                        self.server.pending = key
-                        self.server.expiry = now + 1.5
+                        if (not result or not isinstance(key, str) or not key
+                                or self.server.pending not in (None, key)
+                                or not any(c[0] == key and c[6] for c in result["cards"])):
+                            result = None
+                        else:
+                            self.server.pending = key
+                            self.server.expiry = now + 1.5
                 else:
                     raise ValueError
-            return self.respond(200, json.dumps(result).encode(), "application/json")
+            if "take" in msg and result is None:
+                return self.respond(409)
+            return self.respond(200, json.dumps(result, separators=(",", ":")).encode(), "application/json")
         except (ValueError, RecursionError):
             return self.respond(400)
 
