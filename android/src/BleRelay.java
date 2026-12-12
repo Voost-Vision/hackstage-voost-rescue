@@ -146,7 +146,8 @@ final class BleRelay implements Closeable {
                     return;
                 }
                 AdvertiseSettings settings = new AdvertiseSettings.Builder()
-                        .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_BALANCED)
+                        .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
+                        .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH)
                         .setConnectable(true).build();
                 AdvertiseData data = new AdvertiseData.Builder()
                         .setIncludeDeviceName(false).addServiceUuid(new ParcelUuid(SERVICE)).build();
