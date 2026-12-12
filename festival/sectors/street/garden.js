@@ -162,26 +162,26 @@ function festoon(block,l,r,z,offset) {
 }
 
 export function terraces(block,west,rng) {
-  const l=west?-18:52, r=west?34:244
+  const l=west?5:52, r=west?34:244
   for(const z of [-35.74,-22.23]){
     festoon(block,l,r,z,z<-30?0:1)
   }
   // Coroanele arborilor rămân retrase față de culoarele publicului.
-  for(const x of (west?[1.6,29]:[72.1,95.3,114.3,141,163.7,189,220,244])){
+  for(const x of (west?[29]:[72.1,95.3,114.3,141,163.7,189,220,244])){
     planter(block,x,-39.55,4.9+rng()*1.72,true,rng)
   }
   for(const x of (west?[9,32]:[79,107.3,135,166,200,234])){
     planter(block,x,-18.63,4.97+rng()*1.88,false,rng)
   }
-  for(const x of (west?[-14,-8,18,26]:[58,64,70,88,95,101,119,127,144,151,179,187,209,217,222,239])){
+  for(const x of (west?[6,18,26]:[58,64,70,88,95,101,119,127,144,151,179,187,209,217,222,239])){
     const z=-20.43
     table(block,x,z,x%3?0xd66449:dusk,x%4!==0)
     block.contact(x,z,4.53,4.65)
   }
-  for(const x of (west?[-11,13,22]:[61,68,76,90.68,101,118,146,170,182,214,224])) {
+  for(const x of (west?[7,13,22]:[61,68,76,90.68,101,118,146,170,182,214,224])) {
     border(block,x,-36.57,rng)
   }
-  for(const x of (west?[-4,7]:[57,78,88,105,122,131,152,177,200,210,231])){
+  for(const x of (west?[10,27]:[57,78,88,105,122,131,152,177,200,210,231])){
     block.at(x,-36.23,0,()=>bench(block,0,0))
     block.contact(x,-36.23,4.4,1.43)
   }

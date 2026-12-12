@@ -6,7 +6,7 @@ const W=0xffffff, iron=0x20333c, cedar=0xb06d44, brass=0xcb8954, bone=0xffedc9
 
 // Pivot în mijlocul pragului, fațada nordică privind spre sud.
 export const shops = [
-  [-9,-38.9,16,2,0xe4b77b,0x275754,amber,'NISIP FIN','CAFEA'],
+  [17,-73,16,2,0xe4b77b,0x275754,amber,'NISIP FIN','CAFEA'],
   [14,-40,20,1,0x386577,0xf49365,ice,'VAL DE SEARĂ','LIMONADĂ'],
   [62,-39,15,3,0xa54e3f,0xfcc879,honey,'JAR ȘI SARE','GRĂTAR'],
   [83,-38.8,18,0,0xffd7a1,0xed684a,rose,'CAISĂ','ÎNGHEȚATĂ'],
@@ -16,7 +16,7 @@ export const shops = [
   [175,-39,19,3,0x38615b,0xb98551,amber,'COAJĂ','PÂINE'],
   [205,-40,20,2,0xe99879,0x743c41,honey,'SÂMBURE','FRUCTE'],
   [231,-39,13,1,0x344c61,0xe6a28d,rose,'LUNĂ PLINĂ','CLĂTITE'],
-  [-6,-17,21,3,0xd58459,0x622e35,amber,'FOC DOMOL','CUPTOR'],
+  [19,16,21,3,0xd58459,0x622e35,amber,'FOC DOMOL','CUPTOR'],
   [21,-17.8,15,0,0x569990,0xfea052,ice,'ROUĂ','SUCURI'],
   [65,-17.2,19,1,0x275365,0xff865a,honey,'FELIE DE SOARE','PIZZA'],
   [94,-17,18,2,0xe6976e,0x3f4358,lilac,'VIOREA','PRĂJITURI'],
@@ -227,7 +227,7 @@ export function buildShop(block,shop,rng) {
     for(const x of [-.54,.54]) d.post(-w*.26+x,top+.53,-5.46,.44,.049,iron,10)
     d.box(w*.3,top+.173,-6.49,1.63,.35,1.54,0x625e55,flute)
   }
-  block.contact(0,-4.14,w*1.48,16.9)
+  block.contact(0,-4.14,w*1.26,16.9)
   block.contact(0,-.17,w*1.24,2.44)
   block.pool(0,.36,w*1.14,12.7,color)
   block.pool(0,.9,7.36,5.64,0xffb665)
