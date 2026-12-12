@@ -6,6 +6,8 @@ globalThis.RangeProbe = (() => {
   const participant = 0, station = 2;
   const presets = [2, 5, 10, 15, 20, 30, 40, 50];
   const relayCounts = [1, 2, 3];
+  const distanceHint = "Scrie între 0,1 și 999,9 m, cu cel mult o zecimală, sau lasă gol. " +
+    "Poți scrie 0 doar lângă prima Sunmi dintr-un lanț.";
   const outcomes = {
     ok: "Primire confirmată",
     expired: "Timp expirat",
@@ -13,10 +15,22 @@ globalThis.RangeProbe = (() => {
     stopped: "Oprită"
   };
   const now = () => performance.now();
-  const metres = m => m === null ? "necunoscută" : String(m).replace(".", ",") + " m";
+  const decimal = m => String(m ?? "").replace(".", ",");
+  const metres = m => m === null ? "necunoscută" : m === 0 ? "aprox. 0 m" : decimal(m) + " m";
   const relayLabel = n => n === 1 ? "1 releu" : n + " relee";
-  const validDistance = m => typeof m === "number" && Number.isInteger(m * 10) && m > 0 && m < 1000;
+  const validDistance = (m, nearby = false) => typeof m === "number" && Number.isInteger(m * 10) &&
+    (m > 0 || (nearby && m === 0)) && m < 1000;
   const validSignal = dbm => Number.isInteger(dbm) && dbm >= -127 && dbm < 0;
+
+  function validPair(relays, firstM, m) {
+    return (firstM === null || validDistance(firstM, relays > 1)) &&
+      (m === null || validDistance(m)) && (relays > 1 || firstM === m);
+  }
+
+  // Datele declarate la pornire rămân intacte, inclusiv opțiunea „Pe masă”.
+  function effective(sample) {
+    return sample.correction ? { ...sample, ...sample.correction, table: false } : sample;
+  }
 
   function configuration({ relays, firstM, m, table, size, cold }) {
     const label = relayLabel(relays) + (cold ? " · Căutare la pornire" : "");
@@ -70,7 +84,7 @@ globalThis.RangeProbe = (() => {
     const { firstM, table, size, attempt, sentMs, replyMs, lost, rssi } = sample;
     if (firstM === undefined && size === undefined && table === undefined) return base;
     const elapsed = t => Number.isInteger(t) && t >= 0 && t <= ms;
-    if ((firstM !== null && !validDistance(firstM)) || (relays === 1 && firstM !== m) ||
+    if (!validPair(relays, firstM, m) ||
         typeof table !== "boolean" || (table && (firstM !== null || m !== null)) ||
         ![5, 10].includes(size) || !Number.isInteger(attempt) || attempt < 1 || attempt > size ||
         (sentMs !== null && !elapsed(sentMs)) ||
@@ -79,17 +93,62 @@ globalThis.RangeProbe = (() => {
     const { cold, foundMs } = sample;
     if (cold !== undefined && (cold !== true || (foundMs !== null &&
         (!Number.isSafeInteger(foundMs) || foundMs < 0)))) return null;
-    return { ...base, firstM, table, size, attempt, sentMs, replyMs, lost, rssi,
+    const row = { ...base, firstM, table, size, attempt, sentMs, replyMs, lost, rssi,
       ...(cold ? { cold, foundMs } : {}) };
+    if (sample.correction !== undefined) {
+      const { firstM, m } = sample.correction ?? {};
+      if (!validPair(relays, firstM, m)) return null;
+      row.correction = { firstM, m };
+    }
+    return row;
+  }
+
+  function continues(previous, sample) {
+    return previous?.size && previous.result !== "stopped" && previous.size === sample.size &&
+      previous.attempt + 1 === sample.attempt && previous.relays === sample.relays &&
+      previous.cold === sample.cold && previous.table === sample.table &&
+      previous.firstM === sample.firstM && previous.m === sample.m &&
+      previous.correction?.firstM === sample.correction?.firstM && previous.correction?.m === sample.correction?.m;
   }
 
   function readHistory(warn) {
     const stored = JSON.parse(localStorage.getItem(storageKey) || "[]");
     if (!Array.isArray(stored)) throw new Error();
     const recent = stored.slice(-capacity);
-    const history = recent.map(readSample).filter(Boolean);
+    const history = [];
+    let previous;
+    for (const [i, raw] of recent.entries()) {
+      const sample = readSample(raw);
+      if (!sample) {
+        previous = null;
+        continue;
+      }
+      // O omisiune nu trebuie să lipească probe nici după o nouă salvare.
+      if (sample.size && sample.attempt > 1 && (raw.fragment === true ||
+          (i > 0 && !continues(previous, sample)))) sample.fragment = true;
+      previous = sample;
+      history.push(sample);
+    }
+    const offset = recent[0]?.earlier;
+    if (history.length && Number.isSafeInteger(offset) && offset > 0 && offset < Number.MAX_SAFE_INTEGER - capacity) {
+      history[0].earlier = offset;
+    }
     if (history.length !== recent.length) warn("Unele probe din istoric au date nevalide și au fost omise.");
     return history;
+  }
+
+  // Pe primul rând rămas păstrăm numai numărul seriilor ieșite complet
+  // din istoric, fără copii ale probelor eliminate.
+  function append(history, sample) {
+    history.push(sample);
+    if (history.length <= capacity) return;
+    const removed = history.shift();
+    const first = history[0];
+    const sameRun = !first.fragment && continues(removed, first);
+    let earlier = removed.earlier || 0;
+    if (removed.fragment && sameRun) first.fragment = true;
+    if (removed.size && !removed.fragment && !sameRun) earlier++;
+    if (earlier) first.earlier = earlier;
   }
 
   function metrics(samples) {
@@ -100,12 +159,15 @@ globalThis.RangeProbe = (() => {
     const rate = total ? String(Math.round(1000 * times.length / total) / 10).replace(".", ",") + "%" : "—";
     const count = total ? times.length + "/" + total : "0";
     const quantile = p => times.length ? times[Math.ceil(times.length * p) - 1] + " ms" : "—";
-    return `<div class="rp-numbers">
+    const expired = total - times.length;
+    const summary = `Primiri ${times.length} · Expirate ${expired} · Oprite ${stopped}`;
+    const html = `<div class="rp-numbers">
       <div><strong>${rate}</strong>${count} primiri</div>
       <div><b>${quantile(.5)}</b>p50</div>
       <div><b>${quantile(.95)}</b>p95</div>
     </div>
-    <p class="fine">Expirate ${total - times.length} (fără legătură ${offline}) · Oprite ${stopped}</p>`;
+    <p class="fine">Expirate ${expired} (fără legătură ${offline}) · <span class="rp-stopped">Oprite ${stopped}</span></p>`;
+    return { summary, html };
   }
 
   function attempts(samples) {
@@ -132,36 +194,68 @@ globalThis.RangeProbe = (() => {
     return foundMs == null ? "Nicio legătură înregistrată" : "Prima legătură după " + foundMs + " ms";
   }
 
-  function historyDetails(samples) {
-    const runs = [], legacy = [];
-    for (const sample of samples) {
+  // Limitele seriilor depind de vecinii din istoricul complet, înainte de
+  // gruparea după distanțe. Un rând vechi sau nevalid rupe continuitatea.
+  function summarize(history) {
+    const groups = new Map(), runs = [];
+    let number = history[0]?.earlier || 0;
+    let run;
+    for (const [i, sample] of history.entries()) {
+      const config = effective(sample);
+      const key = configuration(config);
+      if (!groups.has(key)) groups.set(key, { config, key, samples: [], runs: [], legacy: [] });
+      const group = groups.get(key);
+      group.samples.push(sample);
       if (!sample.size) {
-        legacy.push(sample);
+        group.legacy.push(sample);
         continue;
       }
-      // Numărul probei reîncepe la 1. Nu avem nevoie de identificatori sau ore.
-      const run = runs[runs.length - 1];
-      if (run && run[0].size === sample.size && run[run.length - 1].attempt + 1 === sample.attempt) {
-        run.push(sample);
-      } else runs.push([sample]);
-    }
-    const rows = runs.reverse().map((run, i) => {
-      const { attempt, size } = run[0];
-      const readings = {};
-      for (const sample of run) {
-        for (const [dbm, n] of Object.entries(sample.rssi)) addReading(readings, dbm, n);
+      if (sample.fragment || !continues(history[i - 1], sample)) {
+        run = { number: sample.fragment ? null : ++number, samples: [], key };
+        group.runs.push(run);
+        if (run.number) runs.push(run);
       }
-      const label = i === 0 ? "Ultima serie" : "Seria " + (runs.length - i);
-      const partial = attempt > 1 ? " · început șters" : "";
-      return `<details><summary>${label} · ${run.length} din ${size} probe${partial}
-          <small>RSSI · ${signalDetail(readings)}</small></summary>
-        ${run[0].cold ? '<p class="fine">' + discovery(run[run.length - 1].foundMs) + '</p>' : ""}
-        ${metrics(run)}
-        <ol class="rp-results" start="${attempt}">${attempts(run)}</ol></details>`;
-    });
+      run.samples.push(sample);
+    }
+    const sorted = [...groups.values()].sort(({ config: a }, { config: b }) => a.relays - b.relays ||
+      (a.relays === 1 ? 0 : (a.firstM ?? 0) - (b.firstM ?? 0)) || a.m - b.m);
+    return { groups: sorted, runs: runs.reverse() };
+  }
+
+  function runDetails({ samples, number, key }, individual, latest = false) {
+    const first = samples[0];
+    const { attempt, size } = first;
+    const last = samples[samples.length - 1];
+    const readings = {};
+    for (const sample of samples) {
+      for (const [dbm, n] of Object.entries(sample.rssi)) addReading(readings, dbm, n);
+    }
+    const title = number ? "Seria " + number : "Fragment fără număr";
+    const label = latest && number ? "Ultima serie" : title;
+    const missing = attempt > 1 && number ? " · început șters" : "";
+    const partial = samples.length < size || last.result === "stopped";
+    const corrected = first.correction ? " · Corectată" : "";
+    const lost = samples.filter(s => s.lost).length;
+    const stats = metrics(samples);
+    return `<details${individual ? ` data-series="${number}"` : ""}>
+      <summary>${label} · ${samples.length} din ${size} probe${missing}${corrected}
+        ${partial ? '<span class="rp-partial">Parțială</span>' : ""}
+        ${individual ? `<small class="rp-outcomes">${stats.summary}</small><span class="rp-config">${key}</span>` : ""}
+        <small>${latest && number ? title + " · " : ""}RSSI · ${signalDetail(readings)}</small>
+      </summary>
+      ${first.correction ? `<p class="rp-config">Etichetă inițială · ${configuration(first)}</p>` : ""}
+      ${first.cold ? '<p class="fine">' + discovery(last.foundMs) + '</p>' : ""}
+      ${stats.html}
+      <p class="fine">Întreruperi după trimitere · ${lost}</p>
+      ${individual ? '<button class="rp-correct">Corectează distanțele</button>' : ""}
+      <ol class="rp-results" start="${attempt}">${attempts(samples)}</ol></details>`;
+  }
+
+  function historyGroup({ key, samples, runs, legacy }) {
+    const rows = runs.reverse().map((run, i) => runDetails(run, false, i === 0));
     if (legacy.length) rows.push(`<details><summary>Probe vechi · fără delimitarea seriilor</summary>
       <ol class="rp-results">${attempts(legacy)}</ol></details>`);
-    return rows.join("");
+    return `<article><h3>${key}</h3>${metrics(samples).html}${rows.join("")}</article>`;
   }
 
   function mount({ root, send, radio, deferred = false }) {
@@ -215,7 +309,7 @@ globalThis.RangeProbe = (() => {
           <input id="rp-last" placeholder="Nu știu" inputmode="decimal" autocomplete="off"
             spellcheck="false" aria-describedby="rp-hint rp-invalid">
         </label>
-        <p id="rp-invalid" role="alert" hidden>Scrie între 0,1 și 999,9 m, cu cel mult o zecimală, sau lasă câmpul gol.</p>
+        <p id="rp-invalid" role="alert" hidden>${distanceHint}</p>
         <button id="rp-table" aria-pressed="false">Pe masă · fără distanțe</button>
         <div class="rp-actions">
           <button class="main" id="rp-five">Pornește <span>5 probe</span></button>
@@ -223,7 +317,7 @@ globalThis.RangeProbe = (() => {
         </div>
         <button id="rp-cold" aria-pressed="false" hidden>Caută doar când pornesc seria</button>
       </div>
-      <p class="fine" id="rp-hint">Distanțe aproximative de la telefon. Lasă gol ce nu știi. Butoanele în metri aleg distanța până la prima Sunmi.</p>
+      <p class="fine" id="rp-hint">Distanțe aproximative de la telefon. Lasă gol ce nu știi. Butoanele în metri aleg distanța până la prima Sunmi. Dacă ești lângă prima din lanț, scrie 0 în primul câmp.</p>
       <p class="rp-rule">10 s pe probă · 1 s pauză</p>
       <p>Tu declari configurația. Confirmarea primirii nu dovedește prin ce relee a trecut alerta.</p>
       <details id="rp-help">
@@ -240,6 +334,12 @@ globalThis.RangeProbe = (() => {
       </details>
       <div class="rp-heading"><h2 id="rp-history-title">Istoric local</h2><button class="link" id="rp-clear">Șterge istoricul</button></div>
       <p id="rp-storage" role="alert" hidden></p>
+      <section id="rp-series" aria-labelledby="rp-series-title" hidden>
+        <h3 id="rp-series-title">Serii individuale</h3>
+        <p class="fine">Cea mai recentă apare prima. Deschide o serie pentru timpi, întreruperi, RSSI de la prima Sunmi și corectarea distanțelor.</p>
+        <div id="rp-list"></div>
+        <button id="rp-more">Arată mai multe serii</button>
+      </section>
       <div id="rp-history"></div>
     </section>`;
     const panel = root.firstElementChild;
@@ -249,7 +349,7 @@ globalThis.RangeProbe = (() => {
     const relayButtons = panel.querySelectorAll("[data-relays]");
     let relays = 1;
     let history = [], connected = false, blocked = false, closed = false, table = false;
-    let readable = true;
+    let readable = true, visibleRuns = 5;
     let series = null, active = null, timer, pause = false, nextAt;
     let signalTimer;
     let cold = typeof radio === "function" && deferred;
@@ -269,33 +369,127 @@ globalThis.RangeProbe = (() => {
     }
 
     function showHistory() {
-      const groups = new Map();
-      for (const sample of history) {
-        const key = configuration(sample);
-        if (!groups.has(key)) groups.set(key, []);
-        groups.get(key).push(sample);
+      const { groups, runs } = summarize(history);
+      panel.classList.remove("rp-measuring");
+      el("series").hidden = runs.length === 0;
+      const list = el("list");
+      list.replaceChildren();
+      function addRuns(from) {
+        for (const run of runs.slice(from, visibleRuns)) {
+          list.insertAdjacentHTML("beforeend", runDetails(run, true));
+          const button = list.lastElementChild.querySelector(".rp-correct");
+          button.disabled = !readable;
+          button.onclick = () => editRun(run, button);
+        }
+        el("more").hidden = visibleRuns >= runs.length;
       }
+      addRuns(0);
+      el("more").onclick = () => {
+        visibleRuns += 5;
+        addRuns(visibleRuns - 5);
+      };
       el("history").innerHTML = history.length
-        ? `<p class="fine">Ultimele ${capacity} de probe, grupate după relee și distanțele de la telefon. Deschide o serie pentru timpi și RSSI de la prima Sunmi.</p>` +
-          [...groups.values()].sort(([a], [b]) => a.relays - b.relays ||
-            (a.relays === 1 ? 0 : (a.firstM ?? 0) - (b.firstM ?? 0)) || a.m - b.m).map(samples =>
-            `<article><h3>${configuration(samples[0])}</h3>${metrics(samples)}${historyDetails(samples)}</article>`).join("")
+        ? `<strong>Totaluri pe configurații</strong>
+           <p class="fine">Ultimele ${capacity} de probe, grupate după relee, distanțe și modul de căutare. Probele vechi fără număr apar doar aici.</p>` +
+          groups.map(historyGroup).join("")
         : "<p>Încă nu ai probe salvate.</p>";
       el("clear").disabled = !history.length && el("storage").hidden;
     }
 
-    function distance(field) {
+    function distance(field, nearby = false) {
       const value = field.value.trim().replace(",", ".");
       const m = /^\d{1,3}(\.\d)?$/.test(value) ? Number(value) : NaN;
-      const invalid = value !== "" && !validDistance(m);
+      const invalid = value !== "" && !validDistance(m, nearby);
       field.setAttribute("aria-invalid", String(invalid));
       return value === "" ? null : m;
     }
 
+    function editRun(run, button) {
+      if (closed || series || !readable) return;
+      el("cancel")?.click();
+      const original = run.samples[0];
+      const current = effective(original);
+      const chain = current.relays > 1;
+      const field = (name, label, value) => `<div>
+        <label for="rp-${name}">${label}</label>
+        <input id="rp-${name}" inputmode="decimal" autocomplete="off" placeholder="Nu știu" spellcheck="false"
+          aria-describedby="rp-correction-hint rp-correction-error" value="${decimal(value)}">
+        <button type="button" class="link" data-empty="${name}"
+          aria-label="${label} · distanță necunoscută">Necunoscută</button>
+      </div>`;
+      button.hidden = true;
+      button.insertAdjacentHTML("afterend", `<form id="rp-editor">
+        <strong>Corectează seria ${run.number}</strong>
+        <p class="fine" id="rp-correction-hint">Schimbi doar istoricul, pentru toate probele păstrate din serie.
+          Scrie distanțele în metri. Lasă gol ce nu știi.${chain ? " Lângă prima Sunmi poți scrie 0." : ""}</p>
+        ${field("edit-first", chain ? "Telefon → prima Sunmi" : "Telefon → Sunmi", current.firstM)}
+        ${chain ? field("edit-last", "Telefon → ultima Sunmi", current.m) : ""}
+        <p id="rp-correction-error" role="alert" hidden></p>
+        <button class="main">Salvează distanțele</button>
+        ${original.correction ? '<button id="rp-restore" type="button">Restabilește eticheta inițială</button>' : ""}
+        <button id="rp-cancel" type="button">Anulează</button>
+      </form>`);
+      const form = el("editor");
+      const error = el("correction-error");
+      form.oninput = event => {
+        event.target.removeAttribute("aria-invalid");
+        error.hidden = true;
+      };
+      function save(correction) {
+        if (closed || series || !form.isConnected) return;
+        const updated = history.map(sample => {
+          if (!run.samples.includes(sample)) return sample;
+          const row = { ...sample };
+          if (correction) row.correction = correction;
+          else delete row.correction;
+          return row;
+        });
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(updated));
+        } catch {
+          error.textContent = "Nu am putut salva. Distanțele din istoric au rămas neschimbate.";
+          error.hidden = false;
+          return;
+        }
+        history = updated;
+        showHistory();
+        const saved = panel.querySelector(`[data-series="${run.number}"]`);
+        saved.open = true;
+        saved.querySelector("summary").focus();
+        saved.scrollIntoView({ block: "start" });
+      }
+      form.onsubmit = event => {
+        event.preventDefault();
+        const firstM = distance(el("edit-first"), chain);
+        const m = chain ? distance(el("edit-last")) : firstM;
+        if (!validPair(current.relays, firstM, m)) {
+          error.textContent = distanceHint;
+          error.hidden = false;
+          form.querySelector('[aria-invalid="true"]').focus();
+          return;
+        }
+        save(!original.table && firstM === original.firstM && m === original.m ? null : { firstM, m });
+      };
+      form.querySelectorAll("[data-empty]").forEach(clear => {
+        clear.onclick = () => {
+          const field = el(clear.dataset.empty);
+          field.value = "";
+          field.dispatchEvent(new Event("input", { bubbles: true }));
+        };
+      });
+      if (original.correction) el("restore").onclick = () => save(null);
+      el("cancel").onclick = () => {
+        form.remove();
+        button.hidden = false;
+        button.focus({ preventScroll: true });
+      };
+      el("edit-first").focus();
+    }
+
     function settings() {
-      const firstM = distance(input);
+      const firstM = distance(input, relays > 1);
       const m = relays === 1 ? firstM : distance(lastInput);
-      const invalid = [firstM, m].some(value => value !== null && !validDistance(value));
+      const invalid = !validPair(relays, firstM, m);
       el("table").setAttribute("aria-pressed", String(table));
       el("invalid").hidden = !invalid;
       choices.forEach(button => button.setAttribute("aria-pressed", String(firstM === Number(button.dataset.metres))));
@@ -387,7 +581,7 @@ globalThis.RangeProbe = (() => {
         ? `Proba ${samples.length + 1} din ${size}` : `${samples.length} din ${size}`;
       el("bar").max = size;
       el("bar").value = samples.length;
-      el("stats").innerHTML = metrics(samples);
+      el("stats").innerHTML = metrics(samples).html;
       el("attempts").hidden = !samples.length;
       el("results").innerHTML = attempts(samples);
     }
@@ -403,8 +597,7 @@ globalThis.RangeProbe = (() => {
       };
       series.samples.push(sample);
       active = null;
-      history.push(sample);
-      if (history.length > capacity) history.shift();
+      append(history, sample);
       try {
         if (readable) localStorage.setItem(storageKey, JSON.stringify(history));
       } catch {
@@ -542,6 +735,8 @@ globalThis.RangeProbe = (() => {
     function start(size) {
       const config = settings();
       if (closed || series || blocked || !config) return;
+      el("cancel")?.click();
+      panel.classList.add("rp-measuring");
       series = { ...config, size, samples: [], readings: {}, cold, foundMs: null };
       renderSignalStats(series.readings);
       pause = false;
@@ -598,6 +793,7 @@ globalThis.RangeProbe = (() => {
     el("clear").onclick = () => {
       if (series || !confirm("Ștergi toate măsurătorile de pe acest dispozitiv?")) return;
       history = [];
+      visibleRuns = 5;
       el("run").hidden = el("storage").hidden = true;
       el("stats").replaceChildren();
       renderSignalStats({});
@@ -637,8 +833,8 @@ globalThis.RangeProbe = (() => {
     if (previous?.size) {
       selectRelays(previous.relays);
       table = previous.table;
-      input.value = String(previous.firstM ?? "").replace(".", ",");
-      if (relays > 1) lastInput.value = String(previous.m ?? "").replace(".", ",");
+      input.value = decimal(previous.firstM);
+      if (relays > 1) lastInput.value = decimal(previous.m);
     }
     showHistory();
     link(0, standby ? "idle" : "dial");
