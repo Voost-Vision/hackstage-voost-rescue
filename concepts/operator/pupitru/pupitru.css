@@ -244,7 +244,8 @@ li time { color: var(--accent, var(--soft)); font: 14px var(--mono) }
   h1 { font-size: 29px }
   .summary { font-size: 13px; flex-wrap: wrap }
   .summary span { gap: 5px }
-  .name, .meta svg, .steps { display: none }
+  .name { position: absolute; width: 1px; height: 1px; clip-path: inset(100%); overflow: hidden }
+  .meta svg, .steps { display: none }
   .channel { grid-template-columns: 1fr auto; padding: 13px }
   .letter { width: 38px; font-size: 21px }
   .state { font-size: 15px }

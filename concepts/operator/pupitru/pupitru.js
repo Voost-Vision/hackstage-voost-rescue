@@ -93,7 +93,6 @@ function render(message) {
     channel.setAttribute('aria-pressed', String(id === selected));
     channel.classList.toggle('taken', item.taken);
     const status = item.taken ? 'Preluată' : 'De preluat';
-    channel.setAttribute('aria-label', `Selectează alerta ${id}, ${status.toLowerCase()}`);
     channel.querySelector('.state').innerHTML = (item.taken ? tick : '') + status;
     const phone = $(`[data-phone="${id}"]`);
     phone.classList.toggle('confirmed', item.confirmed);
