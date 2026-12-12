@@ -196,14 +196,17 @@ typedef NS_ENUM(NSInteger, VSTPhase) {
     forCharacteristic:_write type:CBCharacteristicWriteWithResponse];
 }
 
+- (void)writeRegistration {
+    [self writeBytes:VSTDeskRegistration length:sizeof VSTDeskRegistration];
+}
+
 - (void)peripheral:(CBPeripheral *)peer didUpdateNotificationStateForCharacteristic:(CBCharacteristic *)item
              error:(NSError *)error {
     if (peer != _peer || item != _notify) return;
     if (error || !item.isNotifying) { [self retry]; return; }
     if (_phase != VSTSubscribing) return;
     _phase = VSTRegistering;
-    const uint8_t registration[] = {0xf0, 2};
-    [self writeBytes:registration length:sizeof registration];
+    [self writeRegistration];
     _status(@"Înregistrare");
 }
 
@@ -224,15 +227,26 @@ typedef NS_ENUM(NSInteger, VSTPhase) {
 - (void)peripheral:(CBPeripheral *)peer didWriteValueForCharacteristic:(CBCharacteristic *)item
              error:(NSError *)error {
     if (peer != _peer || item != _write) return;
-    if (error) { [self retry]; return; }
-    ++_deadline;
-    if (_phase == VSTRegistering) {
-        _phase = VSTReady;
-        _status(@"Conectat");
-    } else if (_phase == VSTReady && _channel.count) {
-        VSTWritten(&_channel);
-        if (_channel.count) [self writeFragment];
+    if (_phase != VSTReady || !_channel.count) {
+        if (error) { [self retry]; return; }
+        if (_phase == VSTRegistering) {
+            ++_deadline;
+            _phase = VSTReady;
+            _status(@"Conectat");
+        }
+        return;
     }
+    VSTWriteResult result = VSTWriteOK;
+    if (error) {
+        BOOL rejected = [error.domain isEqualToString:CBATTErrorDomain] &&
+                        error.code == CBATTErrorRequestNotSupported &&
+                        peer.state == CBPeripheralStateConnected && _notify.isNotifying;
+        result = rejected ? VSTWriteRejected : VSTWriteFailed;
+    }
+    if (!VSTCompleteReplyWrite(&_channel, result)) { [self retry]; return; }
+    ++_deadline;
+    if (_channel.checkingPort) [self writeRegistration];
+    else if (_channel.count) [self writeFragment];
 }
 
 - (void)peripheral:(CBPeripheral *)peer didUpdateValueForCharacteristic:(CBCharacteristic *)item

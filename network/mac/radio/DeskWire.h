@@ -25,6 +25,7 @@ static inline bool VSTIsRoot(VSTAdvertisement ad) {
 }
 
 enum { VSTPart = 16, VSTParts = 4, VSTLength = VSTParts * VSTPart, VSTCapacity = 8 };
+static const uint8_t VSTDeskRegistration[] = {0xf0, 2};
 
 typedef struct {
     uint8_t slot, body[VSTLength];
@@ -42,6 +43,7 @@ static inline bool VSTValid(const uint8_t *body) {
 typedef struct {
     VSTPacket incoming, replies[VSTCapacity];
     unsigned expected, first, count, part;
+    bool checkingPort;
 } VSTChannel;
 
 // Notifications on this characteristic form a single ordered stream.
@@ -69,7 +71,7 @@ static inline bool VSTEnqueue(VSTChannel *channel, intptr_t slot, const uint8_t 
     return true;
 }
 
-// The head remains in the queue until all four writes have succeeded.
+// Only the head can have a write in flight.
 static inline void VSTFragment(const VSTChannel *channel, uint8_t value[VSTPart + 2]) {
     const VSTPacket *packet = &channel->replies[channel->first];
     value[0] = packet->slot;
@@ -77,12 +79,36 @@ static inline void VSTFragment(const VSTChannel *channel, uint8_t value[VSTPart 
     memcpy(value + 2, packet->body + channel->part * VSTPart, VSTPart);
 }
 
+static inline void VSTRemoveReply(VSTChannel *channel) {
+    channel->part = 0;
+    channel->first = (channel->first + 1) % VSTCapacity;
+    --channel->count;
+}
+
 static inline void VSTWritten(VSTChannel *channel) {
-    if (++channel->part == VSTParts) {
-        channel->part = 0;
-        channel->first = (channel->first + 1) % VSTCapacity;
-        --channel->count;
+    if (++channel->part == VSTParts) VSTRemoveReply(channel);
+}
+
+typedef enum { VSTWriteOK, VSTWriteRejected, VSTWriteFailed } VSTWriteResult;
+
+// A released route and a lost desk registration can both cause ATT rejection.
+// Reserve the rejected head during one idempotent port check so that enqueuing
+// another reply cannot start a second write. Never resume a rejected fragment.
+// False requires connection recovery, including any failure of the check.
+static inline bool VSTCompleteReplyWrite(VSTChannel *channel, VSTWriteResult result) {
+    if (!channel->count) return false;
+    if (result == VSTWriteRejected && !channel->checkingPort) {
+        channel->checkingPort = true;
+        return true;
     }
+    if (result != VSTWriteOK) return false;
+    if (channel->checkingPort) {
+        channel->checkingPort = false;
+        VSTRemoveReply(channel);
+    } else {
+        VSTWritten(channel);
+    }
+    return true;
 }
 
 #endif

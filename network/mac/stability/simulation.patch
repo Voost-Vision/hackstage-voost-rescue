@@ -1,0 +1,46 @@
+--- Mac.java
++++ Mac.java
+@@ -17 +17,2 @@
+-    private static native byte[] fragment(boolean written);
++    private static native boolean complete(int status);
++    private static native byte[] fragment();
+@@ -81 +82 @@
+-        if (status != 0) {
++        if (ready ? !complete(status) : status != 0) {
+@@ -85 +86 @@
+-        if (ready) write(fragment(true));
++        if (ready) write(fragment());
+@@ -100 +101 @@
+-        if (count == 1) write(fragment(false));
++        if (count == 1) write(fragment());
+--- wire.c
++++ wire.c
+@@ -1,0 +2 @@
++#include <stdlib.h>
+@@ -48,2 +49,11 @@
+-JNIEXPORT jbyteArray JNICALL Java_android_bluetooth_Mac_fragment(JNIEnv *env, jclass type, jboolean written) {
+-    if (written && channel.count) VSTWritten(&channel);
++JNIEXPORT jboolean JNICALL Java_android_bluetooth_Mac_complete(JNIEnv *env, jclass type, jint status) {
++    // The simulator receives the relay's ATT status directly, without NSError.
++    VSTWriteResult result = status == 0 ? VSTWriteOK : status == 6 ? VSTWriteRejected : VSTWriteFailed;
++    const char *fault = getenv("STABILITY_FAULT");
++    if (fault && channel.checkingPort && !strcmp(fault, "port")) result = VSTWriteRejected;
++    if (fault && status == 6 && !strcmp(fault, "transport")) result = VSTWriteFailed;
++    return VSTCompleteReplyWrite(&channel, result);
++}
++
++JNIEXPORT jbyteArray JNICALL Java_android_bluetooth_Mac_fragment(JNIEnv *env, jclass type) {
++    if (channel.checkingPort) return bytes(env, VSTDeskRegistration, sizeof VSTDeskRegistration);
+--- recovery.cjs
++++ recovery.cjs
+@@ -248 +248,9 @@
+-      assert.equal(saw("R error fragment_rejected"), Boolean(result.disconnected));
++      const refused = events.filter(e => e.startsWith("D rejected R 6 ")).length;
++      assert.equal(events.filter(e => e === "R error fragment_rejected").length, refused);
++      const mustRecover = refused > 0 && Boolean(process.env.STABILITY_FAULT);
++      assert.equal(saw("D lost R"), mustRecover);
++      assert.equal(saw("R status desk_wait"), mustRecover);
++      if (!mustRecover) {
++        assert.equal(events.filter(e => e === "D registered R f002").length, refused,
++          "Fiecare refuz cere o singură verificare reușită a portului");
++      }
