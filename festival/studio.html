@@ -48,6 +48,14 @@
       <h2>Momentul zilei</h2>
       <div class="row moments"><button data-n="0">Zi</button><button data-n=".45">Apus</button><button data-n="1">Noapte</button></div>
       <div id="skyParams"></div>
+      <details id="photometry">
+        <summary>Nocturnă la terenuri</summary>
+        <div class="row"><button id="courtView">De sus</button><button id="closeUp">La fileu</button></div>
+        <div id="power"></div>
+        <canvas id="profile" aria-label="Distribuția estimată a luminii pe două terenuri de 10 pe 20 m"></canvas>
+        <output id="lampLevel"></output>
+        <p>Simulare pe pardoseală. Galben indică mai multă lumină. La 100 % folosim ca reper mediana din filmare. Valorile sunt relative, fără măsurători în lux.</p>
+      </details>
       <h2>Figurație simulată</h2>
       <div id="people"></div>
       <div class="row"><button id="empty">Fără oameni</button><button id="full">Maxim</button></div>

@@ -1,5 +1,6 @@
 // Texte autonome, afișate în ghid. Materialele de referință rămân la titulari.
 const notes=[
+  [['nocturna','fileu'],'Camere estimate la 10,08 și 12,84 s din filmarea terenurilor. Distribuția luminii este ajustată pe 150 de zone de pardoseală din primul cadru. Verificarea folosește 240 de zone din al doilea cadru. Reglajul este relativ. Expunerea originală și intensitățile în lux sunt necunoscute.'],
   [['martor'],'Cadru 372, la 12,40 s în survolul NIBIRU. Reperele aurii sunt citiri manuale. Proiecția a fost ajustată pe alte opt cadre. Scara presupune terenuri de 10 × 20 m. Eroarea locală în pixeli nu indică precizia geografică a întregului decor.'],
   [['main'], 'Cele două concerte din 10 și 11 iulie arată fațada în trepte, triunghiul central, soclul verde și scara către podium. Înălțimile și poziția turnurilor sunt estimate.'],
   [['arena'],'În montajul Arenei se disting discul și trei benzi orizontale pe fiecare parte. În fotografia aeriană Hype Play apar două insule circulare. Dimensiunile sunt estimate.'],

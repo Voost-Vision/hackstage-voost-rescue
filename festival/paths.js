@@ -1,3 +1,4 @@
+import {peTeren,dinAer} from './fotometrie.js';
 import {reference} from './perspectiva.js';
 import {shots as coastShots} from './sectors/terrain/shots.js';
 import {bearing} from './geo.js';
@@ -85,6 +86,8 @@ export const places=[
     ['cinema','Space Theater · ecran de 33 m',[148,6,24,121,5.1,13,44]],
     ['ateliere','Jocuri, terarii și ateliere',[-197,6,-9,-175,2.6,-33,51]],
     ['tiroliana','Tiroliana de pe peluză',[-38,26,-67,-57,8,-9,55],'festival'],
+    ['nocturna','Nocturnă · verificare de sus',dinAer,'park'],
+    ['fileu','Nocturnă · la fileu',peTeren,'park'],
     ['martor','Survol · control optic',reference,'park'],
     ['sport','Padel și baschet',views.Sport],
     ['terenuri','Terenurile de vară',[-5.3,9,-91,-26,1,-73,53],'park'],
