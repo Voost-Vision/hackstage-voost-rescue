@@ -136,7 +136,7 @@ export function studio(renderer,scene,camera,rng) {
     u.horizon.value.lerp(new C(0x1b2b58),.85*T.MathUtils.smoothstep(n,.45,.82));
     u.night.value=n;u.time.value=time;globe.position.copy(camera.position);
     scene.fog.color.copy(u.horizon.value);
-    scene.fog.density=haze*ramp(.00082,.00124,.00155);
+    scene.fog.density=haze*ramp(.00082,.00124,.00155)/Math.max(1,camera.position.y/345);
     tint(fill.color,0xebf6ff,0xd1dfff,0x8db3ff);
     tint(fill.groundColor,0xb7a58d,0xc38a8a,0x9b6b97);
     fill.intensity=ramp(1.55,1.02,.51);

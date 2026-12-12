@@ -4,13 +4,13 @@ import { Batch, Pools, group, radial, texture, TAU, sides, ink, teal, ivory, cor
 // A walk between illuminated worlds. Radii, axial inclinations and speeds are art direction.
 const worlds = [
   // name, radius, local X, local Z, tilt, dark tint, light tint
-  ['Soare', 12, -38, 49, 0.06, 0xf64b0b, 0xffe684],
+  ['Soare', 8.5, -38, 49, 0.06, 0xf64b0b, 0xffe684],
   ['Mercur', 2.85, -76, 30, 0, 0x645353, 0xd5c4a4],
   ['Venus', 4.7, -58, 20, -0.07, 0x96411e, 0xffdb8b],
   ['Pământ', 5.2, -20, 1, 0.41, 0x13376e, 0x53c6ce],
   ['Marte', 3.64, -1, 28, 0.44, 0x782e20, 0xf9995a],
-  ['Jupiter', 9.65, 24, -28, 0.05, 0x99533e, 0xffedc4],
-  ['Saturn', 8.44, 18, 41, -0.45, 0xaf8051, 0xffe3a8],
+  ['Jupiter', 7.9, 24, -28, 0.05, 0x99533e, 0xffedc4],
+  ['Saturn', 7.4, 18, 41, -0.45, 0xaf8051, 0xffe3a8],
   ['Uranus', 6.37, 62, 8, 1.72, 0x42a6c1, 0xb5fff7],
   ['Neptun', 6.12, 75, -40, 0.5, 0x2a2789, 0x429cf0],
 ]

@@ -31,7 +31,7 @@ function setup(seed = 2026) {
   return { root, areas, frame, get: name => root.getObjectByName(name) };
 }
 
-const air = [0,320,-45], terrace = [-227,1.7,-117], grove = [-238,2,-84], lot = [-399,1.7,17];
+const air = [0,320,-45], terrace = [-227,1.7,-168], grove = [-238,2,-84], lot = [-399,1.7,17];
 const shots = [air, terrace, grove, lot, [-226,2,-199], [258,2,-30], [-18,2,195]];
 
 test('Geometrie finită, efecte separate și buget pe ambele ediții', () => {

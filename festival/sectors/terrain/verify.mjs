@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {create} from './index.js'
+import {coordinates} from '../../geo.js'
+import {shots} from './shots.js'
+import {rows, channel, lagoon, section, seaLevel, coast, lip} from './sections.js'
 
 const root = new T.Group(), camera = new T.PerspectiveCamera()
 const edits = new Map()
@@ -23,7 +26,7 @@ root.updateMatrixWorld(true)
 
 const ground = root.getObjectByName('Platou și parcare')
 const farms = root.getObjectByName('Sole și coline')
-const reserves = [[-260, 260, -200, 200], [-240, 210, -370, -222], [-465, -333, -250, 180]]
+const reserves = [[-260, 260, -200, 200], [-260, 260, -380, -195], [-465, -333, -357, -250], [-465, -333, -250, 180]]
 assert.ok(ground.receiveShadow)
 
 // Sample the resting waterline on the five calibrated transects in NOTES.md.
@@ -77,15 +80,15 @@ root.traverse(item => {
       }
       for (const [left, right, north, south] of reserves) {
         if (box.min.x > right || box.max.x < left || box.min.z > south || box.max.z < north) continue
-        assert.ok(item === ground || item === farms, item.name)
+        assert.ok(item === ground || item === farms, item.name + JSON.stringify(box))
         assert.ok(box.min.y === 0 && box.max.y === 0)
       }
     }
   }
 })
 
-function frame(time, night, quality, edition, altitude) {
-  camera.position.set(0, altitude, 0)
+function frame(time, night, quality, edition, altitude, x = 0, z = 0) {
+  camera.position.set(x, altitude, z)
   update(time, {night, quality, edition, camera, crowd: .75})
   let calls = 0, triangles = 0
   root.traverseVisible(object => {
@@ -107,6 +110,74 @@ assert.ok(day.triangles < night.triangles && day.lit < dusk.lit && dusk.lit < ni
 assert.equal(day.t, 9)
 assert.equal(night.night, 1)
 assert.deepEqual(frame(3, .45, 'high', 'park', 1.67), dusk)
+// Points in the calibrated assembly, not in unrotated east/north metres.
+for (const [x, z, lat, lon] of [[718, 163, 43.96068, 28.65068], [343, 2010, 43.94667, 28.63746],
+  [142, 2142, 43.94627, 28.63451], [-133, 2245, 43.94638, 28.63086],
+  [547, 2558, 43.941407, 28.637155], [1099, 4498, 43.92339, 28.63413]]) {
+  const pos = coordinates(x,z)
+  assert.ok(Math.hypot((pos.lat-lat)*111110, (pos.lon-lon)*80270) < 1)
+}
+
+const lake = root.getObjectByName('Lacul Costinești și canalul')
+const sand = root.getObjectByName('Faleză și nisip')
+const downward = (x,z,objects) => {
+  ray.ray.origin.set(x, 80, z)
+  ray.ray.direction.set(0, -1, 0)
+  return ray.intersectObjects(objects)[0]
+}
+for(const z of [-470,-410,-300,-243,-193]) {
+  const bed=downward(-285,z,[root.getObjectByName('Balast și traverse')])
+  assert.ok(bed && bed.point.y>.24)
+}
+for (const z of rows.filter(z => z > 1900 && z < 2400)) {
+  const center = (section(lagoon,z) + section(lagoon,z,2)) / 2
+  const hit = downward(center,z,[ground, lake])
+  assert.equal(hit.object, lake)
+  assert.ok(Math.abs(hit.point.y - seaLevel) < 1e-5)
+  assert.ok(lip(z) - section(lagoon,z,2) > 30)
+}
+for (let x = 277; x < coast(2050)-6; x+=4) {
+  assert.equal(downward(x, (channel[0]+channel[1])/2, [ground, lake, sand]).object, lake)
+}
+assert.equal(downward(343,2010,[sand,ground]).point.y, 0)
+assert.equal(downward(312,2050,[lake,root.getObjectByName('Promenadă și pod')]).object.name,'Promenadă și pod')
+assert.ok(downward(560,3100,[sand]).point.y > 3)
+for (const z of [0, 500, 1400, 1800, 2010, 2200, 2500, 3100, 3550]) {
+  const shore = coast(z)
+  const hit = downward(shore, z, [sand])
+  assert.ok(hit && Math.abs(hit.point.y-seaLevel) < .24)
+}
+assert.equal(downward(1099,4498,[ground]).point.y, 0)
+assert.equal(downward(1099,4498,[root.getObjectByName('Sfânta Elena de la Mare · siluetă')]).object.isMesh, true)
+const eyeRay = new T.Raycaster(), target = new T.Vector3(), frustum = new T.Frustum()
+let maxCalls = 0, maxTriangles = 0
+for (const [title, pose, label] of shots) {
+  const [x,y,z,tx,ty,tz,fov] = pose
+  camera.aspect = 16/9
+  camera.fov = fov
+  camera.updateProjectionMatrix()
+  target.set(tx,ty,tz)
+  for (const quality of ['high','low']) {
+    const view = frame(8, 1, quality, 'festival', y, x, z)
+    camera.lookAt(target)
+    camera.updateMatrixWorld()
+    frustum.setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    const landmark = root.getObjectByName(label)
+    assert.ok(landmark.visible && frustum.intersectsObject(landmark))
+    eyeRay.set(camera.position,target.clone().sub(camera.position).normalize())
+    const hits = eyeRay.intersectObject(root).filter(h => h.object.visible && !h.object.material.transparent)
+    assert.equal(hits[0]?.object.name, label, title)
+    if (quality === 'high') console.log(title, view.calls, view.triangles)
+    maxTriangles = Math.max(maxTriangles, view.triangles)
+    maxCalls = Math.max(maxCalls, view.calls)
+  }
+}
+for (let z = 0; z < 4600; z += 45) {
+  const view = frame(-5, 1, 'high', 'park', 14, 150, z)
+  maxTriangles = Math.max(maxTriangles, view.triangles)
+  maxCalls = Math.max(maxCalls, view.calls)
+}
+assert.ok(maxCalls < 70 && maxTriangles < 90000, JSON.stringify({maxCalls,maxTriangles}))
 for (const group of edits.values()) {
   group.position.set(17, 3, 5)
   group.rotation.y = .43
@@ -118,4 +189,4 @@ for (const group of edits.values()) {
   assert.equal(group.rotation.y, .43)
   assert.equal(group.visible, false)
 }
-console.log({day, dusk, night, edits: edits.size})
+console.log({day, dusk, night, maxCalls, maxTriangles, edits: edits.size})

@@ -7,7 +7,7 @@
 | Sursa consultată | Ce am reținut | Ce am construit pentru ambele variante din 2026 | Incertitudini |
 | --- | --- | --- | --- |
 | [Contractul de sector](../../CONTRACT.md) și [harta publică Nibiru](https://nibiru.net/harta) | Relația între incintă, zona de berărie și parcarea vestică. În integrare am rotit parcarea după [confruntarea cu planul](../evidence/NOTES.md). | Gard la X ±258 și Z ±198, înalt de 2,24 m, cu șapte portaluri de 8,45 m. Alei de 4,35 m pe laturi și 5,9 m pe nord și sud. | Traseu, lățimi, deschideri, culori și iluminat estimate. Originile locale provin din contract. Fără măsurare pe hartă. |
-| [Berăria, prezentarea Nibiru](https://nibiru.net/location/the-beer-garden) și [despre parc](https://nibiru.net/despre) | Pavilion înalt cu terasă, mese comune și scenă pentru muzică. | Pivot X −227,5 și Z −142,5. Curte de 45 × 68 m. Șarpantă de circa 37 × 34 m, coamă la 11,7 m. Două tejghele, șase cazane, 40 de mese și 12 umbrele. | Arhitectura, firma, mobilierul și culorile sunt creații pentru film. Cazanele sunt recuzită. |
+| [Berăria, prezentarea Nibiru](https://nibiru.net/location/the-beer-garden) și [despre parc](https://nibiru.net/despre) | [Scenă acoperită, mese sub cer liber și ghirlande](https://cdn.nibiru.net/media/nibiru/events/beer-garden-real-2026.webp). | Pivot X −227,5 și Z −142,5. Curte de 45 × 68 m. Portic de 17,4 × 8,65 m, acoperiș la 9,1 m. Două tejghele, șase cazane, 40 de mese și 12 umbrele. | Arhitectura, firma, mobilierul și culorile sunt creații pentru film. Cazanele sunt recuzită. |
 | [Prezentarea festivalului](https://beach-please.ro/about) și [harta publică](https://nibiru.net/harta) | Context de festival în aer liber, cu parcare. | Pivot X −399 și Z −35, rotit cu 90° față de alocarea inițială. Platformă de 430 × 132 m. Patru tronsoane cu câte șase rânduri duble, locuri late de 2,8 m și adânci de 5,19 m. Automobile cu lungimi de circa 3,9–4,8 m. | Ocupare generată din `rng`. Două siluete, culori și orientări variate. Fără plăcuțe, mărci sau trafic real. |
 | [Spațiile libere din contract](../../CONTRACT.md) | Margini înguste și două grupuri de arbori în vest. | Plopi, pini, salcâmi, tufe și ierburi stilizate. Ramurile și coroanele au volum. | Speciile, densitatea și talia sunt alegeri artistice. |
 
@@ -15,9 +15,9 @@ Paginile publice au servit doar la interpretarea informațiilor. Codul, formele,
 
 ## Filmare și limite
 
-Cele patru grupuri editabile sunt împrejmuirea cu portalurile, berăria, parcarea și vegetația. Pivotul împrejmuirii și cel al vegetației sunt la originea platoului. Deplasarea lor independentă poate schimba alinierea. Dinspre vest, o cameră la (−238, 2, −73) privind spre (−258, 3, −73) vede portalul între două grupuri de arbori. De la (−227, 1,7, −117) spre (−227, 4, −144) se vede firma deasupra meselor.
+Cele patru grupuri editabile sunt împrejmuirea cu portalurile, berăria, parcarea și vegetația. Pivotul împrejmuirii și cel al vegetației sunt la originea platoului. Deplasarea lor independentă poate schimba alinierea. Dinspre vest, o cameră la (−238, 2, −73) privind spre (−258, 3, −73) vede portalul între două grupuri de arbori. De la (−234, 4,5, −152) spre (−226, 4, −117) se vede firma deasupra meselor.
 
-Iluminatul folosește suprafețe autoluminoase și pete aditive reglate prin `night`. Umbrele de contact sunt aproximări pe sol. Numai șarpanta cu terasa și ansamblul portalurilor pot proiecta umbre de la luminile integratorului. Petele, contactul și detaliile instanțiate selectate în funcție de cameră sunt excluse din export prin `noExport`. În `low` și în cadrele aeriene se păstrează volumele principale. În `high` apar succesiv grilele mașinilor, frunzișul fin, prinderile, roțile și obiectele de pe mese. La limitele de distanță se poate observa schimbarea detaliilor.
+Iluminatul folosește suprafețe autoluminoase și pete aditive reglate prin `night`. Umbrele de contact sunt aproximări pe sol. Numai scena cu terasa și ansamblul portalurilor pot proiecta umbre de la luminile integratorului. Petele, contactul și detaliile instanțiate selectate în funcție de cameră sunt excluse din export prin `noExport`. În `low` și în cadrele aeriene se păstrează volumele principale. În `high` apar succesiv grilele mașinilor, frunzișul fin, prinderile, roțile și obiectele de pe mese. La limitele de distanță se poate observa schimbarea detaliilor.
 
 ## Probă proprie
 
@@ -27,9 +27,9 @@ Pentru sămânța 2026 au rezultat 834 de mașini. Am numărat toate obiectele v
 
 | Poziția camerei | Obiecte desenabile | Triunghiuri |
 | --- | ---: | ---: |
-| Aerian sau calitate redusă | 30 | 70.998 |
-| Terasă | 37 | 86.276 |
-| Arbori în vest | 35 | 83.962 |
-| Parcare | 34 | 83.862 |
+| Aerian sau calitate redusă | 30 | 69.032 |
+| Terasă | 35 | 76.888 |
+| Arbori în vest | 35 | 81.876 |
+| Parcare | 34 | 81.896 |
 
 Aceste valori depind de distribuția aleatoare și de poziția camerei. Am verificat compoziția prin proiecții locale simplificate pe CPU. Nu am măsurat cadre pe secundă, exportul GLB, aspectul în randarea integrată sau umbrele globale. Sectorul nu include telefoane ori alerte. Proba de preluare selectivă rămâne la integrarea produsului.

@@ -2,12 +2,13 @@
 // în pixeli, de sus în jos. Nu depinde de fonturi, DOM sau fișiere externe.
 import * as T from 'three'
 
-const W = 2048, H = 1024
+const W = 2048, H = 1536
 export const finish = {
   wood: 0, plaster: 1, flute: 2, tile: 3, window: 4, linen: 5, brick: 6, mural: 7,
   white: 8, amber: 9, ice: 10, rose: 11, lilac: 12, honey: 13
 }
-export const sign = i => 14 + i
+const extra = 55
+export const sign = i => i < 18 ? 14 + i : extra + i - 18
 export const menu = i => 34 + i
 export const art = i => [finish.mural,52,53,54][i%4]
 export const ink = ['#ffda88', '#8af6ff', '#ff9778', '#dda0ff', '#fff4cd']
@@ -17,10 +18,11 @@ function rect(id) {
   if (id < 14) return [(id - 8) * 96, 928, 96, 96]
   if (id < 34) return [(id - 14) % 4 * 512, Math.floor((id - 14) / 4) * 96, 512, 96]
   if (id < 52) return [(id - 34) * 112, 480, 112, 192]
-  return [576+(id-52)*480,928,480,96]
+  if (id < extra) return [576+(id-52)*480,928,480,96]
+  return [(id-extra)%8*256,1024+Math.floor((id-extra)/8)*56,256,56]
 }
 
-export const uv = Array.from({length: 55}, (_, i) => {
+export const uv = Array.from({length: extra+72}, (_, i) => {
   const [x,y,w,h] = rect(i)
   const d = 3
   return [(x+d)/W, (y+h-d)/H, (x+w-d)/W, (y+d)/H]
@@ -108,6 +110,11 @@ export function storefronts(shops, rng) {
     const cream = rgb('#fff0cb')
     const [x,y]=rect(sign(i))
     fill(sign(i),panel,.18)
+    if(i>=18) {
+      write(name,x+128,y+17,226,21,glow,1)
+      for(const row of [6,49]) stroke(x+12,y+row,x+244,y+row,1,glow,.54)
+      return
+    }
     write(name,x+256,y+28,428,39,glow,1)
     for(const u of [25,487]){
       stroke(x+u-7,y+48,x+u+7,y+48,1.8,glow,.9)

@@ -81,6 +81,29 @@ export function pavilions(root,m,edit){
   const room=group(root,edit,'Tobogane și cupolă albă',233,83);
   vault(room,m,9.1,true);
   const b=new Batch(),lights=new Batch();
+  // Luminile albastre ale cupolei de jocuri, vizibile prin portic.
+  b.beam(0x152347,[0,.04,0],[0,.12,0],9,32,9,true);
+  // Dale luminoase pătrate pe pardoseala cupolei.
+  for(let j=-11;j<=11;j++)for(let i=-11;i<=11;i++){
+    if(i*i+j*j>128)continue;
+    const color=(i+j+36)%9===0 && (i-j+30)%3===0?0xffdb71:
+      (i*3+j*5+100)%7===0?0x54d6ee:0x1688db;
+    lights.floor(color,i*.48,.139,j*.48,.419,.419);
+  }
+  for(const s of [-1,1]){
+    b.box(iron,s*4.8,2.1,0,.38,4.14,9.7);
+    for(let i=-7;i<=7;i++)for(let j=0;j<4;j++)lights.box(0x2796e2,s*4.58,.46+j*.63,i*.63,.08,.56,.58);
+    lights.box(0x61d3ff,s*4.58,4.07,0,.08,.1,9.7);
+  }
+  for(let i=0;i<14;i++){
+    const a=tau*i/14;
+    b.frame(6.6*Math.sin(a),6.6*Math.cos(a),a);
+    lights.frame(6.6*Math.sin(a),6.6*Math.cos(a),a);
+    b.box(iron,0,1.16,0,1.56,2.15,1);
+    lights.box(i%2?0x267dff:0x52d5fa,0,1.53,-.51,1.31,.81,.053);
+    b.box(iron,0,.98,-.6,1.55,.13,.79);
+  }
+  b.frame();lights.frame();
   const colors=[0x54dadd,0xe06f71,0xffcb43,0x508de1];
   for(let i=0;i<4;i++){
     const x=-26+i*2.6;
@@ -114,14 +137,31 @@ export function pavilions(root,m,edit){
   lit.box(lamp,0,3.26,-2.81,7.42,.054,.09);
   mesh(center,'Iarbă, borduri și pavilion',isles,m.solid).castShadow=true;
   mesh(center,'Baghete',lit,m.lit);
-  const screen=group(root,edit,'Cinema în aer liber',-11,39);
-  const frame=new Batch(),ribbon=new Batch();
-  frame.box(iron,0,5.07,0,16,9.67,1);
-  frame.box(0x112139,0,5.07,-.52,15.46,8.94,.09);
-  for(let j=0;j<8;j++){
-    const dot=i=>[Math.cos(tau*i/64)*(1.12+j*.38),5.04+Math.sin(tau*i/64)*(1.12+j*.38),-.62];
-    for(let i=0;i<64;i++)ribbon.beam(j%2?0x59deef:0xff8664,dot(i),dot(i+1),.086);
+  // Piațeta se află între grădinile centrale și amfiteatru. Ecranul de
+  // 33 m se desfășoară pe arc, cu fața spre mesele de la est.
+  const screen=group(root,edit,'Space Theater · ecran panoramic',120,11);
+  const frame=new Batch(),ribbon=new Batch(),arc=1.04,radius=33/arc;
+  const p=(u,y,inset=0)=>{
+    const a=arc*(u-.5);
+    return [radius-(radius-inset)*Math.cos(a),y,(radius-inset)*Math.sin(a)];
+  };
+  for(let i=0;i<72;i++){
+    const u=i/72,v=(i+1)/72;
+    const strip=(target,tone,low,high,x)=>target.face(tone,p(u,low,x),p(v,low,x),p(v,high,x),p(u,high,x));
+    strip(frame,iron,2.4,8,-.19);
+    strip(ribbon,0x182957,2.7,7.7,0);
+    for(let j=0;j<4;j++){
+      const y=3.08+j*.94+.4*Math.sin(u*11+1.6*j);
+      const z=3.08+j*.94+.4*Math.sin(v*11+1.6*j);
+      ribbon.face([0x2d99ca,0x7d57ea,0xe94e9e,0xff9a52][j],p(u,y,.07),p(v,z,.07),p(v,z+.45,.07),p(u,y+.45,.07));
+    }
+    if(i%6===0){
+      frame.beam(iron,p(u,.05,-.42),p(u,8,-.42),.173,6);
+      frame.beam(iron,p(u,2.5,-.4),p(v+.069,7.92,-.4),.065);
+    }
+    for(const y of [2.59,7.87])ribbon.beam(0x56bafb,p(u,y),p(v,y),.057);
   }
-  mesh(screen,'Ecran',frame,m.solid).castShadow=true;
-  mesh(screen,'Inele de lumină',ribbon,m.lit);
+  frame.beam(iron,p(1,.05,-.42),p(1,8,-.42),.173,6);
+  mesh(screen,'Spatele ecranului și montanți',frame,m.solid).castShadow=true;
+  mesh(screen,'Unde de culoare',ribbon,m.lit);
 }

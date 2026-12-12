@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Surface, texture} from './mesh.js'
-import {coast, rows, seaLevel} from './land.js'
+import {coast, rows, seaLevel} from './sections.js'
 
 const vertexShader = /* glsl */ `
   uniform float seconds;
@@ -90,7 +90,7 @@ export function sea(parent, rng) {
     vertexShader, fragmentShader, fog: true
   })
   const water = new Surface()
-  const offsets = [-5, 0, 2.5, 5, 8, 11, 16, 24, 50, 115, 270, 640, 1650, 6500]
+  const offsets = [-5, 0, 2.5, 5, 8, 11, 16, 24, 60, 170, 6500]
   water.grid(rows, offsets.length, (z, i) =>
     [coast(z) + offsets[i], seaLevel, z, 0xffffff, offsets[i], z])
   const surface = water.mesh(parent, 'Mare și spumă', material)

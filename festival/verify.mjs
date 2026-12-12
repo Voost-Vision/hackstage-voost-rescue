@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {mkdirSync,readFileSync,statSync,writeFileSync} from 'node:fs';
 import {openSet} from './browser.mjs';
 import {bearing,coordinates,referenceLength} from './geo.js';
-import {tour,walk,pathAt} from './paths.js';
+import {tour,walk,circuit,coast,places,pathAt} from './paths.js';
 
 const draft=process.argv.includes('--draft');
 const html=draft?'build/work.html':'index.html';
@@ -10,10 +10,14 @@ mkdirSync('build',{recursive:true});
 assert.ok(Math.abs(referenceLength-412)<.1);
 assert.ok(Math.abs(bearing-22.81)<.1);
 assert.ok(Math.abs(coordinates(0,0).lat-43.96454)<.00001);
-for(const route of [tour,walk]){
+const all=places.flatMap(([,list])=>list);
+assert.equal(new Set(all.map(a=>a[0])).size,all.length);
+for(const [,label,shot] of all)assert.ok(shot.length===7 && shot.every(Number.isFinite),label);
+for(const route of [tour,walk,circuit,coast]){
+  const steps=route===coast?1872:route===circuit?1344:384;
   let last=pathAt(route,0);
-  for(let i=1;i<=384;i++){
-    const p=pathAt(route,i/384);
+  for(let i=1;i<=steps;i++){
+    const p=pathAt(route,i/steps);
     assert.ok(p.every(Number.isFinite)&&p[1]>=1.6);
     assert.ok(Math.hypot(...p.slice(0,3).map((v,j)=>v-last[j]))<6);
     last=p;
@@ -31,7 +35,7 @@ try{
     console.log(view,s.calls,s.triangles,s.objects);
     assert.deepEqual(s.failures,[]);
     if(!draft){
-      assert.equal(s.objects,69);assert.ok(s.triangles>1000);
+      assert.equal(s.objects,91);assert.ok(s.triangles>1000);
       assert.equal(s.sectors.main.meshes===0,edition!=='festival');
       assert.equal(s.sectors.crowd.meshes===0,crowd===0);
     }
@@ -41,11 +45,15 @@ try{
   const get=()=>page.evaluate(()=>film.serialize());
   if(!draft){
     const initial=await get();
+    assert.equal(initial.sequence,'tour');
     for(const key of ['festival','parc','promenada']){
       const data=readFileSync('regie-'+key+'.json','utf8');
       await page.evaluate(json=>film.restore(json),data);
       const project=JSON.parse(data);
-      assert.deepEqual((await get()).objects,project.objects);
+      const migrated=await get();
+      assert.equal(migrated.objects.length,initial.objects.length);
+      const old=new Map(project.objects.map(o=>[o.key,o]));
+      assert.deepEqual(migrated.objects,initial.objects.map(o=>old.get(o.key)||o));
       for(const at of [0,.5,1]){
         const sample=await snap({at,t:at*project.duration});
         assert.deepEqual(sample.failures,[]);
@@ -61,6 +69,25 @@ try{
   await page.keyboard.press('Escape');
   const click=id=>page.locator('#'+id).click();
   const tab=id=>page.locator('[data-tab='+id+']').click();
+  if(!draft){
+    assert.equal(await page.locator('#places option').count(),all.length+1);
+    const old=JSON.parse(readFileSync('regie-festival.json','utf8'));
+    old.objects[4].key='terrain-3';
+    await assert.rejects(page.evaluate(text=>film.restore(text),JSON.stringify(old)));
+    for(const [key,mode] of [['planete','park'],['essence','festival'],['central','park'],['main','festival'],['comedie','festival']]){
+      await page.selectOption('#places',key);
+      const now=await get(),shot=all.find(p=>p[0]===key)[2];
+      assert.equal(now.settings.edition,mode);
+      assert.ok(now.camera.every((x,j)=>Math.abs(x-shot[j])<.001));
+    }
+    await tab('camera');await page.selectOption('#sequence','circuit');
+    assert.equal((await get()).duration,56);
+    for(const at of [0,.28,.54,.78,1])assert.deepEqual((await snap({at})).failures,[]);
+    await page.selectOption('#sequence','coast');
+    assert.equal((await get()).duration,78);
+    for(const at of [0,.38,.7,1])assert.deepEqual((await snap({at})).failures,[]);
+    await tab('light');
+  }
   await click('empty');assert.equal((await get()).settings.crowd,0);
   await click('full');assert.equal((await get()).settings.crowd,1);
   await tab('set');

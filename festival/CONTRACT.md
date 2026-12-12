@@ -29,3 +29,9 @@ După consultarea reperelor cadastrale, sistemul inițial a rămas grila de cons
 ## Revizuirea după vizionarea filmărilor
 
 Delimitările de mai sus consemnează alocarea inițială. [Matricea ansamblului](SURSE.md) și [observațiile cu marcaje temporale](sectors/evidence/NOTES.md) documentează actualizările din integrare. Parcarea ocupă X [−465, −333], Z [−250, 180] dincolo de calea ferată. Rezerva nordică este folosită de camping. Gazonul, rondul și diagonalele sunt comune perioadelor de concert și de parc. Cortul din ilustrație este opțional în parc. Spațiile comune adaugă terenuri sportive, cinema, cupole, insulele Arenei și tobogane. Portalul fictiv înlocuiește temporar terenurile sportive. Geometria 2027 nu intră în scenă.
+
+## Convenții după extinderea din decembrie 2026
+
+Nucleul păstrează grila inițială și sensul axelor. La vest de calea ferată, platforma autocarelor ocupă X [−465, −333], Z [−357, −254]. Campingul rămâne la nord, cu calea ferată continuă în vest. Magazinul de vară are pivotul (261,5, −135) la est. [Spațiile suplimentare](spots.js) și [proba lor](spots.test.mjs) descriu dreptunghiurile rezervate. Pentru a încadra și litoralul, scena se prelungește în sud până dincolo de reperul X = 1.099, Z = 4.498. [Matricea](SURSE.md) explică limitele de utilizare.
+
+În [lista de camere](paths.js) fiecare intrare are un identificator stabil, titlu, poziție XYZ în metri, țintă XYZ, unghi vertical în grade și, opțional, ediția necesară. Indicii pieselor urmează ordinea de înregistrare din fiecare sector. Cele 69 de chei inițiale sunt păstrate, iar grupurile noi se adaugă la sfârșitul sectorului lor. Studioul acceptă proiectele anterioare cu inventar complet și introduce cele 22 de grupuri noi în poziția de bază. Nu schimbă fișierele utilizatorului.

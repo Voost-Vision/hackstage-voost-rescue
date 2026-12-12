@@ -29,64 +29,26 @@ function sign(solid, lit) {
   }
 }
 
-function hall(solid, lit, shade, pool, fine) {
-  // Raised ventilated ridge. Each folded seam stands above a separate sheet.
-  for (const s of [-1,1]) {
-    const ridge = [0,11.7], vent = [s*4.52,10.38];
-    const high = [s*4.32,9.23], low = [s*18.72,6.05];
-    function roof([x,h],[u,k]) {
-      for (let i=0; i<28; i++) {
-        const z = i*1.2-29.8;
-        solid.face([0x28555a,0x2d595b,0x305b5a,0x295459][i%4],
-          [x,h,z],[u,k,z],[u,k,z+1.2],[x,h,z+1.2]);
-        solid.beam(0x537878,[x,h+0.02,z],[u,k+0.02,z],0.062,3);
+function openStage(solid,lit) {
+  // Portal peste scenă, cu bannere laterale. Mesele rămân sub cer liber.
+  solid.box(slate,0,9.1,-25.1,17.4,.51,8.65);
+  for(const s of [-1,1]){
+    for(const z of [-29,-21.22]){
+      for(const x of [7.71,8.28]) solid.box(slate,x*s,4.55,z,.15,9.1,.15);
+      for(let i=0;i<12;i++){
+        solid.beam(0x698184,[7.71*s,.05+.75*i,z],[8.28*s,.75*(i+1),z],.052);
+        solid.beam(0x698184,[8.28*s,.05+.75*i,z],[7.71*s,.75*(i+1),z],.052);
       }
     }
-    roof(ridge,vent);
-    roof(high,low);
-    solid.box(copper,18.72*s,5.98,-13,0.18,0.36,33.6);
-    lit.box(gold,18.82*s,5.87,-13,0.04,0.073,33.6);
-    lit.box(0xffac5f,4.32*s,9.82,-13,0.09,1.15,32);
-    for (let i=0; i<=16; i++) {
-      solid.box(beam,4.32*s,9.8,-29+i*2,0.23,1.25,0.13);
-    }
-    for (const x of [6.8,11.2,15.6]) {
-      solid.box(cedar,x*s,9.07-(x-4.32)*0.221,-13,0.17,0.27,33.3);
-    }
-    for (let i=0; i<=4; i++) {
-      const z = -29+i*8;
-      solid.box(cedar,s*17.84,3.08,z,0.43,6.16,0.43,false);
-      solid.box(slate,s*17.84,0.48,z,0.51,0.91,0.51,false);
-      solid.beam(oak,[s*17.84,4.05,z],[s*15.3,6.26,z],0.23);
-      solid.beam(cedar,[s*18.72,5.92,z],[s*4.3,9.1,z],0.31);
-      solid.beam(cedar,[s*4.38,10.2,z],[0,11.52,z],0.29);
-      solid.box(beam,s*4.32,8.15,z,0.28,4.36,0.32);
-      solid.box(beam,s*8.92,5.91,z,17.84,0.28,0.28);
-      for (let k=0; k<3; k++) {
-        const x = 4.32+k*3.48;
-        const top = [s*(x+1.74),9.03-(x-2.58)*0.221,z];
-        solid.beam(oak,[s*x,6.05,z],top,0.127);
-        solid.beam(oak,[s*(x+3.48),6.05,z],top,0.127);
-      }
-      shade.floor(0xffffff,s*17.84,0.046,z,2.84,2.84);
-      pool.floor(0xff9949,s*17.84,0.053,z,6,6);
-      lit.box(gold,s*17.84,2.44,z,0.52,0.38,0.53);
-      for (const y of [0.98,2.16,2.71,4.2,5.6]) fine.box(beam,s*17.84,y,z,0.47,0.082,0.47);
-    }
-    for (const z of [-29,3.8]) {
-      lit.beam(gold,[s*18.72,6.04,z],[s*4.31,9.23,z],0.086);
-      lit.beam(gold,[s*4.52,10.38,z],[0,11.7,z],0.086);
-    }
+    solid.box(coral,s*10.48,4.76,-22,4.2,8.79,.32);
+    for(let i=0;i<6;i++)lit.box(i%2?gold:linen,s*10.48,2.38+i*.85,-21.81,1.51+Math.sin(i*.65),.23,.09);
+    solid.box(slate,s*14.64,4.1,-11,5.75,.28,17.21);
+    for(const z of [-19.2,-2.8]) for(const x of [12,17])solid.box(beam,s*x,2.02,z,.18,4.04,.18);
+    lit.box(gold,s*11.74,4,-11,.14,.23,17);
   }
-  solid.box(beam,0,3,-29,35.65,6,0.23,false);
-  for (let i=-32; i<=32; i++) fine.box(cedar,i*0.54,3,-28.84,0.36,6,0.13,false);
-  for (const x of [-9,-3,3,9]) for (const z of [-21,-13,-5,3]) {
-    solid.beam(slate,[x,4.86,z],[x,5.89,z],0.025,3);
-    solid.beam(copper,[x,4.52,z],[x,4.93,z],0.5,8,0.114);
-    lit.beam(linen,[x,4.36,z],[x,4.54,z],0.069,6,0.39);
-    pool.floor(0xffb051,x,0.054,z,8.2,10.3);
-  }
+  solid.frame(0,-24.39);lit.frame(0,-24.39);
   sign(solid,lit);
+  solid.frame();lit.frame();
 }
 
 function barAndStage(solid, metal, lit, shade, pool, fine) {
@@ -167,7 +129,7 @@ function terrace(solid, lit, shade, pool, fine) {
     shade.floor(0xffffff,cx,0.041,z,10.8,10.8);
   }
   // Strings sag between posts. The lowest bulb clears the sunshades.
-  for (const z of [5.4,14.5,23.5,32.5]) {
+  for (const z of [-19.5,-11.5,-3.5,5.4,14.5,23.5,32.5]) {
     for (const s of [-1,1]) {
       solid.beam(beam,[s*20,0,z],[s*20,5.62,z],0.119,6);
       solid.box(cedar,s*20,0.37,z,1.9,0.68,1.9,false);
@@ -200,14 +162,14 @@ export function brewery(group,m) {
   for (let i=0; i<17; i++) fine.floor(0x956c55,0,0.033,3.2+i*1.84,45,0.023);
   shade.floor(0xffffff,0,0.04,-13,46,44);
   shade.floor(0xffffff,0,0.044,-25,24,16);
-  hall(solid,lit,shade,pool,fine);
+  openStage(solid,lit);
   barAndStage(solid,metal,lit,shade,pool,fine);
   terrace(solid,lit,shade,pool,fine);
   const detail = tables(group,m,shade);
   mesh(group,'Curte minerală',paving,m.paving);
-  mesh(group,'Șarpantă, terasă și scenă',solid,m.solid).castShadow = true;
+  mesh(group,'Terasă, portic și scenă',solid,m.solid).castShadow = true;
   mesh(group,'Cazane de cupru',metal,m.paint);
-  mesh(group,'Berărie · luminatoare, litere și ghirlande',lit,m.lit);
+  mesh(group,'Berărie · rampe, litere și ghirlande',lit,m.lit);
   mesh(group,'Berărie · contact',shade,m.shade);
   mesh(group,'Berărie · lumină pe sol',pool,m.glow);
   const joinery = mesh(group,'Tâmplărie, robinete și spițe',fine,m.solid);

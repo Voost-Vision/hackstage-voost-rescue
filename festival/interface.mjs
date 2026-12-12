@@ -20,6 +20,18 @@ for(const [width,height,file] of [[1440,900,'studio'],[390,844,'mobil']]){
     await page.waitForFunction(()=>document.querySelector('#loading').hidden);
     assert.ok(await page.evaluate(()=>!window.film));
     await still(file);
+    await page.selectOption('#places','plan');
+    await page.waitForFunction(()=>!document.getElementById('ruler').hidden);
+    assert.ok(await page.locator('#ruler').innerText().then(s=>/^[0-9]+ m$/.test(s)));
+    await page.selectOption('#places','ansamblu');
+    await page.waitForFunction(()=>document.querySelectorAll('#markers button:not([hidden])').length>0);
+    await still(file+'-ansamblu');
+    await page.locator('#markers button:visible').first().click();
+    assert.equal(await page.locator('#markers').isVisible(),false);
+    await page.selectOption('#places','planete');
+    assert.equal(await page.locator('#edition').inputValue(),'park');
+    await page.selectOption('#places','main');
+    assert.equal(await page.locator('#edition').inputValue(),'festival');
     await click('play');
     await page.waitForFunction(()=>Number(document.querySelector('#scrub').value)>.015);
     await click('play');

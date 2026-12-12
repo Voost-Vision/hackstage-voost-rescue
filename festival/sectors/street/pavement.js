@@ -28,25 +28,21 @@ export function plaza(root,rng) {
     pave(24,37,n,s)
     pave(50,63,n,s)
   }
-  for(const [l,r] of [[-22,37],[50,249]]) {
+  for(const [l,r] of [[1,37],[50,249]]) {
     pave(l,r,-54,-35)
     avenue(l,r,-35,-23,true)
     pave(l,r,-23,-4)
   }
-  for(const [l,r] of [[-82,24],[63,155]]){
-    pave(l,r,-175,-150,grey)
-    pave(l,r,-150,-134,shell)
-    pave(l,r,-134,-111,sand)
+  for(const [l,r] of [[-84,24],[63,157]]){
+    pave(l,r,-180,-155,grey)
+    pave(l,r,-155,-134,shell)
+    pave(l,r,-134,-109,sand)
   }
-  for(const [l,r] of [[-22,24],[63,248]]) {
-    pave(l,r,-87,-76,shell)
-    pave(l,r,16,27,shell)
-  }
-  for(const [l,r] of [[-9,3],[115,135],[194,210],[236,245]]) {
-    pave(l,r,-99,-87,grey)
-    pave(l,r,-76,-54,grey)
-    pave(l,r,-4,16,grey)
-    pave(l,r,27,45,grey)
+  for(const [l,r] of [[1,24],[63,251]]) {
+    pave(l,r,-94,-83,grey)
+    pave(l,r,-83,-67,shell)
+    pave(l,r,-67,-54,sand)
+    pave(l,r,-4,48,sand)
   }
   // Rozetă încastrată. Fiecare al șaselea sector ajunge exact într-un
   // colț al dreptunghiului. Nu există disc suprapus peste dale.

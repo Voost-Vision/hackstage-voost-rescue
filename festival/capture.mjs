@@ -5,7 +5,9 @@ import {once} from 'node:events';
 
 const still=process.argv.includes('--stills');
 const custom=process.argv.find(s=>s.endsWith('.json'));
-const fps=24,width=1920,height=1080;
+const compact=process.argv.includes('--mic');
+if(compact&&(still||custom))throw Error('Varianta mică folosește survolul festivalului.');
+const [fps,width,height]=compact?[18,768,432]:[24,1920,1080];
 mkdirSync('build',{recursive:true});
 const {browser,page,errors}=await openSet(width,height);
 async function getFrame(opts){
@@ -27,7 +29,7 @@ try{
     ];
     for(const [name,opts] of specs)writeFileSync(name+'.jpg',await getFrame(opts));
   } else {
-    let seconds=16,baseTime=0;
+    let seconds=compact?10:16,baseTime=0;
     if(custom){
       const json=readFileSync(custom,'utf8');
       await page.evaluate(json=>film.restore(json),json);
@@ -35,18 +37,18 @@ try{
       if(project.sequence==='mine'&&project.shots.length<2)throw Error('Traseul personal trebuie să aibă cel puțin două cadre.');
     }
     const n=Math.round(seconds*fps);
-    const out=custom?'build/regie.mp4':'build/survol.mp4';
+    const out=compact?'build/survol-mic.mp4':custom?'build/regie.mp4':'build/survol.mp4';
     const ff=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-threads','1','-filter_threads','1',
       '-f','image2pipe','-framerate',String(fps),'-c:v','mjpeg','-i','pipe:0',
       '-an','-vf','scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p',
       '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',
-      '-c:v','libx264','-preset','veryfast','-crf','16','-threads','2','-movflags','+faststart',out],
+      '-c:v','libx264','-preset','veryfast','-crf',compact?'24':'16','-threads','2','-movflags','+faststart',out],
       {stdio:['pipe','ignore','inherit']});
     const result=once(ff,'close');
     try{
       for(let i=0;i<n;i++){
         const at=i/(n-1),t=baseTime+i/fps;
-        const params=custom?undefined:{night:.33+.52*at,crowd:1,haze:.68};
+        const params=custom?undefined:{night:.33+.52*at,crowd:1,haze:.68,quality:compact?'low':'high'};
         const jpeg=await getFrame({t,at,params});
         if(!ff.stdin.write(jpeg))await once(ff.stdin,'drain');
         if(i%(fps*4)===0)console.log(i+'/'+n);
