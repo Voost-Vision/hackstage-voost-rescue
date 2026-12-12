@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="430" height="220" viewBox="0 0 430 220">
+  <style>#oprit:target ~ .unde { display: none }</style>
+  <defs>
+    <linearGradient id="fade">
+      <stop stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".45" stop-color="#fff" stop-opacity=".16"/>
+      <stop offset=".68" stop-color="#fff"/>
+    </linearGradient>
+    <mask id="horizon"><path d="M0 0h430v220H0z" fill="url(#fade)"/></mask>
+    <linearGradient id="hill" x2="0" y2="1">
+      <stop stop-color="#568ffc"/><stop offset="1" stop-color="#2c61dc"/>
+    </linearGradient>
+    <g id="tree" fill="#3266df">
+      <path d="m0 0-5 13h2l-5 11h3l-5 11h20L5 24h3L3 13h2Z"/>
+    </g>
+    <g id="tent" stroke-linejoin="round">
+      <path d="M-25 0Q-5-7 0-23 5-7 25 0v15h-50Z" fill="#fff"/>
+      <path d="M0-23Q1-7 9 0v15h16V0Q5-7 0-23M0 0l-7 15H7Z" fill="#a2c6ff"/>
+      <path d="M-25 0h50" stroke="#7198f4" stroke-width="2"/>
+      <path d="M0-23v-12" stroke="#2b5ee3" stroke-width="1.5"/>
+      <path d="M0-35 12-32 0-28Z" fill="#2960e9"/>
+    </g>
+  </defs>
+
+  <g mask="url(#horizon)">
+    <circle cx="351" cy="73" r="95" fill="#fff" opacity=".23"/>
+    <circle cx="351" cy="73" r="67" fill="#fff" opacity=".48"/>
+    <circle cx="351" cy="73" r="43" fill="#fff" opacity=".55"/>
+    <g fill="#fff">
+      <path d="M228 115q1-5 9-5a12 12 0 0 1 23-5 10 10 0 0 1 14 6q8-1 9 4Z"/>
+      <path d="M387 102q0-5 9-5a10 10 0 0 1 17-3q10-2 12 5l8 3Z"/>
+      <path d="M247 41q4-6 10-5a9 9 0 0 1 17 2q6-1 8 3Z"/>
+    </g>
+    <path d="m0 190 44-15 38 7 78-31 31 16 26-21 25 6 46-31 18 10 14-7 25 9 49-21 8 4 28-17v121H0Z" fill="#c1d9ff"/>
+    <path d="M0 186q103-45 185-15t152-19l41-19 14 3 38-15v99H0Z" fill="#98bfff"/>
+    <path d="M0 207q130-35 201-27t123-6q64-9 106-28v74H0Z" fill="#7faafa"/>
+    <use href="#tree" transform="translate(304 146) scale(.8)"/>
+    <use href="#tree" transform="translate(316 133) scale(1.1)"/>
+    <use href="#tree" transform="translate(385 141) scale(.6)"/>
+    <use href="#tree" transform="translate(411 127) scale(.9)"/>
+    <use href="#tree" transform="translate(426 111) scale(1.5)"/>
+    <path d="M272 183q52-29 111-27t47-9v73H0v-3q158-2 272-34Z" fill="url(#hill)"/>
+    <path d="M367 162q-31 11-2 16t-47 42h40q64-41 19-44t-10-14Z" fill="#accfff"/>
+    <use href="#tent" transform="translate(260 180) scale(.7)"/>
+    <use href="#tent" transform="translate(296 182) scale(1.05)"/>
+    <path d="M164 220q84-25 140-29t45 29q44-48 81-38v38Z" fill="#204dc3"/>
+    <use href="#tree" transform="translate(403 163) scale(1.6)"/>
+    <use href="#tree" transform="translate(381 187)"/>
+    <path d="M243 216q37-15 77-7t43 11h-120Z" fill="#386ef0"/>
+  </g>
+
+  <g fill="none" stroke="#173fab" stroke-linejoin="round" stroke-linecap="round">
+    <path d="m333 163 18-88 18 88M327 164h48" stroke-width="5"/>
+    <path d="m333 163 30-22-20-18 12-11m14 51-30-22 20-18-12-11M339 141h24m-20-18h16" stroke-width="3"/>
+    <g id="oprit"/>
+    <path class="unde" d="M323 44a40 40 0 0 0 0 58m56 0a40 40 0 0 0 0-58" stroke="#669bff" stroke-width="5"/>
+    <path class="unde" d="M334 55a25 25 0 0 0 0 36m34 0a25 25 0 0 0 0-36" stroke="#235bed" stroke-width="5"/>
+    <circle cx="351" cy="73" r="11" fill="#1c50df" stroke="#fff" stroke-width="3"/>
+    <circle cx="351" cy="73" r="3" fill="white" stroke="none"/>
+  </g>
+</svg>
