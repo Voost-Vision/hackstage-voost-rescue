@@ -21,7 +21,7 @@ module.exports = dir => {
   }
 
   source("", "Manifest", `public static class permission {
-    public static final String BLUETOOTH_SCAN = "scan", BLUETOOTH_CONNECT = "connect";
+    public static final String BLUETOOTH_SCAN = "scan", BLUETOOTH_CONNECT = "connect", ACCESS_FINE_LOCATION = "fine";
   }`);
   source("content.pm", "PackageManager", `
     public static final String FEATURE_BLUETOOTH_LE = "le";
@@ -50,6 +50,7 @@ module.exports = dir => {
     public HandlerThread(String name) {}
     public void start() {}
     public HandlerThread getLooper() { return this; }
+    public boolean isCurrentThread() { return true; }
     public void quit() { Handler.queue.clear(); }`);
   source("os", "Handler", `
     static final TreeMap<Long,List<Runnable>> queue = new TreeMap<>();
@@ -108,6 +109,10 @@ module.exports = dir => {
   bt("BluetoothDevice", `
     public static final int TRANSPORT_LE = 2, PHY_LE_1M_MASK = 1;
     public BluetoothGatt link;
+    public BluetoothGatt connectGatt(Context c, boolean auto, BluetoothGattCallback callback, int transport) {
+      assert Build.VERSION.SDK_INT < 26 && !auto && transport == TRANSPORT_LE;
+      return link = new BluetoothGatt();
+    }
     public BluetoothGatt connectGatt(Context c, boolean auto, BluetoothGattCallback callback, int transport,
                                      int phy, Handler worker) {
       assert !auto && transport == TRANSPORT_LE;

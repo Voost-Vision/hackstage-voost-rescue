@@ -13,6 +13,7 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 // Android callbacks and elapsed time are simulated. The channel, relay protocol,
 // scanner selection, operation deadlines and GATT callbacks under test are real.
@@ -35,14 +36,17 @@ public final class RelayChoiceTest implements Radio.Events {
     }
 
     @Override public void packet(int port, int slot, String packet) {
-        assert port == role && slot == role;
+        if (role == Frame.COMBINED) assert port == 0 && slot == 0;
+        else assert port == role && slot == role;
         notification = packet;
     }
 
     private RelayChoiceTest(int role) throws Exception {
         SystemClock.advance(30000);
         this.role = role;
-        client = new Central(context, role, this);
+        client = Build.VERSION.SDK_INT < 31
+                ? new Central(context, UUID.fromString("63c31e12-0b15-4f20-99e9-2b473c4e6300"), this)
+                : new Central(context, role, this);
         client.start();
         ScanCallback initial = scanner.active;
         initial.onScanResult(1, new ScanResult(first));
@@ -82,7 +86,8 @@ public final class RelayChoiceTest implements Radio.Events {
     }
 
     private String receive(String reply) throws Exception {
-        assert relay.offer(role, Frame.data(role, reply));
+        int port = role == Frame.COMBINED ? 0 : role;
+        assert relay.offer(port, Frame.data(port, reply));
         notification = null;
         for (int i = 0; i < 4; i++) {
             byte[] bytes = relay.next().value;
@@ -210,6 +215,7 @@ public final class RelayChoiceTest implements Radio.Events {
 
     private void fixedRole() throws Exception {
         send(REQUEST);
+        if (role == Frame.COMBINED) receive(REPLY);
         retries(24, REQUEST);
         assert scanner.starts.size() == 1 && !link.closed;
         client.close();
@@ -288,6 +294,18 @@ public final class RelayChoiceTest implements Radio.Events {
             new RelayChoiceTest(1).newAlert();
             new RelayChoiceTest(Frame.DESK).fixedRole();
             new RelayChoiceTest(Frame.COMBINED).fixedRole();
+            Build.VERSION.SDK_INT = 25;
+            new RelayChoiceTest(Frame.COMBINED).fixedRole();
+            // The participant APK must still refuse scanning on this OS.
+            Context context = new Context();
+            List<String> states = new ArrayList<>();
+            Central ordinary = new Central(context, 0, new Radio.Events() {
+                public void status(int mask, int count, String state) { states.add(state); }
+                public void packet(int port, int slot, String packet) { throw new AssertionError(); }
+            });
+            ordinary.start();
+            assert states.size() == 1 && "unsupported".equals(states.get(0));
+            assert context.manager.getAdapter().getBluetoothLeScanner().starts.isEmpty();
         }
     }
 }

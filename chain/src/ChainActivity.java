@@ -1,0 +1,238 @@
+package ro.voost.mesh;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.List;
+
+// A local, explicit setup screen for supervised test tablets only.
+public final class ChainActivity extends Activity implements ChainService.Observer {
+    private static final int INK = 0xff102f30, GREEN = 0xff00684f, PAPER = 0xffeff5f1;
+    private static final int GOLD = 0xffffd66b, RED = 0xff992820, SOFT = 0xff446264;
+    private int position, size, mode;
+    private boolean running;
+    private TextView heading, detail, ledIn, ledOut, counts, hint;
+    private EditText endpoint;
+    private Button action;
+    private LinearLayout config, live, modeArea;
+    private final Button[] levels = new Button[3], lengths = new Button[3], modes = new Button[3];
+
+    private int px(int dp) { return Math.round(dp * getResources().getDisplayMetrics().density); }
+    private LinearLayout box(LinearLayout parent, boolean row) {
+        LinearLayout view = new LinearLayout(this);
+        view.setOrientation(row ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        if (parent != null) parent.addView(view, -1, -2);
+        return view;
+    }
+    private TextView label(LinearLayout parent, String copy, int size, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(copy);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setPadding(0, px(6), 0, px(6));
+        parent.addView(t, -1, -2);
+        return t;
+    }
+    private void style(Button button, int bg, int fg) {
+        GradientDrawable d = new GradientDrawable();
+        d.setCornerRadius(px(12));
+        d.setColor(bg);
+        button.setBackground(d);
+        button.setTextColor(fg);
+    }
+    private Button button(LinearLayout parent, String caption, boolean small) {
+        Button b = new Button(this);
+        b.setText(caption);
+        b.setAllCaps(false);
+        b.setTextSize(small ? 16 : 18);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
+        b.setPadding(px(4), px(6), px(4), px(6));
+        b.setMinimumHeight(px(small ? 46 : 54));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(small ? 0 : -1, -2, small ? 1 : 0);
+        lp.setMargins(px(2), px(4), px(2), px(4));
+        parent.addView(b, lp);
+        return b;
+    }
+    private void options(LinearLayout parent, Button[] group, String... names) {
+        LinearLayout row = box(parent, true);
+        for (int i = 0; i < names.length; i++) {
+            final int index = i;
+            group[i] = button(row, names[i], true);
+            group[i].setOnClickListener(v -> {
+                if (group == levels) position = index + 1;
+                if (group == lengths) { size = index + 1; position = Math.min(size, position); }
+                if (group == modes) mode = index;
+                update();
+            });
+        }
+    }
+
+    @Override public void onCreate(Bundle bundle) {
+        super.onCreate(bundle);
+        getWindow().setStatusBarColor(INK);
+        getWindow().setNavigationBarColor(INK);
+        SharedPreferences p = ChainService.settings(this);
+        position = p.getInt("position", 3);
+        size = p.getInt("size", 3);
+        String origin = p.getString("origin", "");
+        mode = origin.isEmpty() ? 0 : origin.equals(ChainService.USB) ? 1 : 2;
+        running = p.getBoolean("active", false);
+        LinearLayout outer = box(null, false);
+        outer.setBackgroundColor(PAPER);
+        TextView badge = label(outer, "VOOST    /    EXERCIȚIU     •     LANȚ BLE", 15, GOLD, true);
+        badge.setBackgroundColor(INK);
+        badge.setGravity(Gravity.CENTER);
+        badge.setMinHeight(px(46));
+        ScrollView scroll = new ScrollView(this);
+        outer.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout body = box(null, false);
+        body.setPadding(px(16), px(8), px(16), px(16));
+        scroll.addView(body);
+        heading = label(body, "", 29, INK, true);
+        detail = label(body, "", 16, SOFT, false);
+        config = box(body, false);
+        label(config, "Câte tablete sunt în traseu?", 16, INK, true);
+        options(config, lengths, "1", "2", "3");
+        label(config, "Poziția acestei tablete", 16, INK, true);
+        options(config, levels, "1", "2", "3");
+        modeArea = box(config, false);
+        label(modeArea, "Ce face ultima tabletă?", 16, INK, true);
+        options(modeArea, modes, "Măsoară", "USB", "Rețea");
+        endpoint = new EditText(this);
+        endpoint.setSingleLine();
+        endpoint.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        endpoint.setHint("Adresa stației de exercițiu");
+        endpoint.setText(mode == 2 ? origin : "");
+        modeArea.addView(endpoint, -1, -2);
+        live = box(body, false);
+        live.setPadding(px(14), px(10), px(14), px(10));
+        live.setBackgroundColor(Color.WHITE);
+        ledIn = label(live, "Pornim Bluetooth…", 18, INK, true);
+        ledOut = label(live, "", 18, INK, true);
+        counts = label(live, "", 16, INK, true);
+        label(live, "Contorul arată pachete criptate. Doar telefonul poate confirma primirea.", 15, SOFT, false);
+        hint = label(body, "", 15, SOFT, false);
+        action = button(outer, "", false);
+        action.setOnClickListener(v -> {
+            if (running) { ChainService.stop(this); running = false; update(); }
+            else launch(true);
+        });
+        setContentView(outer);
+        update();
+    }
+
+    private void select(Button[] group, int n) {
+        for (int i = 0; i < group.length; i++) {
+            boolean on = n == i;
+            boolean enabled = group != levels || i < size;
+            group[i].setEnabled(enabled);
+            group[i].setSelected(on);
+            style(group[i], on ? INK : Color.WHITE, on ? Color.WHITE : enabled ? INK : 0xffa8b5b4);
+        }
+    }
+    private void update() {
+        heading.setText("Releu " + position + " din " + size);
+        detail.setText(position < size ? "Caută prin Bluetooth numai releul " + (position + 1) + "."
+            : mode == 0 ? "Întoarce pachetele spre stația de probă de pe telefon. Fără IP."
+            : mode == 1 ? "Stație de exercițiu prin USB pe portul 18787." : "Stație de exercițiu prin rețea.");
+        config.setVisibility(running ? View.GONE : View.VISIBLE);
+        live.setVisibility(running ? View.VISIBLE : View.GONE);
+        modeArea.setVisibility(position == size ? View.VISIBLE : View.GONE);
+        endpoint.setVisibility(mode == 2 ? View.VISIBLE : View.GONE);
+        select(levels, position - 1);
+        select(lengths, size - 1);
+        select(modes, mode);
+        hint.setTextColor(SOFT);
+        hint.setText(running ? "Poți stinge ecranul. Oprește releul pentru a schimba poziția."
+            : position < size && Build.VERSION.SDK_INT < 31
+                ? "Pentru scanarea BLE activează Locația. Aplicația nu citește poziția GPS."
+                : "Păstrează un singur releu la fiecare poziție. Fără asociere Bluetooth.");
+        action.setText(running ? "Oprește releul" : "Pornește releul");
+        style(action, running ? RED : GREEN, Color.WHITE);
+    }
+
+    private void error(String message) { hint.setTextColor(RED); hint.setText(message); }
+    private void launch(boolean ask) {
+        List<String> needed = new ArrayList<>();
+        if (Build.VERSION.SDK_INT >= 31) {
+            needed.add(Manifest.permission.BLUETOOTH_CONNECT);
+            needed.add(Manifest.permission.BLUETOOTH_ADVERTISE);
+            if (position < size) needed.add(Manifest.permission.BLUETOOTH_SCAN);
+        } else if (position < size) needed.add(Manifest.permission.ACCESS_FINE_LOCATION);
+        needed.removeIf(permission -> checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED);
+        if (!needed.isEmpty()) {
+            if (ask) requestPermissions(needed.toArray(new String[0]), 19);
+            else error("Lipsește permisiunea necesară pentru Bluetooth.");
+            return;
+        }
+        String origin = position < size || mode == 0 ? "" : mode == 1 ? ChainService.USB : endpoint.getText().toString().trim();
+        if (position == size && mode == 2 && !NetworkRoute.valid(origin)) {
+            error("Introdu o adresă HTTPS sau un server local al exercițiului.");
+            return;
+        }
+        if (ChainService.configure(this, position, size, origin)) {
+            running = true;
+            ledIn.setText("Pornim Bluetooth…");
+            ledOut.setText("");
+            counts.setText("");
+            update();
+        } else error("Android nu a putut porni releul. Reîncearcă.");
+    }
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code == 19 && !running) launch(false);
+    }
+    @Override protected void onStart() {
+        super.onStart();
+        running = ChainService.settings(this).getBoolean("active", false);
+        update();
+        ChainService.listen(this);
+    }
+    @Override protected void onStop() { ChainService.detach(this); super.onStop(); }
+    private void state(TextView line, String peer, String value) {
+        String text;
+        switch (value) {
+            case "loop": text = "retur local"; break;
+            case "wait": text = "așteaptă o alertă"; break;
+            case "ready": text = "conectat"; break;
+            case "listen": text = "așteaptă legătura"; break;
+            case "disabled": text = "Bluetooth oprit"; break;
+            case "permission": text = "acces refuzat"; break;
+            case "unsupported": text = "BLE indisponibil"; break;
+            case "retry": text = "reîncearcă"; break;
+            default: text = "caută…";
+        }
+        line.setText(peer + " · " + text);
+        line.setTextColor(value.equals("ready") || value.equals("loop") ? GREEN : INK);
+    }
+    @Override public void report(boolean enabled, int position, int size, String origin,
+            String lower, String upper, int received, int returned) {
+        if (running != enabled || this.position != position || this.size != size) {
+            running = enabled;
+            this.position = position;
+            this.size = size;
+            update();
+        }
+        state(ledIn, position == 1 ? "Telefon" : "Releu " + (position - 1), lower);
+        state(ledOut, position < size ? "Releu " + (position + 1) : origin.isEmpty() ? "Măsurare" : "Stație", upper);
+        counts.setText(received + " primite    /    " + returned + " puse pe retur");
+    }
+}

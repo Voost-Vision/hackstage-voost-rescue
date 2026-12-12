@@ -41,6 +41,8 @@ final class Central extends BluetoothGattCallback implements Closeable {
 
     private final Context context;
     private final int role;
+    private final UUID serviceId;
+    private final boolean tablet;
     private final Radio.Events events;
     private final RelayChoice<BluetoothDevice> choice;
     private volatile boolean closed;
@@ -56,15 +58,26 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private final Runnable retry = () -> scan(false);
 
     Central(Context context, int role, Radio.Events events) {
+        this(context, role, events, SERVICE, false);
+    }
+
+    // Only the separate test APK uses the legacy scanner with location permission.
+    Central(Context context, UUID next, Radio.Events events) {
+        this(context, Frame.COMBINED, events, next, true);
+    }
+
+    private Central(Context context, int role, Radio.Events events, UUID serviceId, boolean tablet) {
         this.context = context.getApplicationContext();
         this.role = role;
+        this.serviceId = serviceId;
+        this.tablet = tablet;
         this.events = events;
         choice = role == 0 || role == 1 ? new RelayChoice<>() : null;
     }
 
     synchronized void start() {
         if (worker != null || closed) return;
-        if (Build.VERSION.SDK_INT < 31 || role < 0 || (role > Frame.DESK && role != Frame.COMBINED)) {
+        if (Build.VERSION.SDK_INT < (tablet ? 24 : 31) || role < 0 || (role > Frame.DESK && role != Frame.COMBINED)) {
             closed = true;
             events.status(0, 0, "unsupported");
             return;
@@ -101,8 +114,11 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private void scan(boolean probe) {
         if (closed || search != null) return;
         try {
-            if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED
-                    || context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            boolean allowed = Build.VERSION.SDK_INT < 31
+                    ? tablet && context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    : context.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED
+                        && context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
+            if (!allowed) {
                 reset("permission");
                 return;
             }
@@ -127,7 +143,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
                 return;
             }
             if (!probe) events.status(0, 0, "dial");
-            ScanFilter filter = new ScanFilter.Builder().setServiceUuid(new ParcelUuid(SERVICE)).build();
+            ScanFilter filter = new ScanFilter.Builder().setServiceUuid(new ParcelUuid(serviceId)).build();
             ScanSettings settings = new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build();
             search = new Search(scanner, probe);
             scanner.startScan(Collections.singletonList(filter), settings, search);
@@ -153,7 +169,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
 
         @Override public void onScanResult(int type, ScanResult result) {
             worker.post(() -> {
-                if (closed || search != this || !result.isConnectable()) return;
+                if (closed || search != this || (Build.VERSION.SDK_INT >= 26 && !result.isConnectable())) return;
                 BluetoothDevice device = result.getDevice();
                 boolean fresh = choice == null || choice.seen(device, SystemClock.uptimeMillis());
                 if (probe) {
@@ -199,8 +215,10 @@ final class Central extends BluetoothGattCallback implements Closeable {
         if (switching) events.status(0, 0, "dial");
         if (choice != null) choice.connecting(device);
         request(() -> {
-            link = device.connectGatt(context, false, this,
-                BluetoothDevice.TRANSPORT_LE, BluetoothDevice.PHY_LE_1M_MASK, worker);
+            link = Build.VERSION.SDK_INT >= 26
+                    ? device.connectGatt(context, false, this, BluetoothDevice.TRANSPORT_LE,
+                        BluetoothDevice.PHY_LE_1M_MASK, worker)
+                    : device.connectGatt(context, false, this, BluetoothDevice.TRANSPORT_LE);
             return link != null;
         });
     }
@@ -220,7 +238,17 @@ final class Central extends BluetoothGattCallback implements Closeable {
         }
     }
 
+    // API 24–25 cannot accept a Handler in connectGatt. Make their callbacks
+    // obey the same serialized lifetime as modern Android callbacks.
+    private boolean defer(Runnable action) {
+        if (closed) return true;
+        if (Build.VERSION.SDK_INT >= 26 || worker.getLooper().isCurrentThread()) return false;
+        worker.post(action);
+        return true;
+    }
+
     @Override public void onConnectionStateChange(BluetoothGatt gatt, int status, int state) {
+        if (defer(() -> onConnectionStateChange(gatt, status, state))) return;
         if (closed || link != gatt) return;
         if (status != BluetoothGatt.GATT_SUCCESS || state != BluetoothProfile.STATE_CONNECTED) {
             reset("retry");
@@ -237,10 +265,11 @@ final class Central extends BluetoothGattCallback implements Closeable {
     }
 
     @Override public void onServicesDiscovered(BluetoothGatt gatt, int status) {
+        if (defer(() -> onServicesDiscovered(gatt, status))) return;
         if (closed || link != gatt || !discoveryStarted || tx != null) return;
         request(() -> {
             if (status != BluetoothGatt.GATT_SUCCESS) return false;
-            BluetoothGattService service = gatt.getService(SERVICE);
+            BluetoothGattService service = gatt.getService(serviceId);
             if (service == null) return false;
             tx = service.getCharacteristic(WRITE);
             rx = service.getCharacteristic(NOTIFY);
@@ -261,6 +290,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
     }
 
     @Override public void onDescriptorWrite(BluetoothGatt gatt, BluetoothGattDescriptor descriptor, int status) {
+        if (defer(() -> onDescriptorWrite(gatt, descriptor, status))) return;
         if (closed || link != gatt || descriptor != subscription || channel != null) return;
         if (status != BluetoothGatt.GATT_SUCCESS) {
             reset("retry");
@@ -302,6 +332,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
     }
 
     @Override public void onCharacteristicWrite(BluetoothGatt gatt, BluetoothGattCharacteristic target, int status) {
+        if (defer(() -> onCharacteristicWrite(gatt, target, status))) return;
         if (closed || link != gatt || target != tx || channel == null) return;
         if (status != BluetoothGatt.GATT_SUCCESS) {
             reset("retry");
@@ -316,10 +347,14 @@ final class Central extends BluetoothGattCallback implements Closeable {
 
     @SuppressWarnings("deprecation")
     @Override public void onCharacteristicChanged(BluetoothGatt gatt, BluetoothGattCharacteristic source) {
-        if (Build.VERSION.SDK_INT < 33) onCharacteristicChanged(gatt, source, source.getValue());
+        if (Build.VERSION.SDK_INT < 33) {
+            byte[] value = source.getValue();
+            onCharacteristicChanged(gatt, source, value == null ? null : value.clone());
+        }
     }
 
     @Override public void onCharacteristicChanged(BluetoothGatt gatt, BluetoothGattCharacteristic source, byte[] value) {
+        if (defer(() -> onCharacteristicChanged(gatt, source, value))) return;
         if (closed || link != gatt || source != rx || channel == null) return;
         Frame frame = channel.notification(value);
         if (frame != null) {

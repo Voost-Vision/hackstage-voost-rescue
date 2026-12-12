@@ -42,14 +42,20 @@ final class BleRelay implements Closeable {
 
     private final Context context;
     private final Events events;
+    private final UUID serviceId;
     private final HandlerThread thread = new HandlerThread("mesh-ble-relay");
     private Handler worker;
     private volatile boolean closed;
     private volatile Server active;
 
     BleRelay(Context context, Events events) {
+        this(context, events, SERVICE);
+    }
+
+    BleRelay(Context context, Events events, UUID serviceId) {
         this.context = context.getApplicationContext();
         this.events = events;
+        this.serviceId = serviceId;
     }
 
     synchronized void start() {
@@ -124,7 +130,7 @@ final class BleRelay implements Closeable {
                 fail("unsupported");
                 return;
             }
-            BluetoothGattService service = new BluetoothGattService(SERVICE,
+            BluetoothGattService service = new BluetoothGattService(serviceId,
                     BluetoothGattService.SERVICE_TYPE_PRIMARY);
             service.addCharacteristic(new BluetoothGattCharacteristic(WRITE,
                     BluetoothGattCharacteristic.PROPERTY_WRITE, BluetoothGattCharacteristic.PERMISSION_WRITE));
@@ -141,7 +147,7 @@ final class BleRelay implements Closeable {
 
         @Override public void onServiceAdded(int status, BluetoothGattService service) {
             post(() -> {
-                if (status != SUCCESS || !SERVICE.equals(service.getUuid())) {
+                if (status != SUCCESS || !serviceId.equals(service.getUuid())) {
                     fail("retry");
                     return;
                 }
@@ -150,7 +156,7 @@ final class BleRelay implements Closeable {
                         .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH)
                         .setConnectable(true).build();
                 AdvertiseData data = new AdvertiseData.Builder()
-                        .setIncludeDeviceName(false).addServiceUuid(new ParcelUuid(SERVICE)).build();
+                        .setIncludeDeviceName(false).addServiceUuid(new ParcelUuid(serviceId)).build();
                 advertiser.startAdvertising(settings, data, advertising);
             });
         }
