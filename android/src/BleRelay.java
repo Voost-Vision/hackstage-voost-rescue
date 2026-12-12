@@ -49,6 +49,7 @@ final class BleRelay implements Closeable {
     private static final int REJECT = BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED;
     private static final int CHECK_MS = 2000;
     private static final int MISSING_CHECKS = 3;
+    private static final int DESK_GRACE_CHECKS = 10000 / CHECK_MS + 1;
     private static final int RECONNECT_CHECKS = 6000 / CHECK_MS;
     private static final int REFRESH_CHECKS = 30000 / CHECK_MS;
 
@@ -132,6 +133,7 @@ final class BleRelay implements Closeable {
         boolean accepting;
         final Map<BluetoothDevice, Integer> misses = new HashMap<>();
         int checksToRefresh = REFRESH_CHECKS;
+        int deskGrace;
         boolean discoveryExtended;
         BleRelayProtocol.Notification<BluetoothDevice> inFlight;
         int lastMask = -1;
@@ -295,18 +297,24 @@ final class BleRelay implements Closeable {
 
         // Only trust the disappearance of a subscriber this API has actually
         // seen. A connection callback alone is neither a role nor a subscription.
-        void reconcile() {
+        boolean reconcile() {
             List<BluetoothDevice> subscribers = links.subscribers();
-            if (subscribers.isEmpty()) return;
+            if (subscribers.isEmpty()) return false;
             List<BluetoothDevice> devices = connected();
+            boolean roleSeen = false;
             for (BluetoothDevice device : subscribers) {
                 Integer previous = misses.get(device);
                 if (devices != null && devices.contains(device)) {
                     misses.put(device, 0);
+                    if (links.port(device) >= 0) roleSeen = true;
                 } else if (previous == null) {
                     continue;
                 } else if (devices == null || previous + 1 < MISSING_CHECKS) {
                     misses.put(device, devices == null ? 0 : previous + 1);
+                } else if (deskGrace > 0 && links.port(device) == Frame.DESK) {
+                    // Allow the next ten-second desk check to contradict a
+                    // stale snapshot. A real disconnect still takes effect immediately.
+                    continue;
                 } else if (inFlight == null || !device.equals(inFlight.device)) {
                     // A pending fragment has its own five-second deadline.
                     misses.remove(device);
@@ -315,6 +323,7 @@ final class BleRelay implements Closeable {
                 }
             }
             report();
+            return roleSeen;
         }
 
         void check() {
@@ -323,11 +332,12 @@ final class BleRelay implements Closeable {
                 return;
             }
             int before = lastMask;
-            reconcile();
+            boolean roleSeen = reconcile();
+            if (deskGrace > 0) deskGrace--;
             // A role vanished without a disconnect callback. Renew discovery
             // once while the remaining branch is still usable, even if its
             // writes keep postponing the routine idle refresh.
-            boolean silentLoss = lastMask != before && lastMask > 0;
+            boolean silentLoss = roleSeen && lastMask != before;
             if (advertising != null && currentAdvertiser() == null) {
                 retryAdvertising();
             } else if (silentLoss || --checksToRefresh == 0) {
@@ -367,6 +377,7 @@ final class BleRelay implements Closeable {
                 checksToRefresh = lastMask > 0 && mask == 0 && links.subscribers().isEmpty()
                         ? RECONNECT_CHECKS : REFRESH_CHECKS;
                 discoveryExtended = false;
+                if ((mask & (1 << Frame.DESK)) == 0) deskGrace = 0;
                 lastMask = mask;
                 events.status(mask, mask == 0 ? "listen" : "ready");
             }
@@ -513,6 +524,7 @@ final class BleRelay implements Closeable {
                 if (!respond(device, id, SUCCESS, 0, null)) return;
                 if (misses.containsKey(device)) misses.put(device, 0);
                 boolean fromDesk = deskHere && links.port(device) == Frame.DESK;
+                if (fromDesk) deskGrace = DESK_GRACE_CHECKS;
                 // The only accepted two-byte desk write is its registration.
                 // Repeating it proves contact but must not hide a missing branch.
                 if (!fromDesk || copy.length != 2) checksToRefresh = REFRESH_CHECKS;

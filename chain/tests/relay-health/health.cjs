@@ -113,6 +113,23 @@ async function exercise(t, api, chosen, fault) {
 }
 
 const faults = {
+  async "stație singură omisă din listă 40 s dinaintea primei verificări la 10 s"({ step, log }) {
+    await step("cut MR", "profile empty");
+    for (let n = 0; n < 4; n++) await step("advance 10000", "check D", "advance 2");
+    exactly(log, "D check-ok", 4);
+    for (const key of ["R open", "R status desk_wait", "D lost R"]) exactly(log, key, 0);
+    await step("profile normal", "restore MR", "advance 12000");
+    exactly(log, "M registered R f00472");
+  },
+
+  async "server pierdut imediat după reverificarea portului, lista corectă"({ step, log }) {
+    await step("advance 10000", "check D", "advance 2", "radio silent-service", "advance 1000",
+      "radio on", "advance 30000");
+    for (const key of ["D check-ok", "R open", "R status desk_wait", "R ad ", "M registered R f00472"])
+      exactly(log, key);
+    exactly(log, "D registered R f002", 2);
+  },
+
   async "reînregistrări la 10 s, anunț pierdut și două răspunsuri"({ step, log }) {
     await step("cut MR", "advance 50", "radio hidden", "radio on");
     for (let n = 0; n < 5; n++) await step("advance 10000", "check D", "advance 2");
@@ -126,7 +143,7 @@ const faults = {
   },
 
   async "anunț dispărut cu cereri succesive la 1,5 s"({ step, log }, packet) {
-    await step("radio hidden", "cut DR", "advance 1000", "radio on", "advance 5500");
+    await step("advance 14000", "radio hidden", "cut DR", "advance 1000", "radio on", "advance 5500");
     exactly(log, "R status desk_wait");
     for (let n = 0; n < 5; n++) await step("send A " + packet, "advance 1500");
     await step("restore DR", "advance 100");
@@ -139,7 +156,7 @@ const faults = {
   },
 
   async "lista GATT omite stația în timp ce aceasta primește notificări"({ step, log }, packet) {
-    await step("profile empty");
+    await step("advance 14000", "profile empty");
     for (let n = 0; n < 8; n++) await step("send A " + packet, "advance 1500");
     exactly(log, "D packet 2 0 " + packet, 8);
     await step("profile normal");
@@ -147,7 +164,8 @@ const faults = {
   },
 
   async "a treia omisiune în timpul primului fragment, confirmat după 4,5 s"({ step, log }, packet) {
-    await step("profile empty", "advance 4000", "fault notify", "send A " + packet, "advance 4700", "profile normal");
+    await step("advance 14000", "profile empty", "advance 4000", "fault notify", "send A " + packet,
+      "advance 4700", "profile normal");
     exactly(log, "R slow-notify");
     exactly(log, "D packet 2 0 " + packet);
     exactly(log, "R status desk_wait", 0);
@@ -192,8 +210,10 @@ for (const mode of ["repaus sănătos", "server pierdut", "server pierdut după 
     }
     await step("fault observe", "profile frozen");
     const commands = lost ? ["radio silent-service", "advance 1000", "radio on"] : ["advance 1000"];
-    if (checking) for (let n = 0; n < 50; n++) commands.push("check D", "advance 10000");
-    commands.push(checking ? "advance 9000" : "advance 509000");
+    if (checking) {
+      commands.push("advance 9000");
+      for (let n = 0; n < 50; n++) commands.push("check D", "advance 10000");
+    } else commands.push("advance 509000");
     const window = await step(...commands);
     const snapshots = matches(window, "R snapshot ");
     assert.equal(snapshots.length, 255);

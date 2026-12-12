@@ -59,6 +59,12 @@ public final class ContactProbe implements BleRelay.Events {
             assert contacts == 0;
             write(desk, DESK, true);
             assert contacts == (local ? 1 : 0);
+            if (local) {
+                server.clients.remove(desk);
+                Handler.advance(10000);
+                assert mask == 5 && !server.closed;
+                server.clients.add(desk);
+            }
             write(desk, new byte[]{0}, false);
             write(desk, DESK, true);
             assert contacts == (local ? 2 : 0);
@@ -76,6 +82,25 @@ public final class ContactProbe implements BleRelay.Events {
             server.responseOk = false;
             write(desk, DESK, true);
             assert contacts == (local ? 6 : 0) && mask == 1;
+            if (local) {
+                server.responseOk = true;
+                server.clients.add(desk); // New connection, no CONNECTED callback.
+                write(desk, DESK, false);
+                server.callback.onDescriptorWriteRequest(desk, ++id, server.service.output.cccd, false, true, 1,
+                        BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+                Handler.advance(0);
+                assert server.lastId == id && server.lastStatus != 0;
+                server.callback.onDescriptorWriteRequest(desk, ++id, server.service.output.cccd, false, false, 0,
+                        BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+                Handler.advance(0);
+                write(desk, DESK, false);
+                server.callback.onDescriptorWriteRequest(desk, ++id, server.service.output.cccd, false, true, 0,
+                        BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+                Handler.advance(0);
+                assert server.lastId == id && server.lastStatus == 0 && contacts == 6 && mask == 1;
+                write(desk, DESK, true);
+                assert contacts == 7 && mask == 5;
+            }
         }
         Handler.advance(0);
         assert server.closed;
