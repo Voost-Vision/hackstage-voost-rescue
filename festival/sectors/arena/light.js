@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { roofHeight } from './stages.js'
 import { Batch, instances } from './geometry.js'
 import { cascades, eclipse, feather, paving, sunset } from './textures.js'
 
@@ -54,9 +55,10 @@ export function projectors(group, b, m, large) {
   for (let i = 0; i < count; i++) {
     const k = 2 * i / (count - 1) - 1
     const a = Math.PI / 2 - k * 1.28
-    const r = large ? 16.13 : 10.36 + 1.41 * Math.sin(3 * a) ** 2
-    const x = r * Math.cos(a), y = (large ? 19 : 9.9) + r * Math.sin(a)
-    const z = large ? -2.02 : -3.09
+    const r = 16.13
+    const x = large ? r * Math.cos(a) : 9.6 * k
+    const y = large ? 19 + r * Math.sin(a) : roofHeight(x) + 0.66
+    const z = large ? -2.02 : -1.58
     const color = large ? (i % 2 ? 0x58eeff : 0xc36dff) : (i % 2 ? 0xff6754 : 0xffc15d)
     b.body.box(x, y, z - 0.28, 0.72, 0.69, 0.72, 0x152331)
     b.lights.panel(x, y, z + 0.1, 0.48, 0.45, color)

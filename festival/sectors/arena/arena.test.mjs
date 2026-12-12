@@ -168,3 +168,63 @@ test('Centrul discului rămâne fix din rotație și deplasare, iar culorile de 
     assert.ok(center.clone().applyMatrix3(matrix).distanceTo(center) < 1e-6)
   }
 })
+
+test('Aripile au trei benzi orizontale pe parte, cu retrageri și întoarceri spre disc', () => {
+  const pos = root.getObjectByName('Aripi în cascadă').geometry.attributes.position
+  for (const side of [-1, 1]) {
+    const rows = new Map()
+    for (let i = 0; i < pos.count; i++) {
+      const x = side * pos.getX(i), y = pos.getY(i)
+      if (x <= 0) continue
+      if (!rows.has(y)) rows.set(y, new T.Box3())
+      rows.get(y).expandByPoint(new T.Vector3(x, y, pos.getZ(i)))
+    }
+    const levels = [...rows.keys()].sort((a,b) => a - b)
+    assert.equal(levels.length, 6)
+    let end = Infinity
+    for (let i = 0; i < levels.length; i += 2) {
+      const lower = rows.get(levels[i]), upper = rows.get(levels[i+1])
+      assert.equal(lower.max.x, upper.max.x)
+      assert.ok(lower.max.x < end && lower.max.z - lower.min.z > 3)
+      assert.ok(lower.max.x - lower.min.x > 3 * (levels[i+1] - levels[i]))
+      end = lower.max.x
+    }
+  }
+})
+
+test('Ecranele sunt vizibile din cele trei poziții ale studioului, inclusiv prin portal', () => {
+  function shot(eye, aim, fov) {
+    const lens = new T.PerspectiveCamera(fov, 16 / 9, 0.1, 1000)
+    lens.position.set(...eye)
+    lens.lookAt(...aim)
+    lens.updateMatrixWorld()
+    return lens
+  }
+  function visible(group, lens, target, name) {
+    const point = group.localToWorld(new T.Vector3(...target))
+    const origin = lens.position
+    const projected = point.clone().project(lens)
+    assert.ok(projected.toArray().every(n => Math.abs(n) <= 1))
+    const ray = new T.Raycaster(origin, point.clone().sub(origin).normalize())
+    const hit = ray.intersectObjects(group.children.filter(o => o.visible && !o.userData.noExport))[0]
+    assert.equal(hit?.object.name, name, String(target))
+    assert.ok(hit.point.distanceTo(point) < 0.01)
+  }
+  const arena = editable.get('Arena · Eclipsă')
+  const central = editable.get('Scena Centrală · Maree')
+  const arenaView = shot([29,8,66], [56,11,152], 50)
+  for (const [edition, lens] of [
+    ['park', shot([189,6,-107], [221,6,-142], 51)],
+    ['festival', shot([174,9,-104], [221,7,-142], 49)]
+  ]) {
+    camera.position.copy(lens.position)
+    show(2, {edition})
+    for (const target of [[0,7,-7.08], [0,16,-2], [-11,20,-1.45], [11,20,-1.45], [-17,4,-2.05], [17,4,-2.05]]) {
+      visible(central, lens, target, 'Fâșii de apus')
+    }
+    visible(arena, arenaView, [0,19,-2.96], 'Ecran circular')
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i++) visible(arena, arenaView, [side * 31, 4.7 + i * 5.85, -0.44 - i * 0.62], 'Aripi în cascadă')
+    }
+  }
+})
