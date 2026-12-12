@@ -2,14 +2,14 @@
 
 În exercițiu, participantul poate pregăti poziția reală înainte de SOS. Refuzul, lipsa unui punct recent sau pierderea semnalului GPS lasă disponibilă trimiterea fără poziție. **Poziția disponibilă pe telefon nu dovedește primirea alertei.** Numai răspunsul dispeceratului confirmă primirea și numai operatorul poate prelua cazul.
 
-Acest ghid acoperă [activitatea Android](../../android/src/MainActivity.java) și [pregătirea poziției](../../android/src/PhoneFix.java). Conectarea butoanelor și folosirea punctului în mesajul criptat aparțin integrării web separate.
+Acest ghid acoperă [activitatea Android](../../android/src/MainActivity.java) și [pregătirea poziției](../../android/src/PhoneFix.java). Vezi și [butonul din pagină](../../web/sos-fix.js) și [formatul mesajului criptat](../geo-packet/README.md).
 
-## Probă după integrarea paginii
+## Probă pe telefon
 
 1. Pe un Android 12 sau mai nou alege **Participant** și codul individual A sau B. Alege **Doar Bluetooth**. În modul avion reactivează Bluetooth. Lasă aplicația în prim-plan. Simularea locală, măsurarea distanței, rolurile grupate, releul, dispeceratul și telefonul cu rută IP rămân fără acces la poziție prin această funcție.
-2. Înainte de SOS, alege explicit pregătirea poziției. Dacă Android cere acordul, poți permite accesul precis, accepta doar poziția aproximativă sau refuza. Un punct aproximativ poate acoperi o zonă mare. GPS poate funcționa fără internet. În interior sau la prima pornire e posibil să lipsească un punct recent.
+2. Înainte de SOS, apasă **Include locația**. Dacă Android cere acordul, poți permite accesul precis, accepta doar poziția aproximativă sau refuza. Un punct aproximativ poate acoperi o zonă mare. GPS poate funcționa fără internet. În interior sau la prima pornire e posibil să lipsească un punct recent.
 3. Trimite SOS când ai nevoie în exercițiu. Poți continua și fără să aștepți localizarea. La trimitere, telefonul folosește cel mult un punct disponibil atunci, vechi de cel mult 30 de secunde. Reia aceeași alertă cu mesajul inițial.
-4. Pentru a renunța înainte de SOS, anulează pregătirea sau ieși din aplicație. La revenire e necesară o acțiune nouă. Dialogul de permisiune Android poate întrerupe ecranul. După răspuns, pregătirea poate începe numai în prim-plan, dacă cererea e încă valabilă. După 120 de secunde de la pregătire, aceasta expiră.
+4. Pentru a renunța înainte de SOS, apasă **Renunță la locație** sau ieși din aplicație. La revenire e necesară o acțiune nouă. Dialogul de permisiune Android poate întrerupe ecranul. După răspuns, pregătirea poate începe numai în prim-plan, dacă cererea e încă valabilă. Pregătirea expiră la 120 de secunde de la cerere, inclusiv timpul petrecut în dialog.
 5. În proba A/B, refuză localizarea pe B. Trimite două alerte. După ambele primiri întrerupe legătura, preia doar A și reconectează. Verifică **Alertă preluată** pe A, **Alertă primită** pe B și două cazuri la stație. Repetă cu B preluat. Folosește [resetarea exercițiului](../../android/README.md) la final. Evită capturile sau jurnalele cu coordonate.
 
 ## Contract pentru pagina ambalată
@@ -27,7 +27,9 @@ Interfața alege explicit gestul de consimțământ și momentul SOS. Verificare
 
 ## Precizie și limite
 
-Telefonul solicită activ doar GPS. Poate folosi și actualizări pasive sau puncte pe care Android le are deja în memorie pentru furnizorii GPS, pasiv, combinat sau de rețea. Modulul nu pornește localizarea prin rețea, nu contactează un serviciu extern și nu cere permisiune de localizare în fundal. Disponibilitatea GPS și a poziției aproximative depinde de Android, aparat și mediu.
+După gestul participantului și acordarea permisiunii în prim-plan, aplicația cere actualizări de la GPS și de la furnizorul combinat Android (`FUSED_PROVIDER`). Ambele cereri au intervalul de o secundă și același termen de oprire. Dacă GPS încă nu livrează, un punct combinat recent poate fi folosit imediat. Aplicația păstrează și actualizările pasive. Dacă un furnizor lipsește, refuză cererea sau dă eroare la citire, celelalte surse rămân disponibile.
+
+Aplicația verifică și ultimele puncte memorate de Android pentru GPS, furnizorul combinat, cel pasiv și cel de rețea. Pentru `NETWORK_PROVIDER` citește doar memoria. Modulul nu deschide conexiuni de rețea și nu solicită acces în fundal. Android decide ce surse folosește pentru poziția combinată. Disponibilitatea unui punct în modul avion depinde de telefon și de mediu.
 
 În timpul pregătirii, codul nativ reține în memorie numai valorile necesare ale punctelor încă utile. Alege precizia raportată în metri cu valoarea cea mai mică, apoi punctul cel mai recent la egalitate. Verifică din nou vechimea la SOS cu ceasul monoton, inclusiv dacă temporizatorul interfeței întârzie. Respinge marcajele de timp nule sau viitoare, vechimea peste 30 s, coordonatele în afara limitelor, precizia absentă, nepozitivă sau infinită, valorile nenumerice și punctele marcate de Android ca simulate. Marcajul platformei nu dovedește autenticitatea unui punct.
 
@@ -38,18 +40,20 @@ La consum sau anulare, modulul invalidează cererea și golește lista înainte 
 Din rădăcina proiectului, cu JDK 17 și Node.js cu Web Crypto, rulează
 
 ```sh
-node --test --test-concurrency=1 tests/phone-fix/phone-fix.test.cjs tests/mesh.test.cjs tests/Central.test.cjs tests/BleRelay.test.cjs
+node --test --test-concurrency=1 tests/phone-fix/phone-fix.test.cjs tests/mesh.test.cjs tests/Central.test.cjs tests/BleRelay.test.cjs tests/geo-packet/*.test.cjs
 ```
 
-[Proba Java](PhoneFixTest.java) pornește activitatea din proiect cu [dubluri Android](android.cjs). Verifică pagina și scripturile, rolurile, gestul, ruta IP, refuzul, permisiunea aproximativă, dezactivarea localizării, pierderea acordului, dialogul în ambele ordini față de reluare, anularea, consumul unic, selecția punctului, limitele de timp și repornirea Bluetooth. Dublurile înlocuiesc inclusiv ceasul, WebView, permisiunile și radioul. [Probele A/B](phone-fix.test.cjs) folosesc separat terminalele din [Mesh](../../web/mesh.js) și trimit fără poziție, cu transport în memorie.
+[Proba Java](PhoneFixTest.java) pornește activitatea din proiect cu [dubluri Android](android.cjs). Verifică pagina și scripturile, rolurile, gestul, ruta IP, refuzul, permisiunea aproximativă, dezactivarea localizării, pierderea acordului, dialogul în ambele ordini față de reluare, anularea, consumul unic, selecția punctului, limitele de timp și repornirea Bluetooth. Dublurile înlocuiesc inclusiv ceasul, WebView, permisiunile și radioul.
 
-Pe 12 decembrie 2026 au trecut cele 12 teste ale comenzii. În ambele alegeri A/B numai participantul ales a primit preluarea după reconectarea simulată. Au trecut și compilarea surselor Android cu SDK 33, probele Java `Frames` și `Combined`, conversia DEX pentru API minim 23 și împachetarea resurselor cu AAPT2. Manifestul verificat păstrează versiunea 0.6, cod 6.
+[Probele A/B](phone-fix.test.cjs) trimit rezultatele celor două activități Android simulate prin [Mesh](../../web/mesh.js), cu transport în memorie. Pe A, GPS nu livrează și punctul combinat are exact 30 s la SOS. Pe B, furnizorul combinat refuză cererea și alerta pleacă fără poziție. Stația primește punctul doar pentru A. Întrerupem legătura după primire și preluăm pe rând A și B în exerciții distincte. Repetăm și cu ambele alerte fără punct.
 
-Probele nu au accesat aparate, o rețea locală sau date personale. Nu au verificat pe un telefon dialogul Android, recepția GPS offline, WebView sau BLE fizic. Transmiterea unui punct până la dispecerat și reluarea după repornire cu un astfel de pachet necesită integrarea web și o probă separată.
+Pe 12 decembrie 2026 au trecut toate cele 25 de teste ale comenzii la `0ca9b20`. După reconectarea simulată, doar participantul ales a primit preluarea. Celălalt a rămas la **Alertă primită**. Stația a păstrat două cazuri. Cu Android SDK 33, `bash android/build.sh --java-only` a compilat sursele și a trecut probele Java `Frames` și `Combined`.
+
+Aceste probe folosesc date fictive. Rămân de verificat pe aparat dialogul Android, WebView, disponibilitatea poziției combinate în modul avion, timpii reali de localizare și transmiterea prin Bluetooth până la dispecerat.
 
 ## Surse și contribuții
 
-OpenAI Codex (GPT-6.3 Astra) a scris în acest proiect integrarea Android, testele, datele sintetice și ghidul la cererea lui Radu. Fără biblioteci sau date externe adăugate. Verificarea locală a folosit Eclipse Temurin OpenJDK 17.0.21+9 cu `--release 8` (GPLv2 cu Classpath Exception), Android SDK Platform 33 revizia 3 și Build Tools 34.0.0 cu D8 8.2.2-dev și AAPT2 (Android SDK License) și Node.js 26.14.0 (MIT și licențele componentelor incluse).
+OpenAI Codex (GPT-6.3 Astra) a scris în acest proiect integrarea Android, testele, datele sintetice și ghidul la cererea lui Radu. Fără biblioteci sau date externe adăugate. Verificarea locală a folosit Eclipse Temurin OpenJDK 17.0.21+9 cu `--release 8` (GPLv2 cu Classpath Exception), Android SDK Platform 33 revizia 3 (Android SDK License) și Node.js 26.14.0 (MIT și licențele componentelor incluse).
 
 Documentație oficială consultată pe 12 decembrie 2026, fără preluare de cod sau texte
 
