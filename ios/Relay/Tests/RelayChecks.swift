@@ -172,6 +172,20 @@ enum RelayChecks {
         for frame in a { send(2, frame) }
         precondition(restored.sent.count == 4 && restored.sent.allSatisfy { $0.0 === peers[0] })
         precondition(status == (5, 1, "ready"))
+        // An IP station can be available even without a BLE desk.
+        relay.peripheralManager(restored, central: peers[2], didUnsubscribeFrom: notify)
+        var submitted: [(Int, String)] = []
+        relay.onAlert = { submitted.append(($0, $1)) }
+        for frame in a { send(0, frame) }
+        precondition(submitted.count == 1 && submitted[0].0 == 0)
+        precondition(submitted[0].1 == String(repeating: "A", count: 62) + "==")
+        relay.reply(slot: 1, packet: submitted[0].1)
+        relay.reply(slot: 0, packet: "invalid")
+        precondition(restored.sent.count == 4)
+        relay.reply(slot: 0, packet: submitted[0].1)
+        precondition(restored.sent.count == 8)
+        precondition(restored.sent.suffix(4).allSatisfy { $0.0 === peers[0] })
+        precondition(restored.sent.suffix(4).map { $0.1 } == a)
         restored.state = .poweredOff
         relay.peripheralManagerDidUpdateState(restored)
         precondition(status == (0, 0, "disabled"))

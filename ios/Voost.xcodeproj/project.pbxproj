@@ -10,6 +10,9 @@
 		A10000000000000000000002 /* RelayCentral.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* RelayCentral.swift */; };
 		A10000000000000000000003 /* Channel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000003 /* Channel.swift */; };
 		A10000000000000000000004 /* web in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000004 /* web */; };
+		A10000000000000000000007 /* RelayRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000007 /* RelayRouter.swift */; };
+		A10000000000000000000008 /* RelayService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000008 /* RelayService.swift */; };
+		A10000000000000000000009 /* NetworkRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000009 /* NetworkRoute.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -19,6 +22,9 @@
 		A20000000000000000000004 /* web */ = {isa = PBXFileReference; lastKnownFileType = folder; name = web; path = ../web; sourceTree = SOURCE_ROOT; };
 		A20000000000000000000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A20000000000000000000006 /* Voost.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Voost.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A20000000000000000000007 /* RelayRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Relay/RelayRouter.swift; sourceTree = SOURCE_ROOT; };
+		A20000000000000000000008 /* RelayService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Relay/RelayService.swift; sourceTree = SOURCE_ROOT; };
+		A20000000000000000000009 /* NetworkRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Network/NetworkRoute.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -46,6 +52,9 @@
 				A20000000000000000000001 /* VoostApp.swift */,
 				A20000000000000000000002 /* RelayCentral.swift */,
 				A20000000000000000000003 /* Channel.swift */,
+				A20000000000000000000007 /* RelayRouter.swift */,
+				A20000000000000000000008 /* RelayService.swift */,
+				A20000000000000000000009 /* NetworkRoute.swift */,
 				A20000000000000000000005 /* Info.plist */,
 			);
 			path = Voost;
@@ -103,6 +112,9 @@
 			files = (
 				A10000000000000000000001 /* VoostApp.swift in Sources */,
 				A10000000000000000000002 /* RelayCentral.swift in Sources */,
+				A10000000000000000000007 /* RelayRouter.swift in Sources */,
+				A10000000000000000000008 /* RelayService.swift in Sources */,
+				A10000000000000000000009 /* NetworkRoute.swift in Sources */,
 				A10000000000000000000003 /* Channel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

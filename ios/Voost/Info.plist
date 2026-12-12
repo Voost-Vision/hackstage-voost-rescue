@@ -23,7 +23,13 @@
     <key>LSRequiresIPhoneOS</key>
     <true/>
     <key>NSBluetoothAlwaysUsageDescription</key>
-    <string>În exercițiu, telefonul folosește Bluetooth pentru a trimite alerte fictive și a primi confirmări prin releul din apropiere.</string>
+    <string>În exercițiu trimitem alerte fictive și confirmări între dispozitive apropiate. Dacă permiți, telefonul le retransmite și în fundal.</string>
+    <key>UIBackgroundModes</key>
+    <array><string>bluetooth-peripheral</string></array>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Stația privată pe care o configurezi poate primi mesaje de exercițiu criptate prin rețeaua locală.</string>
+    <key>NSAppTransportSecurity</key>
+    <dict><key>NSAllowsLocalNetworking</key><true/></dict>
     <key>UIApplicationSceneManifest</key>
     <dict>
         <key>UIApplicationSupportsMultipleScenes</key>

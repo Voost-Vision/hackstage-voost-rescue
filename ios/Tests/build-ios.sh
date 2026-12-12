@@ -8,7 +8,7 @@ for file do
     exit 1
   fi
 done
-xcodebuild -project Voost.xcodeproj -scheme Voost -configuration Debug \
+xcodebuild -jobs "${XCODE_JOBS:-2}" -project Voost.xcodeproj -scheme Voost -configuration Debug \
   -destination 'generic/platform=iOS Simulator' -derivedDataPath "$PWD/build/DerivedData" \
   CODE_SIGNING_ALLOWED=NO build
 app=build/DerivedData/Build/Products/Debug-iphonesimulator/Voost.app

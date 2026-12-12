@@ -20,6 +20,10 @@ def prepare(work):
     project = ios / "Voost.xcodeproj"
     shutil.copytree(IOS / project.name, project, ignore=shutil.ignore_patterns("xcuserdata"))
     shutil.copytree(IOS / "Voost", ios / "Voost")
+    for part in ("Relay", "Network"):
+        (ios / part).mkdir()
+        for source in (IOS / part).glob("*.swift"):
+            shutil.copy2(source, ios / part)
     shutil.copytree(IOS.parent / "web", work / "web")
     shutil.copy2(IOS / "UITests" / f"{NAME}.swift", ios)
 
@@ -83,7 +87,7 @@ def run(work, output):
         "com.apple.CoreSimulator.SimRuntime.iOS-27-2"], text=True).strip()
     try:
         print(f"Simulator temporar {device}", flush=True)
-        subprocess.run(["xcodebuild", "test", "-quiet", "-project", project, "-scheme", "Voost",
+        subprocess.run(["xcodebuild", "test", "-jobs", "2", "-quiet", "-project", project, "-scheme", "Voost",
                         "-destination", f"platform=iOS Simulator,id={device}",
                         "-derivedDataPath", work / "DerivedData", "-resultBundlePath", result,
                         "-parallel-testing-enabled", "NO"], check=True)

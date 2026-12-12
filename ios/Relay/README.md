@@ -2,9 +2,9 @@
 
 Telefonul voluntarului poate retransmite mesaje între două telefoane și dispecerat fără pagina web deschisă. Cu ecranul blocat, iOS decide când trezește aplicația pentru evenimente Bluetooth. **Funcționarea pe iPhone blocat rămâne de verificat pe dispozitive fizice.**
 
-## Integrare în aplicație
+## Integrarea în aplicație, deja inclusă în ținta Voost
 
-1. Adaugă doar [RelayService.swift](RelayService.swift) și [RelayRouter.swift](RelayRouter.swift) la ținta iOS 16 sau ulterioară. Folosește un compilator Swift 6, inclusiv în modul Swift 5. Lasă `Tests/` în afara țintei.
+1. Pe lângă Channel.swift din ținta comună, adaugă [RelayService.swift](RelayService.swift) și [RelayRouter.swift](RelayRouter.swift) la ținta iOS 16 sau ulterioară. Folosește un compilator Swift 6, inclusiv în modul Swift 5. Lasă `Tests/` în afara țintei.
 2. În Xcode, activează **Background Modes → Acts as a Bluetooth LE accessory**. În `Info.plist` completează intrările existente, păstrând celelalte moduri ale aplicației.
 
    ```xml
@@ -31,7 +31,7 @@ Callbackul `(mask, count, status)` rulează pe firul principal. Păstrează ulti
 
 ## Transport și limite
 
-[Contractul BLE al proiectului](../../docs/TRANSPORT.md) definește UUID-urile și cadrele. Releul anunță doar serviciul. Acceptă câte o scriere cu răspuns, după abonarea la notificări, și un singur client pe port. Verifică portul, slotul, ordinea celor patru fragmente de 18 octeți și formatul ASCII. Trimite aceleași cadre către un singur abonat. Nu deține chei, nu decodează conținutul și nu cere poziție, nume sau adrese. Folosește temporar identificatorii CoreBluetooth ai abonaților, fără jurnal sau stocare pe disc. Nu face cereri de rețea.
+[Contractul BLE al proiectului](../../docs/TRANSPORT.md) definește UUID-urile și cadrele. Releul anunță doar serviciul. Acceptă câte o scriere cu răspuns, după abonarea la notificări, și un singur client pe port. Verifică portul, slotul, ordinea celor patru fragmente de 18 octeți și formatul ASCII. Trimite aceleași cadre către un singur abonat. Nu deține chei, nu decodează conținutul și nu cere poziție, nume sau adrese. Folosește temporar identificatorii CoreBluetooth ai abonaților, fără jurnal sau stocare pe disc. Opțional, aplicația transmite pachetul criptat și prin [clientul IP](../Network/README.md). Un răspuns IP valid ca format revine ca patru notificări BLE pe slotul solicitant. Contactarea stației și primirea unui răspuns nu sunt garantate în fundal. Numai telefonul verifică autenticitatea.
 
 Un pachet fără destinație înregistrată se pierde. În caz de congestie, coada păstrează cel mult 12 pachete și reia exact fragmentul refuzat când CoreBluetooth semnalează disponibilitatea. La depășirea limitei, ultima scriere primește o eroare ATT. Dezabonarea elimină fragmentele și pachetele asociate. Portul declarat stabilește ruta, fără să autentifice persoana. Terminalele verifică mesajele și repetă cererile.
 
@@ -42,7 +42,7 @@ Din rădăcina proiectului rulează `ios/Relay/Tests/run.sh` și `node --test te
 - Serviciul și routerul Swift cu un substitut local pentru CoreBluetooth au verificat stările radio, abonarea, publicarea, înregistrările concurente, fragmentele greșite, reluarea după blocarea cozii, suprasarcina, deconectarea, oprirea și restaurarea simulată cu abonați în altă ordine.
 - [Proba cu terminalele proiectului](Tests/exercise.cjs) a trecut pachetele fictive din [mesh.js](../../web/mesh.js) prin serviciul Swift, cu o instanță nouă și porturi reînregistrate la fiecare traversare. Ambele telefoane simulate au înregistrat confirmarea primirii. După pauza în care operatorul a preluat A, numai A a primit preluarea. Dispeceratul a păstrat două cazuri. Cele cinci teste existente ale terminalelor au trecut separat.
 
-**Pe dispozitive reale**, compilează mai întâi cu SDK-ul Apple. Conectează A, B și dispeceratul la iPhone-ul releu, verifică masca 7 și blochează doar releul. Trimite două alerte fictive de la același reper. Verifică primirea pe ambele telefoane, preia doar A și verifică preluarea exclusiv pe A. Repetă cu legătura întreruptă după primire și cu preluarea în pauză. La revenire trebuie să rămână două cazuri. Încearcă separat o conectare nouă după blocare, oprirea din aplicație și închiderea forțată. Notează modelele, versiunile iOS, durata și orice confirmare absentă. Compilarea cu SDK Apple, trezirea în fundal, relansarea și radio BLE nu au fost verificate aici.
+**Pe dispozitive reale**, compilează mai întâi cu SDK-ul Apple. Conectează A, B și dispeceratul la iPhone-ul releu, verifică masca 7 și blochează doar releul. Trimite două alerte fictive de la același reper. Verifică primirea pe ambele telefoane, preia doar A și verifică preluarea exclusiv pe A. Repetă cu legătura întreruptă după primire și cu preluarea în pauză. La revenire trebuie să rămână două cazuri. Încearcă separat o conectare nouă după blocare, oprirea din aplicație și închiderea forțată. Notează modelele, versiunile iOS, durata și orice confirmare absentă. Ținta completă a fost compilată cu Xcode 27.2 pentru simulator. Trezirea în fundal, relansarea și radioul BLE rămân de verificat pe un iPhone fizic.
 
 ## Surse și contribuții
 

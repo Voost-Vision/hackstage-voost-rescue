@@ -41,7 +41,8 @@ struct RelayRouter {
     }
 
     /// Called only for a subscribed central, once per write with response.
-    mutating func write(_ data: Data, from peer: UUID) -> Result {
+    mutating func write(_ data: Data, from peer: UUID,
+                        submit: ((Int, String) -> Void)? = nil) -> Result {
         // Every discontinuity, including an invalid write, forgets the prefix.
         var frames = partial.removeValue(forKey: peer) ?? []
         let port = ports.first(where: { $0.value == peer })?.key
@@ -79,12 +80,32 @@ struct RelayRouter {
         frames.append(data)
         if frames.count < 4 {
             partial[peer] = frames
-        } else if let destination = ports[port == Self.desk ? slot : Self.desk] {
-            guard pending.count < Self.maxPackets else { return .full }
-            pending.append(Packet(source: peer, destination: destination, frames: frames))
+        } else {
+            if port != Self.desk, let submit {
+                submit(Int(slot), String(decoding: frames.flatMap { $0.dropFirst(2) }, as: UTF8.self))
+            }
+            if let destination = ports[port == Self.desk ? slot : Self.desk] {
+                guard pending.count < Self.maxPackets else { return .full }
+                pending.append(Packet(source: peer, destination: destination, frames: frames))
+            }
         }
         // A successful ATT write says nothing about delivery to the destination.
         return .accepted
+    }
+
+    mutating func enqueueReply(slot: Int, packet: String) -> Bool {
+        guard (0...1).contains(slot), let target = ports[UInt8(slot)],
+              pending.count < Self.maxPackets, var channel = Channel(port: 2) else { return false }
+        channel.acknowledgeWrite()
+        channel.enqueue(port: 2, slot: slot, packet: packet)
+        var frames: [Data] = []
+        while let fragment = channel.pendingWrite {
+            frames.append(fragment)
+            channel.acknowledgeWrite()
+        }
+        guard frames.count == 4 else { return false }
+        pending.append(Packet(source: target, destination: target, frames: frames))
+        return true
     }
 
     /// False leaves the first rejected fragment at the head for the BLE ready callback.

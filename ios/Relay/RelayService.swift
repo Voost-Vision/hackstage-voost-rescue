@@ -10,6 +10,7 @@ final class RelayService: NSObject, @preconcurrency CBPeripheralManagerDelegate 
     private static let notifyID = CBUUID(string: "63c31e02-0b15-4f20-99e9-2b473c4e6300")
     private static let restorationID = "voost.rescue.relay.ble.v1"
 
+    var onAlert: ((Int, String) -> Void)?
     private let onStatus: (Int, Int, String) -> Void
     private var manager: CBPeripheralManager?
     private var adding: CBMutableService?
@@ -202,13 +203,20 @@ final class RelayService: NSObject, @preconcurrency CBPeripheralManagerDelegate 
             return .writeNotPermitted
         }
         router.retainSubscribers(Set(subscribers.map { $0.identifier }))
-        switch router.write(data, from: peer) {
+        switch router.write(data, from: peer, submit: onAlert) {
         case .accepted: return .success
         case .invalidLength: return .invalidAttributeValueLength
         case .invalidFrame: return .invalidPdu
         case .denied: return .writeNotPermitted
         case .full: return .insufficientResources
         }
+    }
+
+    func reply(slot: Int, packet: String) {
+        guard let peripheral = manager, peripheral.state == .poweredOn,
+              router.enqueueReply(slot: slot, packet: packet) else { return }
+        if !blocked { drain(peripheral) }
+        report()
     }
 
     func peripheralManagerIsReady(toUpdateSubscribers peripheral: CBPeripheralManager) {

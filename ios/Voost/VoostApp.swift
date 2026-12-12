@@ -2,8 +2,76 @@ import SwiftUI
 import UIKit
 import WebKit
 
+// Own the peripheral independently of the view. iOS can relaunch for restoration
+// before creating a window, or suspend us between any two Bluetooth events.
+@MainActor
+private final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        RelayHub.shared.restore()
+        return true
+    }
+}
+
+@MainActor
+private final class RelayHub {
+    static let shared = RelayHub()
+    private let settings = UserDefaults.standard
+    private var network: NetworkRoute?
+    private var origin = ""
+    var onState: ((Bool, Int, Int, String) -> Void)?
+    var onRoute: ((String) -> Void)?
+    private var last = (0, 0, "disabled")
+    private(set) var enabled = false
+    var denied: Bool { last.2 == "permission" }
+
+    private lazy var service: RelayService = {
+        let relay = RelayService { [weak self] mask, count, state in
+            self?.last = (mask, count, state)
+            self?.report()
+        }
+        relay.onAlert = { [weak self] slot, packet in self?.network?.send(slot: slot, packet: packet) }
+        return relay
+    }()
+
+    func report() {
+        onState?(enabled, last.0, last.1, last.2)
+    }
+
+    func restore() {
+        guard settings.bool(forKey: "voost.relay") else { return }
+        setRelay(true, endpoint: settings.string(forKey: "voost.relay.origin") ?? "")
+    }
+
+    func setRelay(_ active: Bool, endpoint: String) {
+        enabled = active
+        settings.set(active, forKey: "voost.relay")
+        setRoute(active ? endpoint : "")
+        if active { service.start() }
+        else {
+            service.stop()
+            last = (0, 0, "disabled")
+            report()
+        }
+    }
+
+    func setRoute(_ endpoint: String) {
+        let value = enabled && NetworkRoute.valid(endpoint) ? endpoint : ""
+        settings.set(value, forKey: "voost.relay.origin")
+        guard value != origin else { return }
+        origin = value
+        network?.close()
+        network = nil
+        guard !origin.isEmpty else { return }
+        network = NetworkRoute(endpoint: origin, onReply: { [weak self] slot, packet in
+            self?.service.reply(slot: slot, packet: packet)
+        }, onStatus: { [weak self] state in self?.onRoute?(state) })
+    }
+}
+
 @main
 struct VoostApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var failed = false
 
     private var page: URL? {
@@ -73,6 +141,12 @@ private final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelega
     static let script = """
         window.Voost = Object.freeze({
             ios: true,
+            setRelay(enabled) {
+                window.webkit.messageHandlers.voost.postMessage({enabled});
+            },
+            setRoute(endpoint) {
+                window.webkit.messageHandlers.voost.postMessage({endpoint});
+            },
             configure(role) {
                 window.webkit.messageHandlers.voost.postMessage({role});
             },
@@ -86,6 +160,9 @@ private final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelega
     private let page: URL
     private let failed: Binding<Bool>
     private let radio = RelayCentral()
+    private let hub = RelayHub.shared
+    private var origin = ""
+    private var network: NetworkRoute?
     private var role = -1
     private var foreground = false
 
@@ -93,6 +170,14 @@ private final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelega
         self.page = page.resolvingSymlinksInPath()
         self.failed = failed
         super.init()
+        hub.onState = { [weak self] enabled, mask, count, status in
+            self?.view?.callAsyncJavaScript(
+                "window.meshRelay?.(enabled, mask, count, status)",
+                arguments: ["enabled": enabled, "mask": mask, "count": count, "status": status],
+                in: nil, in: .page, completionHandler: nil
+            )
+        }
+        hub.onRoute = { [weak self] state in self?.routeStatus(state) }
         radio.onLink = { [weak self] mask, status in
             self?.view?.callAsyncJavaScript(
                 "window.meshLink?.(mask, 0, status)",
@@ -108,9 +193,27 @@ private final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelega
         }
     }
 
+    private func routeStatus(_ state: String) {
+        view?.callAsyncJavaScript("window.meshNetwork?.(state)", arguments: ["state": state],
+                                  in: nil, in: .page, completionHandler: nil)
+    }
+
+    private func updateNetwork() {
+        network?.close()
+        network = nil
+        guard foreground, (0...1).contains(role), !origin.isEmpty else { return }
+        network = NetworkRoute(endpoint: origin, onReply: { [weak self] slot, packet in
+            guard let self, self.foreground, self.role == slot else { return }
+            self.radio.onFrame?(slot, slot, packet)
+        }, onStatus: { [weak self] state in self?.routeStatus(state) })
+    }
+
     func setForeground(_ active: Bool) {
+        guard active != foreground else { return }
         foreground = active
         radio.configure(active ? role : -1)
+        updateNetwork()
+        if active { hub.report() }
     }
 
     private func local(_ url: URL?) -> Bool {
@@ -145,17 +248,33 @@ private final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelega
                                didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, local(message.frameInfo.request.url),
               let body = message.body as? [String: Any] else { return }
-        if let requested = body["role"] as? Int {
+        if let enabled = body["enabled"] as? Bool {
+            if foreground || !enabled { hub.setRelay(enabled, endpoint: origin) }
+        } else if let endpoint = body["endpoint"] as? String {
+            guard endpoint.isEmpty || NetworkRoute.valid(endpoint) else {
+                routeStatus("invalid")
+                return
+            }
+            if origin != endpoint {
+                origin = endpoint
+                updateNetwork()
+            }
+            hub.setRoute(origin)
+            routeStatus(endpoint.isEmpty ? "off" : "configured")
+        } else if let requested = body["role"] as? Int {
             // The page repeats configure on an explicit tap of “Acordă acces”.
-            if foreground, role == requested, radio.permissionDenied,
+            if foreground, role == requested, (radio.permissionDenied || (requested == 3 && hub.denied)),
                let settings = URL(string: UIApplication.openSettingsURLString) {
                 UIApplication.shared.open(settings)
                 return
             }
-            role = (0...2).contains(requested) ? requested : -1
+            role = (0...3).contains(requested) ? requested : -1
+            updateNetwork()
             if foreground { radio.configure(role) }
+            hub.report()
         } else if foreground, let port = body["port"] as? Int, port == role,
                   let slot = body["slot"] as? Int, let packet = body["packet"] as? String {
+            if port == slot { network?.send(slot: slot, packet: packet) }
             radio.send(port: port, slot: slot, packet: packet)
         }
     }
@@ -180,6 +299,7 @@ private final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelega
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         role = -1
+        updateNetwork()
         radio.configure(-1)
         webView.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
     }

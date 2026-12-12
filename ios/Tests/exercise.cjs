@@ -53,7 +53,13 @@ function checkStartup(codes) {
   const picker = boot({}, -1);
   assert.match(picker, /data-role="phone"/);
   assert.match(picker, /data-role="desk"/);
-  assert.doesNotMatch(picker, /data-role="(combined|relay)"/);
+  assert.match(picker, /data-role="relay"/);
+  assert.match(picker, /Permite retransmiterea/);
+  assert.doesNotMatch(picker, /data-role="combined"/);
+  window.Voost.setRelay(true);
+  assert.equal(message.enabled, true);
+  window.Voost.setRoute("http://127.0.0.1:8787");
+  assert.equal(message.endpoint, "http://127.0.0.1:8787");
   boot({ role: "desk", codes }, 2);
   codes.forEach((code, port) => boot({ role: "phone", code }, port));
   console.log("OK · pornire app.js cu puntea iOS și DOM simulat, roluri A, B și dispecerat");
