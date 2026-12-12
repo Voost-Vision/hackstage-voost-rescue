@@ -50,6 +50,11 @@ test("Panoramă SOS în Chromium offline", async t => {
 
   await t.test("Harta se deschide din fișier și păstrează ambele marcaje în cadru", async () => {
     await click("#dismiss");
+    assert.match(await page.title(), /Voost Rescue Mesh/);
+    assert.equal(await text(".exercise"), "Exercițiu · Simulare");
+    assert.match(await text("#sent"), /±4 m/);
+    assert.equal(await page.locator("#pin1 .dot").count(), 0);
+    await waitFor("#pin1 .outline");
     for (const [width, height] of [[1920, 1080], [1440, 900], [1366, 768], [1280, 720], [1024, 680]]) {
       await page.setViewportSize({ width, height });
       const { x, y } = await bounds("#pin0 .dot");
@@ -65,6 +70,7 @@ test("Panoramă SOS în Chromium offline", async t => {
     await page.setViewportSize({ width: 1366, height: 768 });
     await click("#pin1 .tag");
     assert.equal(await text("#place"), "Podul Indigo");
+    assert.match(await text("#sent"), /doar zona reperului/);
     assert.equal(await text("#where"), "Fără poziție");
     assert.equal(await bounds("#fix"), null);
     await click("#pin0");
@@ -101,7 +107,8 @@ test("Panoramă SOS în Chromium offline", async t => {
     assert.match(await text("#details"), /precizie necunoscută/);
     assert.equal(await bounds("#stale"), null);
     await click("#clear");
-    assert.equal(await text("#where"), "Fără poziție");
+    assert.equal(await text("#where"), "Fără raport ulterior");
+    assert.match(await text("#sent"), /±4 m/);
     assert.equal(await bounds("#fix"), null);
     await click("#report");
     assert.equal(await text("#where"), "Poarta de Sud");

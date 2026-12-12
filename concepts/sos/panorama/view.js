@@ -81,10 +81,12 @@
     const pin = $("pin" + slot), row = $("row" + slot), reading = $("phone" + slot);
     const taken = entry.taken !== null;
     for (const button of [pin, row, reading]) button.setAttribute("aria-pressed", String(active === slot));
-    pin.setAttribute("aria-label", `SOS ${name} · ${origin.name} · ${clock(origin.sent)} · ${taken ? "Preluat" : "De preluat"}`);
+    const zone = !entry.point;
+    pin.classList.toggle("zone", zone);
+    pin.setAttribute("aria-label", `SOS ${name} · ${zone ? "Zona " : ""}${origin.name} · ${clock(origin.sent)} · ${taken ? "Preluat" : "De preluat"}`);
     locate(pin, origin);
-    pin.innerHTML = `<span class="dot"></span>
-      <span class="tag"><strong>SOS</strong><span>Caz ${name}<time>${clock(origin.sent)}</time></span></span>`;
+    pin.innerHTML = `<span class="${zone ? "outline" : "dot"}"></span>
+      <span class="tag"><strong>SOS${zone ? "<small>Zonă</small>" : ""}</strong><span>Caz ${name}<time>${clock(origin.sent)}</time></span></span>`;
     row.innerHTML = `<span class="letter">${name}</span><b>${origin.name}</b>
       <span class="state ${taken ? "done" : ""}" title="${taken ? "Preluat" : "De preluat"}">${taken ? icon("accept") : ""}</span>
       <small>${icon("cell")} ${status}</small>`;
@@ -101,7 +103,10 @@
     el(".position").classList.toggle("old", old);
     display("where", point ? point.name : "Fără poziție");
     if (!point) {
-      display("details", "Doar reperul de la SOS");
+      if (round.entry(active).point) {
+        display("where", "Fără raport ulterior");
+        display("details", "Rămâne poziția din SOS");
+      } else display("details", "Doar reperul de la SOS");
       return;
     }
     const ageText = "acum " + age(elapsed);
@@ -140,7 +145,10 @@
     display("reason", Mesh.reasons[entry.reason]);
     display("received", "Primit la " + clock(entry.received));
     display("place", Mesh.places[entry.place]);
-    display("sent", clock(phone.sent) + " · reper declarat");
+    display("sent", clock(phone.sent) + (entry.point
+      ? " · " + Mesh.fixes[entry.point.quality].replace("veche de ", "") + " la SOS"
+      : " · doar zona reperului"));
+    $("sent").title = Mesh.locationLabel(entry);
     const retry = expired(phone) && entry.taken;
     $("take").disabled = Boolean(entry.taken && !retry);
     $("take").innerHTML = retry

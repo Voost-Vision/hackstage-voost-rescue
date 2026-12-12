@@ -1,4 +1,4 @@
-# Panoramă SOS · Dispecerat Voost
+# Panoramă SOS · Dispecerat Voost Rescue Mesh
 
 **Exercițiu cu date fictive.** Deschide [index.html](index.html) direct din copia locală a proiectului, într-un browser cu Web Crypto. Păstrează structura proiectului, inclusiv [Mesh](../../../web/mesh.js) și [stația](../../../network/desk.js). Pagina funcționează fără internet, instalare sau server. Nu apelează serviciile de urgență.
 
@@ -8,9 +8,9 @@
 
 Selectează **SOS A** sau **SOS B** pe hartă ori în lista din stânga. Poți folosi și Tab și Enter. Fișa de jos arată motivul, ora primirii la dispecerat, reperul declarat și ultima poziție raportată pentru cazul ales. Folosește **+**, **−** și butonul de încadrare din dreapta pentru detaliu și revenire la panoramă.
 
-- **Roșu** marchează locul declarat la trimiterea SOS-ului. Punctul rămâne la același reper indiferent de rapoartele ulterioare. Eticheta mare identifică selecția.
+- **Roșu** marchează locul inițial. La A, punctul fix este la 26 m est de Arcul de Mentă, cu precizia fictivă ±4 m și o vechime de 5 s la trimitere. La B, conturul cuprinde tot Podul Indigo, singurul reper declarat. Eticheta mare identifică selecția.
 - **Albastru** marchează cea mai nouă măsurare primită pentru cazul selectat. Vechimea pornește de la ora măsurării. Precizia apare în metri dacă a fost declarată. La 60 s marcajul devine ocru și scrie **Poziție veche**. Acest prag este o alegere pentru demonstrație.
-- **Fără poziție** lasă numai reperul SOS. Harta este ilustrativă. Cercurile ajută la găsirea marcajelor și nu reprezintă distanțe la scară.
+- **Fără poziție** elimină doar rapoartele simulate ulterioare. A păstrează coordonatele inițiale, iar B păstrează zona. Harta este ilustrativă. Cercurile ajută la găsirea marcajelor și nu reprezintă distanțe la scară.
 
 ## Probă de un minut
 
@@ -27,7 +27,7 @@ Selectează **SOS A** sau **SOS B** pe hartă ori în lista din stânga. Poți f
 ## Ce este simulat
 
 - Există două telefoane în memorie, cu câte un SOS deja primit la început. Stația folosește identificatorul și slotul din Mesh. Preluarea, confirmările verificate de telefoane, expirarea și deduplicarea trec prin codul proiectului. Nu există Bluetooth, IP, GPS, persistare sau dispozitive fizice în această probă.
-- [Protocolul](../../../docs/TRANSPORT.md) păstrează alerta inițială la retransmitere. În acest scenariu ambele pachete conțin numai reperul și motivul alături de identificator. Ora trimiterii este citită din telefonul simulat. Rapoartele ulterioare sunt date separate de demonstrație, create local la comandă. Produsul nu oferă aici urmărire în timp real.
+- [Protocolul](../../../docs/TRANSPORT.md) păstrează alerta inițială la retransmitere. A trimite coordonatele fictive (29, 16) cu profilul 1 din grila Mesh. Stația le decodifică, iar desenul aplică decalajul față de centrul (16, 16) al reperului. B trimite profilul 0, fără coordonate. Ora trimiterii este citită din telefonul simulat. Rapoartele ulterioare sunt date separate de demonstrație, create local la comandă. Produsul nu oferă aici urmărire în timp real.
 - Ceasul comun avansează la acțiuni. Intervalele sunt fictive. O copie sau o măsurare mai veche nu actualizează ora ultimei poziții. După expirarea celor 120 s de încercări, selectează cazul preluat și apasă **Reia alerta** pentru a verifica răspunsul pe același telefon. Aceasta este o comandă de simulare a telefonului.
 - Interfața a fost verificată în Chromium local la 1024 × 680, 1280 × 720, 1366 × 768, 1440 × 900 și 1920 × 1080. Este proiectată pentru laptop și monitor. Telefoanele fizice, ecranele înguste și alte browsere rămân neverificate.
 

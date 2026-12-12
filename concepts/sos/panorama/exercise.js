@@ -4,8 +4,8 @@
 // runde fictive. Ora SOS vine de la telefonul simulat, nu din pachetul Mesh.
 globalThis.Panorama = (() => {
   const events = [
-    { place: 0, reason: 0, x: 650, y: 382 },
-    { place: 2, reason: 1, x: 1205, y: 333 }
+    { place: 0, reason: 0, x: 494, y: 382, point: { x: 29, y: 16, quality: 1 } },
+    { place: 2, reason: 1, x: 1205, y: 333, point: null }
   ];
   const reports = [
     { name: "Aleea Felinarelor", x: 865, y: 519, accuracy: 8 },
@@ -43,17 +43,22 @@ globalThis.Panorama = (() => {
 
     async begin() {
       for (const [slot, phone] of this.phones.entries()) {
-        const { place, reason } = events[slot];
+        const { place, reason, point } = events[slot];
         this.time = start + slot * 14000;
-        await phone.send(place, reason);
+        await phone.send(place, reason, point);
         this.time += 2000;
         const reply = await this.station.desk.receive(slot, phone.outgoing());
         this.time += 1000;
         if (!await phone.confirm(reply)) throw new Error("Primire neconfirmată");
       }
-      this.origins = this.phones.map(({ state }, slot) => Object.freeze({
-        ...events[slot], slot, id: state.id, sent: state.sent, name: Mesh.places[state.place]
-      }));
+      this.origins = this.phones.map(({ state }, slot) => {
+        const { id, sent } = state;
+        const { place, point } = this.station.desk.state.find(c => c.slot === slot && c.id === id);
+        // Local, la arc, o celulă Mesh de 2 m ocupă 12 unități de desen.
+        const x = events[slot].x + (point ? (point.x - 16) * 12 : 0);
+        const y = events[slot].y + (point ? (point.y - 16) * 12 : 0);
+        return Object.freeze({ x, y, slot, id, sent, name: Mesh.places[place] });
+      });
       this.time = start + 31000;
       this.receive(0, { ...reports[0], measured: this.time - 2000 });
       this.time = start + 47000;
