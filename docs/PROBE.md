@@ -174,3 +174,21 @@ Radu a descris ordinea fizică de la calculator către telefon. În ambele depla
 În prima amplasare, distanțele rămân neclare. Pentru a doua, estimarea de circa 10 m între două tablete consecutive ar însemna circa 20 m de la telefon la 3 în linie dreaptă, dacă erau aliniate. Primul interval, de la calculator la 3, nu contribuie. Nu avem o măsurare fizică a segmentelor. Am exclus aceste două serii din probele distanței până la 1.
 
 În [istoricul comun](probe-ble/chain-spaced-history.png) apar 10 expirări, dintre care 4 fără legătură. Am calculat prima serie prin diferență față de [ultimele cinci probe](probe-ble/chain-spaced-second.png). În ultima serie, primele trei au avut o tentativă de trimitere. Primele două au fiecare câte o citire de la 1, −55 și −61 dBm. Ultimele două încercări nu au putut trimite. Fiecare expirare reprezintă 10 s de observație. Starea de sus din captură a fost citită la revenire. Conexiunea cu 1 sau acceptarea locală a cererii nu arată ce a ajuns la 2 sau la 3. Nu deducem o cauză radio din ordinea aparatelor.
+
+### Control după întoarcere, căutare pornită odată cu seria
+
+Pe 12 decembrie 2026 în jurul orei 16:00 la București am actualizat prin USB Motorola edge 50 ultra cu Android 17 la `953d9b2`, SHA-256 `10fb41a8424c366d72597beed5994efcc4ec007d3fd531c098250f13074444b4`. Am verificat păstrarea celor zece expirări anterioare în istoric. Tabletele pe baterie au păstrat ordinea logică fixă, prima cu 0.4 și celelalte cu 0.2. Nu am măsurat pozițiile la acest control. IP a rămas în afara probei. Telefonul era conectat la MacBook doar pentru controlul interfeței.
+
+Am ales **3 relee**, am lăsat ambele distanțe necunoscute și am activat **Caută doar când pornesc seria**. [Sumarul](probe-ble/chain-cold-android.png) arată **5/5 primiri**, p50 de 3572 ms și p95 de 5399 ms. Nicio expirare sau oprire. Zece mostre RSSI la prima legătură, mediana −67 dBm, interval −70…−65 dBm. [Detaliile fiecărei încercări](probe-ble/chain-cold-android-details.png) provin de pe același Motorola.
+
+| Probă | Până la trimitere | Trimitere până la pregătirea răspunsului | Retur până la confirmare | Total |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 1828 ms | 1862 ms | 1709 ms | 5399 ms |
+| 2 | 0 ms | 1802 ms | 1890 ms | 3692 ms |
+| 3 | 0 ms | 1624 ms | 1616 ms | 3240 ms |
+| 4 | 0 ms | 1895 ms | 1469 ms | 3364 ms |
+| 5 | 0 ms | 2046 ms | 1526 ms | 3572 ms |
+
+Doar prima încercare include descoperirea releului de pe Motorola. Celelalte patru au folosit legătura deja deschisă. Stația de exercițiu de pe telefon a confirmat primirea. Nu am măsurat preluarea de către un operator în această serie. Cele cinci răspunsuri arată că legătura s-a refăcut la întoarcere. Ele nu explică cele două serii fără confirmare și nu validează o distanță, angajarea unui anumit număr de tablete sau modul automat.
+
+OpenAI Codex a operat ecranul prin ADB autorizat, a verificat și a decupat capturile din aplicație și a transcris timpii. Aceleași instrumente și licențe ca la [probele de distanță](RAZA.md). Date de exercițiu, fără identificatori ai aparatelor în imagini.
