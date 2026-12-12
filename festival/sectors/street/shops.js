@@ -29,6 +29,20 @@ export const shops = [
 
 const opening=({width,style})=>style===1?Math.min(8.5,width*.55):width*.69
 
+// Pereche de goluri sub terasa deschisă. Patru meniuri, mai apropiate
+// la montantul comun, și o tejghea continuă cu profilul superior închis.
+function doubleCounter(b,size,id) {
+  b.box(0,.485,-.3,size,.87,.85,0x904c2e,finish.slats)
+  b.box(0,.025,-.26,size+.06,.05,.9,iron)
+  b.box(0,1.005,-.23,size+.32,.17,1.12,iron)
+  for(const fraction of [.14,.46,.56,.96]) {
+    const x=(fraction-.5)*size
+    b.box(x,2.01,.094,size*.073,1.84,.119,iron)
+    b.panel(x,2.01,.16,size*.069,1.81,W,menu(id))
+  }
+  b.box(.01*size,1.5,.233,.18,3,.238,0x596168)
+}
+
 function counter({base:b,detail:d}, shop, rng) {
   const {trim,neon,id,style}=shop
   const size=opening(shop)
@@ -36,19 +50,24 @@ function counter({base:b,detail:d}, shop, rng) {
   // Nișă deschisă, perete cu rafturi, tejghea cu plintă retrasă.
   b.box(0,1.58,-2.62,size,3.16,.22,iron,tile)
   b.box(0,1.53,-2.19,size-.3,1,.48,cedar,wood)
-  b.box(0,.52,-.3,size,.98,.85,style===1?trim:cedar,style===1?flute:wood)
-  b.box(0,.095,-.26,size+.06,.19,.9,iron)
-  b.box(0,1.04,-.23,size+.32,.1,1.12,iron)
-  b.panel(0,.91,.135,size,.039,W,neon)
+  if(style===3) doubleCounter(b,size,id)
+  else {
+    b.box(0,.52,-.3,size,.98,.85,style===1?trim:cedar,style===1?flute:wood)
+    b.box(0,.095,-.26,size+.06,.19,.9,iron)
+    b.box(0,1.04,-.23,size+.32,.1,1.12,iron)
+    b.panel(0,.91,.135,size,.039,W,neon)
+  }
   b.panel(0,2.01,-2.49,size-.25,1.77,W,glass)
   for(const s of [-1,1]) {
     const x=s*half
     b.box(x,1.54,-1.15,.22,3.08,2.45,trim,flute)
     b.box(x,1.5,.068,.25,3,.18,cedar,wood)
     b.panel(x,1.65,.17,.047,2.3,W,honey)
-    b.box(s*(half-.64),2.14,-.96,1.15,1.59,.08,iron)
-    b.panel(s*(half-.64),2.14,-.908,1.06,1.5,W,menu(id))
-    if(size>=10){
+    if(style!==3) {
+      b.box(s*(half-.64),2.14,-.96,1.15,1.59,.08,iron)
+      b.panel(s*(half-.64),2.14,-.908,1.06,1.5,W,menu(id))
+    }
+    if(size>=10 && style!==3){
       // Meniuri verticale la montant, câte o deschidere de fiecare parte.
       const u=s*size*.218
       b.box(u,2.04,-.23,.81,1.91,.15,iron)
@@ -57,9 +76,10 @@ function counter({base:b,detail:d}, shop, rng) {
       d.panel(s*half,2.04,.279,.72,1.79,W,menu(id))
     }
     // Corpuri suspendate, cu abajur și cablu.
-    d.post(s*1.04,2.5,-.4,.014,.61,iron,4)
-    d.trunk(s*1.04,2.44,-.4,.26,s*1.04,2.69,-.4,.085,brass,10)
-    d.box(s*1.04,2.42,-.4,.31,.06,.31,W,honey)
+    const lamp=s*(style===3 ? size*.242 : 1.04)
+    d.post(lamp,2.5,-.4,.014,.61,iron,4)
+    d.trunk(lamp,2.44,-.4,.26,lamp,2.69,-.4,.085,brass,10)
+    d.box(lamp,2.42,-.4,.31,.06,.31,W,honey)
   }
   for(const y of [1.32,1.82,2.32]) {
     d.box(0,y,-2.12,size-.5,.064,.47,cedar,wood)
@@ -89,9 +109,24 @@ function counter({base:b,detail:d}, shop, rng) {
   for(let i=0;i<3;i++) {
     d.trunk(.92+i*.26,1.67,-.23,.071,.92+i*.26,1.83,-.23,.092,bone,7)
   }
-  d.box(.33,1.22,.024,.095,.34,.11,iron)
-  d.box(.33,1.42,.016,.42,.29,.082,iron)
-  d.panel(.33,1.42,.062,.36,.25,W,glass)
+  const till=style===3 ? size*.224 : .33
+  d.box(till,1.22,.024,.095,.34,.11,iron)
+  d.box(till,1.42,.016,.42,.29,.082,iron)
+  d.panel(till,1.42,.062,.36,.25,W,glass)
+}
+
+// Câmp plin cu 5 × 16 nervuri, apoi rama și lamelele unei a doua travei.
+function fascia(b,half,trim) {
+  b.box(-half/2,3.98,.49,half,1.92,.17,trim)
+  for(let i=0;i<5;i++){
+    b.panel((i-4.5)*half/5,3.98,.58,half/5,1.92,trim,flute)
+  }
+  b.box(half/2,3.39,.53,half,.12,.49,trim)
+  b.box(half/2,4.87,.53,half,.14,.49,trim)
+  for(let i=0;i<=8;i++) {
+    const x=i*half/8
+    b.beam([x,3.41,.7],[x-.22,4.82,.57],.088,trim)
+  }
 }
 
 // Consolă plană, cu profil metalic subțire și lumină sub muchie.
@@ -203,15 +238,17 @@ export function buildShop(block,shop,rng) {
     b.panel(0,3.16,1.75,w+.7,.102,W,neon)
   } else {
     roofTerrace(block,shop)
-    awning(block,w-.2,style===2?iron:trim)
+    if(style===3) fascia(b,inner,trim)
+    else awning(block,w-.2,iron)
   }
-  const signZ=[.31,1.83,.57,1.81][style]
-  const signY=[3.96,3.77,3.72,3.58][style]
-  const sw=Math.min(6.76,w*.47)
-  b.box(0,signY,signZ-.111,sw+.16,sw*.211,.219,brass)
-  b.panel(0,signY,signZ+.012,sw,sw*.19,W,sign(id))
+  const signX=style===3 ? -inner/2 : 0
+  const signZ=[.31,1.83,.57,.61][style]
+  const signY=[3.96,3.77,3.72,4][style]
+  const sw=style===3 ? .78*inner : Math.min(6.76,w*.47)
+  b.box(signX,signY,signZ-.111,sw+.16,sw*.211,.219,brass)
+  b.panel(signX,signY,signZ+.012,sw,sw*.19,W,sign(id))
   for(const s of [-1,1]) {
-    const x=s*sw*.36
+    const x=signX+s*sw*.36
     d.box(x,signY-.25,signZ-.21,.097,1.2,.14,iron)
     if(style>=2) b.box(x,signY,.5*signZ,.12,.13,signZ,iron)
   }
@@ -226,6 +263,6 @@ export function buildShop(block,shop,rng) {
   block.contact(0,-.17,w*1.24,2.44)
   block.pool(0,.36,w*1.14,12.7,color)
   block.pool(0,.9,7.36,5.64,0xffb665)
-  block.halo(0,signY,signZ+.04,3.18,color)
-  for(const s of [-1,1]) block.halo(s*1.04,2.43,-.23,1.35,0xffbf79)
+  block.halo(signX,signY,signZ+.04,3.18,color)
+  for(const s of [-1,1]) block.halo(s*(style===3 ? inner*.484 : 1.04),2.43,-.23,1.35,0xffbf79)
 }

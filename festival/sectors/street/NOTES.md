@@ -2,6 +2,12 @@
 
 Decor comun festivalului din 8–12 iulie 2026 și parcului din vara lui 2026. Pe fațade apar numai produse sau categorii generice. Numele inventate rămân identificatori în editor pentru compatibilitate. Meniurile, picturile și recuzita sunt interpretări originale. Decorul este destinat filmării. Nu oferă orientare și nu conține persoane, date radio sau incidente.
 
+## Revizia cantitativă față de 76b3792
+
+[Măsurătorile și instrucțiunile de reproducere](MASURATORI.md) includ cadrele oficiale, timpii, punctele de referință, erorile pe ambele versiuni, instrumentele, licențele și contribuția AI. În vederea oblică The Fool, eroarea medie la cele două colțuri superioare ale ecranului scade de la 160,41 la 20,72 px. În panorama promenadei, media la cele șase vârfuri ale umbrarului scade de la 9,48 la 5,05 px, cu două puncte mai slabe. Măsurăm proporții în imagini. Scara în metri și amplasarea rămân estimări.
+
+Cele patru umbrare au acum brațe până la raza de 3,90 m și înălțimea de 6,25 m la capătul axei profilului. Patru standuri au primit o fațadă cu două goluri, meniuri grupate, 80 de nervuri verticale și 18 lamele pe tejghea. The Fool are ecran de 6,30 × 4,01 m și o grilă de 110 × 34 de perforații înainte de acoperirea centrului, cu marginile coborâte. Pe spate am adăugat un bar în relief cu firmă generică roz. Amplasarea lui este o ipoteză. Am păstrat ordinea și transformările inițiale ale celor 24 de grupuri.
+
 ## Cadre de filmare
 
 Poziție și țintă în metri pe grila de construcție, în ordinea X, Y, Z. Unghi vertical de 48°, raport 16∶9. În Three.js, aplică prima coloană numerică prin `camera.position.set(...)` și a doua prin `camera.lookAt(...)`. Calibrarea geografică se aplică o singură dată în ansamblu.
@@ -15,6 +21,7 @@ Poziție și țintă în metri pe grila de construcție, în ordinea X, Y, Z. Un
 | Frontul curbat de est | 199, 4.5, −52 | 212.835, 3.535, −68.689 |
 | Tarabele dinspre amfiteatru | 211, 3.5, 15 | 194.352, 3.535, 19.6 |
 | The Fool, de peste gradene | 145, 7.3, 14 | 155, 6.285, 45.41 |
+| The Fool, fața exterioară, sugestie verificată doar pe sectorul izolat | 154, 3, 60 | 155, 4, 46 |
 | Piațeta Nibiru, podiumul mic | 151, 4.7, 10.5 | 131.35, 2.375, 6 |
 
 Am verificat în geometria sectorului șase raze spre panoul „ÎNGHEȚATĂ” în festival și câte o rază centrală spre celelalte panouri în ambele ediții. Iluminatul general, figurația și eticheta permanentă a exercițiului aparțin ansamblului.
@@ -38,7 +45,9 @@ După cele 18 standuri sunt înregistrate șase grupuri. Cele 65 de vitrine supl
 | Amfiteatrul The Fool | 155, 41 | Scenă de 15 × 8,24 m spre −Z, microfon, taburet, panouri perforate, pânze, proiectoare, opt rânduri în patru sectoare de arc, rază exterioară 21,16 m |
 | Piațeta Nibiru | 133, 6 | Podium circular în trei trepte, rază la bază 5,81 m, pânză ondulată, inel de piatră și iluminat |
 
-## Comparația vizuală din 12 decembrie 2026
+## Comparația vizuală inițială din 12 decembrie 2026
+
+Tabelul descrie etapa `76b3792`. Pentru cotele și finisajele actuale se aplică [revizia cantitativă](MASURATORI.md).
 
 Am urmărit cadrele direct din fișierele publice ale organizatorului, în memorie. Timpii pornesc de la începutul fiecărui clip. Galeria [Promenada](https://nibiru.net/promenada) separă retrospectiva 2026 de programul 2027. Pentru survol, prezența planetelor pe peluză susține interpretarea de parc, în acord cu [P1](../evidence/NOTES.md). Data exactă a captării rămâne necunoscută. Am păstrat aceeași scenografie în iulie și în parc. Încrederea în echivalența celor două perioade este scăzută.
 
@@ -66,15 +75,15 @@ Singura bibliotecă a sectorului este [Three.js 0.180.0 din npm](https://www.npm
 
 ## Probă proprie și limite
 
-Cu Three.js disponibil, rulează în acest director `nice -n 17 taskset -c 7 node --test --test-isolation=none street.test.js`. Cele zece teste au trecut pe Node.js 26.14.0, cu sămânța 123. Acoperă limitele fiecărui triunghi, cele două culoare, pavajul, firmele și camerele, separarea amprentelor comerciale, inventarul, editările, schimbările de ediție, ziua, apusul, noaptea, revenirea în timp și nivelurile de detaliu. Două probe verifică etichetele generice și vizibilitatea la 1,66 m a celor patru coloane, a unui meniu și a peretelui scenei.
+Cu Three.js disponibil, rulează în acest director `nice -n 17 taskset -c 7 node --test --test-isolation=none street.test.js`. Cele 14 teste au trecut pe Node.js 26.14.0, cu sămânța 123. Primele zece acoperă limitele fiecărui triunghi, cele două culoare, pavajul, firmele și camerele, separarea amprentelor comerciale, inventarul, editările, schimbările de ediție, ziua, apusul, noaptea, revenirea în timp și nivelurile de detaliu. Verifică și etichetele generice și vizibilitatea la 1,66 m a celor patru coloane, a unui meniu și a peretelui scenei. Cele patru probe noi verifică omografia, erorile de reproiecție și pasul texturilor, separarea finisajelor și vizibilitatea barului după rotirea pivotului.
 
 Geometriile sunt comasate pe material și pivot, cu o planșă comună pentru firme și finisaje. Indicii detaliilor apropiate sunt retrași din desenare la distanță. Umbrele de contact dispar de la 34 m la calitate înaltă și 22 m la calitate redusă. Efectele folosesc materiale transparente excluse din export prin `noExport`. Proiectoarele folosesc suprafețe emisive și reflexe aditive.
 
 | Probă geometrică la noapte, sector izolat | Rezultat calculat |
 | --- | --- |
-| Grilă la Y = 1,66 m, pas 1 m, calitate înaltă, inclusiv în spatele camerei | 82 de plase construite, maximum 67 de apeluri active și 85.353 de triunghiuri, vârful de triunghiuri la X = 170, Z = −39 |
-| Cadrul inițial, după filtrarea volumului camerei, calitate înaltă | 30 de apeluri și 49.173 de triunghiuri |
-| Cadrul inițial, fără filtrarea camerei | 76.842 de triunghiuri la calitate înaltă, 70.474 la calitate redusă |
-| Plonjon de la 250 m, fără filtrarea camerei | 63.434 de triunghiuri |
+| Grilă la Y = 1,66 m, pas 1 m, calitate înaltă, inclusiv în spatele camerei | 82 de plase construite, maximum 67 de apeluri active și 87.655 de triunghiuri, vârful de triunghiuri la X = 191, Z = −40 |
+| Cadrul inițial, după filtrarea volumului camerei, calitate înaltă | 30 de apeluri și 51.367 de triunghiuri |
+| Cadrul inițial, fără filtrarea camerei | 80.142 de triunghiuri la calitate înaltă, 73.774 la calitate redusă |
+| Plonjon de la 250 m, fără filtrarea camerei | 65.966 de triunghiuri |
 
 Valorile sunt calculate din plasele active și intervalele de indici. Nu includ umbrele globale și postprocesarea. Nu am randat studioul și nu am repetat exportul după aceste corecții. Probele anterioare ale ansamblului sunt în [ghidul studioului](../../README.md#probe-efectuate).
