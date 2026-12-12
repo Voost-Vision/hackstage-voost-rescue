@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#161614">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:">
+  <title>Bilet SOS · Voost Rescue Mesh · Exercițiu</title>
+  <link rel="stylesheet" href="bilet.css">
+  <script src="bilet.js" defer></script>
+</head>
+<body data-state="ready">
+  <div class="page">
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 42 32" width="38" aria-hidden="true">
+          <path fill="currentColor" d="M0 2h10l6 14L23 2h10L19 30h-7zm24 28L37 4l5 8-9 18z"/>
+        </svg>
+        Voost Rescue Mesh
+      </div>
+      <span class="exercise micro">EXERCIȚIU</span>
+    </header>
+
+    <main>
+      <article class="ticket" aria-label="Bilet de ajutor">
+        <div class="paper">
+          <div class="issue micro">
+            <span>Bilet de ajutor</span>
+            <svg viewBox="0 0 88 25" aria-hidden="true" fill="currentColor">
+              <path d="M0 0h3v25H0zm5 0h1v25H5zm3 0h2v25H8zm5 0h4v25h-4zm6 0h1v25h-1zm4 0h2v25h-2zm4 0h1v25h-1zm3 0h5v25h-5zm6.5 0H38v25h-1.5zm4 0H44v25h-3.5zm5.5 0h1v25h-1zm3 0h2v25h-2zm5 0h1v25h-1zm3 0h4v25h-4zm6 0h2v25h-2zm4 0h1v25h-1zm3 0h3v25h-3zm6 0h1v25h-1zm3 0h4v25h-4zm6 0h2v25h-2z"/>
+            </svg>
+          </div>
+
+          <div class="poster">
+            <h1>
+              <svg class="letters" viewBox="0 0 310 158" preserveAspectRatio="none" role="img" aria-label="SOS" fill="currentColor">
+                <path id="s" d="M99 52H61V37q0-11-10-11t-10 11c0 11 5 15 26 26 25 13 34 23 34 49 0 30-17 46-50 46C17 158 0 143 0 113v-10h39v16q0 12 11 12t11-12c0-11-6-16-26-26C10 80 1 69 1 44Q1 0 51 0q48 0 48 43Z"/>
+                <path fill-rule="evenodd" d="M155 0q50 0 50 48v62q0 48-50 48t-50-48V48Q105 0 155 0zm0 28q-10 0-10 12v78q0 12 10 12t10-12V40q0-12-10-12Z"/>
+                <use href="#s" x="209"/>
+              </svg>
+            </h1>
+            <svg class="sticker" viewBox="-50 -50 100 100" aria-hidden="true">
+              <path fill="currentColor" d="M0-50 7-39 17-47 20-34 32-38 30-25 43-25 37-14 49-9 40 0 49 9 37 14 43 25 30 25 32 38 20 34 17 47 7 39 0 50-7 39-17 47-20 34-32 38-30 25-43 25-37 14-49 9-40 0-49-9-37-14-43-25-30-25-32-38-20-34-17-47-7-39Z"/>
+              <g transform="rotate(-16)">
+                <circle r="6" fill="var(--ink)"/>
+                <path fill="none" stroke="var(--ink)" stroke-width="5.2" d="M-11-11a15.6 15.6 0 0 0 0 22m22 0a15.6 15.6 0 0 0 0-22M-18-18a25.5 25.5 0 0 0 0 36m36 0a25.5 25.5 0 0 0 0-36"/>
+              </g>
+            </svg>
+            <div class="stamp" hidden>
+              <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true">
+                <g id="waiting"><circle cx="24" cy="24" r="20"/><path d="M24 10v15l10 5"/></g>
+                <g id="received"><circle cx="24" cy="24" r="20"/><path d="m13 24 8 8 15-17"/></g>
+                <path id="taken" d="m2 24 12 13 22-26M21 31l5 6 20-25"/>
+                <g id="unconfirmed"><path d="M24 3 2 43h44ZM24 16v13m0 4v4"/></g>
+              </svg>
+              <span></span>
+            </div>
+          </div>
+
+          <div class="message" role="status" aria-atomic="true" tabindex="-1">
+            <h2 hidden></h2>
+            <p>Alerta poate ajunge la dispecerat prin telefoanele din apropiere.</p>
+          </div>
+
+          <div class="position">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M12 23C9 20 3.5 14.5 3.5 9.5a8.5 8.5 0 0 1 17 0C20.5 14.5 15 20 12 23ZM12 6a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7Z"/>
+            </svg>
+            <strong>Scena Lunei</strong>
+            <span>±18 m · acum 12 s</span>
+          </div>
+          <div class="offline">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M2 15h3v6H2zm5-4h3v10H7zm5-4h3v14h-3zm5-5h3v19h-3z"/>
+              <path d="M2 2l20 20" fill="none" stroke="var(--paper)" stroke-width="5"/>
+              <path d="M2 2l20 20" fill="none" stroke="currentColor" stroke-width="2.3"/>
+            </svg>
+            Fără semnal mobil
+          </div>
+        </div>
+
+        <div class="stub">
+          <button type="button" data-action="send">
+            <span>Trimite alerta<small>O singură atingere</small></span>
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <circle cx="32" cy="32" r="32" fill="currentColor"/>
+              <path d="M18 46 45 19m-24 0h24v24" fill="none" stroke="var(--solar)" stroke-width="5.5"/>
+            </svg>
+          </button>
+          <button type="button" class="retry" data-action="retry" hidden>
+            <span>Încearcă din nou<small>Aceeași alertă</small></span>
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <circle cx="32" cy="32" r="32" fill="currentColor"/>
+              <path d="M17 31a16 16 0 1 1 5 13m-5-26v13h13" fill="none" stroke="var(--solar)" stroke-width="5"/>
+            </svg>
+          </button>
+        </div>
+      </article>
+    </main>
+
+    <footer aria-label="Comenzi de simulare">
+      <div class="simulation">
+        <span class="micro">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M2 7h3m6 0h11M2 17h11m6 0h3"/><circle cx="8" cy="7" r="3"/><circle cx="16" cy="17" r="3"/>
+          </svg>
+          SIMULARE
+        </span>
+        <button type="button" data-action="reset">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M3 11a9 9 0 1 1 2.5 7m-2.5-14v7h7"/>
+          </svg>
+          Resetează
+        </button>
+      </div>
+      <div class="controls">
+        <button type="button" data-action="receive" hidden>Confirmă primirea</button>
+        <button type="button" data-action="expire" hidden>Expiră încercarea</button>
+        <span class="recorded" aria-hidden="true">✓ Primită</span>
+        <button type="button" data-action="take" hidden>Preia ca operator</button>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

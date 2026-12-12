@@ -1,0 +1,375 @@
+:root {
+  --ink: #121310;
+  --ground: #181916;
+  --paper: #fff9e9;
+  --solar: #ffda12;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  color-scheme: dark;
+  background: var(--ground);
+  color: var(--paper);
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+* { box-sizing: border-box }
+body, h1, h2, p { margin: 0 }
+[hidden] { display: none !important }
+svg { display: block; flex-shrink: 0 }
+
+button {
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible { outline: 3px solid var(--solar); outline-offset: 3px }
+
+.page {
+  width: min(91%, 398px);
+  max-width: max(292px, 51svh);
+  margin-inline: auto;
+  container-type: inline-size;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+header, footer {
+  --edge: max(0px, (100svh - 211cqi - 52px) / 2);
+  background: var(--ground);
+  position: sticky;
+  z-index: 2;
+}
+
+header, .brand, .exercise, .issue, .issue span, .position, .offline,
+.stub button, .simulation, .simulation > *, .stamp {
+  display: flex;
+  align-items: center;
+}
+
+header, .issue, .stub button, .simulation { justify-content: space-between }
+
+header {
+  top: 0;
+  margin-top: var(--edge);
+  padding-block: max(5.5cqi, env(safe-area-inset-top)) 5.5cqi;
+}
+
+.brand {
+  gap: 2cqi;
+  font-size: 5.1cqi;
+  letter-spacing: -.05em;
+  font-weight: 700;
+}
+
+.brand svg { width: 10cqi; color: var(--solar) }
+
+.micro {
+  font: bold max(.72rem, 3.6cqi)/1.1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .07em;
+}
+
+.exercise {
+  gap: 1.6cqi;
+  padding: 1.9cqi 2.7cqi;
+  border: 1px solid;
+  border-radius: 30px;
+  color: var(--solar);
+  font-size: max(.67rem, 3.25cqi);
+}
+
+.exercise::before {
+  content: "";
+  width: 1.7cqi;
+  aspect-ratio: 1;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+main {
+  margin-block: auto;
+  padding-block: clamp(4px, (100svh - 215cqi)/3, 5cqi);
+  color: var(--ink);
+  isolation: isolate;
+}
+
+.ticket {
+  --space: 7.6cqi;
+  filter: drop-shadow(0 3px 1px #0005) drop-shadow(0 14px 14px #0004);
+}
+
+.paper, .stub {
+  position: relative;
+  --gutter: 6.25cqi;
+  --notch: 3.9cqi;
+}
+
+.paper {
+  padding: var(--space) var(--gutter) 5cqi;
+  background: var(--paper);
+  border-radius: 3.7cqi 3.7cqi 0 0;
+  mask: radial-gradient(circle at 0 100%, transparent var(--notch), black calc(var(--notch) + 1px)) left/51% 100% no-repeat,
+        radial-gradient(circle at 100% 100%, transparent var(--notch), black calc(var(--notch) + 1px)) right/51% 100% no-repeat;
+}
+
+/* Granulație de hârtie și o îndoitură fină prin cerneala afișului. */
+.paper::after, .stub::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--grain, none), linear-gradient(89deg, transparent 61%, #36220004 65%, #2f1e0010 66%, #fffff016 66.5%, transparent 69%);
+}
+
+.issue span { gap: 2.8cqi }
+
+.issue span::before {
+  content: "";
+  height: 4.5cqi;
+  width: 6cqi;
+  margin-left: .8cqi;
+  transform: skewX(-23deg);
+  background: repeating-linear-gradient(to right, currentColor 0 22%, transparent 22% 39%);
+}
+
+.issue svg { width: 24cqi }
+
+.poster {
+  position: relative;
+  margin-block: var(--space) calc(var(--space) + 2.5cqi);
+}
+
+.letters { width: 100% }
+
+.sticker {
+  position: absolute;
+  width: 30%;
+  right: -4.4%;
+  bottom: -12%;
+  color: var(--solar);
+  filter: drop-shadow(0 2px 1px #2c240236);
+  transform: rotate(4deg);
+}
+
+.message {
+  outline: none;
+  scroll-margin-block: 25cqi 52cqi;
+}
+
+.message h2 {
+  font-size: max(1.25rem, 6.7cqi);
+  letter-spacing: -.04em;
+  line-height: 1.08;
+  margin-bottom: 2.2cqi;
+}
+
+.message p {
+  font-size: max(1rem, 5.1cqi);
+  line-height: 1.28;
+  letter-spacing: -.022em;
+  text-wrap: pretty;
+}
+
+.position, .offline {
+  border-top: 1px solid #1213104a;
+  gap: 2.8cqi;
+  padding-block: 4.65cqi;
+  letter-spacing: -.035em;
+  font-size: max(1rem, 5.1cqi);
+}
+
+.position {
+  margin-top: var(--space);
+  border-top: 2px solid;
+}
+
+.position svg, .offline svg { width: 6.8cqi }
+
+.position span {
+  margin-left: auto;
+  font: max(.8rem, 3.9cqi)/1.25 var(--mono);
+  letter-spacing: -.04em;
+}
+
+.offline { font-weight: 600 }
+
+.stub {
+  color: var(--ink);
+  background: var(--solar);
+  mask: radial-gradient(circle at 0 0, transparent var(--notch), black calc(var(--notch) + 1px)) top left/51% calc(100% - 6px) no-repeat,
+        radial-gradient(circle at 100% 0, transparent var(--notch), black calc(var(--notch) + 1px)) top right/51% calc(100% - 6px) no-repeat,
+        conic-gradient(from -45deg at 50% 100%, #000 90deg, transparent 0) bottom left/12px 7px repeat-x;
+}
+
+.stub::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--notch) auto;
+  height: 3px;
+  background: repeating-linear-gradient(90deg, var(--ink) 0 2.5cqi, transparent 2.5cqi 4.2cqi);
+}
+
+.stub button {
+  position: relative;
+  width: 100%;
+  min-height: 37cqi;
+  padding: 5cqi var(--gutter) 6cqi;
+  text-align: left;
+  font-size: 10.1cqi;
+  letter-spacing: -.06em;
+  font-weight: 900;
+  line-height: 1.05;
+  -webkit-text-stroke: .025em;
+}
+
+.stub small {
+  display: block;
+  margin-top: 1.8cqi;
+  letter-spacing: -.015em;
+  font-size: max(.875rem, 4.3cqi);
+  font-weight: 500;
+  -webkit-text-stroke: 0;
+}
+
+.stub svg { width: 18cqi }
+.stub button:focus-visible { outline-color: var(--ink); outline-offset: -10px }
+.stub button:active { background: #0001 }
+.stub button:active svg { transform: scale(.92) }
+.stub .retry { font-size: 8.4cqi }
+
+.stamp {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%) rotate(-7deg);
+  width: 97%;
+  justify-content: center;
+  gap: 2.4cqi;
+  border: 1.2cqi solid;
+  color: var(--ink);
+  background: var(--solar);
+  padding-block: 5cqi;
+  font-size: 7.8cqi;
+  letter-spacing: -.055em;
+  font-weight: 900;
+  text-transform: uppercase;
+  -webkit-text-stroke: .03em;
+}
+
+.stamp svg { width: 10cqi }
+.stamp svg > * { display: none }
+[data-state=waiting] #waiting, [data-state=received] #received,
+[data-state=taken] #taken, [data-state=unconfirmed] #unconfirmed { display: initial }
+
+[data-state=received] .stamp {
+  background: var(--paper);
+  border: 2cqi double;
+  border-radius: 3cqi;
+  font-size: 11cqi;
+}
+
+[data-state=taken] .stamp {
+  background: var(--ink);
+  color: var(--solar);
+  border-color: var(--ink);
+  font-size: 10cqi;
+  transform: translate(-50%, -50%) rotate(5deg);
+}
+
+[data-state=unconfirmed] .stamp {
+  background: var(--paper);
+  border-style: dashed;
+  font-size: 7.5cqi;
+}
+
+body:not([data-state=ready]) .letters { opacity: .14 }
+body:not([data-state=ready]) .sticker { display: none }
+body:not([data-state=ready]) .poster { margin-block: 4.8cqi }
+
+body:is([data-state=waiting], [data-state=received], [data-state=taken]) .paper {
+  mask: linear-gradient(black,black) top/100% calc(100% - 6px) no-repeat,
+        conic-gradient(from -45deg at 50% 100%, #000 90deg, transparent 0) bottom left/12px 7px repeat-x;
+}
+
+footer {
+  bottom: 0;
+  margin-bottom: var(--edge);
+  color: #e7e5d9;
+  padding-block: 4.4cqi max(4cqi, env(safe-area-inset-bottom));
+}
+
+.simulation > * { gap: 2.2cqi }
+.simulation svg { width: max(18px, 5.3cqi) }
+.simulation > span { color: #cfcec3 }
+
+.simulation button {
+  min-height: 44px;
+  font-size: max(.9rem, 4.25cqi);
+  font-weight: 600;
+  letter-spacing: -.02em;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 2.2cqi;
+}
+
+.recorded {
+  display: none;
+  color: #cfcec3;
+  font-weight: bold;
+  text-align: center;
+}
+
+[data-state=received] .recorded { display: block }
+
+.controls button {
+  min-height: 48px;
+  padding: 10px 6px;
+  border: 1px solid #fff9e975;
+  border-radius: 10px;
+  font-size: max(.875rem, 4.15cqi);
+  font-weight: bold;
+  letter-spacing: -.02em;
+}
+
+.controls button:not([data-action=expire]) {
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.controls button:active, .simulation button:active { opacity: .75 }
+
+@media (max-height: 755px), (max-height: 860px) and (min-aspect-ratio: 1/2) {
+  header, footer { --edge: max(0px, (100svh - 181cqi - 50px) / 2) }
+  header { padding-block: max(3.9cqi, env(safe-area-inset-top)) 3.9cqi }
+  footer { padding-block: 1.5cqi max(2cqi, env(safe-area-inset-bottom)) }
+  .ticket { --space: 5cqi }
+  .paper { padding-bottom: 2.8cqi }
+  .position, .offline { padding-block: 3.6cqi }
+  .stub button { min-height: 30cqi }
+}
+
+@media (max-height: 655px) {
+  header, footer { --edge: max(0px, (100svh - 171cqi - 50px) / 2) }
+  .ticket { --space: 3.8cqi }
+  body:not([data-state=ready]) .poster { margin-block: 3.8cqi }
+  .position, .offline { padding-block: 3cqi }
+}
+
+@media (max-height: 560px) {
+  .letters { height: clamp(27cqi, 100svh - 142cqi, 44cqi) }
+  .stamp { padding-block: 2.4cqi }
+  .sticker { width: 24% }
+  .stub button { min-height: 26cqi; padding-block: 3cqi 4cqi }
+  .position, .offline { padding-block: 2cqi }
+}
