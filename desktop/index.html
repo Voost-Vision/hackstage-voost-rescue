@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Dispecerat · EXERCIȚIU · Voost Rescue Mesh</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="../web/mesh.js"></script>
+  <script defer src="station.js"></script>
+  <script defer src="transport.js"></script>
+  <script defer src="simulator.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#alerts">Mergi la alerte</a>
+  <header>
+    <div class="wrap bar">
+      <div class="brand">
+        <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+          <path fill="#65e0cb" d="M1 6h7l10 18L28 6h7L20 32h-4z"/>
+          <path fill="#fff" d="M12 6h12l-6 11z"/>
+        </svg>
+        <span>Voost <span>Rescue Mesh</span></span>
+      </div>
+      <strong class="badge">EXERCIȚIU</strong>
+      <strong class="badge simulated" hidden>SIMULARE</strong>
+      <a id="mode" href="?simulare=1">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M9 3h6m-5 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8"/>
+        </svg>
+        <span>Test simulat</span>
+      </a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <h1>Dispecerat</h1>
+        <p id="subtitle">Doar alerte fictive. Exercițiul nu contactează serviciile de urgență.</p>
+      </div>
+      <div class="clock">
+        <span>Ora locală</span>
+        <time id="clock">--:--:--</time>
+      </div>
+    </div>
+    <noscript>Activează JavaScript pentru a folosi dispeceratul.</noscript>
+    <div id="error" role="alert" hidden></div>
+
+    <div class="layout">
+      <aside aria-label="Configurarea dispeceratului">
+        <section class="panel setup" aria-labelledby="radio-title">
+          <div class="section-title">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="2"/><path d="M8 8a6 6 0 0 0 0 8m8 0a6 6 0 0 0 0-8M5 5a10 10 0 0 0 0 14m14 0a10 10 0 0 0 0-14"/>
+            </svg>
+            <h2 id="radio-title">Releu Android</h2>
+          </div>
+          <div id="radio" role="status">
+            <strong id="link">Se verifică disponibilitatea…</strong>
+            <p id="hint"></p>
+          </div>
+          <button type="button" class="primary" id="connect" disabled>Conectează releul</button>
+          <button type="button" id="stop" hidden>Oprește reconectarea</button>
+        </section>
+
+        <details id="setup" class="panel setup">
+          <summary>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/>
+            </svg>
+            Coduri de configurare
+          </summary>
+          <p>Introdu fiecare cod de 16 cifre doar pe telefonul indicat. Ține codurile departe de releu.</p>
+          <div class="codes">
+            <span>Telefon A</span><code id="code-a"></code>
+            <span>Telefon B</span><code id="code-b"></code>
+          </div>
+        </details>
+
+        <div class="footnote">
+          <p id="storage">Codurile și cazurile se păstrează în acest profil de browser.</p>
+          <button type="button" id="reset" disabled>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 4v6h6m-6 0a9 9 0 1 1 1 7"/>
+            </svg>
+            Resetează exercițiul
+          </button>
+        </div>
+      </aside>
+
+      <div class="workspace">
+        <section id="phones" aria-label="Telefoane simulate" hidden>
+          <template id="phone-template">
+            <article class="phone panel">
+              <div class="phone-head">
+                <h2></h2>
+                <button type="button">Trimite alerta</button>
+              </div>
+              <p role="status"></p>
+              <dl>
+                <div><dt>Trimisă la</dt><dd>—</dd></div>
+                <div><dt>Confirmarea primirii</dt><dd>—</dd></div>
+                <div><dt>Confirmarea preluării</dt><dd>—</dd></div>
+              </dl>
+              <small></small>
+            </article>
+          </template>
+        </section>
+        <section class="panel inbox" id="alerts" aria-labelledby="alert-title" tabindex="-1">
+          <div class="toolbar">
+            <h2 id="alert-title">Alerte</h2>
+            <div class="filters" role="group" aria-label="Filtrează alertele">
+              <button type="button" aria-pressed="true" id="all">Toate <span>0</span></button>
+              <button type="button" aria-pressed="false" id="pending">În așteptare <span>0</span></button>
+              <button type="button" aria-pressed="false" id="taken">Preluate <span>0</span></button>
+            </div>
+          </div>
+          <div id="empty">
+            <svg class="scene" viewBox="0 0 230 130" aria-hidden="true">
+              <ellipse cx="115" cy="111" rx="99" ry="9" fill="#eaf1f3"/>
+              <circle cx="115" cy="62" r="59" fill="#e8f7f3"/>
+              <g fill="none" stroke="#78b8b2" stroke-width="2" stroke-linecap="round">
+                <path d="M35 86h26l24-24h15m30 0h15l24 24h26" stroke-dasharray="3 6"/>
+                <path d="M54 37h8m-4-4v8m108-17h8m-4-4v8M17 61h6m-3-3v6"/>
+                <circle cx="207" cy="52" r="3"/>
+              </g>
+              <g fill="#fff" stroke="#18455a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+                <rect x="20" y="72" width="24" height="39" rx="5"/>
+                <rect x="186" y="72" width="24" height="39" rx="5"/>
+                <path d="M30 104h4m162 0h4M102 97l13-42 13 42m-21-12h16"/>
+                <rect x="83" y="96" width="64" height="16" rx="5"/>
+                <path d="M94 104h10m30 0h1"/>
+              </g>
+              <circle cx="115" cy="49" r="7" fill="#008475"/>
+              <path d="M102 36a18 18 0 0 0 0 26m26 0a18 18 0 0 0 0-26M94 28a30 30 0 0 0 0 42m42 0a30 30 0 0 0 0-42" fill="none" stroke="#008475" stroke-width="4" stroke-linecap="round"/>
+            </svg>
+            <h3>Nu sunt alerte</h3>
+            <p></p>
+          </div>
+          <ol id="cases"></ol>
+          <template id="case-template">
+            <li>
+              <div class="case-head">
+                <span class="number"></span>
+                <span class="phone-label"></span>
+                <strong class="state"></strong>
+              </div>
+              <div class="case-body">
+                <div>
+                  <h3></h3>
+                  <p class="place">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="12" cy="10" r="3"/><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/>
+                    </svg>
+                    <span></span>
+                  </p>
+                </div>
+                <button type="button" class="primary">Preia cazul</button>
+              </div>
+              <div class="times">
+                <span>Primire <time></time></span>
+                <span>Preluare <time></time></span>
+                <span class="duration"></span>
+              </div>
+            </li>
+          </template>
+        </section>
+        <p id="notice" role="status"></p>
+        <p class="explain">Primirea înregistrează alerta la dispecerat. Preluarea cere confirmarea operatorului.
+          Telefonul află starea când primește răspunsul la o cerere. Verifică pe telefon ce a ajuns.</p>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="confirm" aria-labelledby="question" aria-describedby="description">
+    <strong class="badge">EXERCIȚIU</strong>
+    <h2 id="question"></h2>
+    <p id="description"></p>
+    <form method="dialog">
+      <button value="cancel" autofocus>Anulează</button>
+      <button value="yes" id="approve"></button>
+    </form>
+  </dialog>
+</body>
+</html>
