@@ -51,7 +51,11 @@
       const label = (c.slot ? "B" : "A") + " · #" + (i + 1);
       card.querySelector("h3").textContent = "Caz " + label;
       card.querySelector(".fine").textContent = "Primit la " + time(c.received);
-      card.querySelector("strong").textContent = Mesh.places[c.place];
+      // Only a geographic case exports this field. An explicit null means
+      // the participant sent SOS without an available fix.
+      if (c.place === null) card.voostFix = c.geo ?? null;
+      card.querySelector("strong").textContent = c.place === null
+        ? c.geo ? "Locul SOS" : "Fără locație" : Mesh.places[c.place];
       card.querySelector(".location").textContent = Mesh.locationLabel?.(c) ?? "";
       card.querySelector("p").textContent = Mesh.reasons[c.reason];
       const button = card.querySelector("button");

@@ -80,7 +80,8 @@ else
 fi
 
 section 'Mesh A/B, BLE, dispecerat, laborator, sală, protocolul și jurnalul lanțului'
-node --test --test-concurrency=3 tests/mesh.test.cjs tests/{BleRelay,Central,RelayChoice}.test.cjs \
+node --test --test-concurrency=3 tests/mesh.test.cjs tests/trial-log/trial-log.test.mjs \
+    tests/{geo-packet,phone-fix}/*.test.cjs tests/{BleRelay,Central,RelayChoice}.test.cjs \
     desktop/tests/receiver.test.cjs lab/*.test.mjs hall/formulas.test.mjs \
     hall/auto/model.test.mjs presentation/replay/trace.test.cjs tests/latency/lab.test.mjs \
     network/fast/fast.test.cjs network/mac/radio/tests/radio.test.cjs \
@@ -98,6 +99,8 @@ done
 section 'Semnal pe tot ecranul și recuperarea lanțului cu stație BLE simulată'
 bash chain/tests/signal/run.sh
 RECOVERY_STRICT=1 bash chain/tests/recovery/run.sh
+bash chain/tests/root-loss/run.sh
+bash chain/tests/geo-route/run.sh
 
 # Din verificarea hubului alegem doar simularea JVM, fără DEX sau APK.
 hub=chain/wireless/hub
@@ -138,8 +141,8 @@ done
 
 if [[ $mode == browser ]]; then
     section 'Chrome local · simulator A/B, poziție, Orbită, rază, dispecerat și sală'
-    node --test --test-concurrency=1 tests/ui/{simulator,location,orbit}.test.mjs \
-        tests/ui/range*.test.mjs tests/field-alert/field.test.mjs tests/next-trial/next-trial.test.mjs \
+    node --test --test-concurrency=1 tests/ui/{simulator,location,orbit,sos-fix}.test.mjs \
+        tests/ui/range*.test.mjs tests/field-alert/field.test.mjs tests/next-trial/next-trial.test.mjs tests/trial-log/panel.test.mjs \
         desktop/tests/browser.test.cjs hall/browser.test.mjs hall/auto/browser.test.mjs \
         network/mentor/test.cjs presentation/replay/browser.test.mjs
 fi

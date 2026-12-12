@@ -25,7 +25,7 @@ android/build.sh
 
 Cu un singur dispozitiv de test autorizat prin USB și cu Platform Tools în `PATH`, instalează APK-ul prin `adb install -r build/android/voost.apk`. Pentru actualizare folosește aceeași semnătură. Deschide **Voost · Exercițiu** (`ro.voost.mesh`).
 
-[WebView](src/MainActivity.java) încarcă local cele opt resurse din [web/](../web/) — `index.html`, `style.css`, `mesh.js`, `orbit.css`, `orbit.js`, `range.css`, `range.js` și `app.js`. Dacă pagina nu pornește, verifică versiunea Android System WebView, disponibilitatea Web Crypto și spațiul pentru stocarea locală.
+[WebView](src/MainActivity.java) încarcă local cele zece resurse din [web/](../web/) — `index.html`, `style.css`, `mesh.js`, `orbit.css`, `orbit.js`, `range.css`, `range.js`, `sos-fix.js`, `trial-log.js` și `app.js`. Dacă pagina nu pornește, verifică versiunea Android System WebView, disponibilitatea Web Crypto și spațiul pentru stocarea locală.
 
 ## Pregătirea probei Bluetooth
 
@@ -37,8 +37,10 @@ Cu un singur dispozitiv de test autorizat prin USB și cu Platform Tools în `PA
 
 ## Mai multe demonstrații la aceeași stație
 
-Cu un participant înscris, aplicația deschide direct SOS. Lasă **Traseu Bluetooth · Automat** la baza ecranului. Pe Android 0.6, cu IP dezactivat, [telefonul](CENTRAL.md) compară semnalul și numărul de POS-uri anunțate. Pentru [stația Mac](../network/mac/README.md), lasă o singură Sunmi în rolul **Capăt → Mac BLE**. Dacă folosești modul avion, verifică separat Bluetooth după activare. Nu este necesară pornirea Wi-Fi.
+Cu un participant înscris, aplicația deschide direct SOS. Lasă **Traseu Bluetooth · Automat** la baza ecranului. Începând cu versiunea 0.6, cu IP dezactivat, [telefonul](CENTRAL.md) compară semnalul și numărul de POS-uri anunțate. Pentru [stația Mac](../network/mac/README.md), lasă o singură Sunmi în rolul **Capăt → Mac BLE**. Dacă folosești modul avion, verifică separat Bluetooth după activare. Nu este necesară pornirea Wi-Fi.
 
+- Din 0.7, în rolul **Participant** exclusiv pe Bluetooth, **Include locația** permite un singur punct la SOS. Actualizează mai întâi stația pentru noul format. Android cere permisiunea în prim-plan. Pregătirea durează cel mult 120 s. Dacă vrei să incluzi punctul, așteaptă **Poziție pregătită**. Poți oricând trimite fără el. **Renunță la locație** oprește pregătirea. La reluare nu se cere un punct nou, iar alerta rămâne pe Bluetooth. Vezi [ce citește telefonul](../tests/phone-fix/README.md).
+- [Jurnalul local](../tests/trial-log/README.md) păstrează până la 20 de probe din sesiune, fără coordonate. Închiderea WebView îl poate pierde. După oprirea încercării poți apăsa **Înapoi la SOS** și când lipsește confirmarea.
 - După **Alertă preluată**, apasă **Altă probă**. Revii direct la SOS. Numai un nou gest deliberat trimite alerta următoare.
 - La **Alertă primită**, **Înapoi la SOS** oprește încercările pentru acea alertă pe telefon. Cazul rămâne pe Mac. Pentru a afla dacă a fost preluat, alege **Vezi alerta anterioară**, apoi **Reia aceeași alertă**. Revenirea la ecranul SOS nu retrage mesajul.
 - Deschide opțiunile de traseu și alege **Test cu exact 3 POS-uri** numai pentru o probă controlată. Poți alege **Revino la automat** înainte de prima încercare sau după o oprire. Pentru o alertă nouă pregătită prin butoanele de mai sus revine selecția automată.
@@ -48,7 +50,7 @@ Cu un participant înscris, aplicația deschide direct SOS. Lasă **Traseu Bluet
 
 La **Participant** se deschide direct [Orbită](../web/orbit.js). Din panoul comun folosește **Deschide Orbită · A** sau **Deschide Orbită · B** și revino prin **Înapoi la probă**. Este aceeași alertă ca în panou.
 
-1. Lasă releul oprit. În Orbită poți schimba reperul și motivul prin **Modifică**. Poziția și precizia sunt fictive, fără GPS. Păstrează **Arcul de Mentă** pe ambele telefoane.
+1. Lasă releul oprit. În simulare sau în proba grupată poți schimba reperul și motivul prin **Modifică**. Păstrează reperul fictiv **Arcul de Mentă** pe ambele telefoane. Cu doi participanți individuali Android pe BLE poți lăsa locația oprită.
 2. Pe A ține apăsat **SOS** două secunde. Pe B alege **Trimite în doi pași**, verifică detaliile și apasă **Trimite alerta SOS**. Verifică **Aștept confirmarea** pe ambele și zero cazuri la dispecerat.
 3. Apasă **Pornește releul** pe aparatul separat sau în panoul simulării. Așteaptă două cazuri și **Alertă primită** pe ambele telefoane. Apasă **Oprește releul** și așteaptă întreruperea. La dispecerat apasă doar **Preiau cazul A**. Ambele telefoane trebuie să arate încă numai primirea.
 4. Repornește releul. Verifică **Alertă preluată** pe A, **Alertă primită** pe B și **2 cazuri · 1 preluat** la dispecerat. În panou, stările corespunzătoare sunt **Preluare confirmată** și **Primire confirmată**.

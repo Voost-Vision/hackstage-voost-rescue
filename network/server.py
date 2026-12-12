@@ -116,7 +116,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def respond(self, status, body=b"", mime="text/plain"):
         self.send_response(status)
-        self.send_header("Content-Type", mime if mime == "text/plain" else mime + "; charset=utf-8")
+        binary = mime == "application/vnd.mapbox-vector-tile"
+        self.send_header("Content-Type", mime if binary or mime == "text/plain" else mime + "; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")

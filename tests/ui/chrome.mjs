@@ -77,7 +77,7 @@ export async function openSimulator(t, viewport, startURL, initScript, packaged 
     for (const [mime, names] of [
       ["text/html", ["index.html"]],
       ["text/css", ["style.css","orbit.css","range.css"]],
-      ["application/javascript", ["app.js","mesh.js","orbit.js","range.js"]]
+      ["application/javascript", ["app.js","mesh.js","orbit.js","range.js","trial-log.js","sos-fix.js"]]
     ]) {
       for (const name of names) assets.set(origin + name, {
         responseCode: 200, responseHeaders: [

@@ -4,7 +4,7 @@
 
 ## De la trimitere la preluare
 
-1. Telefonul salvează o alertă cu un identificator aleator de 16 octeți. [Pagina](../web/app.js) încearcă imediat, apoi la intervale de 1,5 s și la refacerea legăturii, în limita a 120 s. Refolosește același pachet pe toate căile.
+1. Telefonul salvează o alertă cu un identificator aleator de 16 octeți. [Pagina](../web/app.js) încearcă imediat, apoi la intervale de 1,5 s și la refacerea legăturii, în limita a 120 s. Refolosește același pachet pe căile permise pentru acel tip de alertă.
 2. `Desk.receive(slot, packet)` autentifică și validează cererea. Cheia unui caz este perechea **(slot, identificator)**. Două persoane la același reper au cazuri diferite. O copie găsește cazul existent. Stația salvează un caz nou înainte de a răspunde. Dacă salvarea eșuează, nu emite confirmarea.
 3. La fiecare apel valid, `Desk.receive` generează un răspuns autentificat cu starea curentă. După primire, telefonul repetă cererea pentru a afla dacă operatorul a preluat cazul. În pauza legăturii, pe telefon rămâne ultima stare confirmată.
 4. `Phone.confirm(packet, authenticated)` verifică autenticitatea, sensul, slotul, identificatorul curent și indicatorii de stare. Păstrează prima oră locală a fiecărei confirmări. Dacă primul răspuns indică deja preluarea, înregistrează ambele la aceeași oră. O primire întârziată nu anulează preluarea.
@@ -14,7 +14,7 @@
 
 Stația generează câte un cod de 16 cifre. Prima cifră este 1 pentru A sau 2 pentru B, ultima este de control. Codul rămâne la terminale. Din el se derivă cheia AES-GCM de 256 de biți prin PBKDF2 cu SHA-256, 210.000 de iterații și saltul UTF-8 `voost/exercitiu/1`.
 
-Un pachet are 64 de caractere ASCII Base64, `^[A-Za-z0-9+/]{62}==$`. Cei 46 de octeți decodați conțin IV aleator de 12 octeți, 18 octeți cifrați și eticheta de autentificare de 16 octeți. Datele suplimentare autentificate sunt `v1/alert/{slot}` la dus și `v1/reply/{slot}` la întors, în UTF-8. Slotul este 0 sau 1.
+Un pachet are 64 de caractere ASCII Base64, `^[A-Za-z0-9+/]{62}==$`. Cei 46 de octeți decodați conțin IV aleator de 12 octeți, 18 octeți cifrați și eticheta de autentificare de 16 octeți. Pentru reperele simulate, datele suplimentare autentificate sunt `v1/alert/{slot}` la dus și `v1/reply/{slot}` la întors, în UTF-8. Slotul este 0 sau 1.
 
 | Conținut după decriptare | Octeții 0–15 | Octetul 16 | Octetul 17 |
 | --- | --- | --- | --- |
@@ -22,6 +22,14 @@ Un pachet are 64 de caractere ASCII Base64, `^[A-Za-z0-9+/]{62}==$`. Cei 46 de o
 | Răspuns | Același identificator | 1 pentru primire | 0 până la preluare, apoi 1 |
 
 În cerere, biții 0–1 ai fiecărui octet final indică reperul, respectiv motivul. În octetul 16, biții 2–3 aleg profilul și 4–7 conțin cei patru biți inferiori ai lui X. În octetul 17, bitul 2 completează X și biții 3–7 conțin Y. Profilul 0 cere X și Y zero, doar reperul. Celelalte trei profiluri fixează precizia și vechimea la trimitere. Grila fictivă are 32 × 32 de celule, pas de 2 m și reperul la (16, 16). Nu se citește GPS.
+
+### Cerere cu poziție opțională pe Bluetooth
+
+Participantul individual Android din 0.7 folosește [`sendGeo`](../tests/geo-packet/README.md) când ruta IP este oprită. Pregătirea explicită în prim-plan durează maximum 120 s. La SOS este consumat o singură dată un punct WGS84 cu vechime de maximum 30 s, precizie în metri și vechime în milisecunde. În lipsa lui se transmite un SOS cu poziție absentă. Reluarea, inclusiv după redeschidere, păstrează pachetul inițial și traseul exclusiv BLE.
+
+Această variantă folosește `v1/geo/{slot}` la dus, același răspuns `v1/reply/{slot}` la întors și tot 64 de caractere pe sens. Identificatorul de 16 octeți se derivă din materialul aleator al cererii. [Formatul complet și compatibilitatea](../tests/geo-packet/README.md) explică diferențele. Actualizează stația înaintea telefonului. Stația nouă înțelege ambele formate, iar cea veche ignoră cererea geografică și când lipsește punctul. Releele existente transportă aceleași fragmente cifrate.
+
+Starea salvată pe telefon păstrează pachetul cifrat și faptul că exista o poziție. [Jurnalul](../tests/trial-log/README.md) nu include poziția. În dispecerat poziția primită rămâne lizibilă în cazul local până la resetare. [Harta offline](../network/mac/README.md) nu face interogări geografice externe.
 
 ## Roluri și legătura cu aplicația
 

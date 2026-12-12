@@ -45,6 +45,10 @@ Ambele telefoane, releul și dispeceratul sunt simulate într-o singură pagină
 
 OpenAI Codex a scris în acest proiect probele, controlul Chrome și acest ghid, pornind de la scenariul proiectului, deciziile din [docs/adr](../../docs/adr/), [cerințele demonstrației](../../docs/PROMPT.md) și interfața din [web](../../web/). Datele sunt opțiunile fictive din simulator. Rularea documentată a folosit biblioteca standard Node.js 26.14.0 (MIT, cu licențele componentelor incluse) și Google Chrome 158.0.8127.107 instalat local (licența Google Chrome). Niciunul dintre executabile nu este redistribuit.
 
+## Un singur punct la SOS
+
+`node --test tests/ui/sos-fix.test.mjs` verifică trimiterea pe Bluetooth, cele două alegeri A/B, refuzul, anularea, expirarea, lipsa unui punct recent, o eroare de salvare și reluarea fără trecere la IP. Pagina și Web Crypto sunt reale. Poziția, puntea Android și transportul sunt simulate.
+
 ## Orbită
 
 Din rădăcină, `node --test tests/ui/orbit.test.mjs` deschide două profiluri Chrome temporare la 390 și 320 px. Web Crypto, stările telefonului, stocarea locală și dispeceratul folosesc codul aplicației. Puntea nativă, livrarea radio și întreruperea sunt simulate de probă. Verifică atingerea scurtă, alunecarea de pe buton, apăsarea timp de două secunde, alternativa în doi pași, o încercare oprită și reluată, confirmările greșite, duplicate și întârziate, preluarea doar pentru A și resetarea. A doua probă deschide interfața din panoul cu roluri grupate.

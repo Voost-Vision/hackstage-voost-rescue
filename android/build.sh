@@ -16,7 +16,7 @@ javac -encoding UTF-8 -classpath "$temp/classes" -d "$temp/tests" tests/Frames.j
 java -ea -cp "$temp/classes:$temp/tests" ro.voost.mesh.Frames
 java -ea -cp "$temp/classes:$temp/tests" ro.voost.mesh.Combined
 test "${1:-}" != --java-only || exit 0
-for asset in web/{index.html,style.css,mesh.js,orbit.css,orbit.js,range.js,range.css,app.js}; do test -s "$asset"; done
+for asset in web/{index.html,style.css,mesh.js,orbit.css,orbit.js,range.js,range.css,trial-log.js,sos-fix.js,app.js}; do test -s "$asset"; done
 "$tools/d8" --min-api 23 --lib "$platform" --output "$temp" "$temp"/classes/ro/voost/mesh/*.class
 "$tools/aapt2" link -I "$platform" --manifest android/AndroidManifest.xml -A web -o "$temp/base.apk"
 (cd "$temp" && zip -q base.apk classes.dex)

@@ -6,6 +6,10 @@ Participantul trebuie să știe cât din drumul unei alerte a fost confirmat.
 
 Mesajul prin care un participant cere ajutor în exercițiu.
 
+**Locul SOS**
+
+Poziția disponibilă la trimiterea inițială, inclusă numai cu acordul participantului. Cercul de pe hartă arată precizia estimată. Punctul rămâne fix chiar dacă persoana se deplasează.
+
 **Releu**
 
 Un dispozitiv din apropiere care transmite mai departe o **alertă**.

@@ -5,7 +5,7 @@ Pentru [proba de un minut](#probă-de-un-minut-în-orbită) pe un singur ecran, 
 ## Pornire
 
 1. Pe un Mac cu Xcode și SDK pentru iOS 16 sau ulterior, deschide [Voost.xcodeproj](Voost.xcodeproj) și selectează schema **Voost**. Păstrează dosarele `ios/` și [web/](../web/) alăturate. Ținta include deja releul și clientul IP. La compilare, Xcode copiază dosarul comun în aplicație.
-2. Verifică toate cele opt resurse cerute de [aplicație](Voost/VoostApp.swift) — `index.html`, `style.css`, `mesh.js`, `orbit.css`, `orbit.js`, `range.css`, `range.js` și `app.js`. Sunt necesare inclusiv fișierele de măsurare. Meniul iOS ascunde **Măsoară distanța BLE** și **Probă cu două dispozitive**. În [proba grupată Android](../android/README.md), un singur client cu trei roluri comunică prin radio cu un releu extern.
+2. Verifică toate cele zece resurse cerute de [aplicație](Voost/VoostApp.swift) — `index.html`, `style.css`, `mesh.js`, `orbit.css`, `orbit.js`, `range.css`, `range.js`, `sos-fix.js`, `trial-log.js` și `app.js`. Sunt necesare inclusiv fișierele de măsurare. Citirea punctului real la SOS este disponibilă în aplicația Android. Pachetul iOS include interfața comună, fără acces nativ la poziție. Meniul iOS ascunde **Măsoară distanța BLE** și **Probă cu două dispozitive**. În [proba grupată Android](../android/README.md), un singur client cu trei roluri comunică prin radio cu un releu extern.
 3. Pentru proba fără radio alege un simulator iPhone. Pentru un iPhone fizic cu iOS 16 sau ulterior selectează echipa în **Signing & Capabilities**. Dacă este necesar, schimbă identificatorul implicit `ro.voost.rescuemesh` cu unul disponibil echipei. Selectează destinația și apasă **Run**.
 
 ## Probă de un minut în Orbită
@@ -59,7 +59,7 @@ ios/Network/Tests/run.sh
 
 ### Aplicația în iOS Simulator
 
-Pe Mac cu Xcode, [compilarea](Tests/build-ios.sh) fără semnare compară toate cele opt resurse din aplicație cu sursele comune. Pentru [testul XCUITest](UITests/README.md) folosește Xcode 27.2 cu simulator iPhone 17, iOS 27.2 și un nume de director de rezultate care încă nu există.
+Pe Mac cu Xcode, [compilarea](Tests/build-ios.sh) fără semnare compară toate cele zece resurse din aplicație cu sursele comune. Pentru [testul XCUITest](UITests/README.md) folosește Xcode 27.2 cu simulator iPhone 17, iOS 27.2 și un nume de director de rezultate care încă nu există.
 
 ```sh
 ios/Tests/build-ios.sh

@@ -76,7 +76,7 @@ struct VoostApp: App {
 
     private var page: URL? {
         guard let directory = Bundle.main.resourceURL?.appendingPathComponent("web", isDirectory: true),
-              ["index.html", "style.css", "mesh.js", "orbit.js", "orbit.css", "range.js", "range.css", "app.js"].allSatisfy({
+              ["index.html", "style.css", "mesh.js", "orbit.js", "orbit.css", "range.js", "range.css", "trial-log.js", "sos-fix.js", "app.js"].allSatisfy({
                   FileManager.default.fileExists(atPath: directory.appendingPathComponent($0).path)
               }) else { return nil }
         return directory.appendingPathComponent("index.html")

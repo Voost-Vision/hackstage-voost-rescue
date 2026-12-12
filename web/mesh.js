@@ -293,5 +293,5 @@ globalThis.Mesh = (() => {
     }
   }
 
-  return { Phone, Desk, places, reasons, fixes, locationLabel, newCode, slotOf, windowMs };
+  return { Phone, Desk, places, reasons, fixes, locationLabel, validGeo: fix => !!checkedFix(fix), newCode, slotOf, windowMs };
 })();

@@ -52,8 +52,12 @@ Pe baza `86cbde2` am repetat `--browser` cu [recuperarea serviciului](../chain/t
 
 În integrarea pentru Motorola 0.6 am adăugat probele din tabel. Testele pentru pagina împachetată a telefonului servesc resursele din repo în memoria procesului de test. Testul de ecran complet așteaptă și schimbarea etichetei accesibile înainte de a solicita ieșirea, iar cel al receptorului așteaptă încărcarea integrală a paginii.
 
+## SOS geografic și revenire
+
+Proba include [poziția Android](../tests/phone-fix/README.md), [pachetul geografic](geo-packet/README.md), [traseul cu unul și trei relee](../chain/tests/geo-route/README.md) și [întreruperea capătului](../chain/tests/root-loss/README.md). În modul browser, [pagina participantului](ui/sos-fix.test.mjs) și [harta operatorului](../network/test_browser.cjs) folosesc coordonate sintetice. Dacă [pachetul de hartă](../network/mac/README.md#pregătirea-hărții) există deja se verifică și afișarea locală a străzilor. Scriptul nu îl descarcă. Senzorul și radioul sunt simulate.
+
 ## Surse și contribuții
 
-OpenAI Codex a scris în acest proiect [scriptul](run.sh) și ghidul la cererea lui Radu, pe baza [scenariului](../docs/PROMPT.md), a [deciziei despre confirmări](../docs/adr/0001-primire-si-preluare.md), a probelor din tabel și a documentației lor. Datele fictive provin din aceste suite. Nu s-au adăugat biblioteci sau date externe.
+OpenAI Codex a scris în acest proiect [scriptul](run.sh) și ghidul la cererea lui Radu, pe baza [scenariului](../docs/PROMPT.md), a [deciziei despre confirmări](../docs/adr/0001-primire-si-preluare.md), a probelor din tabel și a documentației lor. Datele fictive provin din aceste suite. [Harta opțională](../network/mac/README.md#verificare-și-surse) are propriul inventar de date și biblioteci.
 
 Mediul de verificare a folosit GNU Bash 5.2.21 și GNU coreutils 9.4 (GPLv3 sau ulterior), Node.js 26.14.0 (MIT și licențele componentelor incluse), CPython 3.12.3 (PSF License Version 2), Eclipse Temurin OpenJDK 17.0.21+9 (GPLv2 cu Classpath Exception), GCC 13.3.0 (GPLv3 sau ulterior și excepția GCC Runtime Library unde se aplică) și Google Chrome 158.0.8127.107 (licența Google Chrome). Executabilele rămân instalate local.

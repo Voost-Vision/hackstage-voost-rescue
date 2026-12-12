@@ -1,6 +1,18 @@
 # Hartă SOS pe MacBook · exercițiu prin Bluetooth
 
-Un operator vede în Chrome alertele primite prin Bluetooth și preia cazul ales. Folosește numai repere și poziții fictive. Exercițiul nu contactează serviciile de urgență.
+Operatorul vede în Chrome alertele de exercițiu primite prin Bluetooth. Când participantul alege să includă poziția, harta arată locul de la SOS și precizia estimată. Exercițiul nu contactează serviciile de urgență.
+
+## Pregătirea hărții
+
+Actualizează întâi stația. O stație veche ignoră noul format de cerere chiar dacă telefonul trimite fără poziție. Înainte de demonstrație, din rădăcina proiectului, cu internet pentru descărcarea inițială, rulează o singură dată
+
+```sh
+python3 -B network/mac/maps/prepare.py
+```
+
+[Utilitarul](maps/prepare.py) descarcă OpenLayers și extrasul vectorial România de la Geofabrik. Scrie în `build/offline-map/` străzile pentru București și împrejurimi. Poți pregăti alt dreptunghi inclus în extras cu `--bounds VEST SUD EST NORD` în grade sau toată țara cu `--all`. Cu fișierele deja descărcate folosește `--source CALE.mbtiles --ol CALE.tgz`. Pentru o altă pregătire folosește `--output` cu un director nou. Pe calculatorul de prezentare păstrează pachetul complet în `build/offline-map/` înainte de a porni serviciul.
+
+În timpul exercițiului, [serviciul](maps/atlas.py) livrează străzi, stiluri și biblioteci numai de pe Mac. Nu trimite coordonatele la un furnizor. Fără pachet sau în afara zonei lui, citește coordonatele din fișă. Un caz fără poziție nu are marcaj. Nici centrul zonei de hartă, nici un reper dintr-o rundă veche nu înlocuiesc poziția telefonului.
 
 ## Pornește stația
 
@@ -35,8 +47,8 @@ Pentru o rundă fără cazuri deschise, `--participant-a` se poate adăuga la co
 ## Demonstrație de un minut
 
 1. Lângă Mac alege pe o singură Sunmi **Automat → Capăt → Mac BLE**. Pe celelalte alege **Automat → Releu → Dispecerat**. Pornește releele și semnalul luminos. Etichetele T1–T3 sunt pentru identificare. [Pregătirea tabletelor](../../chain/README.md) explică permisiunile. Scoate cablurile dacă dorești să arăți funcționarea pe baterie.
-2. Pe telefon verifică **Bluetooth** și **Traseu Bluetooth · Automat**. Ține apăsat **SOS** două secunde. Pe tabletele traversate, verde înseamnă mesaj și albastru răspuns. Citirea unei culori confirmă doar evenimentul local.
-3. Verifică noul număr de caz pe hartă și **Alertă primită** pe telefon. Selectează cazul după număr când apar mai multe în același loc. **Mărește zona** păstrează punctul. Planul fixează poziția fictivă transmisă odată cu SOS-ul și indică incertitudinea. Când există doar reperul, marcajul scrie **REPER**. Stația nu primește o poziție GPS sau deplasarea ulterioară.
+2. Pe telefon verifică **Bluetooth** și **Traseu Bluetooth · Automat**. Pe Android, pentru o singură poziție reală, apasă **Include locația**, permite poziționarea în prim-plan și așteaptă **Poziție pregătită**. Poți renunța sau trimite direct fără locație. Ține apăsat **SOS** două secunde. Pe tabletele traversate, verde înseamnă mesaj și albastru răspuns. Citirea unei culori confirmă doar evenimentul local.
+3. Verifică noul număr de caz pe hartă și **Alertă primită** pe telefon. Selectează cazul după număr când apar mai multe în același loc. Folosește **+**, **−** și **Recentrează pe locul SOS**. Cercul reprezintă precizia estimată a poziției, cu o vechime de maximum 30 s la trimitere. Un punct din interiorul clădirii poate fi imprecis sau indisponibil. **Fără locație** permite preluarea normală. Nu se urmărește deplasarea ulterioară.
 4. Apasă **Preiau cazul** pentru numărul dorit. Verifică **Alertă preluată** pe telefon. Cronometrul de pe Mac măsoară reacția operatorului. Duratele de pe telefon includ răspunsul de întoarcere.
 5. Pentru următoarea demonstrație apasă pe telefon **Altă probă**. Dacă ai primit doar prima confirmare, **Înapoi la SOS** oprește încercarea pe telefon și păstrează cazul pe Mac. Înainte de o nouă trimitere, **Vezi alerta anterioară** permite revenirea la ea. Nu ai nevoie de o nouă înscriere la fiecare SOS.
 
@@ -44,7 +56,7 @@ Pentru verificarea A/B, trimite două alerte din același loc, de pe telefoane c
 
 ## Legătura și limitele ei
 
-- [Aplicația Mac](Operator.m) folosește [CoreBluetooth](radio/README.md) pentru ultimul segment. WebKit păstrează cazurile și înscrierile în stocarea locală. Alertele se validează în [Mesh](../../web/mesh.js). [Răspunsul imediat](../fast/README.md) după preluare completează reîncercările telefonului. Acceptarea în coada Mac nu garantează livrarea.
+- [Aplicația Mac](Operator.m) folosește [CoreBluetooth](radio/README.md) pentru ultimul segment. WebKit păstrează cazurile, inclusiv coordonatele primite, și înscrierile în stocarea locală până la resetare. Protejează ecranul și profilul Mac. Alertele se validează în [Mesh](../../web/mesh.js). [Răspunsul imediat](../fast/README.md) după preluare completează reîncercările telefonului. Acceptarea în coada Mac nu garantează livrarea.
 - [Serviciul local](screen.py) transmite [hărții](board.js) și [listei](screen.js) fișele afișate, starea radioului și numărul cazurilor. În sens invers acceptă o singură comandă de preluare în așteptare, pentru o fișă deschisă, timp de 1,5 s. După două secunde fără stare nouă, serviciul refuză comenzile. În Chrome verifică revenirea stării după orice avertisment. Cât timp aplicația nativă e disponibilă, o preluare poate fi înregistrată chiar dacă legătura cu releul este întreruptă.
 - Codurile rămân în pagina privată WebKit, ascunse în modul mentor. Chrome primește doar datele fișelor de exercițiu și identificatori temporari ai comenzilor. Folosește un calculator de încredere. Serviciul local nu separă utilizatorii aceluiași calculator.
 - La pierderea legăturii, stația caută din nou capătul. Cât timp telefonul încearcă, permite-i să retransmită. După expirarea celor 120 s, **Reia aceeași alertă** păstrează identitatea cazului. Un reper vizibil pe Mac nu dovedește că a ajuns confirmarea înapoi la participant.
@@ -54,6 +66,9 @@ Pentru verificarea A/B, trimite două alerte din același loc, de pe telefoane c
 
 Din rădăcina proiectului, pe Linux, `./tests/run.sh --browser` include [serviciul](../test_network.py), [interfața reală și ambele alegeri A/B](../test_browser.cjs) cu transport simulat, [protocolul C](radio/tests/radio.test.cjs) și [revenirea pe Android simulat](../../chain/tests/recovery/README.md).
 
-Radu a descris rolurile, culorile și folosirea hărții. OpenAI Codex (GPT-6.3 Astra) a scris în proiect integrarea macOS, serviciul de afișare, harta SVG, grila de exercițiu, interfețele, testele și documentația. Pozițiile se obțin din valorile fictive din Mesh. Fără hărți, fonturi, date geografice sau biblioteci descărcate.
+Radu a descris rolurile, culorile și folosirea poziției de la SOS. OpenAI Codex (GPT-6.3 Astra) a scris în proiect integrarea macOS, pregătirea și serviciul hărții, [stilul stradal](maps/streets.js), interfețele, testele și documentația. Probele automate folosesc puncte sintetice.
+
+- Date © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Extras [Geofabrik România](https://download.geofabrik.de/europe/romania.html), [Shortbread 1.0](https://shortbread-tiles.org/schema/1.0/), MBTiles vectorial cu zoom maxim 14. Descărcarea din 12 decembrie 2026 a avut SHA-256 `2b1341a35bc0842ef7e4c3bba9401f8f736effc545df6fac2a0a03450e991307`. Furnizorul actualizează extrasul. Scriptul păstrează geometriile din zona selectată și metadatele sursei. Baza extrasă rămâne sub ODbL 1.0.
+- [OpenLayers](https://openlayers.org/) 10.11.0, licență BSD-2-Clause. [Arhiva npm](https://registry.npmjs.org/ol/-/ol-10.11.0.tgz) este verificată prin SHA-256. JavaScript, CSS și textul licenței se păstrează local. Pachetul se pregătește separat de sursele Git.
 
 Pe Mac au fost folosite Apple Clang 16.0.0, macOS SDK 15.2, Cocoa, WebKit și CoreBluetooth (licența Xcode și a SDK-urilor Apple), Python 3.9.6 (PSF License Version 2), Google Chrome 158.0.8127.108 (licența Google Chrome) și, pentru control USB, Android Platform Tools 37.0.3 (Android SDK License). Pe Linux, [inventarul probelor](../../tests/OFFLINE.md#surse-și-contribuții) acoperă inclusiv Python 3.12.3, Node.js 26.14.0 și Google Chrome 158.0.8127.107. Instrumentele rămân instalate local.

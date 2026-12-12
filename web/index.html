@@ -13,6 +13,8 @@
   <script defer src="mesh.js"></script>
   <script defer src="orbit.js"></script>
   <script defer src="range.js"></script>
+  <script defer src="trial-log.js"></script>
+  <script defer src="sos-fix.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -45,7 +47,8 @@
       <p class="fine">Pentru o măsurătoare, poți impune trei POS-uri. Dacă lipsește unul, alerta așteaptă chiar și atunci când există o cale mai scurtă.</p>
       <button id="trialPath" hidden>Test cu exact 3 POS-uri</button>
     </details>
-    <footer>Doar date fictive. Exercițiul nu contactează serviciile de urgență.</footer>
+    <div id="trialLog" hidden></div>
+    <footer>Exercițiul nu contactează serviciile de urgență.</footer>
   </main>
 </body>
 </html>

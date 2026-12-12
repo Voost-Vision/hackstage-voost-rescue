@@ -1,7 +1,11 @@
 """Probe strict pe loopback. Se rulează cu python3 -B network/test_network.py."""
 
 import base64
+import gzip
 import http.client
+from pathlib import Path
+import sqlite3
+import tempfile
 import json
 import os
 import subprocess
@@ -12,10 +16,14 @@ if __package__:
     from .server import HERE, LIMIT, LOCAL, TTL, Mailbox, Server, private
     from .mac.serve import local_console
     from .mac.screen import console as display_console
+    from .mac.maps.atlas import Atlas
+    from .mac.maps.prepare import atlas, indexes
 else:
     from server import HERE, LIMIT, LOCAL, TTL, Mailbox, Server, private
     from mac.serve import local_console
     from mac.screen import console as display_console
+    from mac.maps.atlas import Atlas
+    from mac.maps.prepare import atlas, indexes
 
 
 def packet(n):
@@ -122,6 +130,50 @@ class HTTPTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Server(None, 0, static_only=True)
 
+    def test_offline_map_pack(self):
+        desk = self.start(True, screen=True)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            desk.atlas = Atlas(root)
+            self.assertEqual(self.request(desk, "/atlas/ol.js"), (200, b""))
+            self.assertIn(b"= null", self.request(desk, "/atlas/coverage.js")[1])
+            self.assertEqual(self.request(desk, "/atlas/14/1/1.pbf")[0], 404)
+            for name in ("ol.js", "ol.css", "ol-license.txt"):
+                (root / name).write_bytes(b"test")
+            src = root / "source.mbtiles"
+            data = sqlite3.connect(src)
+            bounds = [25.7, 44.12, 26.5, 44.8]
+            _, x, _, y, _ = indexes(bounds, 14)
+            try:
+                with data:
+                    data.execute("CREATE TABLE metadata(name TEXT,value TEXT)")
+                    data.executemany("INSERT INTO metadata VALUES(?, ?)",
+                                     dict(format="pbf", name="Shortbread", version="1.0", maxzoom="14",
+                                          bounds="20,40,30,50").items())
+                    data.execute("CREATE TABLE tiles(zoom_level INT,tile_column INT,tile_row INT,tile_data BLOB)")
+                    data.executemany("INSERT INTO tiles VALUES(14,?,?,?)",
+                                     [(x, y, gzip.compress(b"streets")), (x+1, y, b"plain"),
+                                      (x+2, y, b"\x1f\x8bno-archive"), (x-1, y, b"outside")])
+            finally:
+                data.close()
+            atlas(src, root, bounds)
+            desk.atlas = Atlas(root)
+            self.assertEqual(desk.atlas.bounds, bounds)
+            self.assertIn(b"25.7", self.request(desk, "/atlas/coverage.js")[1])
+            for endpoint in ("/atlas/ol.js", "/atlas/ol.css", "/atlas/licenta"):
+                self.assertEqual(self.request(desk, endpoint), (200, b"test"))
+                self.assertEqual(self.request(self.phones, endpoint)[0], 404)
+            tile = lambda col: "/atlas/14/%d/%d.pbf" % (col, (1 << 14) - 1 - y)
+            self.assertEqual(self.request(desk, tile(x)), (200, b"streets"))
+            self.assertEqual(self.request(desk, tile(x+1)), (200, b"plain"))
+            self.assertEqual(self.request(desk, tile(x-1)), (204, b""))
+            self.assertEqual(self.request(desk, tile(x+2))[0], 503)
+            for bad in ("/atlas/15/1/1.pbf", "/atlas/1/2/0.pbf", "/atlas/0/0/2.pbf",
+                        "/atlas/streets.mbtiles", "/atlas/ol.js?query=1"):
+                self.assertEqual(self.request(desk, bad)[0], 404)
+            (root / "bounds.json").write_text("[0,1,2,1]")
+            self.assertIsNone(Atlas(root).bounds)
+
     def test_screen_one_click_and_offline(self):
         desk = self.start(True, screen=True)
         for path in ("/chrome", "/harta", "/board.css", "/board.js", "/screen.js"):
@@ -151,6 +203,14 @@ class HTTPTests(unittest.TestCase):
         for bad in (dict(ready="da"), dict(radio=0), dict(total=[]), dict(cards=[a,a]),
                     dict(cards=[b[:-1]]), dict(cards=[[1, *a[1:]]])):
             screen({"view": {**view, **bad}}, 400)
+        point = dict(lat=44.43565, lon=26.10255, accuracy=10.1, ageMs=546)
+        geo_view = dict(view, cards=[b+[None], a+[point]])
+        self.assertEqual(screen({"view": geo_view}), {"take": None})
+        self.assertEqual(screen({}), geo_view)
+        for bad in (dict(lat=False), dict(lon=181), dict(lat=-91), dict(accuracy=0),
+                    dict(ageMs=30001), dict(ageMs=0.1), dict(extra=1)):
+            screen({"view": dict(view, cards=[a+[{**point, **bad}]])}, 400)
+            self.assertEqual(screen({}), geo_view)
         self.assertEqual(screen({"view": view}), {"take": None})
         self.assertEqual(screen({}), view)
         screen({"take": "absent"}, 409)

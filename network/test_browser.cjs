@@ -32,6 +32,8 @@ function simulation(withRadio) {
         if (radio.pause) throw new Error("Pauză în simulare");
         return real(url, options);
       }
+      if (withRadio === "map" && typeof url === "string" && url.startsWith("/atlas/"))
+        return real(url, options);
       radio.calls++;
       throw new Error("IP în proba BLE");
     };
@@ -395,12 +397,10 @@ for (const chosen of [0, 1]) test("Chrome separat · hartă, listă, reconectare
     await emit({slot, packet: phones[slot].outgoing()});
     assert.ok(await phones[slot].confirm(await response(slot)));
     await map.until('byId("caseName").textContent === "Caz ' + "AB"[slot] + ' · #' + (slot + 1) + '"');
-    assert.equal(await map.evaluate('byId("flagText").textContent'), point ? "SOS #" + (slot+1) : "REPER");
-    assert.equal(await map.evaluate('byId("landmark").textContent'), Mesh.places[0]);
-    if (point) {
-      assert.equal(await map.evaluate('byId("focus").getAttribute("transform")'), "translate(306 320.2)");
-      assert.equal(await map.evaluate('byId("accuracy").getAttribute("r")'), "9.6");
-    } else assert.equal(await map.evaluate('byId("focus").getAttribute("class")'), "landmark");
+    assert.ok(await map.evaluate('byId("geoMarker").hidden'));
+    assert.equal(await map.evaluate('byId("landmark").textContent'), "Fără locație");
+    assert.ok(await map.evaluate('byId("location").textContent.includes("fără coordonate")'));
+    assert.equal(await map.evaluate('document.body.innerText.includes("Licurici")'), false);
     if (slot === 0) await map.evaluate('window.oldButton=byId("take")');
   }
   await map.evaluate("oldButton.click()");
@@ -408,15 +408,7 @@ for (const chosen of [0, 1]) test("Chrome separat · hartă, listă, reconectare
   await list.until('document.querySelectorAll(".case button").length===2');
   await map.until('byId("openCount").textContent==="2"');
   if (chosen === 0) {
-    assert.ok(await map.evaluate('byId("mapKey").textContent.includes("+1 aici")'));
-    for (const [w,h] of [[320,640],[390,844],[1024,680],[1280,720],[1440,860]]) {
-      await map.size(w,h,"sos");
-      if (w >= 1024) assert.ok(await map.evaluate('byId("take").getBoundingClientRect().bottom<=innerHeight'));
-    }
-    await map.evaluate('byId("zoom").click()');
-    assert.equal(await map.evaluate('byId("map").viewBox.baseVal.width'), 480);
-    await map.size(1440,860,"zoom");
-    await map.evaluate('byId("zoom").click()');
+    assert.ok(await map.evaluate('byId("geoMarker").hidden'));
     await map.evaluate('document.querySelectorAll(".item")[1].click()');
     assert.equal(await map.evaluate('byId("caseName").textContent'), "Caz A · #1");
   }
@@ -437,10 +429,102 @@ for (const chosen of [0, 1]) test("Chrome separat · hartă, listă, reconectare
   await map.until('byId("total").textContent === "2 cazuri · 1 preluat"');
   await list.until('byId("totals").textContent === "2 cazuri · 1 preluat"');
   await map.until('!byId("taken").hidden && byId("take").hidden');
-  if (chosen === 0) await map.size(1440,860,"taken");
+  if (chosen === 0) await map.size(1440,860,"legacy");
   for (const slot of [0, 1]) assert.equal(phones[slot].state.taken !== null, slot === chosen);
   await map.load(() => map.evaluate("location.reload()"));
   assert.equal(await map.evaluate('byId("openCount").textContent'), "1");
   assert.deepEqual(await action(), []);
   for (const part of [app,list,map]) assert.equal(await part.evaluate("radio.calls"), 0);
+});
+
+
+// WGS84 de probă, fără citirea poziției calculatorului sau telefonului.
+for (const chosen of [0, 1]) test("Recepție geografică · străzi, revenire și alegere " +
+  "AB"[chosen], {timeout: 30000}, async t => {
+  const app = await browser(t, "publisher", "/mentor#bluetooth");
+  const codes = await app.evaluate('[0,1].map(i=>byId("code"+i).textContent.replaceAll(" ",""))');
+  const phones = codes.map(c => new Mesh.Phone(c));
+  const emit = data => app.evaluate("void voostRadio(" + JSON.stringify({generation:1,...data}) + ")");
+  const action = () => app.evaluate("radio.logs.splice(0)");
+  await app.evaluate('byId("relay").click()');
+  assert.deepEqual(await action(), [{action:"start"}]);
+  await emit({state:"Conectat"});
+  const map = await browser(t, "map", "/harta#bluetooth");
+  await map.until('byId("radio").className === "ok" && byId("openCount").textContent === "0"');
+  const coverage = await map.evaluate("globalThis.offlineBounds");
+  const point = {lat:44.43565, lon:26.10255, accuracy:22, ageMs:1750};
+  const covered = coverage && point.lon >= coverage[0] && point.lat >= coverage[1] &&
+    point.lon <= coverage[2] && point.lat <= coverage[3];
+  if (covered) {
+    await map.until('document.querySelector("#streets canvas") && !byId("mapCredit").hidden');
+    await map.size(1440,860,"overview");
+  }
+  async function response(slot) {
+    await app.until("radio.logs.length===1");
+    const [frame] = await action();
+    assert.equal(frame.action, "send");
+    assert.equal(frame.slot, slot);
+    assert.equal(await phones[1 - slot].confirm(frame.packet), false);
+    return frame.packet;
+  }
+  async function send(slot, fix, n) {
+    const phone = phones[slot] = new Mesh.Phone(codes[slot]);
+    assert.ok(await phone.sendGeo(slot, fix));
+    await emit({slot,packet:phone.outgoing()});
+    assert.ok(await phone.confirm(await response(slot)));
+    await map.until('byId("caseName").textContent.endsWith("#' + n + '")');
+    assert.equal(await map.evaluate('document.body.innerText.includes("Licurici")'), false);
+  }
+  await send(0,point,1);
+  assert.equal(await map.evaluate('byId("landmark").textContent'), "44.435650, 26.102550");
+  assert.ok(await map.evaluate('byId("location").textContent.includes("2 s")'));
+  const centered = '(()=>{const a=byId("streets").getBoundingClientRect(),b=document.querySelector(".geo-point").getBoundingClientRect();return b.width>0&&Math.abs(a.x+a.width/2-b.x-b.width/2)<2&&Math.abs(a.y+a.height/2-b.y-b.height/2)<2})()';
+  if (covered) {
+    await map.until(centered);
+    await map.until('performance.getEntriesByType("resource").some(r=>r.name.endsWith(".pbf")&&r.decodedBodySize>1000)');
+    await map.size(1440,860,"geo");
+    const diameter = 'parseFloat(byId("geoMarker").style.getPropertyValue("--diameter"))';
+    const width = await map.evaluate(diameter);
+    assert.ok(width>0);
+    await map.evaluate('byId("geoMinus").click()');
+    await map.until(diameter+"<"+width*.55);
+    await map.size(1440,860,"zoom-out");
+    await map.evaluate('byId("geoHome").click()');
+    await map.until(centered);
+    await map.until(diameter+">="+width*.99);
+  } else {
+    assert.ok(await map.evaluate('byId("geoMarker").hidden && !byId("geoFallback").hidden'));
+  }
+  await send(1,chosen ? null : point,2);
+  if (chosen) {
+    assert.ok(await map.evaluate('byId("geoMarker").hidden && !byId("geoFallback").hidden'));
+    assert.equal(await map.evaluate('byId("landmark").textContent'), "Fără locație");
+    await map.size(1440,860,"no-point");
+  } else if (covered) {
+    assert.equal(await map.evaluate('byId("geoFlag").textContent'), "SOS #2 · +1");
+    for (const [w,h] of [[320,640],[390,844],[1024,680],[1280,720],[1440,860]]) {
+      await map.size(w,h,"pair");
+      await map.until(centered);
+      if (w >= 1024) assert.ok(await map.evaluate('byId("take").getBoundingClientRect().bottom<=innerHeight'));
+    }
+  }
+  await map.evaluate('document.querySelectorAll("#queue .item")['+(1-chosen)+'].click()');
+  await map.evaluate('byId("take").click()');
+  assert.ok(await phones[chosen].confirm(await response(chosen)));
+  await map.until('byId("total").textContent==="2 cazuri · 1 preluat"');
+  await map.until('!byId("taken").hidden && byId("take").hidden');
+  if (!chosen) await map.size(1440,860,"geo-taken");
+  for (const slot of [0,1]) assert.equal(phones[slot].state.taken!==null, slot===chosen);
+  await map.load(()=>map.evaluate("location.reload()"));
+  await map.until('byId("openCount").textContent==="1"');
+  await map.evaluate('byId("history").open=true;document.querySelector("#past .item").click()');
+  assert.ok(await map.evaluate('byId("taken").textContent.includes("Preluat")'));
+  assert.equal(await map.evaluate('byId("landmark").textContent'),chosen ? "Fără locație" : "44.435650, 26.102550");
+  await send(chosen,{...point,lat:-43.6,lon:172.6},3);
+  assert.equal(await map.evaluate('byId("landmark").textContent'),"-43.600000, 172.600000");
+  assert.ok(await map.evaluate('byId("geoMarker").hidden && !byId("geoFallback").hidden'));
+  assert.deepEqual(await action(),[]);
+  assert.equal(await map.evaluate("localStorage.length"),0);
+  assert.equal(await map.evaluate("performance.getEntriesByType('resource').filter(r=>r.name.startsWith('http')&&!r.name.startsWith(location.origin+'/')).length"),0);
+  for(const part of [app,map]) assert.equal(await part.evaluate("radio.calls"),0);
 });

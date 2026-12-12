@@ -5,7 +5,12 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Hartă SOS · Dispecerat Voost · Exercițiu</title>
   <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/atlas/ol.css">
   <link rel="stylesheet" href="/board.css">
+  <link rel="stylesheet" href="/streets.css">
+  <script defer src="/atlas/coverage.js"></script>
+  <script defer src="/atlas/ol.js"></script>
+  <script defer src="/streets.js"></script>
   <script defer src="/mesh.js"></script>
   <script defer src="/board.js"></script>
 </head>
@@ -25,77 +30,32 @@
       <details id="history" hidden><summary id="historyLabel">Preluate</summary><div id="past"></div></details>
     </aside>
     <section class="scene" aria-label="Locul de la trimiterea alertei">
-      <div class="plan">
-        <div class="caption"><span>Plan fictiv</span><strong>Festivalul Licurici</strong></div>
-        <div class="compass" aria-hidden="true">N<svg viewBox="0 0 24 31"><path fill="currentColor" d="M12 1L2 29l10-7 10 7z"/></svg></div>
-        <svg id="map" viewBox="0 0 1000 616" role="img" aria-labelledby="mapTitle" xmlns="http://www.w3.org/2000/svg">
-          <title id="mapTitle">Plan fictiv al festivalului</title>
-          <defs>
-            <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="#688884" stroke-opacity=".14"/></pattern>
-            <pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M1 0v9" stroke="#5d8784" stroke-width="2" opacity=".23"/></pattern>
-            <pattern id="stream" width="86" height="29" patternUnits="userSpaceOnUse" patternTransform="rotate(25)"><path d="M1 13q10-6 21 0t21 0" fill="none" stroke="#449cb8" opacity=".32"/></pattern>
-            <g id="tree"><circle r="11" fill="#122d2d" stroke="#3b7062" stroke-width="1.5"/><circle cx="-2" cy="-2" r="6" fill="#24584b"/><path d="M0 -7V6M-6 0H6" stroke="#417b68"/></g>
-            <g id="tent"><rect width="29" height="22" rx="3" fill="#254044" stroke="#79a59a"/><path d="M1 1L14 12 28 1M2 21L14 12 28 21" fill="none" stroke="#527c73"/></g>
-            <path id="river" d="M930 -80C675 125 932 287 724 410S665 580 505 711"/>
-            <path id="walk" d="M-15 490L196 394Q224 377 251 351L456 171Q487 144 516 154L633 187Q657 194 654 231L636 405Q637 441 600 455L404 537Q371 550 347 520L231 374M66 605L193 399 170 237Q166 210 191 194L433 74Q466 60 495 67L679 116Q736 133 722 189L683 291Q676 312 698 327L823 421Q852 442 892 439L1050 407M178 235L371 301Q397 307 422 309L687 305M382 537L405 314L489 149 439 -50M-30 248L171 224M709 640L607 449 402 313M71 121L176 220M827 422L1044 593"/>
-            <path id="fence" d="M93 332L119 162 390 20 702 64 770 139 735 293 912 392 897 509 695 524 378 600 147 520Z"/>
-          </defs>
-          <g id="site">
-            <rect x="-1000" y="-680" width="3000" height="2000" fill="url(#grid)"/>
-            <use href="#fence" fill="#1c3837" fill-opacity=".72"/>
-            <path d="M128 193l245-131 18 42-221 114zM138 305l34-29 9 104-64 44zM408 511l21-163 136 101zM96 472l96-39 96 87-115-28zM696 143l-21 99-21-66-146-50 13-38z" fill="#245045" stroke="#376859"/>
-            <use href="#fence" stroke="#679a87" fill="none" stroke-dasharray="3 7" stroke-width="2"/>
-            <path d="M23 20l102 91-53 53-112-101zM-60 401l66-124 80 37-45 102zM780 600l45-94 200 107v103zM889 189l30-103 145 38-42 130zM306 147l97-48 21 43-96 56zM465 356l116-10 3 65-42 11zM233 243l95 26 12-36-85-27z" fill="url(#hatch)" stroke="#30504e"/>
-            <g fill="none">
-              <use href="#river" stroke="#0f455a" stroke-width="112"/>
-              <use href="#river" stroke="#22627a" stroke-width="100"/>
-              <use href="#river" stroke="url(#stream)" stroke-width="98"/>
-              <use href="#walk" stroke="#11272e" stroke-width="27" stroke-linecap="round" stroke-linejoin="round"/>
-              <use href="#walk" stroke="#486566" stroke-width="21" stroke-linecap="round" stroke-linejoin="round"/>
-              <use href="#walk" stroke="#9bb9a8" stroke-opacity=".45" stroke-width="1.4" stroke-dasharray="6 7"/>
-            </g>
-            <g id="groves"></g>
-            <g transform="translate(282 349) rotate(-40)">
-              <rect x="-39" y="-21" width="78" height="42" rx="8" fill="#284a47" stroke="#91beae" stroke-width="2"/>
-              <path d="M-20 0q20-38 40 0M-20 2h40" fill="none" stroke="#bce2cc" stroke-width="4"/>
-            </g>
-            <g transform="translate(532 192) rotate(13)">
-              <path d="M-91 -25L-75 -50H75L91 -25V27H-91Z" fill="#102c31" stroke="#7bab9e" stroke-width="2"/>
-              <path d="M-75 -33H75V12H-75Z" fill="url(#hatch)" stroke="#4e8881"/>
-              <path d="M-80 42Q0 88 80 42M-90 54Q0 109 90 54M-98 68Q0 128 98 68" fill="none" stroke="#658a83" stroke-width="4"/>
-            </g>
-            <g transform="translate(755 370) rotate(37)">
-              <rect x="-86" y="-17" width="172" height="34" fill="#253541" stroke="#a9c5c6" stroke-width="2"/>
-              <path d="M-87 0H87" stroke="#708b96" stroke-width="23" stroke-dasharray="4 2"/>
-            </g>
-            <g class="landmarks" fill="#ecf5e9">
-              <text x="243" y="431">Arcul de Mentă</text>
-              <text x="546" y="110">Scena Licurici</text>
-              <text x="770" y="470">Podul Indigo</text>
-            </g>
-            <g class="areas"><text x="264" y="158" transform="rotate(-25 264 158)">PIAȚĂ</text><text x="523" y="381">GRĂDINI</text><text x="134" y="560">ACCES VEST</text><text x="899" y="365">EST</text></g>
-            <g id="marks"></g>
-            <g id="focus" visibility="hidden">
-              <circle id="accuracy" fill="#ff7456" fill-opacity=".14" stroke="#ffad8b" stroke-dasharray="6 4" stroke-width="2"/>
-              <circle id="pulse" r="43" fill="none" stroke="#ff764e" stroke-width="2.5"/>
-              <circle class="pin" r="20" fill="#ff593b" stroke="white" stroke-width="5"/>
-              <circle r="5" fill="#fff"/>
-              <g id="flag">
-                <path d="M0 -26V-54" stroke="#ff8f72" stroke-width="3"/>
-                <rect x="-69" y="-102" width="138" height="50" rx="11" fill="#ff6849"/>
-                <text id="flagText" y="-68" text-anchor="middle" fill="#240e09" font-weight="850" font-size="26">SOS</text>
-              </g>
-            </g>
-          </g>
-        </svg>
-        <div class="legend"><span id="mapKey">Repere de exercițiu</span><span id="scale">20 m</span></div>
-        <button id="zoom" hidden>Mărește zona</button>
+      <div class="plan" id="geography">
+        <div id="streets" tabindex="0" aria-label="Hartă stradală. Folosește săgețile pentru deplasare și plus sau minus pentru scară."></div>
+        <div id="geoMarker" hidden>
+          <div class="geo-ring" aria-hidden="true"></div>
+          <div class="geo-point" aria-hidden="true"></div>
+          <b id="geoFlag"></b>
+        </div>
+        <div class="geo-title"><span id="mapHeading">Hartă locală</span><strong id="mapInfo">Aștept un SOS</strong></div>
+        <div id="geoTools" hidden>
+          <button type="button" id="geoPlus" aria-label="Mărește harta">+</button>
+          <button type="button" id="geoMinus" aria-label="Micșorează harta">−</button>
+          <button type="button" id="geoHome" aria-label="Recentrează pe locul SOS" title="Recentrează">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="7"/><path d="M12 1V5M12 19V23M1 12H5M19 12H23"/><circle cx="12" cy="12" r="2" fill="currentColor"/>
+            </svg>
+          </button>
+        </div>
+        <div id="geoFallback" role="status" hidden><strong id="fallbackTitle"></strong><p id="fallbackNote"></p></div>
+        <div id="mapCredit"><span>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Geofabrik</span>
+          <a href="/atlas/licenta" target="_blank" rel="noopener">OpenLayers</a></div>
       </div>
       <div id="detail" aria-live="polite">
         <div class="info">
           <div class="meta"><span id="caseName">Recepție</span><time id="stamp"></time></div>
           <h2 id="landmark">Aștept prima alertă</h2>
-          <p id="location">Poziția raportată la SOS va apărea pe plan.</p>
+          <p id="location">Locul trimiterii apare aici dacă telefonul transmite o poziție.</p>
         </div>
         <div class="decision">
           <strong id="reason"></strong>
@@ -106,6 +66,6 @@
       </div>
     </section>
   </main>
-  <footer><span>Poziții fictive la trimitere · Fără urmărire GPS</span><span>Exercițiul nu contactează serviciile de urgență.</span></footer>
+  <footer><span id="mapPrivacy">Un singur punct la SOS · Fără urmărire</span><span>Exercițiul nu contactează serviciile de urgență.</span></footer>
 </body>
 </html>

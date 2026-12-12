@@ -1,0 +1,62 @@
+#geography {
+  background-color: #192f3e;
+  background-image: linear-gradient(90deg, #72a1b312 1px, transparent 1px), linear-gradient(#72a1b312 1px, transparent 1px);
+  background-size: 46px 46px;
+}
+#streets { position: absolute; inset: 0; background: #192f3e; outline-offset: -3px }
+#streets canvas { display: block }
+#streets .ol-scale-line { background: #0e1e2ee6; left: 16px; bottom: 14px; padding: 4px 8px; border-radius: 6px }
+#streets .ol-scale-line-inner { font-size: .79rem; letter-spacing: .01em; font-weight: 650; color: #eef4ed }
+#geoMarker {
+  --marker: #ff613e;
+  --halo: #fc60363b;
+  --label: #331708;
+  width: 0; height: 0; position: relative; pointer-events: none;
+}
+#geoMarker.accepted { --marker: #58e6b1; --halo: #4bc89733; --label: #0b2f27 }
+.geo-point, .geo-ring, #geoFlag { position: absolute; transform: translate(-50%, -50%); top: 0; left: 0 }
+.geo-point, .geo-ring { border-radius: 50% }
+.geo-ring { width: var(--diameter); height: var(--diameter); background: var(--halo); border: 2px dashed var(--marker) }
+.geo-point { height: 31px; width: 31px; border: 4px solid white; background: var(--marker); box-shadow: 0 2px 9px #0f172cab, 0 0 0 7px var(--halo) }
+.geo-point::after { content: ""; display: block; position: absolute; border-radius: 50%; inset: 8px; background: white }
+#geoMarker:not(.accepted) .geo-point::before { content: ""; position: absolute; inset: -18px; border-radius: 50%; border: 2px solid var(--marker); animation: locate 2.4s ease-out infinite }
+#geoFlag {
+  white-space: nowrap; top: -62px; font-size: clamp(18px, 1.65vw, 26px); text-align: center;
+  font-weight: 840; letter-spacing: -.025em; background: var(--marker); padding: 8px 17px;
+  color: var(--label); border-radius: 10px; box-shadow: 0 4px 18px #09172580;
+}
+#geoFlag::after { content: ""; width: 4px; height: 27px; position: absolute; left: calc(50% - 2px); top: 97%; background: var(--marker) }
+.geo-title, #mapCredit, #geoTools { position: absolute; z-index: 3; background: #0c1a28eb; box-shadow: 0 4px 16px #0916232e; border: 1px solid #a1ccda30 }
+.geo-title { display: grid; gap: 4px; top: 18px; left: 20px; border-radius: 12px; padding: 12px 17px; pointer-events: none; max-width: calc(100% - 96px) }
+#mapHeading { text-transform: uppercase; font-weight: 740; color: #9dc0d1; font-size: .74rem; letter-spacing: .09em }
+#mapInfo { font-size: 1.06rem; letter-spacing: -.02em }
+#geoTools { display: grid; right: 18px; top: 18px; border-radius: 10px; overflow: hidden }
+#geoTools button { font: 520 26px/1 Arial, sans-serif; text-align: center; display: grid; place-items: center; height: 46px; width: 46px; color: #eff8f6; background: transparent }
+#geoTools button + button { border-top: 1px solid #47606c }
+#geoTools button:hover { background: #334858 }
+#geoTools button:focus-visible { outline-offset: -3px }
+#geoTools svg { width: 23px }
+#mapCredit { right: 0; bottom: 0; display: flex; padding: 5px 10px; gap: 10px; border-top-left-radius: 8px; font-size: .77rem; color: #e4e9ec; line-height: 1.4 }
+#mapCredit a { padding: 0; border: 0; background: transparent; font: inherit; text-decoration: underline; text-underline-offset: 2px; color: inherit }
+#geoFallback { position: absolute; top: 53%; left: 50%; transform: translate(-50%,-50%); width: min(85%, 520px); text-align: center; padding: 18px; border-radius: 14px; background: #0c1a28f2; pointer-events: none; box-shadow: 0 4px 18px #09172555 }
+#fallbackTitle { display: block; font-size: clamp(1.35rem, 3vw, 2.1rem); letter-spacing: -.035em; font-weight: 710 }
+#fallbackNote { max-width: 40ch; margin: 8px auto; color: #c2d5de; text-wrap: balance }
+#landmark.coordinates { font-size: clamp(1.45rem, 2.45vw, 2.85rem); font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
+@media (max-width: 840px) {
+  .geo-title { top: 10px; left: 10px; padding: 8px 10px; gap: 1px }
+  #mapHeading { font-size: .68rem }
+  #mapInfo { font-size: .83rem }
+  #geoTools { right: 9px; top: 9px }
+  #geoTools button { width: 40px; height: 40px }
+  #geoFallback { padding: 10px 24px 10px 10px; left: 44%; width: 76%; top: 55% }
+  #fallbackTitle { font-size: 1.08rem }
+  #fallbackNote { font-size: .86rem; margin-bottom: 0 }
+  #geoFlag { top: -51px; padding: 6px 12px; font-size: 17px }
+  #geoFlag::after { height: 19px }
+  #mapCredit { font-size: .68rem; padding: 4px 6px; gap: 6px }
+  #streets .ol-scale-line { bottom: 30px; left: 9px }
+  #landmark.coordinates { font-size: clamp(1.31rem, 5.2vw, 1.87rem) }
+}
+@media (prefers-reduced-motion: reduce) {
+  #geoMarker:not(.accepted) .geo-point::before { animation: none }
+}

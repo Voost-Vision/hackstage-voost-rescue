@@ -1,20 +1,35 @@
 """Fereastra din Chrome comandă stația BLE de pe același Mac, numai pe loopback."""
 import json
+import math
 import re
 import threading
 import time
 
 if __package__:
     from .serve import local_console, show
+    from .maps.atlas import Atlas
 else:
     from serve import local_console, show
+    from maps.atlas import Atlas
 
 server = show.server
 BOARD = {
     "/harta": ("board.html", "text/html"),
     "/board.css": ("board.css", "text/css"),
     "/board.js": ("board.js", "text/javascript"),
+    "/streets.js": ("maps/streets.js", "text/javascript"),
+    "/streets.css": ("maps/streets.css", "text/css"),
 }
+
+
+def valid_fix(fix):
+    if fix is None:
+        return True
+    return (isinstance(fix, dict) and set(fix) == {"lat", "lon", "accuracy", "ageMs"}
+            and all(type(v) in (int, float) and -1e9 < v < 1e9 and math.isfinite(v) for v in fix.values())
+            and abs(fix["lat"]) <= 90 and abs(fix["lon"]) <= 180
+            and 0 < fix["accuracy"] <= 107374182.3
+            and type(fix["ageMs"]) is int and 0 <= fix["ageMs"] <= 30000)
 
 
 def valid_view(view):
@@ -26,8 +41,9 @@ def valid_view(view):
         return False
     ids = set()
     for card in view["cards"]:
-        if (not isinstance(card, list) or len(card) != 9
-                or not all(isinstance(s, str) and len(s) <= 256 for s in card)
+        if (not isinstance(card, list) or len(card) not in (9, 10)
+                or not all(isinstance(s, str) and len(s) <= 256 for s in card[:9])
+                or (len(card) == 10 and not valid_fix(card[9]))
                 or not card[0] or card[0] in ids or card[8] not in ("", "true")):
             return False
         ids.add(card[0])
@@ -38,6 +54,8 @@ class Screen(server.Handler):
     def do_GET(self):
         if not self.console():
             return self.respond(404)
+        if self.path.startswith("/atlas/"):
+            return self.server.atlas.serve(self)
         if self.path in BOARD:
             name, mime = BOARD[self.path]
             return self.respond(200, (server.HERE / "mac" / name).read_bytes(), mime)
@@ -67,6 +85,9 @@ class Screen(server.Handler):
                     view = msg["view"]
                     if not valid_view(view):
                         raise ValueError
+                    if not self.server.geo_publisher and self.headers.get("X-Voost-Format") == "geo-1":
+                        self.server.geo_publisher = True
+                        print("Stație · format SOS geografic", flush=True)
                     self.server.latest = view
                     self.server.seen = now
                     key = self.server.pending
@@ -78,6 +99,10 @@ class Screen(server.Handler):
                     if not msg and result and "Chrome/" in self.headers.get("User-Agent", ""):
                         totals = (len(result["cards"]), sum(not c[6] for c in result["cards"]), result["ready"])
                         page = "Hartă" if self.headers.get("X-Voost-View") == "harta" else "Chrome"
+                        if (page == "Hartă" and not self.server.geo_reader
+                                and self.headers.get("X-Voost-Format") == "geo-1"):
+                            self.server.geo_reader = True
+                            print("Hartă · afișare SOS geografic", flush=True)
                         if self.server.chrome.get(page) != totals:
                             print(page + " · cazuri %d · preluate %d · BLE %s" % totals, flush=True)
                             self.server.chrome[page] = totals
@@ -100,10 +125,12 @@ class Screen(server.Handler):
 def console(port=8788):
     desk = local_console(port)
     desk.RequestHandlerClass = Screen
+    desk.atlas = Atlas()
     desk.guard = threading.Lock()
     desk.seen = float("-inf")
     desk.expiry = 0
     desk.chrome = {}
+    desk.geo_reader = desk.geo_publisher = False
     desk.latest = desk.pending = None
     return desk
 

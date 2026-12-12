@@ -145,7 +145,7 @@ globalThis.Orbit = (() => {
     back.click();
   };
 
-  function draw({root, phone, fields, time, seconds, send, detail}) {
+  function draw({root, phone, fields, time, seconds, send, detail, geo = false}) {
     dismiss();
     const s = phone.state, i = phone.slot;
     const active = s && s.until !== null;
@@ -153,7 +153,9 @@ globalThis.Orbit = (() => {
       active ? "waiting" : "unconfirmed";
     const [title, note] = phases[phase];
     root.dataset.phase = phase;
-    const position = `<div class="orbit-address">${pin}
+    const position = geo ? `<div class="fix-receipt">
+        <strong>${s?.geo || s?.hadFix ? "Locație inclusă la SOS" : "SOS fără locație"}</strong>
+        <span>${s ? Mesh.reasons[s.reason] : ""}</span></div>` : `<div class="orbit-address">${pin}
         <small>Poziție fictivă</small><strong id="orbitPlace"></strong>
         <span id="orbitFix"></span><span id="orbitReason"></span>
         ${s ? "" : '<b>Modifică</b>'}
@@ -170,8 +172,15 @@ globalThis.Orbit = (() => {
         s.taken !== null ? "" : '<p class="fine">Încercare oprită. Dacă a fost primit, cazul rămâne la dispecerat.</p><button class="primary" data-resume="'+ i +'">Reia aceeași alertă</button>'}
       ${s.stops.map(stop => '<small>Oprire anterioară · ' + (stop.received ? "Fără preluare confirmată" : "Fără răspuns") +
         " după " + seconds(stop.at - s.sent) + " de la trimitere.</small>").join("")}
-      ${position}<p class="fine">${Mesh.locationLabel(s)}</p>` : `${twoSteps}
-        <details class="orbit-editor"><summary>${position}</summary><div class="stack">${fields}</div></details>
+      ${position}${geo ? "" : '<p class="fine">' + Mesh.locationLabel(s) + '</p>'}` : `
+        ${geo ? `<section class="share-fix">
+          <div><button id="fixToggle" type="button" aria-describedby="fixPrivacy fixStatus">Include locația</button>
+            <span id="fixStatus" role="status"></span></div>
+          <p id="fixPrivacy">O singură poziție, la SOS. Rămâne la dispecerat până la resetare.</p>
+        </section>` : ""}
+        ${twoSteps}
+        ${geo ? '<div class="fix-reason">' + fields + '</div>' :
+          '<details class="orbit-editor"><summary>' + position + '</summary><div class="stack">' + fields + '</div></details>'}
         <p class="orbit-note">${icon('<path d="M5 5 12 2l7 3v6q0 7-7 11-7-4-7-11Z"/><path d="m8 12 3 3 5-6"/>')} Mesaj criptat. Releul nu îi poate citi conținutul.</p>`;
     root.innerHTML = `<div class="orbit-message" role="status" aria-atomic="true">
         <h1 tabindex="-1" id="orbitTitle">${title}</h1><p>${note}</p></div>
@@ -179,8 +188,8 @@ globalThis.Orbit = (() => {
         ${s ? '<div class="orbit-badge">' + icon(signs[phase], 48) + '</div>' :
           '<button id="sos" type="button" aria-label="Ține apăsat 2 secunde pentru SOS sau apasă Enter pentru confirmare"><strong>SOS</strong><span id="orbitHold">Ține apăsat 2 s</span></button>'}
       </div>${route}`;
-    if (s) preview(s.place, s.reason, s.point);
-    else bind(send, detail);
+    if (!s) bind(send, detail);
+    else if (!geo) preview(s.place, s.reason, s.point);
   }
   return { draw, preview, dismiss };
 })();

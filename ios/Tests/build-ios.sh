@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-set -- index.html style.css mesh.js orbit.css orbit.js range.css range.js app.js
+set -- index.html style.css mesh.js orbit.css orbit.js range.css range.js trial-log.js sos-fix.js app.js
 for file do
   if [ ! -s "../web/$file" ]; then
     echo "Lipsește web/$file. Folosește versiunea integrată a proiectului." >&2

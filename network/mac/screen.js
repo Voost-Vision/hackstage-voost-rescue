@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   async function exchange(state) {
     const response = await fetch("/screen", {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST", headers: { "Content-Type": "application/json", "X-Voost-Format": "geo-1" },
       body: JSON.stringify(state), signal: AbortSignal.timeout(1400)
     });
     if (!response.ok) throw Error();
@@ -23,8 +23,10 @@
           const text = sel => el.querySelector(sel)?.textContent || "";
           const button = el.querySelector("button");
           if (button) buttons.set(id, button);
-          return [id, text("h3"), text(".fine"), text("strong"), text(".location"),
+          const row = [id, text("h3"), text(".fine"), text("strong"), text(".location"),
             text("p"), text("button"), text(".good"), el.dataset.latest || ""];
+          if (el.voostFix !== undefined) row.push(el.voostFix);
+          return row;
         });
         if ($("status").classList.contains("good") && !$("error").textContent) {
           const {take} = await exchange({view: {

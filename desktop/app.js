@@ -80,7 +80,7 @@
 
   function take(c, index) {
     const title = "Preiei cazul " + number(index) + " de la telefonul " + letter(c.slot) + "?";
-    const details = [Mesh.reasons[c.reason], Mesh.places[c.place], Mesh.locationLabel(c), date.format(c.received)].join(" · ");
+    const details = [Mesh.reasons[c.reason], c.place === null ? "SOS" : Mesh.places[c.place], Mesh.locationLabel(c), date.format(c.received)].join(" · ");
     ask(title, details + "\n\nÎți asumi acest caz. Telefonul poate afla preluarea la următoarea cerere prin releu.",
       "Confirmă preluarea", () => {
         if (blocked) return;
@@ -133,7 +133,7 @@
       item.querySelector(".phone-label").textContent = phone;
       item.querySelector(".state").textContent = done ? "Preluat" : "În așteptare";
       item.querySelector("h3").textContent = Mesh.reasons[c.reason];
-      item.querySelector(".place span").textContent = Mesh.places[c.place] + " · " + Mesh.locationLabel(c);
+      item.querySelector(".place span").textContent = c.place === null ? Mesh.locationLabel(c) : Mesh.places[c.place] + " · " + Mesh.locationLabel(c);
       const button = item.querySelector("button");
       button.hidden = done;
       button.dataset.case = i;

@@ -203,3 +203,25 @@
   [data-phase="waiting"] .ticks { animation: none }
   #sos { transition: none }
 }
+
+/* The one-time fix stays an independent choice next to the SOS gesture. */
+.share-fix, .fix-receipt, .fix-reason, #trialLog { width: 100% }
+.share-fix, .fix-receipt { padding: 12px 14px; border: 1px solid #354658; border-radius: 17px; background: #182232 }
+.share-fix > div { display: flex; align-items: center; gap: 12px }
+.orbital #fixToggle { background: #b6dafe; color: #0c2137; font-weight: 720; font-size: .94rem; line-height: 1.17; padding: 9px 13px; flex: 0 0 47% }
+.orbital #fixToggle[aria-pressed=true] { border-color: #63869a; color: #cee3fc; background: #1b3042 }
+#fixStatus { font-size: .89rem; line-height: 1.32; text-wrap: pretty }
+#fixStatus[data-status=ready], .fix-receipt strong { color: #83eed2 }
+#fixPrivacy { color: var(--muted); font-size: .82rem; margin: 9px 0 0; line-height: 1.4 }
+.fix-receipt { display: grid; gap: 5px }
+.fix-reason label { font-size: .92rem }
+#trialLog { margin: 12px 0 }
+#trialLog summary { padding: 9px 0 }
+#trialLog article { overflow-wrap: anywhere }
+#trialLog article + article { border-top: 1px solid var(--line); padding-top: 14px }
+.orbit-view:has(.share-fix) .orb { width: min(94%, 36svh, 344px) }
+@media (max-width: 360px) {
+  .share-fix { padding: 10px }
+  .share-fix > div { gap: 8px }
+  .orbital #fixToggle { padding-inline: 8px }
+}

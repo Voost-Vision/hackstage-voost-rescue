@@ -3,6 +3,12 @@
 globalThis.Station = (() => {
   const key = "voost.desktop.v1";
 
+  function validLocation(c) {
+    if (c.place !== null) return Number.isInteger(c.place) && !!Mesh.places[c.place];
+    if (c.point !== null) return false;
+    return c.geo === null || Mesh.validGeo(c.geo);
+  }
+
   function validate({ codes, cases }) {
     const ids = new Set();
     if (!Array.isArray(codes) || codes.length !== 2 ||
@@ -11,7 +17,7 @@ globalThis.Station = (() => {
     for (const c of cases) {
       const id = c.slot + ":" + c.id;
       if (![0, 1].includes(c.slot) || typeof c.id !== "string" || !/^[A-Za-z0-9+/]{22}==$/.test(c.id) ||
-          ids.has(id) || !Number.isInteger(c.place) || !Mesh.places[c.place] ||
+          ids.has(id) || !validLocation(c) ||
           !Number.isInteger(c.reason) || !Mesh.reasons[c.reason] ||
           !Number.isSafeInteger(c.received) || !(c.taken === null || Number.isSafeInteger(c.taken))) {
         throw new Error("Caz nevalid");

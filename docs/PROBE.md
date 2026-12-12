@@ -255,3 +255,23 @@ Radu a inițiat probele din sală și a operat dispeceratul. OpenAI Codex (GPT-6
 | Motorola 0.5 | `f77c76544feb726710655b5ad1a2213e54dd03cb91ffa7ced7dd89cfd60a3971` |
 | Motorola 0.6 | `8ac74033434b560a7f7b3c72b7f6a830c87aa2d86141d405ff70229eb9beeadf` |
 | Sunmi 0.10 | `7816611484cc9ee874dd2aacea0d41235a158e4b79eceb87c03886806d39b7e4` |
+
+### Când T1 păstrează o conexiune veche · 12 decembrie 2026
+
+Ora locală indică succesiunea observațiilor, fără sincronizare de precizie între aparate. Sunt exerciții cu aparate fizice. T1 a rămas în mod avion, cu Wi-Fi oprit. USB a servit la control și citirea jurnalului. Mac-ul a folosit CoreBluetooth pentru legătura cu T1.
+
+- La 19:39:32 Mac-ul a revenit la căutare. Cu capătul în versiunea 0.11, instalată la 19:46, refacerea serviciului GATT a lăsat legătura indisponibilă. Am oprit și repornit manual numai Bluetooth pe T1. La 19:48:31 Mac-ul a indicat din nou legătura.
+- La 19:57 Mac-ul căuta, iar pe T1 ultima stare a rămas `desk_ready`, secvența 19. Relansarea aplicației Mac la 20:00:42 nu a refăcut legătura. După oprirea Bluetooth pe T1 la 20:01:38 și reactivare, Mac-ul a raportat conectarea la 20:02:15.
+- La 20:07:36 T1 a observat o deconectare. La 20:07:42 a înregistrat din nou stația, fără intervenție. Pe același ceas, intervalul dintre evenimente a fost de 5 514 ms.
+- La 20:09:16 Mac-ul a revenit la căutare. La 20:11 T1 păstra încă starea `desk_ready`, secvența 31. Am repetat verificările fără caz deschis și am repornit manual numai Bluetooth pe T1. Jurnalul local a indicat `disabled` la 20:12:43, `listen` la 20:12:55 și `desk_ready` la 20:13:12. La 20:13:13 stația a confirmat legătura.
+
+Aceste observații justifică verificarea contactului recent. Nu stabilesc cauza în controler, în sistem sau în aplicație. O stare de legătură sănătoasă nu dovedește primirea sau preluarea vreunui SOS.
+
+### Hartă stradală și participant Android · 12 decembrie 2026
+
+Pe MacBook am verificat serviciul de afișare, străzile locale și redeschiderea stației cu formatul geografic. S-au păstrat cele 14 cazuri anterioare, toate preluate, fără conversia reperelor în puncte reale. Pe Motorola 0.7 am verificat revenirea la SOS dintr-o încercare oprită și disponibilitatea opțiunii **Include locația**. Până la 20:16 nu exista un caz geografic nou. Probele automate cu coordonate sintetice nu demonstrează o poziționare fizică în sală.
+
+| Aplicație instalată | SHA-256 APK |
+| --- | --- |
+| Sunmi 0.11 | `3209de46cb4738d0301ebea93a00c3df00750a21861a75ffc394f8281d1e7afc` |
+| Motorola 0.7 | `7d8f72831d92ec134b7f894e5871ab0f5694f8ba06f07cd65523b462d4408976` |
