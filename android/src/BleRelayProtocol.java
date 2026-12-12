@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
 // One instance per GATT server. The device is an opaque connection handle.
@@ -105,6 +106,12 @@ final class BleRelayProtocol<D> {
         return peer != null && peer.subscribed;
     }
 
+    List<D> subscribers() {
+        ArrayList<D> result = new ArrayList<>();
+        for (D device : peers.keySet()) if (subscribed(device)) result.add(device);
+        return result;
+    }
+
     boolean subscribe(D device, boolean enable) {
         Peer peer = peers.get(device);
         if (peer == null) return false;
@@ -122,10 +129,18 @@ final class BleRelayProtocol<D> {
         return mask;
     }
 
+    private boolean allowsDesk() {
+        return path == null || path[0] != 0x72 || deskHere;
+    }
+
+    boolean waitingForRole() {
+        int roles = allowsDesk() ? 7 : 3;
+        return (mask() & roles) != roles;
+    }
+
     // Drop all session state and return only the connections we should cancel.
     synchronized Iterable<D> shutdown() {
-        ArrayList<D> result = new ArrayList<>();
-        for (D device : peers.keySet()) if (subscribed(device)) result.add(device);
+        List<D> result = subscribers();
         if (released != null) for (int slot : owners.keySet()) released.accept(slot);
         peers.clear();
         ports.clear();
@@ -174,7 +189,7 @@ final class BleRelayProtocol<D> {
         if (peer.port == port) return;
         if (port != Frame.COMBINED) {
             // A route toward a desk has exactly one terminal, on its BLE root.
-            if (port == Frame.DESK && path != null && path[0] == 0x72 && !deskHere)
+            if (port == Frame.DESK && !allowsDesk())
                 throw new IOException("Dispecerat indisponibil pe această cale");
             if (port > Frame.DESK || ports.containsKey(port) || owners.containsKey(port)) {
                 throw new IOException("Port indisponibil");

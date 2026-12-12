@@ -25,6 +25,9 @@ import java.io.Closeable;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 // Peripheral only. The host chooses how to forward each complete incoming frame.
@@ -42,6 +45,10 @@ final class BleRelay implements Closeable {
     private static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
     private static final int SUCCESS = BluetoothGatt.GATT_SUCCESS;
     private static final int REJECT = BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED;
+    private static final int CHECK_MS = 2000;
+    private static final int MISSING_CHECKS = 3;
+    private static final int RECONNECT_CHECKS = 6000 / CHECK_MS;
+    private static final int IDLE_CHECKS = 30000 / CHECK_MS;
 
     private final Context context;
     private final Events events;
@@ -52,6 +59,7 @@ final class BleRelay implements Closeable {
     private Handler worker;
     private volatile boolean closed;
     private volatile Server active;
+    private boolean advertisedBefore;
 
     BleRelay(Context context, Events events) {
         this(context, events, SERVICE);
@@ -115,10 +123,13 @@ final class BleRelay implements Closeable {
         final BleRelayProtocol<BluetoothDevice> links = new BleRelayProtocol<>(path, events::released, deskHere);
         final BluetoothGattCharacteristic output = new BluetoothGattCharacteristic(
                 NOTIFY, BluetoothGattCharacteristic.PROPERTY_NOTIFY, 0);
+        BluetoothManager manager;
         BluetoothAdapter adapter;
         BluetoothGattServer gatt;
-        BluetoothLeAdvertiser advertiser;
-        boolean advertisingStarted;
+        Advertisement advertising;
+        boolean accepting;
+        final Map<BluetoothDevice, Integer> misses = new HashMap<>();
+        int checksToRefresh = IDLE_CHECKS;
         BleRelayProtocol.Notification<BluetoothDevice> inFlight;
         int lastMask = -1;
 
@@ -138,19 +149,20 @@ final class BleRelay implements Closeable {
         }
 
         void start() {
-            BluetoothManager manager = context.getSystemService(BluetoothManager.class);
+            manager = context.getSystemService(BluetoothManager.class);
             adapter = manager == null ? null : manager.getAdapter();
             if (adapter == null) {
-                fail("unsupported");
+                fail(advertisedBefore ? "retry" : "unsupported");
                 return;
             }
             if (!adapter.isEnabled()) {
                 fail("disabled");
                 return;
             }
-            advertiser = adapter.getBluetoothLeAdvertiser();
-            if (advertiser == null) {
-                fail("unsupported");
+            // A controller coming back online may not have an advertiser yet.
+            // Do not repeatedly open GATT while that facility is unavailable.
+            if (currentAdvertiser() == null) {
+                fail("retry");
                 return;
             }
             BluetoothGattService service = new BluetoothGattService(serviceId,
@@ -174,6 +186,27 @@ final class BleRelay implements Closeable {
                     fail("retry");
                     return;
                 }
+                advertise();
+            });
+        }
+
+        BluetoothLeAdvertiser currentAdvertiser() {
+            try {
+                return adapter.getBluetoothLeAdvertiser();
+            } catch (IllegalStateException unavailable) {
+                return null;
+            }
+        }
+
+        void advertise() {
+            try {
+                BluetoothLeAdvertiser advertiser = currentAdvertiser();
+                if (advertiser == null) {
+                    retryAdvertising();
+                    return;
+                }
+                advertising = new Advertisement(advertiser);
+                if (accepting) worker.postDelayed(startTimeout, 10000);
                 AdvertiseSettings settings = new AdvertiseSettings.Builder()
                         .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
                         .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH)
@@ -187,38 +220,127 @@ final class BleRelay implements Closeable {
                             .addServiceUuid(new ParcelUuid(routeUuid())).build();
                     advertiser.startAdvertising(settings, data, scan, advertising);
                 }
-            });
+            } catch (IllegalStateException | IllegalArgumentException unavailable) {
+                retryAdvertising();
+            }
         }
 
-        final AdvertiseCallback advertising = new AdvertiseCallback() {
+        // Renewing discovery never replaces the GATT callbacks of a live link.
+        // A late start or failure belongs only to its own advertising attempt.
+        final class Advertisement extends AdvertiseCallback {
+            final BluetoothLeAdvertiser advertiser;
+
+            Advertisement(BluetoothLeAdvertiser advertiser) {
+                this.advertiser = advertiser;
+            }
+
+            void stop() {
+                try {
+                    advertiser.stopAdvertising(this);
+                } catch (SecurityException | IllegalStateException | IllegalArgumentException ignored) {}
+            }
+
             @Override public void onStartSuccess(AdvertiseSettings settings) {
                 if (!post(() -> {
+                    if (advertising != this) {
+                        stop();
+                        return;
+                    }
                     worker.removeCallbacks(startTimeout);
-                    advertisingStarted = true;
+                    advertisedBefore = true;
+                    if (!accepting) worker.postDelayed(checkAdapter, CHECK_MS);
+                    accepting = true;
+                    checksToRefresh = IDLE_CHECKS;
                     report();
-                    worker.postDelayed(checkAdapter, 2000);
-                })) stopAdvertising();
+                })) stop();
             }
 
             @Override public void onStartFailure(int errorCode) {
                 post(() -> {
+                    if (advertising != this) return;
                     events.trace("error", "advertise_" + errorCode, null);
-                    fail(errorCode == ADVERTISE_FAILED_FEATURE_UNSUPPORTED ? "unsupported" : "retry");
+                    if (errorCode == ADVERTISE_FAILED_FEATURE_UNSUPPORTED && !advertisedBefore)
+                        fail("unsupported");
+                    else retryAdvertising();
                 });
             }
-        };
+        }
 
-        final Runnable checkAdapter = new Runnable() {
-            @Override public void run() {
-                Server.this.run(() -> {
-                    if (!adapter.isEnabled()) fail("disabled");
-                    else worker.postDelayed(this, 2000);
-                });
+        final Runnable retryAd = () -> run(this::advertise);
+
+        void retryAdvertising() {
+            if (!accepting || links.subscribers().isEmpty()) {
+                fail("retry");
+                return;
             }
-        };
+            stopAdvertising();
+            worker.postDelayed(retryAd, CHECK_MS);
+        }
+
+        List<BluetoothDevice> connected() {
+            try {
+                return manager.getConnectedDevices(BluetoothProfile.GATT_SERVER);
+            } catch (RuntimeException unavailable) {
+                // This optional, system-wide snapshot can be unavailable even
+                // while requests and notifications on this server still work.
+                return null;
+            }
+        }
+
+        // Only trust the disappearance of a subscriber this API has actually
+        // seen. A connection callback alone is neither a role nor a subscription.
+        void reconcile() {
+            List<BluetoothDevice> subscribers = links.subscribers();
+            if (subscribers.isEmpty()) return;
+            List<BluetoothDevice> devices = connected();
+            for (BluetoothDevice device : subscribers) {
+                Integer previous = misses.get(device);
+                if (devices != null && devices.contains(device)) {
+                    misses.put(device, 0);
+                } else if (previous == null) {
+                    continue;
+                } else if (devices == null || previous + 1 < MISSING_CHECKS) {
+                    misses.put(device, devices == null ? 0 : previous + 1);
+                } else {
+                    misses.remove(device);
+                    // Report the role change without inventing a GATT status.
+                    links.disconnect(device);
+                }
+            }
+            report();
+        }
+
+        void check() {
+            if (!adapter.isEnabled()) {
+                fail("disabled");
+                return;
+            }
+            reconcile();
+            if (advertising != null && currentAdvertiser() == null) {
+                retryAdvertising();
+            } else if (--checksToRefresh == 0) {
+                checksToRefresh = IDLE_CHECKS;
+                if (links.subscribers().isEmpty()) {
+                    // No Android callback tells us that the service was
+                    // lost between polls. Recreate it only when unused.
+                    stop();
+                    open();
+                    return;
+                }
+                // Only renew discovery on a quiet, incomplete route. Preserve
+                // GATT subscriptions, roles, fragments and notification queues.
+                if (links.waitingForRole() && advertising != null) {
+                    stopAdvertising();
+                    advertise();
+                }
+            }
+            if (active == this) worker.postDelayed(checkAdapter, CHECK_MS);
+        }
+
+        final Runnable checkAdapter = () -> run(this::check);
         final Runnable startTimeout = () -> run(() -> {
             events.trace("error", "advertise_timeout", null);
-            fail("retry");
+            retryAdvertising();
         });
         final Runnable notificationTimeout = () -> run(() -> {
             events.trace("error", "notify_timeout", inFlight == null ? null : inFlight.frame);
@@ -226,9 +348,10 @@ final class BleRelay implements Closeable {
         });
 
         void report() {
-            if (closed || active != this || !advertisingStarted) return;
+            if (closed || active != this || !accepting) return;
             int mask = links.mask();
             if (mask != lastMask) {
+                checksToRefresh = lastMask > 0 && mask == 0 ? RECONNECT_CHECKS : IDLE_CHECKS;
                 lastMask = mask;
                 events.status(mask, mask == 0 ? "listen" : "ready");
             }
@@ -238,18 +361,18 @@ final class BleRelay implements Closeable {
             stop();
             if (closed) return;
             events.status(0, state);
-            if (state.equals("retry") || state.equals("disabled")) worker.postDelayed(BleRelay.this::open, 2000);
+            if (state.equals("retry") || state.equals("disabled")) worker.postDelayed(BleRelay.this::open, CHECK_MS);
         }
 
         void stopAdvertising() {
-            try {
-                if (advertiser != null) advertiser.stopAdvertising(advertising);
-            } catch (SecurityException | IllegalStateException ignored) {}
+            worker.removeCallbacks(startTimeout);
+            worker.removeCallbacks(retryAd);
+            if (advertising != null) advertising.stop();
+            advertising = null;
         }
 
         void stop() {
             active = null;
-            worker.removeCallbacks(startTimeout);
             worker.removeCallbacks(notificationTimeout);
             worker.removeCallbacks(checkAdapter);
             stopAdvertising();
@@ -263,9 +386,14 @@ final class BleRelay implements Closeable {
         @Override public void onConnectionStateChange(BluetoothDevice device, int status, int newState) {
             post(() -> {
                 if (status == SUCCESS && newState == BluetoothProfile.STATE_CONNECTED) {
+                    misses.remove(device);
                     links.connect(device);
+                    // Leave time for discovery and a CCCD write at the end of
+                    // an idle interval. Raw connections do not reserve roles.
+                    checksToRefresh = Math.max(checksToRefresh, RECONNECT_CHECKS);
                     events.trace("connect", "ok", null);
                 } else if (status != SUCCESS || newState == BluetoothProfile.STATE_DISCONNECTED) {
+                    misses.remove(device);
                     links.disconnect(device);
                     events.trace("disconnect", "gatt_" + status, null);
                 }
@@ -284,6 +412,7 @@ final class BleRelay implements Closeable {
                 fail("retry");
                 return false;
             }
+            misses.remove(device);
             links.disconnect(device);
             report();
             gatt.cancelConnection(device);
@@ -309,7 +438,15 @@ final class BleRelay implements Closeable {
             post(() -> {
                 boolean accepted = !prepared && offset == 0 && CCCD.equals(descriptor.getUuid())
                         && (enable || disable) && links.subscribe(device, enable);
-                if (response) respond(device, id, accepted ? SUCCESS : REJECT, 0, null);
+                if (response && !respond(device, id, accepted ? SUCCESS : REJECT, 0, null)) return;
+                if (accepted) {
+                    misses.remove(device);
+                    if (enable) {
+                        List<BluetoothDevice> devices = connected();
+                        if (devices != null && devices.contains(device)) misses.put(device, 0);
+                    }
+                    checksToRefresh = IDLE_CHECKS;
+                }
                 report();
             });
         }
@@ -331,7 +468,7 @@ final class BleRelay implements Closeable {
             byte[] copy = value == null ? null : value.clone();
             post(() -> {
                 if (prepared || !response || offset != 0 || !WRITE.equals(characteristic.getUuid())
-                        || (path != null && !advertisingStarted)) {
+                        || (path != null && !accepting)) {
                     links.abort(device);
                     if (response) respond(device, id, REJECT, 0, null);
                     return;
@@ -345,6 +482,8 @@ final class BleRelay implements Closeable {
                     return;
                 }
                 if (!respond(device, id, SUCCESS, 0, null)) return;
+                if (misses.containsKey(device)) misses.put(device, 0);
+                checksToRefresh = IDLE_CHECKS;
                 report();
                 if (frame != null && !closed) events.incoming(links.sendingPort(device), frame);
             });
