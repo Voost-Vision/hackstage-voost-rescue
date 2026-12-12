@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -14,20 +15,41 @@ final class BleRelayProtocol<D> {
     private static final int REGISTER = 0xf0;
     private static final int PART = 16;
     private static final int PARTS = 4;
-    private static final int PER_PORT = 8;
+    private static final int PER_DEVICE = 8;
 
     private static final class Peer {
         boolean subscribed;
+        boolean requiresPath;
         int port = -1;
-        int slot;
+        int header;
         int next;
         final byte[] body = new byte[PART * PARTS];
     }
 
     private final Map<D, Peer> peers = new HashMap<>();
+    private final byte[] path;
+    // In automatic mode only individual registrations reserve ports. A return
+    // route is learned separately, from a complete request on that slot.
     private final Map<Integer, D> ports = new HashMap<>();
+    private final Map<Integer, D> owners = new HashMap<>();
     private final ArrayDeque<Transfer<D>> queue = new ArrayDeque<>();
     private Transfer<D> pending;
+
+    BleRelayProtocol() {
+        this(null);
+    }
+
+    BleRelayProtocol(byte[] path) {
+        this.path = copyPath(path);
+    }
+
+    static byte[] copyPath(byte[] path) {
+        if (path == null) return null;
+        if (path.length != 5 && path.length != 9 && path.length != 13) {
+            throw new IllegalArgumentException("Lungime de traseu invalidă");
+        }
+        return path.clone();
+    }
 
     synchronized void connect(D device) {
         disconnect(device);
@@ -37,10 +59,17 @@ final class BleRelayProtocol<D> {
     synchronized void disconnect(D device) {
         Peer peer = peers.remove(device);
         if (peer == null || peer.port < 0) return;
-        if (peer.port == Frame.COMBINED) ports.clear();
-        else ports.remove(peer.port);
+        if (peer.port != Frame.COMBINED) ports.remove(peer.port);
+        else if (path == null) ports.clear();
+        for (int slot = 0; slot < Frame.DESK; slot++) {
+            if (!device.equals(owners.get(slot))) continue;
+            owners.remove(slot);
+            Peer desk = peers.get(ports.get(Frame.DESK));
+            if (desk != null && desk.header == slot) desk.next = 0;
+        }
         for (Iterator<Transfer<D>> it = queue.iterator(); it.hasNext();) {
-            if (it.next().device.equals(device)) it.remove();
+            Transfer<D> t = it.next();
+            if (t.device.equals(device) || (path != null && !owners.containsKey(t.frame.slot))) it.remove();
         }
         // Android may still report a completion. Keep its identity separate
         // from the queue, even if the same device immediately registers again.
@@ -61,7 +90,10 @@ final class BleRelayProtocol<D> {
 
     int mask() {
         int mask = 0;
-        for (int port : ports.keySet()) mask |= 1 << port;
+        for (Peer peer : peers.values()) {
+            if (peer.port == Frame.COMBINED) return 7;
+            if (peer.port >= 0) mask |= 1 << peer.port;
+        }
         return mask;
     }
 
@@ -71,6 +103,7 @@ final class BleRelayProtocol<D> {
         for (D device : peers.keySet()) if (subscribed(device)) result.add(device);
         peers.clear();
         ports.clear();
+        owners.clear();
         queue.clear();
         pending = null;
         return result;
@@ -85,12 +118,53 @@ final class BleRelayProtocol<D> {
         Peer peer = peers.get(device);
         if (peer == null) return -1;
         if (peer.port != Frame.COMBINED) return peer.port;
-        return peer.slot >= 2 ? Frame.DESK : peer.slot;
+        return peer.header >= 2 ? Frame.DESK : peer.header;
     }
 
     void abort(D device) {
         Peer peer = peers.get(device);
         if (peer != null) peer.next = 0;
+    }
+
+    private void register(D device, Peer peer, byte[] value) throws IOException {
+        if (value.length < 2) throw new IOException("Înregistrare incompletă");
+        int port = value[1] & 0xff;
+        boolean extended = value.length > 2;
+        if (peer.port >= 0 && (peer.port != port || peer.requiresPath != extended)) {
+            throw new IOException("Rol deja înregistrat");
+        }
+        if (extended) {
+            // A relay that saw a stale path cannot fall back to a plain phone
+            // registration on the same subscription.
+            if (path == null || port != Frame.COMBINED) throw new IOException("Înregistrare invalidă");
+            peer.requiresPath = true;
+            if (path.length == 13 || value.length != path.length + 2
+                    || !Arrays.equals(path, Arrays.copyOfRange(value, 2, value.length))) {
+                throw new IOException("Traseu indisponibil");
+            }
+        } else if (peer.requiresPath) {
+            throw new IOException("Traseu necesar");
+        }
+        if (peer.port == port) return;
+        if (port != Frame.COMBINED) {
+            if (port > Frame.DESK || ports.containsKey(port) || owners.containsKey(port)) {
+                throw new IOException("Port indisponibil");
+            }
+            ports.put(port, device);
+        } else if (path == null) {
+            if (!ports.isEmpty()) throw new IOException("Port indisponibil");
+            for (int p = 0; p <= Frame.DESK; p++) ports.put(p, device);
+        }
+        peer.port = port;
+    }
+
+    private D recipient(int destination, int slot) {
+        if (path == null) return ports.get(destination);
+        D owner = owners.get(slot);
+        if (owner == null || destination != Frame.DESK) return owner;
+        // The echo desk is on the originating combined link. An individual
+        // participant can only use an explicitly registered desk.
+        return peers.get(owner).port == Frame.COMBINED ? owner : ports.get(Frame.DESK);
     }
 
     // A successful registration or partial write has no frame to deliver.
@@ -99,34 +173,36 @@ final class BleRelayProtocol<D> {
         if (peer == null || !peer.subscribed) throw new IOException("Abonare necesară");
         int expected = peer.next;
         peer.next = 0; // Every failed write invalidates any unfinished packet.
-        if (value != null && value.length == 2 && (value[0] & 0xff) == REGISTER) {
-            int port = value[1] & 0xff;
-            if (port == Frame.COMBINED && (ports.isEmpty() || peer.port == port)) {
-                for (int p = 0; p <= Frame.DESK; p++) ports.put(p, device);
-                peer.port = port;
-                return null;
-            }
-            if (port > Frame.DESK || (peer.port != port && (peer.port >= 0 || ports.containsKey(port)))) {
-                throw new IOException("Port indisponibil");
-            }
-            ports.put(port, device);
-            peer.port = port;
+        if (value != null && value.length > 0 && (value[0] & 0xff) == REGISTER) {
+            register(device, peer, value);
             return null;
         }
         if (peer.port < 0 || value == null || value.length != PART + 2) {
             throw new IOException("Fragment invalid");
         }
-        int slot = value[0] & 0xff;
+        int header = value[0] & 0xff;
         int index = value[1] & 0xff;
-        if (index >= PARTS || slot > (peer.port == Frame.COMBINED ? 3 : 1)
-                || (peer.port < Frame.DESK && peer.port != slot)
-                || (index != 0 && (index != expected || slot != peer.slot))) {
+        if (index >= PARTS || header > (peer.port == Frame.COMBINED ? 3 : 1)
+                || (peer.port < Frame.DESK && peer.port != header)
+                || (index != 0 && (index != expected || header != peer.header))) {
             throw new IOException("Fragment în afara secvenței");
         }
-        peer.slot = slot;
+        int slot = header & 1;
+        boolean request = header < 2 && peer.port != Frame.DESK;
+        if (path != null) {
+            if (request) {
+                D owner = owners.get(slot);
+                if (owner != null && !device.equals(owner)) throw new IOException("Slot ocupat");
+            } else if (!device.equals(recipient(Frame.DESK, slot))) {
+                throw new IOException("Răspuns de pe altă ramură");
+            }
+        }
+        peer.header = header;
         System.arraycopy(value, 2, peer.body, index * PART, PART);
         if (index == PARTS - 1) {
-            return Frame.data(slot & 1, new String(peer.body, StandardCharsets.US_ASCII));
+            Frame frame = Frame.data(slot, new String(peer.body, StandardCharsets.US_ASCII));
+            if (path != null && request) owners.put(slot, device);
+            return frame;
         }
         peer.next = index + 1;
         return null;
@@ -146,12 +222,13 @@ final class BleRelayProtocol<D> {
     }
 
     synchronized boolean offer(int destination, Frame frame) {
-        D device = ports.get(destination);
-        if (device == null || frame == null || frame == Frame.PING
+        if (frame == null || frame == Frame.PING
                 || (destination != Frame.DESK && destination != frame.slot)) return false;
+        D device = recipient(destination, frame.slot);
+        if (device == null) return false;
         int count = 0;
         for (Transfer<D> t : queue) {
-            if (t.device.equals(device) && ++count >= PER_PORT) return false;
+            if (t.device.equals(device) && ++count >= PER_DEVICE) return false;
         }
         int header = frame.slot | (peers.get(device).port == Frame.COMBINED && destination != Frame.DESK ? 2 : 0);
         queue.add(new Transfer<>(device, frame, header));

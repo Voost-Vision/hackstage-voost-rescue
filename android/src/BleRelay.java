@@ -23,6 +23,7 @@ import android.os.ParcelUuid;
 
 import java.io.Closeable;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.UUID;
 
@@ -44,6 +45,7 @@ final class BleRelay implements Closeable {
     private final Context context;
     private final Events events;
     private final UUID serviceId;
+    private final byte[] path;
     private final HandlerThread thread = new HandlerThread("mesh-ble-relay");
     private Handler worker;
     private volatile boolean closed;
@@ -54,9 +56,21 @@ final class BleRelay implements Closeable {
     }
 
     BleRelay(Context context, Events events, UUID serviceId) {
+        this(context, events, serviceId, null);
+    }
+
+    BleRelay(Context context, Events events, UUID serviceId, byte[] path) {
         this.context = context.getApplicationContext();
         this.events = events;
         this.serviceId = serviceId;
+        this.path = BleRelayProtocol.copyPath(path);
+    }
+
+    private UUID routeUuid() {
+        // UUID words in big-endian order. The unused suffix stays zero.
+        ByteBuffer bytes = ByteBuffer.allocate(16);
+        bytes.put((byte) 0x56).put((byte) 0x52).put((byte) 0x4d).put(path);
+        return new UUID(bytes.getLong(0), bytes.getLong(8));
     }
 
     synchronized void start() {
@@ -91,7 +105,7 @@ final class BleRelay implements Closeable {
     // A restart creates new callback objects. A late reply from the old GATT
     // server cannot advance a notification on the new one.
     private final class Server extends BluetoothGattServerCallback {
-        final BleRelayProtocol<BluetoothDevice> links = new BleRelayProtocol<>();
+        final BleRelayProtocol<BluetoothDevice> links = new BleRelayProtocol<>(path);
         final BluetoothGattCharacteristic output = new BluetoothGattCharacteristic(
                 NOTIFY, BluetoothGattCharacteristic.PROPERTY_NOTIFY, 0);
         BluetoothAdapter adapter;
@@ -159,7 +173,13 @@ final class BleRelay implements Closeable {
                         .setConnectable(true).build();
                 AdvertiseData data = new AdvertiseData.Builder()
                         .setIncludeDeviceName(false).addServiceUuid(new ParcelUuid(serviceId)).build();
-                advertiser.startAdvertising(settings, data, advertising);
+                if (path == null) {
+                    advertiser.startAdvertising(settings, data, advertising);
+                } else {
+                    AdvertiseData scan = new AdvertiseData.Builder().setIncludeDeviceName(false)
+                            .addServiceUuid(new ParcelUuid(routeUuid())).build();
+                    advertiser.startAdvertising(settings, data, scan, advertising);
+                }
             });
         }
 
@@ -294,7 +314,8 @@ final class BleRelay implements Closeable {
                 BluetoothGattCharacteristic characteristic, boolean prepared, boolean response, int offset, byte[] value) {
             byte[] copy = value == null ? null : value.clone();
             post(() -> {
-                if (prepared || !response || offset != 0 || !WRITE.equals(characteristic.getUuid())) {
+                if (prepared || !response || offset != 0 || !WRITE.equals(characteristic.getUuid())
+                        || (path != null && !advertisingStarted)) {
                     links.abort(device);
                     if (response) respond(device, id, REJECT, 0, null);
                     return;
