@@ -22,7 +22,8 @@ test('Varianta de vară permite editarea trenulețului și a pavilionului, separ
     frame(ed);
     const visible=new Set();root.traverseVisible(o=>visible.add(o.name));
     for(const n of [train.name,blue.name,'Culori și împrejmuire de vară'])assert.equal(visible.has(n),ed==='park');
-    assert.ok(visible.has('Corturi clopot')&&visible.has('Corturi'));
+    for(const n of ['Corturi clopot','Corturi'])assert.equal(visible.has(n),ed==='festival');
+    assert.equal(visible.has('Terenul nordic de vară'),ed==='park');
     assert.equal(visible.has('Cești rotitoare'),false);
   }
   assert.ok(root.getObjectByName('Corturi clopot').count>0);

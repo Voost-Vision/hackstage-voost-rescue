@@ -1,5 +1,5 @@
 import {peTeren,dinAer} from './fotometrie.js';
-import {reference} from './perspectiva.js';
+import {reference,cameras,flight,alongFlight} from './perspectiva.js';
 import {shots as coastShots} from './sectors/terrain/shots.js';
 import {bearing} from './geo.js';
 import {Vector3,CatmullRomCurve3,MathUtils} from 'three';
@@ -30,7 +30,7 @@ export const walk=[
 ];
 export function pathAt(steps,t) {
   if(steps.length<2)return steps[0];
-  const q=MathUtils.clamp(t,0,1);
+  const u=MathUtils.clamp(t,0,1),q=steps===flight?alongFlight(u):u;
   // A single spline parameter keeps the gaze and the eye in sync at keyframes.
   const part=k=>new CatmullRomCurve3(steps.map(a=>new Vector3().fromArray(a,k)),false,'centripetal').getPoint(q).toArray();
   const i=Math.min(steps.length-2,Math.floor(q*(steps.length-1)));
@@ -77,6 +77,10 @@ export const places=[
     ['carusel','Leagăne și pendul',[-142,21,-88,-138,16,-147,52]],
     ['planete','Muzeul Planetelor',[-24,14,-21,-81,1.8,28,44],'park'],
     ['jocuri','Hype Play · jocuri și cupolă',[253,47,181,190,2,109,57]],
+    ['pante','Rampele la apus',[188.5,1.8,117,166.65,.39,72,42.55]],
+    ['piste','Piste · la nivelul ochilor',[164.44,1.75,116.75,163.77,5.84,76.75,30.64]],
+    ['portaluri','Portalurile gonflabile',[179,2.4,155,179,3.8,141,52]],
+    ['rodeo','Șa și incintă',[225,3.4,105,212,1.9,100,39]],
     ['tobogane','Piste și rampe colorate',[192,10,109,166,6.6,81,48]],
     ['gonflabile','Parcurs gonflabil',[221,15,155,178,3,136,42]],
     ['escalada','Turn de escaladă',[190,5.2,125,200,6.6,110,56]],
@@ -86,6 +90,10 @@ export const places=[
     ['cinema','Space Theater · ecran de 33 m',[148,6,24,121,5.1,13,44]],
     ['ateliere','Jocuri, terarii și ateliere',[-197,6,-9,-175,2.6,-33,51]],
     ['tiroliana','Tiroliana de pe peluză',[-38,26,-67,-57,8,-9,55],'festival'],
+    ['apus','Apus · axul umbrarelor',cameras.find(c=>c.frame===180).shot,'park'],
+    ['terasa','Pavilionul argintiu',[41,4.2,-114,27,3.8,-100,47],'park'],
+    ['lamele','Galeria cu lamele',[18,2.1,-110,10,3.15,-100,45],'park'],
+    ['pergola','Pergola portocalie',[34,11.3,-116,25,4,-132,44],'park'],
     ['nocturna','Nocturnă · verificare de sus',dinAer,'park'],
     ['fileu','Nocturnă · la fileu',peTeren,'park'],
     ['martor','Survol · control optic',reference,'park'],
@@ -102,8 +110,8 @@ export const places=[
     ['coasta','De la epavă la lac',[1627,1140,1551,146,0,1303,58]]
   ]],
   ['Dincolo de incintă',[
-    ['corturi','Glamping · aspect orientativ',[-204,3.8,-311.5,-177,1.47,-311.4,57]],
-    ['camping','Camping',[-168,36,-388,-43,0,-279,53]],
+    ['corturi','Glamping · aspect orientativ',[-204,3.8,-311.5,-177,1.47,-311.4,57],'festival'],
+    ['camping','Camping',[-168,36,-388,-43,0,-279,53],'festival'],
     ['parcare','Parcarea de vest',[-488,92,155,-403,0,-84,52]],
     ['autocare','Autocare și platformă',[-333,48,-250,-405,0,-310,55]],
     ['magazin','Magazinul sezonier',[278,14,-72,260,5,-122,48]],

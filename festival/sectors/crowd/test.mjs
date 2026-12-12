@@ -5,7 +5,7 @@ import * as T from 'three'
 import {create} from './index.js'
 import {figures} from './figure.js'
 import {levels, pitchStep, pivot, rows, span, views} from './atlas.js'
-import {walk, zones} from './placement.js'
+import {walk, zones, summerLanes} from './placement.js'
 
 const rng = () => 0.354
 const layout = zones(rng)
@@ -106,7 +106,7 @@ test('plan general, densitate proporțională, scoaterea scenei temporare și ed
   for (const edition of ['festival', 'park']) {
     for (const crowd of [1, 0.5, 0.1, 0]) {
       const areas = edition === 'festival' ? layout :
-        layout.filter(a => !a.temporary).flatMap(a => a.park ? [a, a.park] : [a])
+        layout.filter(a => !a.temporary).flatMap(a => a.park ? [a, a.park] : [a]).concat(summerLanes())
       const expected = areas.reduce((sum, a) => sum + Math.round(crowd * a.people.length), 0)
       const result = frame(2, {crowd, edition})
       assert.equal(result.triangles, expected * 2)

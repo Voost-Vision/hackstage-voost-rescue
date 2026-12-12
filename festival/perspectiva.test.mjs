@@ -5,7 +5,7 @@ import model from './analiza/masuratori.json' with {type:'json'};
 import repere from './analiza/repere.json' with {type:'json'};
 import {sport} from './terenuri.js';
 import {materials} from './sectors/edge/geometry.js';
-import {residuals,cameraMatrix,flight,reference,mark,matchAspect,cameras} from './perspectiva.js';
+import {residuals,cameraMatrix,flight,reference,mark,matchAspect,cameras,stations} from './perspectiva.js';
 import {pathAt} from './paths.js';
 
 const root=new T.Group();
@@ -24,9 +24,9 @@ test('Toate cele 48 de camere sunt recuperate pe traseu, inclusiv înclinarea',(
   assert.equal(flight.length,48);assert.equal(cameras[0].frame,0);assert.equal(cameras.at(-1).frame,453);
   for(const [i,a] of flight.entries()){
     if(i>0)assert.ok(cameras[i].frame>cameras[i-1].frame);
-    pathAt(flight,i/(flight.length-1)).forEach((value,k)=>assert.ok(Math.abs(a[k]-value)<.00001));
+    pathAt(flight,stations[i]).forEach((value,k)=>assert.ok(Math.abs(a[k]-value)<.00001));
   }
-  assert.equal(cameras[Math.round(mark*47)].frame,372);
+  assert.equal(cameras[stations.indexOf(mark)].frame,372);
   const old=reference.slice(0,7);
   assert.equal(pathAt([old,old],.2).length,7);
   assert.equal(pathAt([old,reference],.5)[7],reference[7]/2);
@@ -74,4 +74,15 @@ test('Firmele și mobilierul dispar în iulie, portalul de recuzită înlocuieș
     run({edition,prop:true,night:0});
     assert.equal(visible().length,0);
   }
+});
+
+test('Traseul de 32 de secunde nu păstrează accelerările din montaj',()=>{
+  let last=pathAt(flight,0);
+  const steps=[];
+  for(let i=1;i<=768;i++){
+    const p=pathAt(flight,i/768);
+    steps.push(Math.hypot(...p.slice(0,3).map((v,j)=>v-last[j])));
+    last=p;
+  }
+  assert.ok(Math.max(...steps)/Math.min(...steps)<1.02);
 });

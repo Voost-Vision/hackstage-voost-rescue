@@ -99,7 +99,7 @@ class DateLocale(unittest.TestCase):
         for rand in t.recalculeaza(args):
             self.assertEqual({k: str(v) for k, v in rand.items()}, self.date[args.cadru, rand["zona"]])
         zone = {"cer": t.CADRE[args.cadru]["zone"]["cer"]}
-        proba = SimpleNamespace(cadru="amurg", captura=studio / "poster.jpg", zone=zone)
+        proba = SimpleNamespace(cadru="amurg", captura=studio / t.CADRE[args.cadru]["fisier"], zone=zone)
         (rand,) = t.compara(proba)
         self.assertEqual(rand["studio"], t.CADRE[args.cadru]["sha256"])
         self.assertEqual(rand["trepte_y50"], 0.944)

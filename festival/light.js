@@ -1,4 +1,5 @@
-import {bearing} from './geo.js';
+import calibration from './analiza/culori.json' with {type:'json'};
+import {sunPosition} from './soare.js';
 import * as T from 'three';
 
 const V=T.Vector3, C=T.Color;
@@ -71,6 +72,9 @@ float ao() {
   return 1.-min(.46,strength*.175);
 }
 uniform float power,exposure;
+uniform vec3 sunInCamera,scaleRGB,shiftRGB;
+uniform vec2 dispersion;
+uniform float gradeStrength;
 uniform vec2 pixel;
 void main(){
  vec3 c=texture2D(src,v).rgb;
@@ -83,6 +87,15 @@ void main(){
  c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14);
  c=clamp(c,0.,1.);
  c=pow(c,vec3(.47,.46,.455));
+ // Ajustare în coduri de imagine, după transformarea de la HDR.
+ // Unghiul razei în cameră urmărește discul solar și la rotirea camerei.
+ if(gradeStrength>0.){
+   vec3 dir=normalize(vec3((v*2.-1.)*lens,-1.));
+   float q=clamp(dot(dir,sunInCamera),0.,1.);
+   float strength=clamp(dot(c,vec3(.2126,.7152,.0722))*5.,0.,1.);
+   vec3 veil=vec3(1.,.88,.70)*dot(dispersion,vec2(pow(q,10.),pow(q,46.)));
+   c+=gradeStrength*strength*((c-.45)*scaleRGB+shiftRGB+veil);
+ }
  c+=.005*(fract(sin(dot(gl_FragCoord.xy,vec2(12.342,72.712)))*42545.)-.5);
  gl_FragColor=vec4(c,1.);
 }`;
@@ -105,7 +118,7 @@ export function studio(renderer,scene,camera,rng) {
   key.shadow.mapSize.set(2048,2048);
   Object.assign(key.shadow.camera,{left:-342,right:342,bottom:-342,top:342,near:1,far:1500});
   key.shadow.camera.updateProjectionMatrix();
-  key.shadow.normalBias=.14;key.shadow.bias=-.00015;
+  key.shadow.normalBias=.081;key.shadow.bias=-.000076;
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate=false;
@@ -118,31 +131,34 @@ export function studio(renderer,scene,camera,rng) {
   image.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
   const ortho=new T.OrthographicCamera(-1,1,1,-1,0,1);
   const post=new T.Scene(),plane=new T.PlaneGeometry(2,2);
-  const uniforms={depth:{value:image.depthTexture},lens:{value:new T.Vector2()},
+  const fit=calibration.params;
+  const uniforms={sunInCamera:{value:new V()},gradeStrength:{value:0},
+    scaleRGB:{value:new V().fromArray(fit)},shiftRGB:{value:new V().fromArray(fit,3)},
+    dispersion:{value:new T.Vector2().fromArray(fit,6)},depth:{value:image.depthTexture},lens:{value:new T.Vector2()},
     planes:{value:new T.Vector2(camera.near,camera.far)},contact:{value:true},src:{value:null},halo:{value:y.texture},pixel:{value:new T.Vector2()},
     stepUV:{value:new T.Vector2()},selectBright:{value:false},power:{value:0},exposure:{value:1}};
   const mat=fragmentShader=>new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,depthTest:false,depthWrite:false});
   const blur=mat(glow),composite=mat(print),quad=new T.Mesh(plane,blur);
   quad.frustumCulled=false;post.add(quad);
   let prev='';
-  function draw(time,{night:n,quality,edition,exposure=1,azimuth=0,haze=1}) {
+  function draw(time,{night:n,quality,edition,exposure=1,azimuth=0,haze=1,grade=true}) {
     const ramp=(a,b,c)=>n<.45?T.MathUtils.lerp(a,b,n/.45):T.MathUtils.lerp(b,c,(n-.45)/.55);
     const tint=(target,a,b,c)=>n<.45?target.set(a).lerp(new C(b),n/.45):target.set(b).lerp(new C(c),(n-.45)/.55);
-    const theta=T.MathUtils.degToRad(azimuth-bearing)+ramp(2.42,4.87,5.1),alt=ramp(1.05,.094,-.25);
-    u.sun.value.set(Math.sin(theta)*Math.cos(alt),Math.sin(alt),-Math.cos(theta)*Math.cos(alt));
-    tint(u.zenith.value,0x126fb6,0x21395e,0x040a1c);
-    tint(u.horizon.value,0xa7d7f0,0xf6b793,0x273666);
+    const sun=sunPosition(n,azimuth);
+    u.sun.value.set(sun.x,sun.y,sun.z);
+    tint(u.zenith.value,0x126fb6,0x006a9f,0x020716);
+    tint(u.horizon.value,0xa7d7f0,0xf7ba82,0x132344);
     tint(u.amber.value,0xfff0cc,0xff8745,0x596ca9);
     u.horizon.value.lerp(new C(0x1b2b58),.85*T.MathUtils.smoothstep(n,.45,.82));
     u.night.value=n;u.time.value=time;globe.position.copy(camera.position);
     scene.fog.color.copy(u.horizon.value);
     scene.fog.density=haze*ramp(.00082,.00124,.00155)/Math.max(1,camera.position.y/345);
-    tint(fill.color,0xebf6ff,0xd1dfff,0x8db3ff);
-    tint(fill.groundColor,0xb7a58d,0xc38a8a,0x9b6b97);
-    fill.intensity=ramp(1.45,.94,.51);
-    key.position.copy(u.sun.value);key.position.y=Math.max(.15,key.position.y);key.position.setLength(740);
-    tint(key.color,0xfff8ed,0xffb169,0x768aff);
-    key.intensity=ramp(2.46,2.25,.25);
+    tint(fill.color,0xebf6ff,0xffe6d3,0x8db3ff);
+    tint(fill.groundColor,0xb7a58d,0xba9292,0x9b6b97);
+    fill.intensity=ramp(1.52,1.58,.51);
+    key.position.copy(u.sun.value);key.position.y=Math.max(.08,key.position.y);key.position.setLength(740);
+    tint(key.color,0xfff8ed,0xffb161,0x768aff);
+    key.intensity=ramp(2.78,4.38,.25);
     const stamp=[n,quality,azimuth,edition].join();
     if(prev!==stamp){renderer.shadowMap.needsUpdate=true;prev=stamp}
     // Păstrăm umbra decorului la redare. Recalculăm doar la schimbarea iluminării sau a decorului.
@@ -168,6 +184,8 @@ export function studio(renderer,scene,camera,rng) {
     uniforms.pixel.value.set(.65/w,.65/h);
     uniforms.planes.value.set(camera.near,camera.far);
     uniforms.lens.value.set(1/camera.projectionMatrix.elements[0],1/camera.projectionMatrix.elements[5]);
+    uniforms.sunInCamera.value.copy(u.sun.value).transformDirection(camera.matrixWorldInverse);
+    uniforms.gradeStrength.value=grade?T.MathUtils.smoothstep(n,.25,.45)*(1-T.MathUtils.smoothstep(n,.45,.69)):0;
     uniforms.contact.value=quality==='high';
     renderer.setRenderTarget(null);renderer.render(post,ortho);
   }

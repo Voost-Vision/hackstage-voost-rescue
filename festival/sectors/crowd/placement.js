@@ -104,7 +104,8 @@ export function walk(p, time) {
   const d = back ? distance - lap / 2 : distance
   const angle = Math.max(0, d - length) / radius
   const clearance = Math.min(1, Math.max(0, Math.min(d, length - d) / 2))
-  const lane = radius + clearance * (drift + 0.19 * Math.sin(time * 0.47 + p.phase))
+  const wave = p.track.spread ? .32 * Math.sin(.122 * (back ? end - d : start + d) + .48 * time + p.phase) : 0
+  const lane = radius + clearance * (drift + 0.19 * Math.sin(time * 0.47 + p.phase) + wave)
   const along = Math.min(d, length) + lane * Math.sin(angle)
   const u = back ? end - along : start + along
   const v = (back ? lane : -lane) * Math.cos(angle)
@@ -152,4 +153,37 @@ export function zones(seed) {
     people: promenade(rng, [[-18.5, 18.5]], false, true)}
   areas[3].park = {label: 'Prieteni la capătul promenadei', x: -30.5, z: -43, people: friends(rng)}
   return areas
+}
+
+// Grupuri suplimentare de vară, cu trasee sintetice în culoarele pavate.
+// Rotația ultimului grup urmează diagonala aleii între globuri.
+export function summerLanes(){
+  let value=15019
+  const rng=()=>(value=value*16807%2147483647)/2147483647
+  const groups=[
+    {label:'Trecători între pânze',x:77,z:-109.6,
+      people:promenade(rng,[[-72,-46],[-22,1],[14,34],[47,73]],false,true)},
+    {label:'Pietoni între terenuri și pavilioane',x:-68.9,z:-74,
+      people:promenade(rng,[[-19,15]],true,true)},
+    {label:'Vizitatori între globuri',x:-41-64/Math.hypot(1,.8),z:-3+51.2/Math.hypot(1,.8),
+      yaw:Math.atan(.8),people:promenade(rng,[[-49,49]],false,true)}
+  ]
+  // Lățime variabilă pe partea lungă, fără schimbarea razelor la întoarceri.
+  for(const p of groups[0].people){
+    p.track.drift*=2.38
+    p.track.spread=true
+  }
+  // Grupuri fictive, în afara traseelor de mers. Nicio poziție din film.
+  const margin=[]
+  for(const [x,z,n] of [[5,-115,3],[14,-104.3,4],[25,-115,3],[34,-105,3],[61,-104.3,4],[67,-114.7,3],
+      [80,-104.6,4],[87,-114.6,4],[105,-104.6,5],[120,-114.9,3],[128,-104.8,2],[145,-104.6,3],
+      [158,-100,4],[151,-93,4],[163,-93,5],[159,-84,3],[169,-85,5],[175,-69,3],[176,-76,4],
+      [166,-90,3],[156,-103,3],[94,-74,3],[113,-92,2],[91,-94,4],[116,-72.6,2]]){
+    for(let i=0;i<n;i++){
+      const a=i*tau/n+rng()*.16,r=.73+.46*rng()
+      margin.push(person(rng,x-109+r*Math.sin(a),z+96+r*Math.cos(a),a+Math.PI+(rng()-.5)*.49,Math.floor(rng()*8)))
+    }
+  }
+  groups.push({label:'Grupuri pe marginea bulevardului',x:109,z:-96,people:margin})
+  return groups
 }

@@ -1,0 +1,52 @@
+{
+  "params": [
+    -0.155,
+    -0.155,
+    -0.0735,
+    0.02807,
+    -0.00862,
+    0.001,
+    0.12,
+    0.06256
+  ],
+  "summary": {
+    "ajustare": {
+      "count": 325,
+      "frames": 24,
+      "base": {
+        "mae_rgb": 27.376,
+        "median_de76": 15.144,
+        "p90_de76": 30.867
+      },
+      "prediction": {
+        "mae_rgb": 25.334,
+        "median_de76": 13.525,
+        "p90_de76": 28.011
+      },
+      "studio": {
+        "mae_rgb": 25.463,
+        "median_de76": 13.618,
+        "p90_de76": 27.817
+      }
+    },
+    "control": {
+      "count": 314,
+      "frames": 23,
+      "base": {
+        "mae_rgb": 27.574,
+        "median_de76": 15.505,
+        "p90_de76": 30.022
+      },
+      "prediction": {
+        "mae_rgb": 25.526,
+        "median_de76": 14.044,
+        "p90_de76": 27.551
+      },
+      "studio": {
+        "mae_rgb": 25.566,
+        "median_de76": 14.316,
+        "p90_de76": 27.552
+      }
+    }
+  }
+}

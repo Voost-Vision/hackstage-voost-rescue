@@ -1,3 +1,4 @@
+import {storefronts} from './terase.js';
 import {boulevard,lineTrees} from './bulevard.js';
 import {sport} from './terenuri.js';
 import {experiences} from './spots.js';
@@ -71,7 +72,15 @@ export function create({root,rng,edit}){
   mesh(group,'Lămpi',light,m.lit);
   mesh(group,'Lumina aleilor',pools,m.glow);
   mesh(group,'Umbre la sol',shade,m.shade);
-  camp(root,m,rng,edit);pavilions(root,m,edit);
+  // În survolul de vară se vede teren deschis în spatele șirului comercial.
+  // Părintele de sezon menține neschimbat pivotul campingului pentru regie.
+  const july=new T.Group();root.add(july);
+  camp(july,m,rng,edit);pavilions(root,m,edit);
   const update=experiences(root,m,edit);
-  return (t,state)=>{update(t,state);m.light(state.night);courts(state);seasonal(state)};
+  const terraces=storefronts(root,m,edit);
+  return (t,state)=>{
+    july.visible=state.edition==='festival';
+    update(t,state);m.light(state.night);m.glow.opacity*=T.MathUtils.smoothstep(state.night,.36,.63);
+    courts(state);seasonal(state);terraces(state);
+  };
 }

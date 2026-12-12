@@ -36,3 +36,6 @@ body.collapsed aside,body.clean .chrome,[hidden]{display:none!important}body.col
 #profile{display:block;width:100%;margin:7px auto;border-radius:6px}
 #lampLevel{color:var(--mint);font-size:12px}
 #photometry p{margin:6px 0 0}
+#sunProfile{display:block;color:var(--soft);font-size:11px;line-height:1.55;font-variant-numeric:tabular-nums}
+#stations button{flex:0 0 36px;font-size:19px;padding:4px}#station{font-variant-numeric:tabular-nums;min-width:0;flex:1}
+#deviation{max-width:calc(100% - 16px);text-align:center;white-space:normal}

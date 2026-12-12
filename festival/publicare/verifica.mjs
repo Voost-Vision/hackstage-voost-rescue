@@ -34,6 +34,16 @@ try {
  await p.waitForFunction(()=>document.querySelector('#sequence').value==='detailsTour');
  assert.equal(await p.locator('#end').innerText(),'36 s');
  assert.equal(await p.locator('#edition').inputValue(),'park');
+ await p.evaluate(()=>location.hash='survol');
+ await p.waitForFunction(()=>document.querySelector('#sequence').value==='flight');
+ assert.equal(await p.locator('#end').innerText(),'32 s');
+ assert.equal(await p.locator('#station option').count(),48);
+ await p.evaluate(()=>location.hash='martor');
+ await p.waitForFunction(()=>document.querySelector('#deviation').innerText.includes('9 repere')&&!document.querySelector('#control').hidden);
+ console.log('Control',await p.locator('#deviation').textContent());
+ await p.evaluate(()=>location.hash='nocturna');
+ await p.waitForFunction(()=>document.querySelector('#places').value==='nocturna');
+ assert.equal(await p.locator('#power input').inputValue(),'1');
  await p.evaluate(()=>location.hash='plan');
  await p.waitForFunction(()=>document.querySelector('#places').value==='plan'&&!document.querySelector('#ruler').hidden);
  assert.equal(await p.locator('#places option').count(),1+places.flatMap(([,a])=>a).length);
@@ -41,6 +51,7 @@ try {
  assert.equal(await p.locator('#edition').inputValue(),'park');
  await p.selectOption('#places','essence');
  assert.equal(await p.locator('#edition').inputValue(),'festival');
+ assert.equal(await p.locator('#sequence').inputValue(),'tour');
  await check(root+'/promenada','festival',9,4);
  const download=p.waitForEvent('download',{timeout:30000});
  await p.evaluate(()=>{const a=document.createElement('a');a.href='/descarca';document.body.appendChild(a);a.click()});

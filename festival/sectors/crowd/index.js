@@ -1,7 +1,8 @@
+import {sunPosition} from '../../soare.js'
 import * as T from 'three'
 import {atlas, levels, pitchStep, pivot, rows, span, views} from './atlas.js'
 import {distantColors, figures} from './figure.js'
-import {walk, zones} from './placement.js'
+import {walk, zones, summerLanes} from './placement.js'
 
 const tau = Math.PI * 2
 const closeLimit = 40
@@ -195,6 +196,8 @@ export function create({root, edit, rng}) {
   const farMaterial = new T.MeshBasicMaterial({map: atlas(models), alphaTest: 0.23, vertexColors: true})
   const nearMaterial = new T.MeshBasicMaterial({vertexColors: true})
   const shadowMaterial = contactMaterial()
+  const castMaterial = shadowMaterial.clone()
+  const sunVector = new T.Vector3(), localSun = new T.Vector3()
   const areas = []
   function register(area, owner) {
     const gate = new T.Group(), group = new T.Group()
@@ -212,6 +215,7 @@ export function create({root, edit, rng}) {
       group.position.set(area.x, 0.04, area.z)
       edit(area.label, group)
     }
+    if(area.yaw)group.rotation.y=area.yaw
     areas.push(area)
     area.gate = gate
     area.group = group
@@ -220,20 +224,29 @@ export function create({root, edit, rng}) {
     area.far = batch(group, nearMaterial, area.people.length * 4, 'Public în plan general')
     area.maxClose = Math.min(closeLimit, area.people.length)
     area.shadows = batch(group, shadowMaterial, (area.people.length + area.maxClose) * 4, 'Umbre de contact')
+    if(area.people.length<600)
+      area.projected=batch(group,castMaterial,area.people.length*4,'Umbre la soare')
     area.visible = []
     const extent = area.people.reduce((max, p) => Math.max(max,
       p.track ? Math.max(Math.abs(p.track.start), Math.abs(p.track.end)) + 5 : Math.hypot(p.x, p.z)), 0)
     area.bounds = new T.Sphere(new T.Vector3(0, pivot, 0), extent + 2)
   }
-  for (const area of zones(rng)) {
+  const layout=zones(rng)
+  for (const area of layout) {
     register(area)
     if (area.park) register(area.park, area)
   }
+  const owner=layout[9]
+  for(const area of summerLanes())register(area,owner)
   const frustum = new T.Frustum(), projection = new T.Matrix4(), matrix = new T.Matrix4()
   const sphere = new T.Sphere(new T.Vector3(), 1.4)
   const candidates = []
 
-  return (time, {camera, night, crowd, edition, quality}) => {
+  return (time, {camera, night, crowd, edition, quality, azimuth=0}) => {
+    const sun=sunPosition(night,azimuth)
+    sunVector.set(-sun.x,0,-sun.z).normalize()
+    const length=1.63*Math.hypot(sun.x,sun.z)/Math.max(sun.y,.15)
+    castMaterial.opacity=.64*T.MathUtils.smoothstep(sun.y,.02,.13)
     camera.updateWorldMatrix(true, false)
     projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     const high = quality === 'high'
@@ -281,6 +294,8 @@ export function create({root, edit, rng}) {
       const visible = overview ? area.people : area.visible
       if (!area.gate.visible || !group.visible) continue
       // Din dreptul ochilor se distinge conturul capului mai departe decât din aer.
+      const cast=area.projected && castMaterial.opacity>0 && !overview
+      if(cast)localSun.copy(sunVector).transformDirection(matrix.copy(group.matrixWorld).invert())
       const distanceLimit = horizon + Math.max(0, horizon - Math.abs(eye.y)) * 0.55
       for (let i = 0; i < area.count; i++) {
         const p = visible[i]
@@ -290,6 +305,11 @@ export function create({root, edit, rng}) {
         const r = p.r * (1 - 0.88 * night + 0.38 * glow + 0.72 * sunset)
         const g = p.g * (1 - 0.63 * night - 0.17 * glow + 0.18 * sunset)
         const b = p.b * (1 - 0.32 * night - 0.33 * glow)
+        if(cast && p.distance<225*225){
+          const half=p.scale*length*.49
+          contact(area.projected,p.x+localSun.x*half,p.z+localSun.z*half,
+            .372*p.width,half+.39,localSun.x,localSun.z)
+        }
         if (overview || p.distance > distanceLimit * distanceLimit) {
           distant(area.far, eye, p, phase, r, g, b)
         } else if (p.near) {
@@ -304,6 +324,7 @@ export function create({root, edit, rng}) {
       area.far.upload()
       area.close?.upload()
       shadows.upload()
+      area.projected?.upload()
     }
   }
 }

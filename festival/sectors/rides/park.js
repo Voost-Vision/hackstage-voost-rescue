@@ -68,10 +68,10 @@ export function planets(parent, mat) {
     const dx = b[0]-a[0], dz = b[1]-a[1]
     const scale = width/Math.hypot(dx,dz)/2
     const corner = ([x,z], sign) => [x+sign*scale*dz, y, z-sign*scale*dx]
-    stands.panel(0xaca59d, corner(a,1), corner(b,1), corner(b,-1), corner(a,-1))
+    stands.panel(0x827d78, corner(a,1), corner(b,1), corner(b,-1), corner(a,-1))
     for (const sign of sides) {
       const strip = ([x,z], offset) => [x+sign*scale*dz*offset,y+.01,z-sign*scale*dx*offset]
-      stands.panel(0xd0c8b9, strip(a,1), strip(b,1), strip(b,.964), strip(a,.964))
+      stands.panel(0x918a7f, strip(a,1), strip(b,1), strip(b,.964), strip(a,.964))
     }
   }
   // Liniile pleacă din bifurcația de lângă primul glob, în grila globală
@@ -96,6 +96,7 @@ export function planets(parent, mat) {
     sphere.name = 'Glob · ' + name
     sphere.scale.setScalar(r)
     sphere.rotation.y = name === 'Saturn' ? Math.PI/2 : .5*i
+    sphere.castShadow=true
     axis.add(sphere)
     if (name === 'Saturn') {
       const rings = new Batch()
@@ -138,7 +139,7 @@ export function planets(parent, mat) {
     planets.forEach(({ sphere, paint, near, far }, i) => {
       const close = state.quality === 'high' && sphere.getWorldPosition(world).distanceToSquared(eye) < (sphere.scale.x*5 + 13)**2
       sphere.geometry = close ? near : far
-      paint.emissiveIntensity = i === 0 ? 0.33+1.03*state.night : 0.04+0.76*state.night
+      paint.emissiveIntensity = i === 0 ? 0.33+1.03*state.night : 0.045+0.72*state.night*state.night
     })
   }
 }

@@ -318,3 +318,20 @@ test('frontul dinspre exterior rămâne pe scenă și urmează pivotul The Fool'
   stage.rotation.y=Math.PI
   stage.updateMatrixWorld(true)
 })
+
+test('șapte cote de acoperiș sunt prezente în geometria exportabilă',async()=>{
+  const heights=(await import('../../analiza/inaltimi.json',{with:{type:'json'}})).default
+  const samples=[
+    ['turcoaz_vest',64,-59],['turcoaz_est',74,-59],['turcoaz_sud',86,-45],
+    ['turcoaz_sud_vest',57,-44],['lamela',105,-46],['galben',110.35,-82],
+    ['terasa_nord',106,-126]
+  ]
+  assert.deepEqual(samples.map(p=>p[0]).sort(),Object.keys(heights).filter(k=>heights[k].retained).sort())
+  for(const [name,x,z] of samples) {
+    const ray=new T.Raycaster(new T.Vector3(x,16,z),new T.Vector3(0,-1,0))
+    const [hit]=ray.intersectObjects(solids,false)
+    const h=heights[name].fit.q_m[1]
+    assert.ok(hit&&Math.abs(hit.point.y-h)<.001,name+' · '+hit?.point.y+' m')
+    assert.ok(Math.abs(h-heights[name].check.q_m[1])<=.5,name)
+  }
+})

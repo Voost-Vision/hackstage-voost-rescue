@@ -1,5 +1,6 @@
+import {sunPosition} from './soare.js';
 import {lightMeter} from './fotometrie.js';
-import {cameraMatrix,flight,mark,matchAspect,guides} from './perspectiva.js';
+import {cameraMatrix,cameras,flight,mark,matchAspect,guides,stations} from './perspectiva.js';
 import {markers} from './labels.js';
 import {houseLights,spill} from './effects.js';
 import {bearing} from './geo.js';
@@ -58,7 +59,7 @@ export function start(modules,openings) {
   const state={camera,lamps:1,night:.45,azimuth:0,haze:.78,exposure:1,quality:'high',crowd:.6,edition:'festival'};
   const draw=studio(renderer,scene,camera,random(12));
   const roots={},changes=[],entries=[],ticks=[],enabled={};
-  let roll=0;
+  let roll=0,onFlight=false;
   let timer=2,progress=0,playing=false,paused=false,duration=16,shots=[],recorder=null;
   const keys=new Set();
   for(const [id,create] of Object.entries(modules)){
@@ -90,7 +91,8 @@ export function start(modules,openings) {
     renderer.setSize(Math.max(2,Math.round(w*scale)),Math.max(2,Math.round(h*scale)),false);
     camera.aspect=w/h;
     const key=$('places').value;
-    if(['martor','nocturna','fileu'].includes(key))pose(matchAspect(locations.get(key).shot,camera.aspect));
+    if(['martor','nocturna','fileu','apus'].includes(key))pose(matchAspect(locations.get(key).shot,camera.aspect));
+    else if(onFlight)pose(matchAspect(pathAt(flight,progress),camera.aspect));
     camera.updateProjectionMatrix();redraw();
   }
   const formatM=x=>x.toFixed(1).replace('.',',')+' m';
@@ -118,18 +120,26 @@ export function start(modules,openings) {
     if(!location)return;
     stop();
     if(location.edition)state.edition=location.edition;
+    if(state.edition==='festival'&&$('sequence').value==='flight'){
+      $('sequence').value='tour';duration=16;progress=0;
+      $('scrub').value=0;$('clock').textContent='0,0';
+    }
     if(['sport','terenuri','martor','nocturna','fileu'].includes(key)){enabled.gate=false;enabled.commons=true}
+    if(key==='apus'){
+      state.night=.45;state.azimuth=0;state.haze=.42;state.exposure=1;
+      state.crowd=.72;enabled.gate=false;enabled.commons=true;
+    }
     if(['nocturna','fileu'].includes(key)){
       state.night=1;state.haze=.32;state.lamps=1;state.exposure=1;
       $('photometry').open=true;
     }
     if(key==='martor'){
-      $('sequence').value='flight';duration=32;progress=mark;$('scrub').value=progress;
+      $('sequence').value='flight';duration=32;progress=mark;locateStation();$('scrub').value=progress;
       $('clock').textContent=(duration*progress).toFixed(1).replace('.',',');
-      state.night=.32;state.haze=.35;
+      state.night=.45;state.haze=.42;state.azimuth=0;
     }
     const shot=location.shot.slice();
-    if(['martor','nocturna','fileu'].includes(key))shot[6]=matchAspect(shot,camera.aspect)[6];
+    if(['martor','nocturna','fileu','apus'].includes(key))shot[6]=matchAspect(shot,camera.aspect)[6];
     else if(camera.aspect<1){
       // Pe telefon lărgim câmpul vizual pentru a păstra ambele aripi ale scenei.
       shot[6]=Math.min(89,2*Math.atan(Math.tan(rad(shot[6]/2))/camera.aspect)*180/Math.PI);
@@ -142,16 +152,41 @@ export function start(modules,openings) {
   }
   $('places').onchange=()=>visit($('places').value);
   function stop(){
-    playing=false;$('places').value='';$('play').textContent='▶';$('play').title='Redă traseul';
+    playing=false;onFlight=false;$('places').value='';$('play').textContent='▶';$('play').title='Redă traseul';
     $$('#views button').forEach(b=>b.classList.remove('selected'));
   }
   function seek(t){
     progress=clamp(t,0,1);
     const selected=route(),shot=pathAt(selected,progress);
-    if(selected===flight){enabled.gate=false;state.edition='park';pose(matchAspect(shot,camera.aspect))}
+    onFlight=selected===flight;
+    if(onFlight){enabled.gate=false;state.edition='park';pose(matchAspect(shot,camera.aspect));locateStation()}
     else pose(shot);$('scrub').value=progress;
     $('clock').textContent=(duration*progress).toFixed(1).replace('.',',');
   }
+  for(const [i,c] of cameras.entries()){
+    const moment=(c.frame/30).toFixed(2).replace('.',',');
+    $('station').add(new Option(String(i+1).padStart(2,'0')+' / 48 · '+moment+' s'+(stations[i]===mark?' · martor':''),String(i)));
+  }
+  function locateStation(){
+    const i=stations.reduce((a,t,i)=>Math.abs(t-progress)<Math.abs(stations[a]-progress)?i:a,0);
+    if($('station').selectedIndex!==i)$('station').selectedIndex=i;
+    $('prevStation').disabled=i===0;
+    $('nextStation').disabled=i===stations.length-1;
+  }
+  function setStation(i){
+    if(i<0||i>=stations.length)return;
+    const orbit=$('sequence').value==='flight';
+    stop();names.show(false);
+    if(!orbit){duration=32;state.night=.45;state.haze=.42;state.azimuth=0}
+    $('sequence').value='flight';
+    enabled.commons=true;
+    seek(stations[i]);sync();redraw();
+    if(stations[i]===mark)$('places').value='martor';
+  }
+  $('station').onchange=()=>setStation($('station').selectedIndex);
+  $('prevStation').onclick=()=>setStation($('station').selectedIndex-1);
+  $('nextStation').onclick=()=>setStation($('station').selectedIndex+1);
+  locateStation();
   function play(){
     if(playing){stop();return}
     names.show(false);
@@ -164,8 +199,12 @@ export function start(modules,openings) {
     sync();redraw();
   }
   for(const name of Object.keys(views))button('views',name,()=>place(name));
+  function updateSun(){
+    const pos=sunPosition(state.night,state.azimuth);
+    $('sunProfile').textContent=pos.height>0?'Soare · azimut '+pos.azimuth.toFixed(1).replace('.',',')+'° · înălțime '+pos.height.toFixed(1).replace('.',',')+'°':'Soarele este sub orizont';
+  }
   function adjustNight(n){
-    state.night=n;updateMeter();
+    state.night=n;updateMeter();updateSun();
     $$('[data-n]').forEach(b=>b.classList.toggle('selected',+b.dataset.n===n));
   }
   $$('[data-n]').forEach(b=>b.onclick=()=>{adjustNight(+b.dataset.n);sync()});
@@ -174,7 +213,7 @@ export function start(modules,openings) {
     changes.push(slider(parent,name,min,max,step,()=>state[id],fn,format));
   }
   field('skyParams','night','Întuneric',0,1,.01,percent,adjustNight);
-  field('skyParams','azimuth','Rotire soare',-180,180,1,deg);
+  field('skyParams','azimuth','Rotire soare',-180,180,1,deg,v=>{state.azimuth=v;updateSun()});
   field('skyParams','exposure','Expunere',.3,2,.01,percent);
   field('skyParams','haze','Ceață',0,2,.01,percent);
   const meter=lightMeter($('profile'),$('lampLevel'));
@@ -199,6 +238,7 @@ export function start(modules,openings) {
   $('full').onclick=()=>{state.crowd=1;sync()};
   $('edition').onchange=()=>{const key=$('places').value;
     state.edition=$('edition').value;
+    if(state.edition==='festival'&&$('sequence').value==='flight'){stop();$('sequence').value='tour';duration=16;seek(0)}
     const other={main:'planete',planete:'main',central:'essence',essence:'central',festival:'parc',parc:'festival'};
     if(locations.get(key)?.edition)visit(other[key]||'festival');
     else{sync();redraw()}};
@@ -309,18 +349,19 @@ export function start(modules,openings) {
     camera.position.add(step);controls.target.add(step);controls.update();
   }
   function serialize(){
-    const {camera:_,prop:derived,...settings}=state;
+    const {camera:_,prop:derived,grade:internalGrade,...settings}=state;
     return {format:'Voost Rescue Mesh · Exercițiu · Reconstrucție 3D',version:1,settings,enabled:{...enabled},
       time:timer,camera:current(),sequence:$('sequence').value,duration,shots:shots.slice(),
       objects:entries.map(({key,node,base,yaw})=>({key,position:node.position.clone().sub(base).toArray(),angle:node.rotation.y-yaw,visible:node.visible}))};
   }
   function restore(json){
     const data=JSON.parse(json),s={lamps:1,...data.settings};
-    // Verificăm ordinea celor 69 sau 91 de chei ale versiunilor vechi.
+    // Verificăm ordinea celor 69, 91 sau 96 de chei ale versiunilor vechi.
     // Numai piesele introduse ulterior primesc transformările de bază.
-    if([69,91].includes(data.objects?.length)&&entries.length>data.objects.length){
+    if([69,91,96].includes(data.objects?.length)&&entries.length>data.objects.length){
       const counts={terrain:6,edge:4,main:11,arena:7,street:18,rides:9,crowd:5,commons:8,gate:1};
       if(data.objects.length===91)Object.assign(counts,{street:24,crowd:10,commons:19});
+      if(data.objects.length===96)Object.assign(counts,{street:24,crowd:13,commons:21});
       const keys=Object.entries(counts).flatMap(([name,n])=>Array.from({length:n},(_,i)=>name+'-'+i));
       if(!keys.every((k,i)=>data.objects[i]?.key===k))throw Error('Inventar de decor incompatibil');
       const old=new Map(data.objects.map(o=>[o.key,o]));
@@ -465,7 +506,8 @@ export function start(modules,openings) {
   }else{resize();place('Survol');transform()}
   const jump=()=>{
     if(location.hash==='#survol'){
-      stop();names.show(false);state.night=.32;state.haze=.35;
+      stop();names.show(false);state.night=.45;state.haze=.42;state.azimuth=0;
+      state.crowd=.91;state.exposure=1;enabled.commons=true;
       $('sequence').value='flight';duration=32;seek(0);sync();redraw();return;
     }
     if(location.hash!=='#detalii')return visit(location.hash.slice(1));
@@ -475,10 +517,15 @@ export function start(modules,openings) {
   window.addEventListener('hashchange',jump);jump();
   frame();status();$('loading').hidden=true;
   let previous=performance.now(),nextHUD=0;
+  document.addEventListener('visibilitychange',()=>{previous=performance.now()});
   function loop(now){
-    const dt=Math.min(.12,(now-previous)/1000);previous=now;
+    if(document.hidden){previous=now;requestAnimationFrame(loop);return}
+    const elapsed=(now-previous)/1000;
+    // Evităm redesenarea decorului la 120 Hz pe ecrane cu rată variabilă.
+    if(!recorder&&!capture&&elapsed<1/60-.001){requestAnimationFrame(loop);return}
+    const dt=Math.min(.4,Math.max(0,elapsed));previous=now;
     if(!paused)timer+=dt;
-    move(dt);
+    move(Math.min(dt,.12));
     if(playing){seek(progress+dt/duration);if(progress>=1)stop()}
     frame();
     if(now>nextHUD){status();nextHUD=now+180}
