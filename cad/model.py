@@ -115,6 +115,22 @@ class Part:
         return box_corners(x, z, w, 2 * (r * abs(ny) + t), a), h - dh, h + dh
 
     def bounds(self):
+        # Suportul exact al cilindrilor înclinați și al torurilor.
+        # Conturul dreptunghiular folosit la schițare poate fi mai mare.
+        if self.kind == "beam":
+            a, b, r = self.args
+            n = math.dist(a, b)
+            dr = [r * math.sqrt(max(0, 1 - ((u - v) / n) ** 2)) for u, v in zip(a, b, strict=True)]
+            return [
+                fn(u, v) + sign * d
+                for fn, sign in ((min, -1), (max, 1))
+                for u, v, d in zip(a, b, dr, strict=True)
+            ]
+        if self.kind == "hoop":
+            c, r, t, normal = self.args
+            n = math.hypot(*normal)
+            dr = [r * math.sqrt(max(0, 1 - (u / n) ** 2)) + t for u in normal]
+            return [x + sign * d for sign in (-1, 1) for x, d in zip(c, dr, strict=True)]
         profile, lo, hi = self.outline()
         if isinstance(profile, tuple):
             x, z, r = profile
@@ -223,6 +239,12 @@ def assemble(sectors=SOURCES):
     for sector in sectors:
         scene.sector = sector
         import_module(f".{sector}", __package__).build(scene)
+    # Două sectoare autonome pot reda același turn. La integrare păstrăm
+    # varianta cu diagonalele catargului, spătare înclinate și trepte.
+    if "edge" in sectors and "rides" in sectors:
+        del scene.groups["rides-carusel"], scene.groups["rides-leagane"]
+        for key in ["edge-turn", "edge-leagane"]:
+            scene.groups[key].sector = "rides"
     for g in scene.groups.values():
         if not g.parts:
             raise ValueError(f"Grup gol {g.id}")

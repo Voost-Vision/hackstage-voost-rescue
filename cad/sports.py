@@ -5,7 +5,7 @@ from math import sqrt
 from .model import SURVEY, read
 
 STEEL, LINE, GOLD = "#1f3042", "#fcf9eb", "#ffcb28"
-BASIS = "Survol 2026 · analiza/masuratori.json · scară presupusă 10 × 20 m"
+BASIS = "Survol 2026 · analiza/masuratori.json · joc 10 × 20 m, scară presupusă"
 DIMS = read(SURVEY / "masuratori.json")
 POINTS = read(SURVEY / "repere.json")
 
@@ -22,7 +22,7 @@ def padel(s, suffix, center):
         "sport-padel-" + suffix, "Padel · " + ("est" if suffix == "e" else "vest"), "both", "photo", BASIS
     )
     # Suprafețele utile sunt primele trei solide. Marcajele se proiectează la cota finită.
-    g.box(x, z, y - 0.028, 10, 20, 0.028, "#1652ad")
+    g.box(x, z, y - 0.028, 10, 20, 0.028, "#0b70a4")
     for v in (3.05, 16.95):
         g.box(x, local(0, v)[1], y, 10, 0.05, 0.003, LINE)
     g.box(x, z, y, 0.05, 13.9, 0.003, LINE)
@@ -39,9 +39,10 @@ def padel(s, suffix, center):
             if i in (0, 1, 8, 9):
                 g.box(edge, a + 1, y, 0.02, 1.93, 2.96, "#91bcbc")
         g.box(edge, z, y, 0.095, 0.12, 0.98, STEEL)
-        for v in (-8, 8):
-            g.cylinder(edge, z + v, y, 0.07, 6, STEEL)
-            g.box(edge, z + v, y + 6, 0.45, 0.67, 0.22, LINE)
+        for v in (-6, 6):
+            g.box(edge, z + v, y, 0.121, 0.121, 6.08, STEEL)
+            g.box(edge, z + v, y + 5.97, 0.23, 1.16, 0.26, STEEL)
+            g.box(edge - side * 0.14, z + v, y + 5.945, 0.13, 1.12, 0.19, "#dff4ff")
         end = z + side * 10
         top = DIMS["fence"] if side < 0 else 3.88
         g.box(x, end, y, 10, 0.03, 3, "#a8cdd7")

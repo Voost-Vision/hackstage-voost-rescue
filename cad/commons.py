@@ -105,7 +105,8 @@ def gardens(s):
         for z in (-101.75, -117.7):
             g.cylinder(x, z, 0.035, 0.92, 0.44, "#cfc6ba")
             g.cylinder(x, z, 0.475, 0.11, 3.55, WOOD)
-            g.sphere(x, z, 4.15, 1.31, "#64894b")
+            # Coroana din dreptul terasei nordice se oprește înaintea pânzei.
+            g.sphere(x, z, 4.15, 1.08 if (x, z) == (148, -117.7) else 1.31, "#64894b")
         for a in SIGNS:
             g.box(x + a * 2.72, -101.75, 0.05, 2.97, 0.67, 0.45, "#776e68")
             g.box(x + a * 2.72, -101.75, 0.5, 3.05, 0.72, 0.07, WOOD)
@@ -191,20 +192,71 @@ def pavilions(s):
         "com-cinema",
         "Space Theater · ecran panoramic",
         "both",
-        "estimate",
-        "details.js · lungime 33 m, arc 0,29 rad ipotetic",
+        "photo",
+        "cinema/NOTES.md · ecran 33 × 8,16 m, fronton 2,46 m · arc 0,29 rad ipotetic",
     )
     radius = 33 / 0.29
+
+    def arc(length, depth):
+        a = length / radius
+        return 120 + radius - (radius - depth) * cos(a), 11 + (radius - depth) * sin(a)
+
+    # La fiecare rost, cele două muchii urmează aceeași rază.
     for i in range(32):
+        a, b = 33 * (i / 32 - 0.5), 33 * ((i + 1) / 32 - 0.5)
+        for h, hh, d, c in [
+            (0.06, 8.16, 0, "#871a4a"),
+            (8.22, 0.12, 0.08, BLUE),
+            (8.34, 2.22, 0.05, LINE),
+            (10.56, 0.12, 0.08, BLUE),
+        ]:
+            g.prism([arc(a, -0.32), arc(b, -0.32), arc(b, d), arc(a, d)], h, hh, c)
+    for i in range(13):
+        a = 33 * (i / 12 - 0.5)
+        g.cylinder(*arc(a, -0.49), 0.03, 0.15, 10.57, STEEL)
+        if i < 12:
+            b = a + 33 / 12
+            g.beam((*arc(a, -0.49), 0.22), (*arc(b, -0.49), 10.50), 0.063, STEEL)
+            for h in (0.24, 5.25, 10.56):
+                g.beam((*arc(a, -0.55), h), (*arc(b, -0.55), h), 0.09, STEEL)
+    for side in SIGNS:
 
-        def p(j):
-            a = 0.29 * (j / 32 - 0.5)
-            return 120 + radius * (1 - cos(a)), 11 + radius * sin(a)
+        def cheek(distance, depth, side=side):
+            return arc(side * (16.5 + distance), depth)
 
-        x, z = p(i)
-        u, v = p(i + 1)
-        for h, hh, c in [(0.12, 8.37, "#871a4a"), (8.49, 2.19, LINE)]:
-            g.box((x + u) / 2, (z + v) / 2, h, hypot(u - x, v - z), 0.23, hh, c, degrees(atan2(v - z, u - x)))
+        g.prism(
+            [cheek(a, d) for a, d in [(0, 0.08), (0.63, 0.08), (0.8, -0.09), (0.8, -0.53), (0, -0.53)]],
+            0.04,
+            10.64,
+            BLUE,
+        )
+        for j in range(24):
+            g.prism(
+                [
+                    cheek(a, d)
+                    for a, d in [
+                        (0.10, 0.15),
+                        (0.66, 0.15),
+                        (0.84, -0.04),
+                        (0.84, -0.51),
+                        (0.8, -0.51),
+                        (0.8, -0.09),
+                        (0.63, 0.08),
+                        (0.1, 0.08),
+                    ]
+                ],
+                10.68 - (j + 0.55) * 0.44 - 0.073,
+                0.146,
+                PINK,
+            )
+        for j in range(2):
+            g.box(122.66, 11 + side * 3.65, 0.035 + 0.89 * j, 1.18, 1.08, 0.87, STEEL)
+    g.box(122, 11, 0.04, 3.8, 5.8, 0.50, STEEL)
+    g.box(122, 11, 0.54, 3.86, 5.88, 0.08, "#413847")
+    g.box(122.45, 11, 0.62, 0.89, 4.48, 1.04, STEEL)
+    g.box(122.45, 11, 1.66, 1.08, 4.65, 0.08, LINE)
+    for i in range(2):
+        g.box(124.14 + i * 0.46, 11, 0.04, 0.46, 2.4, 0.38 - i * 0.19, STEEL)
     g = s.group(
         "com-fantana", "Fântână · sferă și bazin", "both", "photo", "OBSERVATII.md · sferă de 8,30 m estimată"
     )
@@ -230,9 +282,42 @@ def pavilions(s):
             (0, 0, 1),
             PINK if i != 0 else GOLD,
         )
-    for a in SIGNS:
-        g.cylinder(x + a * 8, 185, 0.04, 0.12, 4.8, STEEL)
-        g.panel([(x + a * 8, 185, 4.84), (x, 190, 3.46), (x + a * 11, 191, 3.23)], 0.12, LINE)
+    for i in range(16):
+        a = tau * i / 16
+        g.cylinder(x + 5.76 * cos(a), z + 5.76 * sin(a), 0.79, 0.052, 1.04 + 0.26 * cos(2.35 * i), "#ffe1ef")
+    g = s.group(
+        "com-copertine",
+        "Copertinele duble ale fântânii",
+        "both",
+        "photo",
+        "fantana/NOTES.md · două deschideri de 8 m, lungime 18 m",
+    )
+    for center in (x - 4, x + 4):
+        for side in SIGNS:
+            end = center + side * 4
+            for j in range(4):
+                z0 = z - 38 + 4.5 * j
+                corners = [
+                    (center, z0, 6.87),
+                    (end, z0, 4.71),
+                    (end, z0 + 4.5, 4.71),
+                    (center, z0 + 4.5, 6.87),
+                ]
+                middle = (center + side * 2, z0 + 2.25, 5.70)
+                for k in range(4):
+                    g.panel(
+                        [corners[k], corners[(k + 1) % 4], middle], 0.026, "#b5d0e0" if side == 1 else LINE
+                    )
+            for u in (z - 38, z - 29, z - 20):
+                g.beam((end, u, 4.67), (center, u, 6.83), 0.065, STEEL)
+                g.beam((end, u, 4.67), (center, u, 4.67), 0.06, STEEL)
+                for j in (1, 2, 3):
+                    a = center + side * j
+                    g.cylinder(a, u, 4.67, 0.04, 2.16 - j * 0.54, STEEL)
+            if center < x or side == 1:
+                for u in (z - 38, z - 29, z - 20):
+                    g.cylinder(end, u, 0.025, 0.088, 4.645, STEEL)
+                g.box(end, z - 29, 4.53, 0.08, 18, 0.14, STEEL)
 
 
 def leisure(s):

@@ -1,5 +1,6 @@
 """Expresii analitice Open CASCADE. Unitatea STEP este milimetrul."""
 
+import re
 from math import asin, dist
 from pathlib import Path
 
@@ -7,6 +8,7 @@ from OCP.Bnd import Bnd_Box
 from OCP.BRepBndLib import BRepBndLib
 from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakePolygon
 from OCP.BRepCheck import BRepCheck_Analyzer
+from OCP.BRepGProp import BRepGProp
 from OCP.BRepPrimAPI import (
     BRepPrimAPI_MakeBox,
     BRepPrimAPI_MakeCylinder,
@@ -15,6 +17,7 @@ from OCP.BRepPrimAPI import (
     BRepPrimAPI_MakeTorus,
 )
 from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt, gp_Vec
+from OCP.GProp import GProp_GProps
 from OCP.IFSelect import IFSelect_RetDone
 from OCP.Quantity import Quantity_Color, Quantity_TOC_sRGB
 from OCP.STEPCAFControl import STEPCAFControl_Writer
@@ -119,7 +122,22 @@ def save_step(groups, path):
     writer.SetNameMode(True)
     if not writer.Transfer(doc) or writer.Write(str(path)) != IFSelect_RetDone:
         raise OSError(path)
-    return {"solids": count, "groups": len(groups), "bounds_mm": bounds(shapes.GetShape_s(root))}
+    labels = {g.id for g in groups}
+    labels.update(f"{g.id}.{i:03d}" for g in groups for i in range(1, len(g.parts) + 1))
+    with Path(path).open("rb") as stream:
+        actual = {
+            match[1].decode()
+            for line in stream
+            if (match := re.search(rb" PRODUCT\(\s*'([a-z0-9.-]+)'", line))
+        }
+    if actual != labels:
+        raise ValueError(f"Identificatori STEP modificați {sorted(actual ^ labels)[:4]}")
+    return {
+        "solids": count,
+        "groups": len(groups),
+        "labels": len(labels),
+        "bounds_mm": bounds(shapes.GetShape_s(root)),
+    }
 
 
 def inspect_step(path, expected):
@@ -130,11 +148,17 @@ def inspect_step(path, expected):
     actual = bounds(shape)
     delta = max(abs(a - b) for a, b in zip(actual, expected["bounds_mm"], strict=True))
     it, count = TopExp_Explorer(shape, TopAbs_SOLID), 0
+    smallest = float("inf")
     while it.More():
         if not BRepCheck_Analyzer(it.Current()).IsValid():
             raise ValueError(f"Solid invalid după import {path} la {count + 1}")
+        props = GProp_GProps()
+        BRepGProp.VolumeProperties_s(it.Current(), props)
+        if not props.Mass() > 0:
+            raise ValueError(f"Volum nul sau negativ {path} la {count + 1}")
+        smallest = min(smallest, props.Mass())
         count += 1
         it.Next()
     if count != expected["solids"] or delta > 0.01:
         raise ValueError((path, count, actual, expected))
-    return {"solids": count, "bounds_mm": actual, "max_bounds_error_mm": delta}
+    return {"solids": count, "min_volume_mm3": smallest, "bounds_mm": actual, "max_bounds_error_mm": delta}
