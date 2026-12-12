@@ -182,3 +182,28 @@ test("Orbită · schimbarea ecranului păstrează formularul, cazul și separare
   await page.click("#overview");
   assert.match(await page.evaluate(() => document.getElementById("total").textContent), /1 caz · 1 preluat/);
 });
+
+test("Probă pe masă · ambele sensuri BLE obligatorii și închiderea radioului", async t => {
+  const page = await openSimulator(t,{width:390,height:820,mobile:true},undefined,bridge);
+  await page.click("[data-role=range]");
+  assert.equal(await page.evaluate(() => port),4);
+  await page.evaluate(() => meshLink(7,0,"ready"));
+  await page.click("#rp-table");
+  await page.click("#rp-five");
+  await until(page, () => framesOut.length === 1);
+  await page.evaluate(() => meshFrame(2,0,framesOut[0][2],"ip"));
+  assert.equal(await page.evaluate(() => framesOut.length),1);
+  await page.evaluate(() => meshFrame(2,0,framesOut[0][2],"ble"));
+  assert.equal(await page.evaluate(() => framesOut[1][0]),2);
+  await page.evaluate(() => meshFrame(0,0,framesOut[1][2],"ip"));
+  assert.equal(await page.evaluate(() => localStorage.getItem("voost.range.1")),null);
+  await page.evaluate(() => meshFrame(0,0,framesOut[1][2],"ble"));
+  await page.click("#rp-stop");
+  await page.reset(true);
+  assert.equal(await page.evaluate(() => port),-1);
+  await page.click("[data-role=range]");
+  const history=await page.evaluate(() => JSON.parse(localStorage.getItem("voost.range.1")));
+  assert.equal(history[0].result,"ok");
+  assert.equal(history[0].m,null);
+  assert.match(await page.evaluate(() => document.getElementById("rp-history").innerText), /Pe masă/);
+});

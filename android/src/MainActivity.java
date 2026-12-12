@@ -73,8 +73,9 @@ public final class MainActivity extends Activity implements RelayService.Observe
                     String name = url.substring(ORIGIN.length());
                     String type = null;
                     if (name.equals("index.html")) type = "text/html";
-                    if (name.equals("style.css") || name.equals("orbit.css")) type = "text/css";
-                    if (name.equals("mesh.js") || name.equals("app.js") || name.equals("orbit.js"))
+                    if (name.equals("style.css") || name.equals("orbit.css") || name.equals("range.css"))
+                        type = "text/css";
+                    if (name.equals("mesh.js") || name.equals("app.js") || name.equals("orbit.js") || name.equals("range.js"))
                         type = "application/javascript";
                     if (type != null) {
                         try {

@@ -6,14 +6,14 @@ globalThis.RangeProbe = (() => {
   const participant = 0, station = 2;
   const presets = [2, 5, 10, 15, 20, 30, 40, 50];
   const now = () => performance.now();
-  const metres = m => String(m).replace(".", ",") + " m";
+  const metres = m => m === null ? "Pe masă" : String(m).replace(".", ",") + " m";
   const validDistance = m => typeof m === "number" && Number.isInteger(m * 10) && m > 0 && m < 1000;
 
   function readHistory() {
     const stored = JSON.parse(localStorage.getItem(storageKey) || "[]");
     if (!Array.isArray(stored)) throw new Error();
     return stored.slice(-capacity).map(({ m, result, ms }) => {
-      if (!validDistance(m) || !Number.isInteger(ms) || ms < 0 ||
+      if ((m !== null && !validDistance(m)) || !Number.isInteger(ms) || ms < 0 ||
           ms > limit || !["ok", "expired", "offline", "stopped"].includes(result)) throw new Error();
       return { m, result, ms };
     });
@@ -57,6 +57,7 @@ globalThis.RangeProbe = (() => {
         <p id="rp-invalid" role="alert" hidden>Scrie între 0,1 și 999,9 m, cu cel mult o zecimală.</p>
         <div class="rp-presets">${presets.map(m =>
           `<button data-metres="${m}">${metres(m)}</button>`).join("")}</div>
+        <button id="rp-table" aria-pressed="false">Pe masă · distanță nemăsurată</button>
         <div class="rp-actions">
           <button class="main" id="rp-five">Pornește <span>5 probe</span></button>
           <button class="main" id="rp-ten">Pornește <span>10 probe</span></button>
@@ -79,7 +80,7 @@ globalThis.RangeProbe = (() => {
     const el = name => panel.querySelector("#rp-" + name);
     const input = el("input");
     const choices = panel.querySelectorAll("[data-metres]");
-    let history = [], connected = false, blocked = false, closed = false;
+    let history = [], connected = false, blocked = false, closed = false, table = false;
     let series = null, active = null, timer, pause = false, nextAt;
 
     function storageError(message) {
@@ -104,12 +105,13 @@ globalThis.RangeProbe = (() => {
     function distance() {
       const value = input.value.trim().replace(",", ".");
       const m = /^\d{1,3}(\.\d)?$/.test(value) ? Number(value) : NaN;
-      const invalid = !validDistance(m);
+      const invalid = !table && !validDistance(m);
+      el("table").setAttribute("aria-pressed", String(table));
       el("invalid").hidden = !invalid;
       input.setAttribute("aria-invalid", String(invalid));
       choices.forEach(button => button.setAttribute("aria-pressed", String(m === Number(button.dataset.metres))));
       el("five").disabled = el("ten").disabled = invalid || blocked;
-      return m;
+      return table ? null : m;
     }
 
     function link(mask, status) {
@@ -274,7 +276,7 @@ globalThis.RangeProbe = (() => {
 
     function start(size) {
       const m = distance();
-      if (closed || series || blocked || !validDistance(m)) return;
+      if (closed || series || blocked || (!table && !validDistance(m))) return;
       series = { m, size, samples: [] };
       pause = false;
       el("setup").hidden = true;
@@ -284,9 +286,15 @@ globalThis.RangeProbe = (() => {
       el("run").scrollIntoView({ block: "nearest" });
     }
 
-    input.oninput = distance;
+    input.oninput = () => { table = false; distance(); };
+    el("table").onclick = () => {
+      table = !table;
+      input.value = table ? "" : "2";
+      distance();
+    };
     choices.forEach(button => {
       button.onclick = () => {
+        table = false;
         input.value = button.dataset.metres;
         distance();
       };

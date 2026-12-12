@@ -35,6 +35,7 @@
   let panelScroll = 0;
   let activeUntil = null;
   let radioEpoch = 0;
+  let probe;
 
   function layout() {
     const visible = orbitSlot !== null;
@@ -83,7 +84,7 @@
   function choose(role, code) {
     const next = { role };
     if (session.origin && ["phone", "relay"].includes(role)) next.origin = session.origin;
-    if (canRelay && ["combined", "desk", "sim"].includes(role)) native.setRelay(false);
+    if (canRelay && ["combined", "desk", "sim", "range"].includes(role)) native.setRelay(false);
     if (role === "phone") next.code = code;
     if (["desk", "combined", "sim"].includes(role)) next.codes = [Mesh.newCode(0), Mesh.newCode(1)];
     persist(next);
@@ -106,7 +107,7 @@
     let role = -1;
     if (session.role === "desk") role = 2;
     if (session.role === "relay") role = 3;
-    if (session.role === "combined") role = 4;
+    if (session.role === "combined" || session.role === "range") role = 4;
     if (session.role === "phone") role = Mesh.slotOf(session.code);
     if (canRoute) native.setRoute(session.origin || "");
     native.configure(role);
@@ -120,6 +121,8 @@
 
   function start() {
     Orbit.dismiss();
+    probe?.close();
+    probe = null;
     generation++;
     radioEpoch++;
     activeUntil = null;
@@ -149,6 +152,7 @@
         ${canRelay ? '<button data-role="relay">Releu<small>Verific legătura și pachetele criptate.</small></button>' : ""}
         <button data-role="desk">Dispecerat<small>Văd alertele și aleg ce caz preiau.</small></button>
         ${native.ios ? "" : '<button data-role="combined">Probă cu două dispozitive<small>Participanți și dispecerat aici. Releu Bluetooth pe alt dispozitiv.</small></button>'}
+        ${native.ios ? "" : '<button data-role="range">Măsoară distanța BLE<small>Aleg distanța și verific returul printr-un singur releu. Fără IP.</small></button>'}
         <button data-role="sim">Simulare locală<small>Toate rolurile pe ecran, fără radio.</small></button>
       </div>${options()}`;
       populateOptions();
@@ -156,6 +160,17 @@
       return;
     }
     const g = generation;
+    if (session.role === "range" && native && !native.ios) {
+      $("title").textContent = "Probă de distanță";
+      probe = RangeProbe.mount({
+        root: $("app"),
+        send(port, slot, packet) {
+          if (generation === g && (mask & (1 << port))) native.send(port, slot, packet);
+        }
+      });
+      configure();
+      return;
+    }
     if (session.codes) desk = new Mesh.Desk(session.codes, session.cases || [], save("cases", g));
     const codes = grouped ? session.codes : session.code ? [session.code] : [];
     for (const code of codes) {
@@ -451,6 +466,10 @@
   }
 
   window.meshFrame = async (port, slot, packet, via) => {
+    if (probe) {
+      if (via === "ble") await probe.frame(port, slot, packet);
+      return;
+    }
     const g = generation;
     const epoch = linkEpoch;
     const radio = radioEpoch;
@@ -529,6 +548,7 @@
     const changed = mask !== bits;
     if (changed) radioEpoch++;
     mask = bits;
+    if (probe) return probe.link(bits, state);
     status = state;
     count = forwarded;
     drawLink();

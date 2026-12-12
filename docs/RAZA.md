@@ -5,8 +5,8 @@
 ## O tură prin sală
 
 1. Pe Sunmi V2 alege **Doar Bluetooth** dacă există o adresă de stație, apoi **Releu** și **Pornește releul**. Lasă un singur releu Voost activ în zonă. Aplicația nu identifică Sunmi după nume sau adresă.
-2. Pe Motorola, fără cablu, deschide proba de distanță. Permite accesul la dispozitivele din apropiere. Ține aplicația în prim-plan. Verifică mesajul **Releu BLE conectat**. Conectarea singură nu confirmă nicio alertă.
-3. Oprește-te la 2 m de Sunmi. Alege **2 m** și apasă **Pornește 5 probe**. Urmărește progresul și timpul rămas. Pentru o demonstrație de circa un minut, o serie de cinci probe are cel mult 50 s de observație și patru pauze de 1 s. Pregătirea mesajelor și întârzierile sistemului pot prelungi seria.
+2. Pe Motorola, fără cablu, alege **Măsoară distanța BLE** de pe ecranul cu roluri. Permite accesul la dispozitivele din apropiere. Ține aplicația în prim-plan. Verifică mesajul **Releu BLE conectat**. Conectarea singură nu confirmă nicio alertă.
+3. Dacă încă nu cunoști distanța, alege **Pe masă**. Păstrăm aceste rezultate într-un grup separat. Pentru prima măsurătoare din sală, oprește-te la 2 m de Sunmi. Alege **2 m** și apasă **Pornește 5 probe**. Urmărește progresul și timpul rămas. Pentru o demonstrație de circa un minut, o serie de cinci probe are cel mult 50 s de observație și patru pauze de 1 s. Pregătirea mesajelor și întârzierile sistemului pot prelungi seria.
 4. Mergi la următorul reper și repetă seria. Alege o distanță presetată sau scrie distanța în metri, de exemplu **7,5**. Folosește **Pornește 10 probe** pentru o serie mai lungă. Păstrează aceeași orientare a telefonului și poziția releului. Compară rezultatele în **Istoric pe distanțe**.
 5. Încearcă și o serie cu releul oprit. Poți porni în timpul căutării. Dacă legătura lipsește întreaga fereastră, numărul expirărilor fără legătură crește. O expirare lasă primirea neconfirmată, inclusiv atunci când s-a pierdut doar răspunsul.
 
@@ -27,7 +27,7 @@ Fiecare probă folosește un cod și un identificator aleator noi. Există cel m
 - **Expirate** include și probele rămase fără legătură până la termen. **Oprite** numără doar probele întrerupte înainte de termen. Oprirea între probe nu adaugă o încercare.
 - **p50 și p95** folosesc doar duratele confirmate, în milisecunde întregi. În lista ordonată crescător alegem poziția 0,50 × N sau 0,95 × N, rotunjită în sus, de la poziția 1. Pentru cinci sau zece reușite, p95 este maximul observat. Linia „—” indică date insuficiente.
 
-Ecranul seriei curente este separat de istoricul tuturor seriilor, grupat după distanța introdusă manual. Motorola păstrează local ultimele 500 de măsurători, fiecare cu distanța, rezultatul și durata. Nu salvează în istoric identificatori, coduri, pachete, ore, locații sau date personale. **Resetare** păstrează istoricul. Folosește **Șterge istoricul** și confirmă pentru a-l elimina, inclusiv înaintea unui traseu pe care vrei să-l măsori separat.
+Ecranul seriei curente este separat de istoricul tuturor seriilor, grupat după distanța introdusă manual. Motorola păstrează local ultimele 500 de măsurători, fiecare cu distanța (sau valoarea nulă pe masă), rezultatul și durata. Nu salvează în istoric identificatori, coduri, pachete, ore, locații sau date personale. **Resetare** păstrează istoricul. Folosește **Șterge istoricul** și confirmă pentru a-l elimina, inclusiv înaintea unui traseu pe care vrei să-l măsori separat.
 
 Distanța este declarată de utilizator. Aplicația nu citește poziția sau puterea semnalului. Rezultatele depind de încăpere, obstacole, orientare, telefoane și timpul de reconectare. O serie în sală nu stabilește raza maximă BLE, acoperirea unui festival sau timpul de reacție al unui operator.
 
