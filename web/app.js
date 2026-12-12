@@ -30,6 +30,32 @@
   let simulation = false;
   let grouped = false;
   let busy = [false, false];
+  let orbitSlot = null;
+  let panelTitle = "";
+  let panelScroll = 0;
+
+  function layout() {
+    const visible = orbitSlot !== null;
+    document.querySelector("html").classList.toggle("orbital", visible);
+    $("overview").hidden = !grouped || !visible;
+    $("reset").hidden = (grouped && visible) || (!session.role && !session.origin);
+    $("title").textContent = visible ? "Telefon " + name(orbitSlot) : panelTitle;
+  }
+
+  function showPhone(next) {
+    if (!grouped || (next !== null && !phones[next])) return;
+    const prev = orbitSlot;
+    if (next === prev) return;
+    if (next !== null) panelScroll = window.scrollY;
+    Orbit.dismiss();
+    orbitSlot = next;
+    layout();
+    drawPhone(phones[next ?? prev]);
+    window.scrollTo(0, next === null ? panelScroll : 0);
+    const target = next === null ? document.querySelector('[data-orbit="' + prev + '"]') : $("orbitTitle");
+    target?.focus({preventScroll: true});
+  }
+
 
   function error(message) {
     $("error").hidden = !message;
@@ -59,6 +85,7 @@
     if (role === "phone") next.code = code;
     if (["desk", "combined", "sim"].includes(role)) next.codes = [Mesh.newCode(0), Mesh.newCode(1)];
     persist(next);
+    window.scrollTo(0, 0);
     start();
   }
 
@@ -74,6 +101,7 @@
   }
 
   function start() {
+    Orbit.dismiss();
     generation++;
     linkEpoch++;
     mask = count = 0;
@@ -86,6 +114,9 @@
     status = "dial";
     simulation = session.role === "sim";
     grouped = simulation || session.role === "combined";
+    orbitSlot = session.role === "phone" ? Mesh.slotOf(session.code) : null;
+    panelTitle = "Alege rolul";
+    layout();
     $("mode").textContent = simulation ? "Simulare" : session.origin ? "BLE + IP" : "Bluetooth";
     $("reset").hidden = !session.role && !session.origin;
     document.querySelector("main").classList.toggle("single", !grouped);
@@ -111,10 +142,11 @@
       const slot = Mesh.slotOf(code);
       phones[slot] = new Mesh.Phone(code, session["phone" + slot] || null, save("phone" + slot, g));
     }
-    $("title").textContent = ({
+    panelTitle = ({
       sim: "A ajuns alerta mea?", desk: "Dispecerat", phone: "Alerta mea",
       relay: "Releu Bluetooth", combined: "Probă cu două dispozitive"
     })[session.role];
+    layout();
     $("app").innerHTML = `
       ${session.role === "combined" ? '<p class="neutral">Roluri grupate pe acest ecran. Alerta și răspunsul trec prin celălalt dispozitiv, prin Bluetooth.</p>' : ""}
       <div id="link" aria-live="polite"></div>
@@ -233,6 +265,7 @@
       $("dot" + i).setAttribute("cx", String(5 + point.x * 10));
       $("dot" + i).setAttribute("cy", String(5 + point.y * 10));
     }
+    if (i === orbitSlot) Orbit.preview(Number($("place" + i).value), Number($("reason" + i).value), point);
     return point;
   }
 
@@ -257,7 +290,8 @@
   }
 
   document.addEventListener("change", event => {
-    if (event.target.dataset.fix !== undefined) locate(Number(event.target.dataset.fix));
+    const slot = event.target.dataset.fix ?? event.target.dataset.field;
+    if (slot !== undefined) locate(Number(slot));
   });
 
   function movePoint(event) {
@@ -293,13 +327,26 @@
     const i = phone.slot;
     const s = phone.state;
     const root = $("phone" + i);
+    const previous = !s && $("place" + i) ? {
+      place: $("place" + i).value, reason: $("reason" + i).value,
+      fix: $("fix" + i).value, x: $("grid" + i).dataset.x, y: $("grid" + i).dataset.y
+    } : null;
+    const fields = s ? "" : `<label>Reper fictiv<select id="place${i}" data-field="${i}">${choices(Mesh.places)}</select></label>
+        <label>Ce se întâmplă?<select id="reason${i}" data-field="${i}">${choices(Mesh.reasons)}</select></label>
+        ${positionForm(i)}`;
+    const focused = orbitSlot === i;
+    root.classList.toggle("orbit-view", focused);
+    if (!focused) delete root.dataset.phase;
     let html = `<div class="cardhead"><span class="mark ${i ? 'b' : ''}">${name(i)}</span>
-      <div><h2>Telefon ${name(i)}</h2><p class="fine">${grouped ? "Participant · fără semnal mobil" : "Participant · exercițiu"}</p></div></div>`;
-    if (!s) {
-      html += `<div class="stack form">
-        <label>Reper fictiv<select id="place${i}">${choices(Mesh.places)}</select></label>
-        <label>Ce se întâmplă?<select id="reason${i}">${choices(Mesh.reasons)}</select></label>
-        ${positionForm(i)}
+      <div><h2>Telefon ${name(i)}</h2><p class="fine">Scenariu · fără semnal mobil</p></div></div>
+      <button data-orbit="${i}">Deschide Orbită · ${name(i)}</button>`;
+    if (focused) {
+      Orbit.draw({root, phone, fields, time, seconds,
+        send: button => sendAlert(phone, button).catch(failure),
+        detail: () => Mesh.places[Number($("place" + i).value)] + " · " +
+          Mesh.reasons[Number($("reason" + i).value)] + ". " + Mesh.locationLabel({point: locate(i)})});
+    } else if (!s) {
+      html += `<div class="stack form">${fields}
         <button class="main" data-send="${i}">Trimite alerta ${name(i)}</button>
         <p class="fine">Mesajul este criptat. Voluntarul nu îi poate citi conținutul.</p></div>`;
     } else {
@@ -326,9 +373,15 @@
           " după " + seconds(stop.at - s.sent) + " de la trimitere.</small>").join("");
       }
     }
-    root.innerHTML = html;
+    if (!focused) root.innerHTML = html;
     if (!s) {
-      $("fix" + i).value = "1";
+      if (previous) {
+        $("place" + i).value = previous.place;
+        $("reason" + i).value = previous.reason;
+        $("grid" + i).dataset.x = previous.x;
+        $("grid" + i).dataset.y = previous.y;
+      }
+      $("fix" + i).value = previous?.fix ?? "1";
       locate(i);
     }
     timer(phone);
@@ -338,7 +391,7 @@
   function timer(phone) {
     const element = $("timer" + phone.slot);
     if (element && phone.state) element.textContent = "Verificăm răspunsul încă " +
-      Math.max(0, Math.ceil((phone.state.until - Date.now()) / 1000)) + " s. Ține aplicația deschisă.";
+      Math.max(0, Math.ceil((phone.state.until - Date.now()) / 1000)) + " s. Ține aplicația deschisă.";
   }
 
   function drawDesk() {
@@ -459,6 +512,28 @@
     try { phones.forEach(attempt); } catch { failure(); }
   }
 
+  async function sendAlert(phone, button) {
+    const slot = phone.slot;
+    const pending = busy;
+    if (busy[slot] || phone.state || phone !== phones[slot] || !button.isConnected) return;
+    pending[slot] = button.disabled = true;
+    try {
+      const sent = await phone.send(Number($("place" + slot).value), Number($("reason" + slot).value), locate(slot));
+      if (sent && phones[slot] === phone) {
+        drawPhone(phone);
+        attempt(phone);
+        if (orbitSlot === slot) {
+          window.scrollTo(0, 0);
+          $("orbitTitle").focus({preventScroll: true});
+        }
+      }
+    } catch (problem) {
+      if (phones[slot] === phone) throw problem;
+    } finally {
+      pending[slot] = button.disabled = false;
+    }
+  }
+
   async function handle(button) {
     const data = button.dataset;
     const id = button.id;
@@ -482,6 +557,7 @@
       if (canRoute) native.setRoute("");
       localStorage.removeItem(storageKey);
       session = {};
+      window.scrollTo(0, 0);
       return native ? start() : choose("sim");
     }
     if (id === "switch") {
@@ -517,18 +593,9 @@
       if (c && desk.take(c.id, c.slot)) drawDesk();
       return;
     }
-    if (data.send !== undefined) {
-      const slot = Number(data.send);
-      const phone = phones[slot];
-      if (busy[slot]) return;
-      busy[slot] = button.disabled = true;
-      try {
-        await phone.send(Number($("place" + slot).value), Number($("reason" + slot).value), locate(slot));
-        if (phones[slot] === phone) { drawPhone(phone); attempt(phone); }
-      } finally {
-        busy[slot] = button.disabled = false;
-      }
-    }
+    if (id === "overview") return showPhone(null);
+    if (data.orbit !== undefined) return showPhone(Number(data.orbit));
+    if (data.send !== undefined) return sendAlert(phones[Number(data.send)], button);
     if (data.stop !== undefined || data.resume !== undefined) {
       const phone = phones[Number(data.stop ?? data.resume)];
       if (data.stop !== undefined) phone.stop();

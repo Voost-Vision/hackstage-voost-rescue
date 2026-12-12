@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
 // Chrome DevTools Protocol over the child's pipes. No listening socket.
-export async function openSimulator(t, viewport, startURL) {
+export async function openSimulator(t, viewport, startURL, initScript) {
   const profile = await mkdtemp(join(fileURLToPath(new URL(".", import.meta.url)), ".chrome-"));
   const chrome = spawn(process.env.CHROME || "google-chrome", [
     "--headless", "--no-first-run", "--no-default-browser-check",
@@ -63,6 +63,7 @@ export async function openSimulator(t, viewport, startURL) {
   const { targetId } = targetInfos.find(target => target.type === "page");
   ({ sessionId } = await send("Target.attachToTarget", { targetId, flatten: true }));
   await send("Page.enable");
+  if (initScript) await send("Page.addScriptToEvaluateOnNewDocument", { source: initScript });
   await send("Emulation.setDeviceMetricsOverride", { ...viewport, deviceScaleFactor: 1 });
   if (viewport.mobile) await send("Emulation.setTouchEmulationEnabled", { enabled: true });
 
@@ -81,8 +82,8 @@ export async function openSimulator(t, viewport, startURL) {
     return result.value;
   }
 
-  async function click(selector) {
-    const point = await evaluate(selector => {
+  async function center(selector) {
+    return evaluate(selector => {
       const control = document.querySelector(selector);
       if (!control || control.disabled) throw new Error("Control indisponibil " + selector);
       control.scrollIntoView({ block: "center", behavior: "instant" });
@@ -92,6 +93,13 @@ export async function openSimulator(t, viewport, startURL) {
       if (!control.contains(document.elementFromPoint(x, y))) throw new Error("Control acoperit " + selector);
       return { x, y };
     }, selector);
+  }
+  async function touch(type, point) {
+    await send("Input.dispatchTouchEvent", { type, touchPoints: point ? [point] : [] });
+  }
+
+  async function click(selector) {
+    const point = await center(selector);
     if (viewport.mobile) {
       await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
       await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
@@ -114,5 +122,5 @@ export async function openSimulator(t, viewport, startURL) {
     return Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64");
   }
 
-  return { evaluate, click, reset, capture, reload: () => load("Page.reload") };
+  return { evaluate, click, center, touch, reset, capture, reload: () => load("Page.reload") };
 }

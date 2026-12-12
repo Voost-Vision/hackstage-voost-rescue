@@ -2,6 +2,8 @@ package ro.voost.mesh;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.webkit.JsResult;
 import android.webkit.WebChromeClient;
 import java.util.ArrayList;
 import android.content.pm.PackageManager;
@@ -44,7 +46,21 @@ public final class MainActivity extends Activity implements RelayService.Observe
         page.getSettings().setAllowFileAccess(false);
         page.getSettings().setAllowContentAccess(false);
         page.getSettings().setBlockNetworkLoads(true);
-        page.setWebChromeClient(new WebChromeClient());
+        page.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+                if (!url.startsWith(ORIGIN) || isFinishing() || isDestroyed()) {
+                    result.cancel();
+                    return true;
+                }
+                new AlertDialog.Builder(MainActivity.this)
+                    .setTitle("Resetare exercițiu").setMessage(message)
+                    .setNegativeButton("Anulează", (dialog, which) -> result.cancel())
+                    .setPositiveButton("Șterge", (dialog, which) -> result.confirm())
+                    .setOnCancelListener(dialog -> result.cancel())
+                    .show();
+                return true;
+            }
+        });
         page.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 return !url.equals(ORIGIN + "index.html");
@@ -56,8 +72,9 @@ public final class MainActivity extends Activity implements RelayService.Observe
                     String name = url.substring(ORIGIN.length());
                     String type = null;
                     if (name.equals("index.html")) type = "text/html";
-                    if (name.equals("style.css")) type = "text/css";
-                    if (name.equals("mesh.js") || name.equals("app.js")) type = "application/javascript";
+                    if (name.equals("style.css") || name.equals("orbit.css")) type = "text/css";
+                    if (name.equals("mesh.js") || name.equals("app.js") || name.equals("orbit.js"))
+                        type = "application/javascript";
                     if (type != null) {
                         try {
                             return new WebResourceResponse(type, "utf-8", getAssets().open(name));

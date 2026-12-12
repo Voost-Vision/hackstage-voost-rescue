@@ -31,18 +31,19 @@ function checkStartup(codes) {
   function boot(session, port) {
     const elements = {};
     const context = {
-      Mesh, crypto, webkit: window.webkit,
+      Mesh, crypto, webkit: window.webkit, addEventListener() {},
       localStorage: { getItem: () => JSON.stringify(session) },
       setInterval() {},
       document: {
         addEventListener() {},
         querySelector: () => ({ classList: { toggle() {} } }),
-        getElementById: id => elements[id] ??= { dataset: { x: "12", y: "19" }, toggleAttribute() {}, setAttribute() {} }
+        getElementById: id => elements[id] ??= { classList: { toggle() {} }, dataset: { x: "12", y: "19" }, toggleAttribute() {}, setAttribute() {} }
       }
     };
     context.window = context;
     message = null;
     runInNewContext(script, context);
+    runInNewContext(readFileSync(__dirname + "/../../web/orbit.js", "utf8"), context);
     runInNewContext(app, context);
     assert.equal(message?.role, port);
     assert.equal(typeof context.meshFrame, "function");

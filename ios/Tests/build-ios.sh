@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-set -- index.html style.css mesh.js app.js
+set -- index.html style.css mesh.js orbit.css orbit.js app.js
 for file do
   if [ ! -s "../web/$file" ]; then
     echo "Lipsește web/$file. Folosește versiunea integrată a proiectului." >&2
@@ -15,4 +15,4 @@ app=build/DerivedData/Build/Products/Debug-iphonesimulator/Voost.app
 for file do
   cmp "../web/$file" "$app/web/$file"
 done
-echo "OK · aplicație compilată pentru simulator cu cele patru resurse comune"
+echo "OK · aplicație compilată pentru simulator cu resursele comune"
