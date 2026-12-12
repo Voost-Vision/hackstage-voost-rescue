@@ -13,39 +13,77 @@ globalThis.RangeProbe = (() => {
     stopped: "Oprită"
   };
   const now = () => performance.now();
-  const metres = m => m === null ? "Pe masă" : String(m).replace(".", ",") + " m";
+  const metres = m => m === null ? "necunoscută" : String(m).replace(".", ",") + " m";
   const relayLabel = n => n === 1 ? "1 releu" : n + " relee";
-  const configuration = ({ relays, m }) => relayLabel(relays) + " · " + metres(m);
   const validDistance = m => typeof m === "number" && Number.isInteger(m * 10) && m > 0 && m < 1000;
+  const validSignal = dbm => Number.isInteger(dbm) && dbm >= -127 && dbm < 0;
+
+  function configuration({ relays, firstM, m, table, size }) {
+    const label = relayLabel(relays);
+    if (table) return label + " · Pe masă";
+    // În vechea interfață, aceeași opțiune acoperea orice distanță nemăsurată.
+    const legacy = !size && m === null ? " (format vechi)" : "";
+    if (relays === 1) return label + " · " + (m === null ? "Distanță necunoscută" + legacy : metres(m));
+    return label + " · De la telefon\nPrima Sunmi · " + metres(firstM ?? null) +
+      "\nUltima Sunmi · " + metres(m) + legacy;
+  }
+
+  // Cel mult 127 de valori distincte, chiar dacă primim multe citiri identice.
+  function addReading(counts, dbm, n = 1) {
+    counts[dbm] = (counts[dbm] || 0) + n;
+  }
 
   function signalStats(readings) {
-    const n = readings.length;
+    const n = Object.values(readings).reduce((total, count) => total + count, 0);
     if (!n) return { count: "0 citiri", median: "—", min: "—", max: "—" };
     const count = n === 1 ? "1 citire" : n + " citiri";
-    const sorted = [...readings].sort((a, b) => a - b);
-    const middle = (sorted[Math.floor((n - 1) / 2)] + sorted[Math.floor(n / 2)]) / 2;
-    return { count, median: String(middle).replace(".", ","), min: sorted[0], max: sorted[n - 1] };
+    const sorted = Object.keys(readings).map(Number).sort((a, b) => a - b);
+    function at(index) {
+      for (const dbm of sorted) {
+        if (index < readings[dbm]) return dbm;
+        index -= readings[dbm];
+      }
+    }
+    const middle = (at(Math.floor((n - 1) / 2)) + at(Math.floor(n / 2))) / 2;
+    return { count, median: String(middle).replace(".", ","), min: sorted[0], max: sorted[sorted.length - 1] };
   }
 
   function signalDetail(readings) {
-    const { count, median } = signalStats(readings);
-    if (!readings.length) return count;
-    return count + " · " + (readings.length > 1 ? "mediană " : "") + median + " dBm";
+    const { count, median, min, max } = signalStats(readings);
+    if (min === "—") return count;
+    if (min === max) return count + " · " + median + " dBm";
+    return count + " · mediană " + median + " dBm · min " + min + " · max " + max;
+  }
+
+  function validReadings(readings) {
+    if (!readings || typeof readings !== "object" || Array.isArray(readings)) return false;
+    return Object.entries(readings).every(([key, n]) => validSignal(Number(key)) && key === String(Number(key)) &&
+      Number.isInteger(n) && n > 0 && n <= 0xffffffff);
+  }
+
+  function readSample(sample) {
+    // Păstrăm sensul inițial al lui m (telefon – ultimul releu).
+    const { relays = 1, m, result, ms } = sample ?? {};
+    if (!relayCounts.includes(relays) || (m !== null && !validDistance(m)) ||
+        !Number.isInteger(ms) || ms < 0 || ms > limit || !Object.keys(outcomes).includes(result)) return null;
+    const base = { relays, m, result, ms };
+    const { firstM, table, size, attempt, sentMs, replyMs, lost, rssi } = sample;
+    if (firstM === undefined && size === undefined && table === undefined) return base;
+    const elapsed = t => Number.isInteger(t) && t >= 0 && t <= ms;
+    if ((firstM !== null && !validDistance(firstM)) || (relays === 1 && firstM !== m) ||
+        typeof table !== "boolean" || (table && (firstM !== null || m !== null)) ||
+        ![5, 10].includes(size) || !Number.isInteger(attempt) || attempt < 1 || attempt > size ||
+        (sentMs !== null && !elapsed(sentMs)) ||
+        (replyMs !== null && (sentMs === null || !elapsed(replyMs) || replyMs < sentMs)) ||
+        typeof lost !== "boolean" || !validReadings(rssi)) return null;
+    return { ...base, firstM, table, size, attempt, sentMs, replyMs, lost, rssi };
   }
 
   function readHistory(warn) {
     const stored = JSON.parse(localStorage.getItem(storageKey) || "[]");
     if (!Array.isArray(stored)) throw new Error();
     const recent = stored.slice(-capacity);
-    const results = Object.keys(outcomes);
-    const history = [];
-    for (const sample of recent) {
-      // În formatul inițial toate probele erau pentru un singur releu.
-      const { relays = 1, m, result, ms } = sample ?? {};
-      if (!relayCounts.includes(relays) || (m !== null && !validDistance(m)) ||
-          !Number.isInteger(ms) || ms < 0 || ms > limit || !results.includes(result)) continue;
-      history.push({ relays, m, result, ms });
-    }
+    const history = recent.map(readSample).filter(Boolean);
     if (history.length !== recent.length) warn("Unele probe din istoric au date nevalide și au fost omise.");
     return history;
   }
@@ -64,6 +102,57 @@ globalThis.RangeProbe = (() => {
       <div><b>${quantile(.95)}</b>p95</div>
     </div>
     <p class="fine">Expirate ${total - times.length} (fără legătură ${offline}) · Oprite ${stopped}</p>`;
+  }
+
+  function attempts(samples) {
+    return samples.map(({ result, ms, sentMs, replyMs, lost, rssi }) => {
+      const timing = [];
+      if (sentMs === null) timing.push("Netrimisă");
+      else if (sentMs !== undefined) {
+        timing.push("Până la trimitere " + sentMs + " ms");
+        if (replyMs === null) timing.push("Fără răspuns de la stație");
+        else {
+          timing.push("Până la răspuns " + (replyMs - sentMs) + " ms");
+          if (result === "ok") timing.push("Retur " + (ms - replyMs) + " ms");
+          else timing.push("Retur neconfirmat");
+        }
+        if (lost) timing.push("Legătură întreruptă");
+      }
+      return `<li><div><span>${outcomes[result]}</span><b>${ms} ms</b></div>
+        <small>RSSI · ${rssi ? signalDetail(rssi) : "neînregistrat"}</small>
+        ${timing.length ? `<p class="fine">${timing.join(" · ")}</p>` : ""}</li>`;
+    }).join("");
+  }
+
+  function historyDetails(samples) {
+    const runs = [], legacy = [];
+    for (const sample of samples) {
+      if (!sample.size) {
+        legacy.push(sample);
+        continue;
+      }
+      // Numărul probei reîncepe la 1. Nu avem nevoie de identificatori sau ore.
+      const run = runs[runs.length - 1];
+      if (run && run[0].size === sample.size && run[run.length - 1].attempt + 1 === sample.attempt) {
+        run.push(sample);
+      } else runs.push([sample]);
+    }
+    const rows = runs.reverse().map((run, i) => {
+      const { attempt, size } = run[0];
+      const readings = {};
+      for (const sample of run) {
+        for (const [dbm, n] of Object.entries(sample.rssi)) addReading(readings, dbm, n);
+      }
+      const label = i === 0 ? "Ultima serie" : "Seria " + (runs.length - i);
+      const partial = attempt > 1 ? " · început șters" : "";
+      return `<details><summary>${label} · ${run.length} din ${size} probe${partial}
+          <small>RSSI · ${signalDetail(readings)}</small></summary>
+        ${metrics(run)}
+        <ol class="rp-results" start="${attempt}">${attempts(run)}</ol></details>`;
+    });
+    if (legacy.length) rows.push(`<details><summary>Probe vechi · fără delimitarea seriilor</summary>
+      <ol class="rp-results">${attempts(legacy)}</ol></details>`);
+    return rows.join("");
   }
 
   function mount({ root, send }) {
@@ -91,9 +180,12 @@ globalThis.RangeProbe = (() => {
         <div class="rp-actions" id="rp-actions">
           <button id="rp-pause">Pauză</button><button id="rp-stop">Oprește</button>
         </div>
+        <div class="rp-actions" id="rp-next" hidden>
+          <button id="rp-change">Altă distanță</button><button id="rp-repeat"></button>
+        </div>
         <details id="rp-attempts" hidden>
           <summary>Detalii pe probe</summary>
-          <ol id="rp-results"></ol>
+          <ol class="rp-results" id="rp-results"></ol>
         </details>
       </div>
       <div id="rp-setup" class="card">
@@ -102,42 +194,50 @@ globalThis.RangeProbe = (() => {
           ${relayCounts.map(n => `<button data-relays="${n}" aria-pressed="${n === 1}">${relayLabel(n)}</button>`).join("")}
         </div>
         <label for="rp-input">
-          <span>Distanță manuală (m)<small>Telefon – ultimul releu</small></span>
-          <input id="rp-input" value="2" inputmode="decimal" maxlength="5" autocomplete="off"
-            spellcheck="false" aria-describedby="rp-invalid">
+          <span id="rp-first-label">Telefon → Sunmi (m)</span>
+          <input id="rp-input" placeholder="Nu știu" inputmode="decimal" autocomplete="off"
+            spellcheck="false" aria-describedby="rp-hint rp-invalid">
         </label>
-        <p id="rp-invalid" role="alert" hidden>Scrie între 0,1 și 999,9 m, cu cel mult o zecimală.</p>
-        <div class="rp-presets">${presets.map(m =>
+        <div class="rp-presets" role="group" aria-labelledby="rp-first-label">${presets.map(m =>
           `<button data-metres="${m}">${metres(m)}</button>`).join("")}</div>
-        <button id="rp-table" aria-pressed="false">Pe masă · distanță nemăsurată</button>
+        <label id="rp-last-label" for="rp-last" hidden>
+          Telefon → ultima Sunmi (m)
+          <input id="rp-last" placeholder="Nu știu" inputmode="decimal" autocomplete="off"
+            spellcheck="false" aria-describedby="rp-hint rp-invalid">
+        </label>
+        <p id="rp-invalid" role="alert" hidden>Scrie între 0,1 și 999,9 m, cu cel mult o zecimală, sau lasă câmpul gol.</p>
+        <button id="rp-table" aria-pressed="false">Pe masă · fără distanțe</button>
         <div class="rp-actions">
           <button class="main" id="rp-five">Pornește <span>5 probe</span></button>
           <button class="main" id="rp-ten">Pornește <span>10 probe</span></button>
         </div>
       </div>
+      <p class="fine" id="rp-hint">Distanțe aproximative de la telefon. Lasă gol ce nu știi. Butoanele în metri aleg distanța până la prima Sunmi.</p>
       <p class="rp-rule">10 s pe probă · 1 s pauză</p>
       <p>Tu declari configurația. Confirmarea primirii nu dovedește prin ce relee a trecut alerta.</p>
       <details id="rp-help">
         <summary>Cum fac proba?</summary>
         <p>Exercițiu BLE fără IP. Participantul și stația de probă sunt pe Motorola. Cronometrăm primirea confirmată, fără preluare de către operator.</p>
         <p>Pregătește un releu Sunmi sau configurează separat lanțul, cu „Măsoară” pe ultima tabletă. Alege aici câte relee ai pregătit. Selecția doar etichetează probele.</p>
-        <p>Scrie distanța în linie dreaptă de la telefon la ultimul releu sau alege „Pe masă” dacă nu ai măsurat-o. Ține aplicația deschisă.</p>
+        <p>La un releu, prima și ultima Sunmi sunt aceeași tabletă. Pentru un lanț, estimează separat distanțele în linie dreaptă de la telefon la prima și la ultima tabletă. Alege „Pe masă” doar pentru acest montaj. Ține aplicația deschisă.</p>
         <p>RSSI arată puterea semnalului pe care Motorola îl primește de la primul releu. Cu cât valoarea e mai aproape de zero, cu atât semnalul e mai puternic. Nu indică distanța, traseul sau primirea alertei.</p>
-        <p>Sus vezi ultima citire și vechimea ei. În serie numărăm doar citirile din timpul încercărilor pe legătura folosită. O probă scurtă poate avea zero citiri. Rezultatele RSSI rămân doar pe acest ecran.</p>
+        <p>Sus vezi ultima citire și vechimea ei. În istoric intră doar citirile din timpul încercărilor pe legătura folosită. O probă scurtă poate avea zero citiri.</p>
         <p>Cele 10 s includ așteptarea legăturii. Procentul include expirările și exclude probele oprite. p50 și p95 arată timpii pentru 50% și 95% dintre primirile confirmate.</p>
+        <p>În detalii separăm așteptarea până la trimitere, timpul de la trimitere până când stația pregătește răspunsul și returul până la verificarea lui pe telefon.</p>
         <p>Resetare închide legătura. Istoricul se șterge separat. Oprește releul pe fiecare Sunmi.</p>
       </details>
-      <div class="rp-heading"><h2>Istoric local</h2><button class="link" id="rp-clear">Șterge istoricul</button></div>
+      <div class="rp-heading"><h2 id="rp-history-title">Istoric local</h2><button class="link" id="rp-clear">Șterge istoricul</button></div>
       <p id="rp-storage" role="alert" hidden></p>
       <div id="rp-history"></div>
     </section>`;
     const panel = root.firstElementChild;
     const el = name => panel.querySelector("#rp-" + name);
-    const input = el("input");
+    const input = el("input"), lastInput = el("last");
     const choices = panel.querySelectorAll("[data-metres]");
     const relayButtons = panel.querySelectorAll("[data-relays]");
     let relays = 1;
     let history = [], connected = false, blocked = false, closed = false, table = false;
+    let readable = true;
     let series = null, active = null, timer, pause = false, nextAt;
     let signalTimer;
 
@@ -149,28 +249,45 @@ globalThis.RangeProbe = (() => {
     function showHistory() {
       const groups = new Map();
       for (const sample of history) {
-        const key = `${sample.relays}/${sample.m}`;
+        const key = configuration(sample);
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(sample);
       }
       el("history").innerHTML = history.length
-        ? `<p class="fine">Păstrăm cel mult ${capacity} de probe, grupate după numărul de relee și distanță.</p>` +
-          [...groups.values()].sort(([a], [b]) => a.relays - b.relays || a.m - b.m).map(samples =>
-            `<article><h3>${configuration(samples[0])}</h3>${metrics(samples)}</article>`).join("")
+        ? `<p class="fine">Ultimele ${capacity} de probe, grupate după relee și distanțele de la telefon. Deschide o serie pentru timpi și RSSI de la prima Sunmi.</p>` +
+          [...groups.values()].sort(([a], [b]) => a.relays - b.relays ||
+            (a.relays === 1 ? 0 : (a.firstM ?? 0) - (b.firstM ?? 0)) || a.m - b.m).map(samples =>
+            `<article><h3>${configuration(samples[0])}</h3>${metrics(samples)}${historyDetails(samples)}</article>`).join("")
         : "<p>Încă nu ai probe salvate.</p>";
-      el("clear").disabled = !!series || (!history.length && el("storage").hidden);
+      el("clear").disabled = !history.length && el("storage").hidden;
     }
 
-    function distance() {
-      const value = input.value.trim().replace(",", ".");
+    function distance(field) {
+      const value = field.value.trim().replace(",", ".");
       const m = /^\d{1,3}(\.\d)?$/.test(value) ? Number(value) : NaN;
-      const invalid = !table && !validDistance(m);
+      const invalid = value !== "" && !validDistance(m);
+      field.setAttribute("aria-invalid", String(invalid));
+      return value === "" ? null : m;
+    }
+
+    function settings() {
+      const firstM = distance(input);
+      const m = relays === 1 ? firstM : distance(lastInput);
+      const invalid = [firstM, m].some(value => value !== null && !validDistance(value));
       el("table").setAttribute("aria-pressed", String(table));
       el("invalid").hidden = !invalid;
-      input.setAttribute("aria-invalid", String(invalid));
-      choices.forEach(button => button.setAttribute("aria-pressed", String(m === Number(button.dataset.metres))));
-      el("five").disabled = el("ten").disabled = invalid || blocked;
-      return table ? null : m;
+      choices.forEach(button => button.setAttribute("aria-pressed", String(firstM === Number(button.dataset.metres))));
+      el("five").disabled = el("ten").disabled = el("repeat").disabled = invalid || blocked;
+      return invalid ? null : { relays, firstM, m, table };
+    }
+
+    function selectRelays(count) {
+      if (count !== relays) lastInput.value = "";
+      relays = count;
+      relayButtons.forEach(button => button.setAttribute("aria-pressed", String(Number(button.dataset.relays) === relays)));
+      el("first-label").textContent = relays === 1 ? "Telefon → Sunmi (m)" : "Telefon → prima Sunmi (m)";
+      el("last-label").hidden = relays === 1;
+      settings();
     }
 
     function showAge(at) {
@@ -192,7 +309,7 @@ globalThis.RangeProbe = (() => {
         el("age").textContent = "";
         return;
       }
-      if (!connected || !Number.isInteger(dbm) || dbm < -127 || dbm > -1) return;
+      if (!connected || !validSignal(dbm)) return;
       const at = now();
       clearTimeout(signalTimer);
       el("dbm").textContent = dbm + " dBm";
@@ -201,8 +318,8 @@ globalThis.RangeProbe = (() => {
       // O citire poate fi utilă pe ecran chiar și între probe sau după termen.
       // Doar cadrele și cronometrul probei pot schimba rezultatul ei.
       if (!active?.sent || active.lost || at - active.start >= limit) return;
-      active.readings.push(dbm);
-      series.readings.push(dbm);
+      addReading(active.readings, dbm);
+      addReading(series.readings, dbm);
       renderSignalStats(series.readings);
     }
 
@@ -222,7 +339,7 @@ globalThis.RangeProbe = (() => {
       if (!connected) signal(null);
       el("signal").hidden = status === "permission";
       panel.querySelector("#permission").hidden = status !== "permission";
-      distance();
+      settings();
       if (active?.sent && !connected) {
         active.lost = true;
         el("phase").textContent = "Traseu întrerupt";
@@ -239,25 +356,27 @@ globalThis.RangeProbe = (() => {
       el("bar").value = samples.length;
       el("stats").innerHTML = metrics(samples);
       el("attempts").hidden = !samples.length;
-      el("results").innerHTML = samples.map(({ result, ms, rssi }) =>
-        `<li><div><span>${outcomes[result]}</span><b>${ms} ms</b></div>
-          <small>RSSI · ${rssi}</small></li>`).join("");
+      el("results").innerHTML = attempts(samples);
     }
 
     function record(result, ms) {
       clearTimeout(timer);
-      const sample = { relays: series.relays, m: series.m, result, ms: Math.floor(ms) };
-      series.samples.push({ ...sample, rssi: signalDetail(active.readings) });
+      const { relays, firstM, m, table, size } = series;
+      const sample = {
+        relays, firstM, m, table, size, attempt: series.samples.length + 1,
+        result, ms: Math.floor(ms), sentMs: active.sentMs, replyMs: active.replyMs,
+        lost: !!active.lost, rssi: active.readings
+      };
+      series.samples.push(sample);
       active = null;
       history.push(sample);
       if (history.length > capacity) history.shift();
       try {
-        localStorage.setItem(storageKey, JSON.stringify(history));
+        if (readable) localStorage.setItem(storageKey, JSON.stringify(history));
       } catch {
         storageError("Nu putem salva istoricul. Rezultatele noi rămân pe ecran până la ieșire.");
       }
       renderSeries();
-      showHistory();
     }
 
     function stop(message) {
@@ -268,12 +387,17 @@ globalThis.RangeProbe = (() => {
         if (ms >= limit) record(active.sent ? "expired" : "offline", limit);
         else record("stopped", ms);
       }
+      const size = series.size;
       series = null;
       el("time").textContent = "";
       el("phase").textContent = message;
       el("actions").hidden = true;
+      el("next").hidden = false;
+      el("repeat").textContent = "Repetă " + size + " probe";
+      el("repeat").onclick = () => start(size);
       el("setup").hidden = false;
-      el("clear").disabled = false;
+      el("history-title").textContent = "Istoric local";
+      if (!closed) showHistory();
     }
 
     function between() {
@@ -313,8 +437,10 @@ globalThis.RangeProbe = (() => {
     }
 
     function transmit(probe) {
-      if (!inTime(probe) || !connected || probe.sent) return;
+      const at = now();
+      if (!inTime(probe, at) || !connected || probe.sent) return;
       probe.sent = true;
+      probe.sentMs = Math.floor(at - probe.start);
       el("phase").textContent = "Așteptăm primirea";
       try {
         send(participant, participant, probe.request);
@@ -325,7 +451,7 @@ globalThis.RangeProbe = (() => {
 
     async function attempt() {
       if (!series || pause || active) return;
-      const probe = { readings: [] };
+      const probe = { readings: {}, sentMs: null, replyMs: null };
       active = probe;
       renderSeries();
       el("pause").textContent = "Pauză după probă";
@@ -356,7 +482,9 @@ globalThis.RangeProbe = (() => {
         if (port === station && packet === probe.request && !probe.receiving) {
           probe.receiving = true;
           const reply = await probe.desk.receive(slot, packet);
-          if (!reply || !inTime(probe) || probe.lost) return;
+          const at = now();
+          if (!reply || !inTime(probe, at) || probe.lost) return;
+          probe.replyMs = Math.floor(at - probe.start);
           probe.reply = reply;
           el("phase").textContent = "Așteptăm returul";
           send(station, slot, reply);
@@ -373,14 +501,16 @@ globalThis.RangeProbe = (() => {
     }
 
     function start(size) {
-      const m = distance();
-      if (closed || series || blocked || (!table && !validDistance(m))) return;
-      series = { relays, m, size, samples: [], readings: [] };
+      const config = settings();
+      if (closed || series || blocked || !config) return;
+      series = { ...config, size, samples: [], readings: {} };
       renderSignalStats(series.readings);
       pause = false;
       el("attempts").open = false;
-      el("setup").hidden = true;
+      el("setup").hidden = el("next").hidden = true;
       el("run").hidden = el("actions").hidden = false;
+      // Salvăm după fiecare încercare. Lista celor anterioare rămâne stabilă până la final.
+      el("history-title").textContent = "Serii anterioare";
       el("clear").disabled = true;
       attempt();
       panel.scrollIntoView({ block: "start" });
@@ -388,23 +518,29 @@ globalThis.RangeProbe = (() => {
 
     relayButtons.forEach(button => {
       button.onclick = () => {
-        relays = Number(button.dataset.relays);
-        relayButtons.forEach(option => option.setAttribute("aria-pressed", String(option === button)));
+        el("next").hidden = true;
+        selectRelays(Number(button.dataset.relays));
       };
     });
-    input.oninput = () => { table = false; distance(); };
+    function editDistances() {
+      el("next").hidden = true;
+      table = false;
+      settings();
+    }
+    input.oninput = lastInput.oninput = editDistances;
     el("table").onclick = () => {
+      el("next").hidden = true;
       table = !table;
-      input.value = table ? "" : "2";
-      distance();
+      input.value = lastInput.value = "";
+      settings();
     };
     choices.forEach(button => {
       button.onclick = () => {
-        table = false;
         input.value = button.dataset.metres;
-        distance();
+        editDistances();
       };
     });
+    el("change").onclick = () => el("setup").scrollIntoView({ block: "start" });
     el("five").onclick = () => start(5);
     el("ten").onclick = () => start(10);
     el("stop").onclick = () => stop("Serie oprită");
@@ -418,10 +554,11 @@ globalThis.RangeProbe = (() => {
       history = [];
       el("run").hidden = el("storage").hidden = true;
       el("stats").replaceChildren();
-      renderSignalStats([]);
+      renderSignalStats({});
       el("results").replaceChildren();
       try {
         localStorage.removeItem(storageKey);
+        readable = true;
       } catch {
         storageError("Nu am putut șterge istoricul de pe dispozitiv. Încearcă din nou.");
       }
@@ -442,7 +579,17 @@ globalThis.RangeProbe = (() => {
     }
 
     try { history = readHistory(storageError); }
-    catch { storageError("Nu am putut citi istoricul local."); }
+    catch {
+      readable = false;
+      storageError("Nu putem citi istoricul. Probele noi rămân pe ecran până la ieșire. Pentru a salva din nou, șterge istoricul.");
+    }
+    const previous = history[history.length - 1];
+    if (previous?.size) {
+      selectRelays(previous.relays);
+      table = previous.table;
+      input.value = String(previous.firstM ?? "").replace(".", ",");
+      if (relays > 1) lastInput.value = String(previous.m ?? "").replace(".", ",");
+    }
     showHistory();
     link(0, "dial");
     document.addEventListener("visibilitychange", visibility);
