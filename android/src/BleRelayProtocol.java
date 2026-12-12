@@ -31,6 +31,7 @@ final class BleRelayProtocol<D> {
     private final Map<D, Peer> peers = new HashMap<>();
     private final byte[] path;
     private final OnRelease released;
+    private final boolean deskHere;
     // In automatic mode only individual registrations reserve ports. A return
     // route is learned separately, from a complete request on that slot.
     private final Map<Integer, D> ports = new HashMap<>();
@@ -47,6 +48,14 @@ final class BleRelayProtocol<D> {
     }
 
     BleRelayProtocol(byte[] path, OnRelease released) {
+        this(path, released, false);
+    }
+
+    BleRelayProtocol(byte[] path, OnRelease released, boolean deskHere) {
+        if (deskHere && (path == null || path.length != 5 || path[0] != 0x72)) {
+            throw new IllegalArgumentException("Dispeceratul necesită un capăt BLE");
+        }
+        this.deskHere = deskHere;
         this.path = copyPath(path);
         this.released = released;
     }
@@ -107,8 +116,8 @@ final class BleRelayProtocol<D> {
     int mask() {
         int mask = 0;
         for (Peer peer : peers.values()) {
-            if (peer.port == Frame.COMBINED) return 7;
-            if (peer.port >= 0) mask |= 1 << peer.port;
+            if (peer.port == Frame.COMBINED) mask |= deskHere ? 3 : 7;
+            else if (peer.port >= 0) mask |= 1 << peer.port;
         }
         return mask;
     }
@@ -164,6 +173,9 @@ final class BleRelayProtocol<D> {
         }
         if (peer.port == port) return;
         if (port != Frame.COMBINED) {
+            // A route toward a desk has exactly one terminal, on its BLE root.
+            if (port == Frame.DESK && path != null && path[0] == 0x72 && !deskHere)
+                throw new IOException("Dispecerat indisponibil pe această cale");
             if (port > Frame.DESK || ports.containsKey(port) || owners.containsKey(port)) {
                 throw new IOException("Port indisponibil");
             }
@@ -179,6 +191,7 @@ final class BleRelayProtocol<D> {
         if (path == null) return ports.get(destination);
         D owner = owners.get(slot);
         if (owner == null || destination != Frame.DESK) return owner;
+        if (deskHere) return ports.get(Frame.DESK);
         // The echo desk is on the originating combined link. An individual
         // participant can only use an explicitly registered desk.
         return peers.get(owner).port == Frame.COMBINED ? owner : ports.get(Frame.DESK);

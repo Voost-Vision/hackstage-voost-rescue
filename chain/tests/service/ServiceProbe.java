@@ -50,6 +50,9 @@ public final class ServiceProbe {
             case "packet":
                 Central.events.packet(Integer.parseInt(args[1]), Integer.parseInt(args[2]), args[3]);
                 break;
+            case "mask":
+                peripheral(args).status(Integer.parseInt(args[2]), args[2].equals("0") ? "listen" : "ready");
+                break;
             case "local":
                 peripheral(args).status("ready".equals(args[2]) ? 7 : 0, args[2]);
                 break;
@@ -73,9 +76,16 @@ public final class ServiceProbe {
 
     public static void main(String[] args) throws IOException {
         ServiceProbe probe = new ServiceProbe();
-        ChainService.listen((enabled, position, size, origin, lower, upper, received, returned) ->
-            System.out.println("report " + enabled + " " + position + "/" + size + " "
-                + lower + " " + upper + " " + received + " " + returned));
+        ChainService.listen(new ChainService.Observer() {
+            @Override public void report(boolean enabled, int position, int size, String origin,
+                    String lower, String upper, int received, int returned) {
+                System.out.println("report " + enabled + " " + position + "/" + size + " "
+                        + lower + " " + upper + " " + received + " " + returned);
+            }
+            @Override public void traffic(int label, boolean reply) {
+                System.out.println("light " + label + (reply ? " blue" : " green"));
+            }
+        });
         BufferedReader input = new BufferedReader(new InputStreamReader(System.in, "UTF-8"));
         String line;
         while ((line = input.readLine()) != null) {

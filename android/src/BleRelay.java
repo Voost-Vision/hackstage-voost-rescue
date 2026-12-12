@@ -47,6 +47,7 @@ final class BleRelay implements Closeable {
     private final Events events;
     private final UUID serviceId;
     private final byte[] path;
+    private final boolean deskHere;
     private final HandlerThread thread = new HandlerThread("mesh-ble-relay");
     private Handler worker;
     private volatile boolean closed;
@@ -61,6 +62,11 @@ final class BleRelay implements Closeable {
     }
 
     BleRelay(Context context, Events events, UUID serviceId, byte[] path) {
+        this(context, events, serviceId, path, false);
+    }
+
+    BleRelay(Context context, Events events, UUID serviceId, byte[] path, boolean deskHere) {
+        this.deskHere = deskHere;
         this.context = context.getApplicationContext();
         this.events = events;
         this.serviceId = serviceId;
@@ -106,7 +112,7 @@ final class BleRelay implements Closeable {
     // A restart creates new callback objects. A late reply from the old GATT
     // server cannot advance a notification on the new one.
     private final class Server extends BluetoothGattServerCallback {
-        final BleRelayProtocol<BluetoothDevice> links = new BleRelayProtocol<>(path, events::released);
+        final BleRelayProtocol<BluetoothDevice> links = new BleRelayProtocol<>(path, events::released, deskHere);
         final BluetoothGattCharacteristic output = new BluetoothGattCharacteristic(
                 NOTIFY, BluetoothGattCharacteristic.PROPERTY_NOTIFY, 0);
         BluetoothAdapter adapter;

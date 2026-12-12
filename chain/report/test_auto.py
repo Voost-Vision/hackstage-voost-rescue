@@ -98,3 +98,22 @@ class AutoRouteTests(unittest.TestCase):
                 snapshot(encode([dict(rows[0], **fields)]))
         with self.assertRaises(Problem):
             snapshot(encode([dict(rows[1], mode="auto_loop")]))
+
+    def test_bluetooth_desk_uses_a_separate_port_and_distinct_packet_directions(self):
+        def sample(*args, **fields):
+            return row(*args, mode="auto_ble", **fields)
+        data = [sample(1, "start", "app", "ok"), sample(2, "status", "app", "desk_wait"),
+                sample(3, "status", "app", "desk_ready"),
+                sample(4, "receive", "in", "ok", port=0, slot=0, ref="ac"*8),
+                sample(5, "send", "in", "queued", port=2, slot=0, ref="ac"*8),
+                sample(6, "reply", "in", "ok", port=2, slot=0, ref="ad"*8),
+                sample(7, "return", "in", "queued", port=0, slot=0, ref="ad"*8)]
+        log = read(data, strict=True)
+        self.assertIn("Capăt · Mac BLE", render(log))
+        self.assertEqual(len(packets(log)), 2)
+        self.assertEqual(sum(p.returned for p in packets(log)), 1)
+        self.assertFalse(any(p.loop for p in packets(log)))
+        for invalid in [dict(data[1],mode="auto_usb"), dict(data[4],port=1), dict(data[5],mode="auto_hop"),
+                        dict(data[5],port=0), dict(data[4],side="net"), dict(data[5],side="out")]:
+            with self.assertRaises(Problem):
+                snapshot(encode([invalid]))

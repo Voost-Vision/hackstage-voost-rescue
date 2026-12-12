@@ -18,12 +18,12 @@ import java.util.UUID;
 import java.nio.ByteBuffer;
 import java.security.SecureRandom;
 
-// Fixed measurement chain or an exercise tree rooted at a return point or an IP station.
+// Fixed measurement chain or an exercise tree rooted at an echo or a separate desk.
 public final class ChainService extends Service {
     private static final String CHANNEL = "voost-chain";
     private static final String STOP = "ro.voost.chain.stop";
     static final String USB = "http://127.0.0.1:18787";
-    static final int FIXED = 0, FIND_ECHO = 1, FIND_DESK = 2, ROOT = 3;
+    static final int FIXED = 0, FIND_ECHO = 1, FIND_DESK = 2, ROOT = 3, ROOT_BLE = 4;
     private static final UUID[] LEVELS = {
         UUID.fromString("63c31e00-0b15-4f20-99e9-2b473c4e6300"),
         UUID.fromString("63c31e12-0b15-4f20-99e9-2b473c4e6300"),
@@ -31,6 +31,7 @@ public final class ChainService extends Service {
     };
     interface Observer {
         void report(boolean enabled, int position, int size, String origin, String lower, String upper, int received, int returned);
+        default void traffic(int label, boolean reply) {}
     }
     private static Observer observer;
     private static ChainService current;
@@ -49,7 +50,7 @@ public final class ChainService extends Service {
     }
 
     private boolean bridge() {
-        return route == FIXED ? position < size : route != ROOT;
+        return route == FIXED ? position < size : route != ROOT && route != ROOT_BLE;
     }
 
     private boolean echo() {
@@ -137,7 +138,7 @@ public final class ChainService extends Service {
     }
 
     static boolean configureAuto(Context context, int label, int route, String origin) {
-        if (label < 1 || label > 3 || route < FIND_ECHO || route > ROOT || origin == null
+        if (label < 1 || label > 3 || route < FIND_ECHO || route > ROOT_BLE || origin == null
                 || (!origin.isEmpty() && (route != ROOT || !NetworkRoute.valid(origin)))) return false;
         return launch(context, label, LEVELS.length, origin, route);
     }
@@ -175,7 +176,7 @@ public final class ChainService extends Service {
         } else builder = new Notification.Builder(this);
         return builder.setSmallIcon(android.R.drawable.stat_notify_sync)
             .setContentTitle("Voost · EXERCIȚIU · " + (route == FIXED ? "Releu " + position + " din " + size
-                : route == ROOT ? "Capăt de traseu" : "Releu automat"))
+                : bridge() ? "Releu automat" : "Capăt de traseu"))
             .setContentText("Transmite pachete criptate prin Bluetooth")
             .setContentIntent(PendingIntent.getActivity(this, 0, home, flags))
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Oprește",
@@ -197,7 +198,7 @@ public final class ChainService extends Service {
         route = p.getInt("route", FIXED);
         if (route != FIXED) {
             self = freshMarker();
-            if (route == ROOT) path = ByteBuffer.allocate(5)
+            if (!bridge()) path = ByteBuffer.allocate(5)
                 .put((byte) (echo() ? 0x71 : 0x72)).putInt(self).array();
         }
         received = returned = 0;
@@ -210,7 +211,8 @@ public final class ChainService extends Service {
             return START_NOT_STICKY;
         }
         final int run = generation;
-        String mode = bridge() ? "hop" : origin.isEmpty() ? "loop" : USB.equals(origin) ? "usb" : "ip";
+        String mode = bridge() ? "hop" : route == ROOT_BLE ? "ble"
+                : origin.isEmpty() ? "loop" : USB.equals(origin) ? "usb" : "ip";
         TraceLog log = journal = new TraceLog(this, position, size, route == FIXED ? mode : "auto_" + mode);
         if (bridge()) {
             lower = "pending";
@@ -269,6 +271,9 @@ public final class ChainService extends Service {
                     if (path != null) log.record("app", "route", "depth_" + depth(), -1, null);
                 });
             });
+        } else if (route == ROOT_BLE) {
+            upper = "listen";
+            log.record("app", "status", "desk_wait", -1, null);
         } else if (!origin.isEmpty()) {
             upper = "wait";
             log.record("net", "status", upper, -1, null);
@@ -310,7 +315,7 @@ public final class ChainService extends Service {
                 main.post(() -> {
                     if (!active(run) || ticket != entrance) return;
                     received++;
-                    log.record("in", "receive", "ok", port, frame);
+                    log.record("in", route == ROOT_BLE && port == Frame.DESK ? "reply" : "receive", "ok", port, frame);
                     if (next != null) {
                         log.record("out", "send", "offer", port, frame);
                         next.send(port, frame.slot, frame.packet);
@@ -320,23 +325,32 @@ public final class ChainService extends Service {
                             network.send(frame.slot, frame.packet);
                         } else log.record("net", "drop", "wrong_port", port, frame);
                     } else {
-                        // Only the very last node can loop the data back to the measuring phone.
+                        // The last node serves a separate Bluetooth desk or the local measurement loop.
                         try { deliver(frame.destination(port), frame); } catch (IOException ignored) {}
                     }
+                    if (observer != null) observer.traffic(position, port == Frame.DESK);
                     refreshCounters();
                 });
             }
             @Override public void status(int mask, String value) {
                 main.post(() -> {
-                    if (!active(run) || ticket != entrance || lower.equals(value)) return;
-                    log.record("in", "status", value, -1, null);
-                    lower = value;
+                    if (!active(run) || ticket != entrance) return;
+                    String input = value;
+                    if (route == ROOT_BLE) {
+                        boolean deskReady = (mask & (1 << Frame.DESK)) != 0;
+                        String state = deskReady ? "ready" : "ready".equals(value) ? "listen" : value;
+                        if (!upper.equals(state)) log.record("app", "status", deskReady ? "desk_ready" : "desk_wait", -1, null);
+                        upper = state;
+                        if ("ready".equals(value) && (mask & 3) == 0) input = "listen";
+                    } else if (lower.equals(value)) return;
+                    if (!lower.equals(input)) log.record("in", "status", input, -1, null);
+                    lower = input;
                     report();
                 });
             }
         };
         local = route == FIXED ? new BleRelay(this, events, LEVELS[position - 1])
-                : new BleRelay(this, events, LEVELS[0], path.clone());
+                : new BleRelay(this, events, LEVELS[0], path.clone(), route == ROOT_BLE);
         local.start();
     }
 
@@ -352,11 +366,12 @@ public final class ChainService extends Service {
 
     private void receive(int run, int port, int slot, String packet) {
         main.post(() -> {
-            if (!active(run)) return;
+            if (!active(run) || local == null || (port != Frame.DESK && port != slot)) return;
             try {
                 Frame frame = Frame.data(slot, packet);
                 journal.record(network == null ? "out" : "net", "reply", "ok", port, frame);
                 deliver(port, frame);
+                if (observer != null) observer.traffic(position, port != Frame.DESK);
                 refreshCounters();
             } catch (IOException ignored) {}
         });
@@ -365,8 +380,9 @@ public final class ChainService extends Service {
     private void deliver(int destination, Frame frame) {
         // Queue acceptance is not evidence that the peer received a frame.
         if (local != null && local.send(destination, frame)) {
-            returned++;
-            journal.record("in", "return", "queued", destination, frame);
+            boolean toDesk = route == ROOT_BLE && destination == Frame.DESK;
+            if (!toDesk) returned++;
+            journal.record("in", toDesk ? "send" : "return", "queued", destination, frame);
         } else journal.record("in", "drop", "no_peer_or_full", destination, frame);
     }
 

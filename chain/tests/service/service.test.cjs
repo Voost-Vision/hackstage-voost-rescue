@@ -374,3 +374,48 @@ test("Mod automat · plecarea unui participant eliberează doar calea lui", asyn
   assert.deepEqual(select(end, "log in release"), ["log in release freed"]);
   await run("stop");
 });
+
+test("Mac BLE · stația și intrarea sunt independente, fără IP, niciun ecou de probă", async t => {
+  const run = tablet(t);
+  const started = await run("auto 2 4");
+  assert.deepEqual(links(started), ["open 1"]);
+  assert.deepEqual(select(started,"path"), ["path 114 1"]);
+  for (const [mask, state] of [[4,"listen ready"], [7,"ready ready"], [3,"ready listen"], [0,"listen listen"]]) {
+    const rows = await run("mask 1 " + mask);
+    assert.deepEqual(select(rows,"report"), ["report true 2/3 " + state + " 0 0"]);
+    assert.deepEqual(select(rows,"light"), []);
+  }
+  await run("mask 1 7");
+  for (const slot of [0,1]) {
+    const request = await run("incoming 1 " + slot + " " + slot + " " + packet);
+    assert.deepEqual(select(request,"light"), ["light 2 green"]);
+    assert.deepEqual(select(request,"return"), ["return 1 2 " + slot + " " + packet]);
+    assert.deepEqual(select(request,"log in send"), ["log in send queued"]);
+    assert.deepEqual(select(request,"log in return"), []);
+    const reply = await run("incoming 1 2 " + slot + " " + packet);
+    assert.deepEqual(select(reply,"light"), ["light 2 blue"]);
+    assert.deepEqual(select(reply,"return"), ["return 1 " + slot + " " + slot + " " + packet]);
+    assert.deepEqual(select(reply,"log in reply"), ["log in reply ok"]);
+    assert.deepEqual(select(reply,"log in return"), ["log in return queued"]);
+  }
+  const done = await run("stop");
+  assert.deepEqual(links(done), ["close 1"]);
+  assert.deepEqual(select(await run("incoming 1 0 0 " + packet),"light"), []);
+});
+
+test("Lumina urmărește cadrele complete la releu, inclusiv după refacerea căii", async t => {
+  const run = tablet(t);
+  await run("auto 3 2");
+  assert.deepEqual(select(await run("path one,status ready"),"light"), []);
+  assert.deepEqual(select(await run("signal -50,local 1 ready"),"light"), []);
+  assert.deepEqual(select(await run("incoming 1 0 0 " + packet),"light"), ["light 3 green"]);
+  assert.deepEqual(select(await run("packet 0 0 " + packet),"light"), ["light 3 blue"]);
+  assert.deepEqual(select(await run("notify 1 0 " + packet),"light"), []);
+  assert.deepEqual(select(await run("packet 0 1 " + packet),"light"), []);
+  const paused = await run("status retry,incoming 1 0 0 " + packet + ",packet 0 0 " + packet);
+  assert.deepEqual(select(paused,"light"), []);
+  const moved = await run("path two,status ready,incoming 1 0 0 " + packet);
+  assert.deepEqual(select(moved,"light"), []);
+  assert.deepEqual(select(await run("incoming 2 1 1 " + packet),"light"), ["light 3 green"]);
+  await run("stop");
+});

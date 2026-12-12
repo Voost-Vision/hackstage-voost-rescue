@@ -41,7 +41,7 @@ def session_card(events, number):
     notes = list(dict.fromkeys(session_notes(events)))
     issues = f'<p class="warn">{esc(" · ".join(notes))}</p>' if notes else ""
     mode = {"loop": "loop · ecou", "auto_loop": "Capăt · ecou", "auto_hop": "Releu automat",
-            "auto_usb": "Capăt · USB", "auto_ip": "Capăt · IP"}.get(first.mode, first.mode)
+            "auto_usb": "Capăt · USB", "auto_ip": "Capăt · IP", "auto_ble": "Capăt · Mac BLE"}.get(first.mode, first.mode)
     label = f"Jurnal T{first.node}" if first.automatic else f"T{first.node} din {first.size}"
     return f"""<article>
     <div class="line"><strong>{label} · S{number}</strong>{badge(mode)}</div>

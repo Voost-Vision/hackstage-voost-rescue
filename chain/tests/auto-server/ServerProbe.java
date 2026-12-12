@@ -32,9 +32,13 @@ public final class ServerProbe implements BleRelay.Events, AutoCloseable {
 
     @Override public void released(int slot) { releases += slot == 0 ? 1 : 100; }
 
-    private ServerProbe(int size) {
+    private ServerProbe(int size) { this(size, false); }
+
+    private ServerProbe(int size, boolean deskHere) {
+        if (deskHere) PATH[0] = 0x72;
         byte[] path = Arrays.copyOf(PATH, size);
-        relay = size == 0 ? new BleRelay(context, this, SERVICE) : new BleRelay(context, this, SERVICE, path);
+        relay = size == 0 ? new BleRelay(context, this, SERVICE)
+                : new BleRelay(context, this, SERVICE, path, deskHere);
         Arrays.fill(path, (byte) 0); // Model a host reusing its own buffer.
         relay.start();
         addService();
@@ -436,8 +440,48 @@ public final class ServerProbe implements BleRelay.Events, AutoCloseable {
         }
     }
 
+    private void bluetoothDesk() throws IOException {
+        ready();
+        Client via = new Client().join(Frame.COMBINED, 5);
+        assert mask == 3;
+        Frame first = via.send(0, 0, PACKET);
+        assert !relay.send(Frame.DESK, first);
+        Client direct = new Client().join(1, 0);
+        Client desk = new Client().join(Frame.DESK, 0);
+        assert mask == 7;
+        Client[] at = {via, direct};
+        BufferedReader input = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.US_ASCII));
+        String line;
+        while ((line = input.readLine()) != null) {
+            if (line.equals("down")) {
+                desk.disconnect();
+                assert mask == 3 && !relay.send(Frame.DESK, first);
+                System.out.println("ok");
+            } else if (line.equals("up")) {
+                desk.connect();
+                desk.join(Frame.DESK, 0);
+                assert mask == 7;
+                System.out.println("ok");
+            } else {
+                String[] parts = line.split(" ");
+                int port = Integer.parseInt(parts[0]), slot = Integer.parseInt(parts[1]);
+                boolean reply = port == Frame.DESK;
+                Frame frame = (reply ? desk : at[slot]).send(port, slot, parts[2]);
+                int dest = frame.destination(port);
+                assert relay.send(dest, frame);
+                Frame delivered = (reply ? at[slot] : desk).drain(dest, frame);
+                assert gatt.pending == null;
+                System.out.println(delivered.packet);
+            }
+        }
+    }
+
     public static void main(String[] args) throws IOException {
         if (!ServerProbe.class.desiredAssertionStatus()) throw new AssertionError("Run with -ea");
+        if (args[0].equals("mac")) {
+            try (ServerProbe p = new ServerProbe(5, true)) { p.bluetoothDesk(); }
+            return;
+        }
         if (args[0].equals("advertisements")) {
             advertisements();
             return;

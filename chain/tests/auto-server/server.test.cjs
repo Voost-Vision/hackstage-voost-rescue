@@ -40,8 +40,8 @@ for (const [scenario, title] of Object.entries({
   });
 }
 
-for (const scenario of ["exercise", "roam"]) for (const chosen of [0, 1]) {
-  test("API 25 simulat · " + (scenario === "roam" ? "ramuri active" : "reconectare") + ", preluare doar " + "AB"[chosen], async t => {
+for (const scenario of ["exercise", "roam", "mac"]) for (const chosen of [0, 1]) {
+  test("API 25 simulat · " + (scenario === "mac" ? "Mac BLE, A prin ramură și B direct" : scenario === "roam" ? "ramuri active" : "reconectare") + ", preluare doar " + "AB"[chosen], async t => {
     const child = spawn(tool("java"), args(scenario), { stdio: ["pipe", "pipe", "inherit"], timeout: 30000 });
     const output = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
     const exit = once(child, "close");

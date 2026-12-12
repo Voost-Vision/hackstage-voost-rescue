@@ -119,7 +119,7 @@ footer { border-top:1px solid var(--edge); padding:18px 0 36px }
 <main class="wrap">
 <nav aria-label="Secțiunile raportului"><a href="#semnal">Semnal BLE</a><a href="#trasee">Trasee</a><a href="#sesiuni">Tablete</a>
 <a href="#incidente">Incidente</a><a href="#jurnal">Jurnal</a><a href="#surse">Surse</a></nav>
-<aside><strong>Ce dovedește un retur?</strong> Tableta a pus răspunsul în coadă. În modul <code>loop</code> se întoarce un ecou de probă. Din jurnalele releelor nu putem confirma primirea la dispecerat, preluarea de către operator sau afișarea pe telefon.</aside>
+<aside><strong>Ce dovedește un retur?</strong> Tableta a pus răspunsul în coadă. În modul <code>loop</code> se întoarce un ecou de probă. În <code>auto_ble</code>, <code>send</code> pe portul 2 indică o cerere pusă în coada către Mac, iar <code>reply</code> pe portul 2 arată răspunsul complet primit de POS de la Mac. Din jurnalele releelor nu putem confirma primirea la dispecerat, preluarea de către operator sau afișarea pe telefon.</aside>
 <section id="semnal">
 <div class="eyebrow">01 · Semnal BLE</div>
 <h2>Ce semnal a măsurat fiecare tabletă?</h2>

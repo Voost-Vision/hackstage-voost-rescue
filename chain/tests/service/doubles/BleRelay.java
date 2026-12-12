@@ -21,8 +21,9 @@ final class BleRelay {
 
     BleRelay(Context context, Events events, UUID service) { this.events = events; }
 
-    BleRelay(Context context, Events events, UUID service, byte[] path) {
+    BleRelay(Context context, Events events, UUID service, byte[] path, boolean deskHere) {
         this(context, events, service);
+        if (deskHere && (path.length != 5 || path[0] != 0x72)) throw new AssertionError();
         if (!service.toString().startsWith("63c31e00") || (path.length != 5 && path.length != 9 && path.length != 13))
             throw new AssertionError();
         System.out.println("path " + path[0] + " " + (path.length - 1) / 4);

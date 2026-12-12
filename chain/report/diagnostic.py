@@ -15,7 +15,7 @@ GATT = {"scan", "found", "connect", "discover", "subscribe", "register",
 MAX_LINE = 64 * 1024
 LONG_MAX = (1 << 63) - 1
 V1_FIELDS = frozenset("v session node size mode seq wall t event side code ms ref port slot battery".split())
-AUTO_MODES = ("auto_hop", "auto_loop", "auto_usb", "auto_ip")
+AUTO_MODES = ("auto_hop", "auto_loop", "auto_usb", "auto_ip", "auto_ble")
 RSSI_CODE = r"rssi_-(?:[1-9][0-9]?|1[01][0-9]|12[0-7])"
 
 
@@ -95,6 +95,12 @@ def parse(data, source, warnings):
     if data.get("side") not in ("in", "out", "net", "app"):
         missing.append("side")
         data["side"] = ""
+    elif data["side"] == "in" and data["event"] in ("send", "reply"):
+        # On the BLE root one server carries both directions, including the dedicated desk.
+        expected = "queued" if data["event"] == "send" else "ok"
+        if (data["mode"] != "auto_ble" or data["port"] != 2 or data.get("code") != expected
+                or data["slot"] not in (0, 1) or missing):
+            raise ValueError("etapă incompatibilă cu stația Bluetooth")
     elif data["event"] in SIDES and data["side"] not in SIDES[data["event"]]:
         raise ValueError("sens incompatibil cu etapa")
     if not string(data.get("code")):
@@ -105,6 +111,10 @@ def parse(data, source, warnings):
         data["ref"] = ""
     if not data["ref"] and data["event"] in STEPS and "ref" not in missing:
         missing.append("ref")
+    if data["event"] == "status" and data["code"] in ("desk_ready", "desk_wait"):
+        if (missing or data["mode"] != "auto_ble" or data["side"] != "app" or data["port"] != -1
+                or data["slot"] != -1 or data["ref"] or data.keys() != V1_FIELDS):
+            raise ValueError("stare incompatibilă cu stația Bluetooth")
     # Un câmp înlocuit cu -1 sau "" la import nu dovedește lipsa cadrului.
     # Numai modul automat semnalează plecarea unui participant pe o ramură.
     if data["event"] == "release":

@@ -26,7 +26,9 @@ public final class ChainActivity extends Activity implements ChainService.Observ
     private static final int INK = 0xff102f30, GREEN = 0xff00684f, PAPER = 0xffeff5f1;
     private static final int GOLD = 0xffffd66b, RED = 0xff992820, SOFT = 0xff446264;
     private int position, size, mode;
-    private boolean running, automatic, root;
+    private boolean running, automatic, root, illuminated, foreground;
+    private SignalScreen light;
+    private Button lightSwitch;
     private LinearLayout fixedArea, autoArea, destination;
     private TextView numberLabel;
     private final Button[] topology = new Button[2], roles = new Button[2], targets = new Button[2];
@@ -46,7 +48,7 @@ public final class ChainActivity extends Activity implements ChainService.Observ
         }
     };
     private LinearLayout config, live, modeArea;
-    private final Button[] levels = new Button[3], lengths = new Button[3], modes = new Button[3];
+    private final Button[] levels = new Button[3], lengths = new Button[3], modes = new Button[4];
 
     private boolean desk;
     private boolean bridge() { return automatic ? !root : position < size; }
@@ -97,7 +99,10 @@ public final class ChainActivity extends Activity implements ChainService.Observ
             group[i].setOnClickListener(v -> {
                 if (group == topology) {
                     automatic = index == 1;
-                    if (!automatic) position = Math.min(size, position);
+                    if (!automatic) {
+                        position = Math.min(size, position);
+                        if (mode == 3) mode = 0;
+                    }
                 }
                 if (group == roles) root = index == 1;
                 if (group == targets) desk = index == 1;
@@ -118,10 +123,11 @@ public final class ChainActivity extends Activity implements ChainService.Observ
         size = p.getInt("size", 3);
         int route = p.getInt("route", ChainService.FIXED);
         automatic = route != ChainService.FIXED;
-        root = route == ChainService.ROOT;
+        root = route == ChainService.ROOT || route == ChainService.ROOT_BLE;
+        illuminated = p.getBoolean("lit", true);
         desk = route == ChainService.FIND_DESK;
         String origin = p.getString("origin", "");
-        mode = origin.isEmpty() ? 0 : origin.equals(ChainService.USB) ? 1 : 2;
+        mode = route == ChainService.ROOT_BLE ? 3 : origin.isEmpty() ? 0 : origin.equals(ChainService.USB) ? 1 : 2;
         running = p.getBoolean("active", false);
         LinearLayout outer = box(null, false);
         outer.setBackgroundColor(PAPER);
@@ -152,6 +158,8 @@ public final class ChainActivity extends Activity implements ChainService.Observ
         modeArea = box(config, false);
         label(modeArea, "Ce face ultima tabletă?", 16, INK, true);
         options(modeArea, modes, "Măsoară", "USB", "Rețea");
+        modes[3] = button(modeArea, "Mac BLE", false);
+        modes[3].setOnClickListener(v -> { mode = 3; update(); });
         endpoint = new EditText(this);
         endpoint.setSingleLine();
         endpoint.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
@@ -168,6 +176,12 @@ public final class ChainActivity extends Activity implements ChainService.Observ
         signal.setVisibility(View.GONE);
         label(live, "Contorul arată pachete criptate. Doar telefonul poate confirma primirea.", 15, SOFT, false);
         hint = label(body, "", 15, SOFT, false);
+        lightSwitch = button(body, "", false);
+        lightSwitch.setOnClickListener(v -> {
+            illuminated = !illuminated;
+            ChainService.settings(this).edit().putBoolean("lit", illuminated).apply();
+            update();
+        });
         diagnostic = label(body, "", 15, INK, true);
         diagnostic.setVisibility(View.GONE);
         endDiagnostic = button(body, "Oprește diagnosticul Wi-Fi", false);
@@ -183,6 +197,7 @@ public final class ChainActivity extends Activity implements ChainService.Observ
             else launch(true);
         });
         setContentView(outer);
+        light = new SignalScreen(this);
         update();
     }
 
@@ -228,6 +243,7 @@ public final class ChainActivity extends Activity implements ChainService.Observ
         detail.setText(automatic && !root ? (desk ? "Caută o cale spre dispecerat." :
               "Caută o cale spre capătul de probă. Fără IP.")
             : bridge() ? "Caută prin Bluetooth numai releul " + (position + 1) + "."
+            : mode == 3 ? "Dispecerat pe Mac prin Bluetooth. Fără USB sau IP."
             : mode == 0 ? "Întoarce pachetele spre stația de probă de pe telefon. Fără IP."
             : mode == 1 ? "Stație de exercițiu prin USB pe portul 18787." : "Stație de exercițiu prin rețea.");
         config.setVisibility(running ? View.GONE : View.VISIBLE);
@@ -236,10 +252,16 @@ public final class ChainActivity extends Activity implements ChainService.Observ
         endpoint.setVisibility(mode == 2 ? View.VISIBLE : View.GONE);
         select(levels, position - 1);
         select(lengths, size - 1);
+        modes[3].setVisibility(automatic && root ? View.VISIBLE : View.GONE);
         select(modes, mode);
+        lightSwitch.setText(illuminated ? "Semnal luminos · pornit" : "Semnal luminos · oprit");
+        lightSwitch.setSelected(illuminated);
+        style(lightSwitch, illuminated ? GREEN : Color.WHITE, illuminated ? Color.WHITE : INK);
+        light.active(foreground && illuminated && running);
         hint.setTextColor(SOFT);
-        hint.setText(running ? (automatic ? "Jurnal T" + position + " · Poți stinge ecranul."
-                : "Poți stinge ecranul. Oprește releul pentru a schimba poziția.")
+        hint.setText(running ? (automatic ? "Jurnal T" + position + " · " : "")
+                + (illuminated ? "Verde → mesaj. Albastru ← răspuns. Lasă aplicația deschisă."
+                  : "Poți stinge ecranul. Oprește releul pentru a schimba setările.")
             : bridge() && Build.VERSION.SDK_INT < 31
                 ? "Pentru scanarea BLE activează Locația. Aplicația nu citește poziția GPS."
                 : automatic ? "Un singur capăt. Celelalte tablete aleg singure traseul."
@@ -262,12 +284,13 @@ public final class ChainActivity extends Activity implements ChainService.Observ
             else error("Lipsește permisiunea necesară pentru Bluetooth.");
             return;
         }
-        String origin = bridge() || mode == 0 ? "" : mode == 1 ? ChainService.USB : endpoint.getText().toString().trim();
+        String origin = bridge() || mode == 0 || mode == 3 ? "" : mode == 1 ? ChainService.USB : endpoint.getText().toString().trim();
         if (!bridge() && mode == 2 && !NetworkRoute.valid(origin)) {
             error("Introdu o adresă HTTPS sau un server local al exercițiului.");
             return;
         }
-        int route = root ? ChainService.ROOT : desk ? ChainService.FIND_DESK : ChainService.FIND_ECHO;
+        int route = root ? (mode == 3 ? ChainService.ROOT_BLE : ChainService.ROOT)
+                : desk ? ChainService.FIND_DESK : ChainService.FIND_ECHO;
         if (automatic ? ChainService.configureAuto(this, position, route, origin)
                 : ChainService.configure(this, position, size, origin)) {
             running = true;
@@ -294,6 +317,23 @@ public final class ChainActivity extends Activity implements ChainService.Observ
             update();
             launch(false);
         }
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        foreground = true;
+        light.active(illuminated && running);
+    }
+    @Override protected void onPause() {
+        foreground = false;
+        light.active(false);
+        super.onPause();
+    }
+    @Override protected void onDestroy() {
+        light.close();
+        super.onDestroy();
+    }
+    @Override public void traffic(int label, boolean reply) {
+        light.show(label, reply);
     }
     @Override protected void onStop() {
         diagnostic.removeCallbacks(refreshDiagnostic);
@@ -331,7 +371,7 @@ public final class ChainActivity extends Activity implements ChainService.Observ
         int hops = ChainService.depth();
         String autoTarget = hops > 0 ? "Spre capăt · " + (hops - 1) + (hops == 2 ? " pas" : " pași") : "Spre capăt";
         state(ledOut, bridge() ? (automatic ? autoTarget : "Releu " + (position + 1))
-            : origin.isEmpty() ? "Măsurare" : "Stație", upper);
+            : mode == 3 ? "Mac BLE" : origin.isEmpty() ? "Măsurare" : "Stație", upper);
         String total = received + " primite    /    " + returned + " puse pe retur";
         if (!total.contentEquals(counts.getText())) counts.setText(total);
         int dbm = ChainService.signal();
