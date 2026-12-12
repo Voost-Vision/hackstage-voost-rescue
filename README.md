@@ -10,7 +10,7 @@ Cu **Voost Rescue Mesh**, ții apăsat **SOS** două secunde. Telefoanele volunt
 
 **[Încearcă simularea 3D în browser](https://voost-rescue-studio.ioan-cristian427.workers.dev/festival#sos)** · [Probe pe aparate reale](#ce-am-verificat-pe-aparate-reale) · [Demonstrație offline](#încearcă-offline-într-un-minut) · **[Voost X · cod public](https://github.com/Voost-Vision/hackstage-voost-x-alex)**
 
-**Dacă nu poți folosi telefonul**, poți ridica brațele în X deasupra capului. **Voost X**, al doilea prototip al echipei, folosește AI pentru a semnala personalului unde și când apare gestul în imaginile camerelor, fără recunoaștere facială. Depozitul public este disponibil mai sus. [Depozitul privat Voost X](https://github.com/Voost-Vision/hackstage-voost-x) necesită acces separat.
+**Dacă nu poți folosi telefonul**, poți ridica brațele în X deasupra capului. **Voost X**, al doilea prototip al echipei, folosește AI pentru a semnala personalului unde și când apare gestul în imaginile camerelor, fără recunoaștere facială. [Depozitul privat Voost X](https://github.com/Voost-Vision/hackstage-voost-x) necesită acces separat.
 
 <!-- Video de prezentare · adaugă aici linkul final după publicare. -->
 
@@ -65,6 +65,8 @@ Dacă legătura se întrerupe, telefonul păstrează [ultima stare confirmată](
 
 Într-o [probă fără răspuns](docs/PROBE.md#alegerea-automată-și-proba-fără-răspuns), ultima tabletă indica o conexiune, deși Mac-ul căuta releul. În [altă probă](docs/PROBE.md#t2-regăsește-traseul-și-trece-de-la-doi-pași-la-unul), un releu a găsit o rută după repornirea manuală a Bluetooth. La următoarea întrerupere a trecut singur de la doi pași la unul. Acoperirea într-o mulțime reală rămâne de măsurat. Pe iPhone am verificat fluxul [în simulator](docs/PROBE.md#ios-în-simulator).
 
+În [ultimele probe cu T3 la capăt](docs/PROBE.md#schimbarea-capătului-de-la-t1-la-t3), operatorul a preluat cazurile #21–#24. Participantul a confirmat preluarea pe telefon la #21. După #24, stația a pierdut legătura pentru aproximativ 96 de secunde. Remedierile ulterioare au fost testate în simulare și necesită o nouă probă radio.
+
 Pentru un [prim pilot](docs/FEZABILITATE-FESTIVAL.md) propunem o zonă delimitată, cu participanți înscriși, relee Android verificate de organizator și un operator la stație. Am măsura câte alerte ajung și câte răspunsuri se întorc după întreruperi.
 
 ## Încearcă offline într-un minut
@@ -81,7 +83,7 @@ Descarcă proiectul din **Code → Download ZIP**, dezarhivează-l și deschide 
 
 **Responsabil de proiect** — Radu
 
-Echipa a stabilit scenariul și deciziile de produs. Radu a condus probele din sală și a operat dispeceratul. OpenAI Codex (GPT-6.3 Astra) a contribuit la cod, interfețe, simulări, teste, configurarea aparatelor, analiza jurnalelor, documentație, grafică, animație și muzică. Capturile provin din simulatorul aplicației, din proba hărții și din exercițiul 3D al proiectului.
+Echipa a stabilit scenariul și deciziile de produs. Radu a condus probele din sală și a operat dispeceratul. OpenAI Codex (GPT-6.3 Astra) a contribuit la cod, interfețe, simulări, teste, configurarea aparatelor, analiza jurnalelor, documentație, grafică, animație și muzică. OpenAI Codex (GPT-6.2 Sol) a adăugat [reconectarea Mac la capătul cunoscut și probele aferente](network/mac/radio/README.md). Capturile provin din simulatorul aplicației, din proba hărții și din exercițiul 3D al proiectului.
 
 <details>
 <summary>Biblioteci, date, licențe și contribuții pe componente</summary>

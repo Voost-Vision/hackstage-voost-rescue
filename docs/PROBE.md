@@ -323,3 +323,17 @@ Cu acordul lui Radu, am oprit și reactivat **o singură dată Bluetooth pe T2**
 La 21:25:38,104 T2 a înregistrat o deconectare. La 21:25:42,420, după **4,316 s**, a obținut automat o rută de **un pas**, cu −61 dBm. Nu am mai intervenit. Până la citirea de la 21:26 nu exista o cerere SOS nouă pe T2. Am observat schimbarea traseului disponibil, fără a proba livrarea prin toate cele trei tablete în acest interval.
 
 Am folosit jurnalele locale [Voost · Lanț](../chain/README.md#raport-cu-un-singur-cablu), stările Android citite prin ADB, pagina operatorului și ecranul participantului. Duratele de descoperire și de reconectare provin din timpul monoton al T2. Radu a operat alertele și preluările. OpenAI Codex (GPT-6.3 Astra) a făcut actualizările, verificările și analiza evenimentelor. O revenire după repornire nu identifică singură cauza celor 77 de expirări.
+
+### Schimbarea capătului de la T1 la T3
+
+Pe 12 decembrie 2026, în exercițiul cu Lanț 0.12 și stația Mac cu verificări periodice, legătura cu T1 a căzut în mod repetat. La 21:37:43,228 Mac-ul a înregistrat capătul. După 3,294 s CoreBluetooth a semnalat deconectarea. T1 a înregistrat lipsa contactului la 21:38:12 și a continuat să raporteze Bluetooth pornit. Repornirea serviciului Voost pe T1 a fost urmată de conexiuni raportate de Android, fără o nouă înregistrare a stației pe acea tabletă.
+
+Radu a mutat rolul de capăt pe T3. Ultima parte a traseului a rămas Bluetooth. La 21:44:49,105 stația a înregistrat un capăt și a continuat să primească răspunsuri inclusiv în timpul singurei opriri și reporniri manuale a Bluetooth pe T1 prin ADB. Jurnalul T1 arată Bluetooth oprit la 21:44:56 și din nou în așteptare la 21:45:21. Nu atribuim reconectarea Mac-ului repornirii T1.
+
+- **#21 și #22** au fost preluate pe Mac. Pentru #21, Radu a confirmat că a văzut preluarea pe Motorola. După #22, cu 22 de cazuri preluate la stație, am citit și pe Motorola **Alertă preluată**. Ecranul participantului nu afișează numărul de caz de pe Mac.
+- **#23 și #24** au fost primite și preluate la stație. Nu am verificat individual răspunsul pe telefon. T2 era configurată ca releu automat conform operatorului. Nu am stabilit câte relee a parcurs fiecare SOS.
+- La 21:50:25,063 stația a pierdut din nou legătura. La 21:52:01,042 a înregistrat iar un capăt, după **95,979 s** pe ceasul Mac-ului. Au urmat două verificări reușite până la 21:52:22. Toate cele 24 de cazuri erau păstrate și preluate. Blocajul nu poate fi atribuit doar unei defecțiuni hardware pe T1.
+
+Aceste observații provin din jurnalul local al stației, starea din Chrome, jurnalul Voost de pe T1, citirea ecranului Motorola și observațiile operatorului. Cazurile preluate nu indică numărul de încercări fără răspuns. Radu a trimis SOS-urile, a schimbat capătul și a operat preluările. OpenAI Codex (GPT-6.3 Astra) a făcut verificările, intervenția autorizată pe T1 și analiza. Nu am inclus coordonate sau identificatori de dispozitive.
+
+**Versiune ulterioară probelor.** Am compilat separat [Lanț 0.13 pentru T1](../chain/tests/t1-recovery/README.md) și [stația cu reconectare la capătul cunoscut](../network/mac/radio/README.md), aceasta din urmă cu SDK macOS 15.2. Probele automate au folosit Bluetooth simulat. Niciuna dintre cele două modificări nu a fost activă în cazurile de mai sus.
