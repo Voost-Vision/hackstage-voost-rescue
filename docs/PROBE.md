@@ -124,3 +124,21 @@ După instalare, în prima sesiune a tabletei 1 apar cinci deconectări GATT 133
 ### Seria cu semnal pe două legături
 
 Cu aceeași configurație ca la preluarea B, am rulat o nouă serie de 10 probe **Pe masă**, fără o distanță măsurată. [Toate cele 10 primiri](probe-ble/chain-ten-rssi.png) au fost confirmate. [Duratele](probe-ble/chain-ten-rssi-details.png) au fost 3153, 2872, 2898, 3083, 2838, 2778, 2929, 2933, 2924 și 2931 ms, p50 de 2924 ms și p95 de 3153 ms prin rangul rotunjit în sus. Fără expirări sau opriri. Motorola a înregistrat 20 de citiri de la 1, între −74 și −62 dBm, mediana −67 dBm. În cele 140 de rânduri noi pe 1 am găsit 20 de citiri de la 2, între −37 și −33 dBm, mediana −36 dBm, și 20 de evenimente din fiecare etapă de la primire la notificare. Lipsește o măsurare pe legătura 2 cu 3. Diferența între citiri nu se traduce în metri. Versiunile și condițiile seriilor diferă.
+
+### Motorola pe baterie în sală
+
+Am păstrat configurația seriei precedente și am mutat doar telefonul, pe 12 decembrie 2026. Am repetat mai întâi o serie de control pe USB. Apoi am scos Motorola din USB înainte de fiecare deplasare și l-am reconectat după serie. Fiecare încercare trimite o alertă fictivă distinctă, o singură dată. Telefonul verifică răspunsul criptat, cu o limită de 10 s. Cele trei tablete transmit prin Bluetooth. Rețeaua IP este oprită în proba Voost. Am lăsat neschimbate setările de internet ale telefonului.
+
+Reperul de teren este distanța aproximativă de la Motorola la **prima** Sunmi. Pentru 5 m am folosit estimarea comunicată de persoana cu telefonul. Selectorul existent în această versiune descrie distanța până la **ultima** tabletă. A rămas pe „Pe masă” la 5 m. La seria următoare am folosit valoarea aleasă pe ecran ca etichetă a deplasării. Nu am măsurat distanța până la ultima tabletă sau între tablete.
+
+| Distanță până la prima Sunmi | Primiri | p50 / p95 | Durate confirmate în ordine, ms | Semnal primit pe Motorola de la 1, mediană și interval | Semnal primit pe 1 de la 2, mediană și interval |
+| --- | ---: | ---: | --- | --- | --- |
+| [Control pe USB, distanță necunoscută](probe-ble/chain-pre-walk.png) | 5/5 | 3153 / 3262 ms | Numai sumar | −77 [−81, −70] dBm | −37,5 [−38, −36] dBm |
+| [Aproximativ 5 m](probe-ble/chain-walk-5m.png) | 5/5 | 3222 / 3623 ms | 3192, 3111, 3222, 3623, 3380 | −77,5 [−86, −74] dBm | −35,5 [−41, −34] dBm |
+| [Etichetă 10 m](probe-ble/chain-walk-10m.png) | 5/5 | 3445 / 4013 ms | 3518, 3441, 3445, 3230, 4013 | −80 [−84, −78] dBm | −38 [−39, −36] dBm |
+
+Pentru fiecare dintre primele trei serii am verificat câte 10 citiri pe fiecare dintre cele două legături măsurate și 10 cadre distincte pe prima Sunmi. Toate aceste cadre au parcurs în ordine primirea, oferta spre 2, scrierea, răspunsul, coada de retur și notificarea locală. În jurnalul aceleiași sesiuni intervalele au fost 958–1027, 1028–1097 și 1102–1171, fără erori în interior. Între primele două deplasări există o deconectare a telefonului urmată de revenire. Nu am extras simultan jurnalele de pe 2 și 3.
+
+**Întrerupere în repaus.** Înaintea controlului, fără o serie activă, jurnalul primei tablete arată pierderea conexiunii spre 2 la 356612 ms de la pornire și suspendarea intrării pentru telefon. Au urmat 68 de deconectări GATT 133. La 848479 ms interfața Bluetooth a fost raportată ca dezactivată, la 852493 ms legătura spre 2 era pregătită, iar la 857008 ms telefonul era din nou conectat. Pierderea și revenirea pe legătura dintre primele tablete sunt separate de circa 496 s pe ceasul primei tablete. Nu am stabilit cauza sau dacă legătura s-ar fi refăcut fără schimbarea stării Bluetooth.
+
+Acestea sunt măsurători dus-întors cu stația de exercițiu pe Motorola. Numărul mic de probe și distanțele aproximative nu stabilesc raza sigură, câte tablete sunt necesare în sală sau timpul până la preluarea de către o persoană.
