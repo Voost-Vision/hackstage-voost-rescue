@@ -542,13 +542,20 @@
     })[state] || "";
   };
 
+  window.meshSignal = dbm => {
+    if (mask && probe && Number.isInteger(dbm) && dbm >= -127 && dbm < 0) probe.signal?.(dbm);
+  };
+
   window.meshLink = (bits, forwarded, state) => {
     if (simulation) return;
     if (session.role === "phone" && native?.setActive && activeUntil === null) return;
     const changed = mask !== bits;
     if (changed) radioEpoch++;
     mask = bits;
-    if (probe) return probe.link(bits, state);
+    if (probe) {
+      if (!bits) probe.signal?.(null);
+      return probe.link(bits, state);
+    }
     status = state;
     count = forwarded;
     drawLink();

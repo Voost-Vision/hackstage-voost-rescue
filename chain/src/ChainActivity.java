@@ -27,7 +27,7 @@ public final class ChainActivity extends Activity implements ChainService.Observ
     private static final int GOLD = 0xffffd66b, RED = 0xff992820, SOFT = 0xff446264;
     private int position, size, mode;
     private boolean running;
-    private TextView heading, detail, ledIn, ledOut, counts, hint;
+    private TextView heading, detail, ledIn, ledOut, counts, hint, signal;
     private EditText endpoint;
     private Button action;
     private LinearLayout config, live, modeArea;
@@ -129,6 +129,8 @@ public final class ChainActivity extends Activity implements ChainService.Observ
         ledIn = label(live, "Pornim Bluetooth…", 18, INK, true);
         ledOut = label(live, "", 18, INK, true);
         counts = label(live, "", 16, INK, true);
+        signal = label(live, "", 15, SOFT, false);
+        signal.setVisibility(View.GONE);
         label(live, "Contorul arată pachete criptate. Doar telefonul poate confirma primirea.", 15, SOFT, false);
         hint = label(body, "", 15, SOFT, false);
         Button logs = button(body, "Jurnal pe tabletă", false);
@@ -217,6 +219,7 @@ public final class ChainActivity extends Activity implements ChainService.Observ
             ledIn.setText("Pornim Bluetooth…");
             ledOut.setText("");
             counts.setText("");
+            signal.setVisibility(View.GONE);
             update();
         } else error("Android nu a putut porni releul. Reîncearcă.");
     }
@@ -251,7 +254,9 @@ public final class ChainActivity extends Activity implements ChainService.Observ
             case "retry": text = "reîncearcă"; break;
             default: text = "caută…";
         }
-        line.setText(peer + " · " + text);
+        String rendered = peer + " · " + text;
+        if (rendered.contentEquals(line.getText())) return;
+        line.setText(rendered);
         line.setTextColor(value.equals("ready") || value.equals("loop") ? GREEN : INK);
     }
     @Override public void report(boolean enabled, int position, int size, String origin,
@@ -264,6 +269,12 @@ public final class ChainActivity extends Activity implements ChainService.Observ
         }
         state(ledIn, position == 1 ? "Telefon" : "Releu " + (position - 1), lower);
         state(ledOut, position < size ? "Releu " + (position + 1) : origin.isEmpty() ? "Măsurare" : "Stație", upper);
-        counts.setText(received + " primite    /    " + returned + " puse pe retur");
+        String total = received + " primite    /    " + returned + " puse pe retur";
+        if (!total.contentEquals(counts.getText())) counts.setText(total);
+        int dbm = ChainService.signal();
+        signal.setVisibility(position < size && enabled ? View.VISIBLE : View.GONE);
+        String sample = "Ultimul semnal de la " + (position + 1) + " · "
+            + (dbm >= 0 || !"ready".equals(upper) ? "nemăsurat" : dbm + " dBm");
+        if (!sample.contentEquals(signal.getText())) signal.setText(sample);
     }
 }

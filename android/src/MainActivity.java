@@ -257,6 +257,10 @@ public final class MainActivity extends Activity implements RelayService.Observe
                 deliver("meshLink?.(" + mask + "," + count + ",'" + status + "')");
             }
 
+            @Override public void signal(int dbm) {
+                if (dbm < 0 && dbm >= -127) deliver("meshSignal?.(" + dbm + ")");
+            }
+
             @Override public void packet(int port, int slot, String packet) {
                 deliver("meshFrame?.(" + port + "," + slot + ",'" + packet + "','ble')");
             }

@@ -12,6 +12,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import java.io.IOException;
 import java.util.UUID;
 
@@ -37,6 +38,46 @@ public final class ChainService extends Service {
     private Central next;
     private NetworkRoute network;
     private TraceLog journal;
+    private volatile int entrance;
+    private PowerManager.WakeLock recovery;
+    private int dbm;
+    private boolean refreshPending;
+    private final Runnable refresh = () -> {
+        refreshPending = false;
+        report();
+    };
+
+    static int signal() { return current == null ? 0 : current.dbm; }
+
+    // One bounded interval per initial search or actual loss. A retry alone
+    // must not extend it when a tablet is absent for the whole exercise.
+    private void beginRecovery() {
+        if (Build.VERSION.SDK_INT > 25 || recovery != null) return;
+        try {
+            PowerManager power = getSystemService(PowerManager.class);
+            if (power == null) return;
+            recovery = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "voost:chain-recover");
+            recovery.setReferenceCounted(false);
+            recovery.acquire(45000L);
+        } catch (RuntimeException unavailable) { recovery = null; }
+    }
+
+    private void endRecovery() {
+        PowerManager.WakeLock lock = recovery;
+        recovery = null;
+        if (lock != null && lock.isHeld()) {
+            try { lock.release(); } catch (RuntimeException expired) { /* Already released. */ }
+        }
+    }
+
+    private void refreshCounters() {
+        // UI Automator on the V2 needs an idle accessibility window. Keep
+        // notifications about real connection changes immediate.
+        if (observer != null && !refreshPending) {
+            refreshPending = true;
+            main.postDelayed(refresh, 2500);
+        }
+    }
 
     static SharedPreferences settings(Context context) {
         return context.getSharedPreferences(CHANNEL, MODE_PRIVATE);
@@ -118,47 +159,41 @@ public final class ChainService extends Service {
         final int run = generation;
         TraceLog log = journal = new TraceLog(this, position, size, position < size ? "hop" :
             origin.isEmpty() ? "loop" : USB.equals(origin) ? "usb" : "ip");
-        local = new BleRelay(this, new BleRelay.Events() {
-            @Override public void trace(String event, String code, Frame frame) {
-                log.record("in", event, code, -1, frame);
-            }
-            @Override public void incoming(int port, Frame frame) {
-                main.post(() -> {
-                    if (!active(run)) return;
-                    received++;
-                    log.record("in", "receive", "ok", port, frame);
-                    if (next != null) {
-                        log.record("out", "send", "offer", port, frame);
-                        next.send(port, frame.slot, frame.packet);
-                    } else if (network != null) {
-                        if (port == frame.slot) {
-                            log.record("net", "send", "offer", port, frame);
-                            network.send(frame.slot, frame.packet);
-                        } else log.record("net", "drop", "wrong_port", port, frame);
-                    } else {
-                        // Only the very last node can loop the data back to the measuring phone.
-                        try { deliver(frame.destination(port), frame); } catch (IOException ignored) {}
-                    }
-                    report();
-                });
-            }
-            @Override public void status(int mask, String value) {
-                log.record("in", "status", value, -1, null);
-                main.post(() -> { if (active(run)) { lower = value; report(); } });
-            }
-        }, LEVELS[position - 1]);
         if (position < size) {
             lower = "pending";
+            beginRecovery();
             next = new Central(this, LEVELS[position], new Radio.Events() {
                 @Override public void trace(String event, String code, Frame frame) {
                     log.record("out", event, code, -1, frame);
+                }
+                @Override public void signal(int value) {
+                    if (value >= 0 || value < -127) return;
+                    main.post(() -> {
+                        if (!active(run) || !"ready".equals(upper)) return;
+                        dbm = value;
+                        log.record("out", "signal", "rssi_" + value, -1, null);
+                        refreshCounters();
+                    });
                 }
                 @Override public void status(int mask, int count, String value) {
                     log.record("out", "status", value, -1, null);
                     main.post(() -> {
                         if (!active(run)) return;
                         upper = value;
-                        if ("ready".equals(value)) local.start();
+                        if ("ready".equals(value)) {
+                            endRecovery();
+                            startEntrance(run, log);
+                        } else {
+                            dbm = 0;
+                            if (local != null) {
+                                closeEntrance();
+                                lower = "pending";
+                                log.record("in", "status", lower, -1, null);
+                                beginRecovery();
+                            }
+                            if ("permission".equals(value) || "disabled".equals(value)
+                                    || "unsupported".equals(value)) endRecovery();
+                        }
                         report();
                     });
                 }
@@ -181,13 +216,61 @@ public final class ChainService extends Service {
             log.record("app", "status", upper, -1, null);
         }
         if (next != null) next.start();
-        else local.start();
+        else startEntrance(run, log);
         report();
         return START_STICKY;
     }
 
+    // A disconnected downstream route withdraws this tablet's entrance.
+    // On reconnection create a fresh GATT server. Its predecessor can still
+    // deliver callbacks, so every entrance also owns a distinct generation.
+    private void startEntrance(final int run, final TraceLog log) {
+        if (local != null || !active(run)) return;
+        final int ticket = ++entrance;
+        local = new BleRelay(this, new BleRelay.Events() {
+            @Override public void trace(String event, String code, Frame frame) {
+                if (ticket == entrance) log.record("in", event, code, -1, frame);
+            }
+            @Override public void incoming(int port, Frame frame) {
+                main.post(() -> {
+                    if (!active(run) || ticket != entrance) return;
+                    received++;
+                    log.record("in", "receive", "ok", port, frame);
+                    if (next != null) {
+                        log.record("out", "send", "offer", port, frame);
+                        next.send(port, frame.slot, frame.packet);
+                    } else if (network != null) {
+                        if (port == frame.slot) {
+                            log.record("net", "send", "offer", port, frame);
+                            network.send(frame.slot, frame.packet);
+                        } else log.record("net", "drop", "wrong_port", port, frame);
+                    } else {
+                        // Only the very last node can loop the data back to the measuring phone.
+                        try { deliver(frame.destination(port), frame); } catch (IOException ignored) {}
+                    }
+                    refreshCounters();
+                });
+            }
+            @Override public void status(int mask, String value) {
+                main.post(() -> {
+                    if (!active(run) || ticket != entrance || lower.equals(value)) return;
+                    log.record("in", "status", value, -1, null);
+                    lower = value;
+                    report();
+                });
+            }
+        }, LEVELS[position - 1]);
+        local.start();
+    }
+
+    private void closeEntrance() {
+        ++entrance;
+        if (local != null) local.close();
+        local = null;
+    }
+
     private boolean active(int run) {
-        return generation == run && local != null && current == this && settings(this).getBoolean("active", false);
+        return generation == run && journal != null && current == this && settings(this).getBoolean("active", false);
     }
 
     private void receive(int run, int port, int slot, String packet) {
@@ -197,14 +280,14 @@ public final class ChainService extends Service {
                 Frame frame = Frame.data(slot, packet);
                 journal.record(network == null ? "out" : "net", "reply", "ok", port, frame);
                 deliver(port, frame);
-                report();
+                refreshCounters();
             } catch (IOException ignored) {}
         });
     }
 
     private void deliver(int destination, Frame frame) {
         // Queue acceptance is not evidence that the peer received a frame.
-        if (local.send(destination, frame)) {
+        if (local != null && local.send(destination, frame)) {
             returned++;
             journal.record("in", "return", "queued", destination, frame);
         } else journal.record("in", "drop", "no_peer_or_full", destination, frame);
@@ -221,10 +304,12 @@ public final class ChainService extends Service {
         journal = null;
         if (next != null) next.close();
         if (network != null) network.close();
-        if (local != null) local.close();
+        closeEntrance();
+        endRecovery();
+        dbm = 0;
+        refreshPending = false;
         next = null;
         network = null;
-        local = null;
         main.removeCallbacksAndMessages(null);
     }
 
