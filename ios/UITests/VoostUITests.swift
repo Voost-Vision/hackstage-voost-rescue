@@ -54,7 +54,10 @@ final class VoostUITests: XCTestCase {
     }
 
     private func tap(_ label: String) {
-        let button = web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+        // WebKit exposes a button with aria-haspopup="dialog" as Other on iOS 27.2.
+        let button = label == "Trimite în doi pași"
+            ? web.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+            : web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
         reveal(button, range: 0.12...0.95)
         button.tap()
     }
@@ -84,9 +87,16 @@ final class VoostUITests: XCTestCase {
             require(orbitStep(step, confirmed: confirmed))
             XCTAssertFalse(orbitStep(step, confirmed: !confirmed).exists, "Stări contradictorii pe \(phone) · \(step)")
         }
-        capture("\(name)-orbita-\(phone)")
-        web.buttons["Înapoi la probă"].tap()
-        require(web.buttons["Deschide Orbită · \(phone)"])
+        capture("\(name)-orbita-\(phone)", afterTransition: status == .sent)
+        let back = web.buttons["Înapoi la probă"]
+        XCTAssertTrue(back.isHittable)
+        back.tap()
+        let panel = web.buttons["Deschide Orbită · \(phone)"]
+        if !panel.exists && !panel.waitForExistence(timeout: 1.5) && back.isHittable {
+            print("Orbită · repet atingerea pentru \(name) · \(phone)")
+            back.tap()
+        }
+        require(panel)
     }
 
     private func sendFromOrbit() {

@@ -19,11 +19,17 @@ La fiecare vizită în Orbită, **Înapoi la probă** readuce panoul aceleiași 
 
 Aplicația și pagina din WKWebView rulează în iOS Simulator. Participanții, dispeceratul, releul și întreruperea sunt simulate pe un singur ecran. Proba nu măsoară latențe radio și nu verifică Bluetooth, ruta IP sau telefoane fizice.
 
+## Verificare Orbită pe Mac Mini din 12 decembrie 2026
+
+Cu aplicația și pagina de la `22f7290`, Xcode 27.2 și iPhone 17 simulat cu iOS 27.2, XCUITest a trecut o probă, fără eșecuri sau omisiuni. Am verificat exportul celor 32 de capturi. [Cele două telefoane în pauză și la reconectare](../../docs/probe-ble/ios-orbita.png) sunt arătate în ordine A, B, apoi A, B. În pauză ambele afișează numai primirea. La reconectare, doar A afișează preluarea. Dispeceratul păstrează exact două cazuri.
+
+În WKWebView, identificarea exclusiv ca buton a variantei **Trimite în doi pași** a eșuat. Arborele de accesibilitate o raporta cu tipul `Other`. Testul folosește eticheta exactă pentru acest control. După apăsarea lungă SOS, prima atingere pe **Înapoi la probă** a lăsat ecranul deschis. Testul consemnează și repetă o singură dată această atingere dacă butonul este încă accesibil și panoul încă lipsește. Nu repetă trimiterea. Comportamentul atingerii rămâne de observat pe iPhone fizic.
+
 ## Verificări locale pentru Orbită din 12 decembrie 2026
 
 Pe Linux, analiza sintactică a [testului Swift](VoostUITests.swift) a trecut în modul Swift 5. Cu un export fictiv, [scriptul](run.py) a acceptat 32 de capturi și a respins 31. Cele șase teste din `node --test tests/mesh.test.cjs` și [proba Node cu fragmente Swift](../Tests/exercise.cjs) au trecut. La reconectare, numai A a primit confirmarea preluării. Au rămas două cazuri.
 
-O probă temporară în Chrome cu atingere simulată, pagina locală și un substitut pentru gestionarul de mesaje WebKit a verificat trimiterea din Orbită, pauza, reconectarea, reîncărcarea, resetarea și trimiterea din panou. După reconectare și reîncărcare, A afișa preluarea, B doar primirea. Compilarea cu XCTest, gesturile și etichetele de accesibilitate din WKWebView, redeschiderea aplicației și exportul efectiv al celor 32 de capturi necesită rularea în Xcode.
+O probă temporară în Chrome cu atingere simulată, pagina locală și un substitut pentru gestionarul de mesaje WebKit a verificat trimiterea din Orbită, pauza, reconectarea, reîncărcarea, resetarea și trimiterea din panou. După reconectare și reîncărcare, A afișa preluarea, B doar primirea.
 
 ## Rezultat Xcode din 12 decembrie 2026 pentru versiunea fără Orbită
 
