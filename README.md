@@ -1,79 +1,94 @@
 # Voost Rescue Mesh
 
-HACKSTAGE 2026 · Voost Vision · **Activ din 12 decembrie 2026**
+**Cum ceri ajutor la un festival fără să-ți lași prietenul singur?**
 
-**Responsabil de proiect** — Radu
+Sunteți lângă scenă. Prietenului tău i se face rău. Nu vezi niciun voluntar în mulțime, iar telefonul nu are semnal mobil.
 
-La festival, fără semnal mobil, poți trimite o alertă prin Bluetooth. Telefonul unui voluntar din apropiere o transmite la dispecerat și îți aduce răspunsul.
+Cu **Voost Rescue Mesh**, ții apăsat **SOS** două secunde. Dispozitivele din apropiere cu funcția de releu activată pot transmite alerta prin Bluetooth până la dispeceratul festivalului, fără internet. Pe telefon afli mai întâi că mesajul a ajuns, apoi că un operator a preluat cazul.
 
-- **Alertă primită** înseamnă că mesajul a ajuns la dispecerat.
-- **Alertă preluată** înseamnă că un operator și-a asumat cazul. Sosirea unei echipe rămâne neconfirmată.
+**[Încearcă simularea 3D în browser](https://voost-rescue-studio.ioan-cristian427.workers.dev/festival#sos)** · [Probe pe aparate reale](#ce-am-verificat-pe-aparate-reale) · [Demonstrație offline](#încearcă-offline-într-un-minut)
 
-**Este un exercițiu.** Aplicația nu contactează serviciile de urgență. Folosește cazuri de probă. Pe Android poți include, pentru un singur SOS, poziția reală a telefonului. Coordonatele se văd pe ecranul operatorului și rămân cu acel caz la stație.
+<!-- Video de prezentare · adaugă aici linkul final după publicare. -->
 
-## Demonstrație prin Bluetooth cu un MacBook
+<p align="center">
+  <img src="docs/juriu/sos.png" width="32%" alt="Telefonul A la Arcul de Mentă. Butonul SOS se ține apăsat două secunde.">
+  <img src="docs/juriu/primita.png" width="32%" alt="Alertă primită. Dispeceratul a primit mesajul, iar preluarea încă nu este confirmată.">
+  <img src="docs/juriu/preluata.png" width="32%" alt="Alertă preluată. Telefonul A a primit și confirmarea operatorului.">
+</p>
 
-Pregătește o dată [harta stradală offline](network/mac/README.md#pregătirea-hărții) și actualizează stația înaintea telefonului. Deschide [harta SOS în Chrome](network/mac/README.md) pe același Mac cu stația. Pe o singură Sunmi alege **Automat → Capăt → Mac BLE** și ține-o lângă operator. Pe celelalte alege **Automat → Releu → Dispecerat**. Poți inversa ordinea lor. [Pornește releele](chain/README.md#demonstrație-prin-bluetooth-cu-un-macbook) și verifică **Releu conectat** pe Mac. Pe telefonul configurat alege **Bluetooth** și traseul automat. În modul avion reactivează Bluetooth pe fiecare aparat. Stația și telefonul nu au nevoie de internet pentru această probă.
+*Același telefon în trei momente ale simulării locale.*
 
-Pentru un punct pe hartă, apasă **Include locația** pe Android, acordă permisiunea și așteaptă **Poziție pregătită**. Ține apăsat **SOS** două secunde. Mesajul pleacă și fără poziție. Pe POS-urile traversate, verde înseamnă mesaj și albastru răspuns. În Chrome verifică numărul cazului și [locul SOS](docs/adr/0003-pozitie-la-sos.md) cu precizia estimată sau **Fără locație**, apoi apasă **Preiau cazul**. Verifică pe telefon **Alertă primită** și apoi **Alertă preluată**. Pentru o nouă demonstrație apasă **Altă probă**. După simpla primire, **Înapoi la SOS** suspendă încercările de pe telefon și lasă cazul pe Mac. Poți reveni la el înainte să trimiți o alertă nouă.
+> **Prototip de exercițiu · HACKSTAGE 2026.** Aplicația nu contactează 112. Preluarea confirmă că un operator și-a asumat cazul. Sosirea unei echipe rămâne neconfirmată.
 
-În [probele fizice](docs/PROBE.md#dispecerat-mac-prin-bluetooth) am observat atât confirmări, cât și o întrerupere prelungită în care tableta indica greșit că stația era conectată. Verifică și Mac-ul înainte de demonstrație. Dacă un caz rămâne neconfirmat, **Reia aceeași alertă** după revenirea legăturii.
+## Cum ajunge un SOS prin mulțime
 
-[Atlasul CAD Beach, Please! × NIBIRU](cad/README.md) permite compararea decorului cu documentațiile publicate pentru Costinești. În [studioul CAD 3D](https://voost-rescue-cad.ioan-cristian427.workers.dev/) apasă **▶** pentru turul de 56 de secunde. Alege **Hartă** pentru străzi, satelit sau desenul organizatorului și **Atlas CAD** pentru măsurători. Pozițiile sunt estimative.
+- **Participantul** poate cere ajutor pentru sine sau pentru altcineva. Pe Android poate include [poziția de la momentul SOS](docs/adr/0003-pozitie-la-sos.md). Alerta pleacă și fără locație.
+- **Voluntarul** își poate activa telefonul ca releu. Acesta transmite mesajul criptat mai departe, fără să afișeze motivul sau poziția. Organizatorul poate instala și relee proprii.
+- **Operatorul** vede cazuri distincte chiar când două persoane trimit din același loc. Pe [harta offline](network/mac/README.md) vede punctul inițial cu precizia estimată sau **Fără locație**. El alege ce caz preia.
 
-## Încearcă offline într-un minut
-
-În Chrome, deschide [web/index.html](web/index.html) direct din copia locală a proiectului. Pe mobil, alege **Simulare locală** în aplicație. Sub marcajul **Simulare** găsești două telefoane, releul și dispeceratul pe același ecran. Mesajele circulă în memorie, fără internet sau Bluetooth.
-
-| Timp | Ce faci | Ce verifici |
-| --- | --- | --- |
-| 0–15 s | Lasă releul oprit. Alege **Deschide Orbită · A**. La **Arcul de Mentă**, ține apăsat **SOS** două secunde. | A arată **Aștept confirmarea**. |
-| 15–30 s | Apasă **Înapoi la probă**, apoi **Deschide Orbită · B**. La același reper alege **Trimite în doi pași** și **Trimite alerta SOS**. Revino la probă. | Ambele telefoane așteaptă. Dispeceratul are zero cazuri. |
-| 30–40 s | Apasă **Pornește releul**. Lasă telefoanele să reîncerce singure. | Apar două cazuri și **Primire confirmată** pe ambele telefoane. |
-| 40–50 s | Apasă **Oprește releul**, apoi doar **Preiau cazul A** la dispecerat. | Operatorul vede preluarea. Pe ambele telefoane rămâne doar primirea. |
-| 50–60 s | Pornește iar releul. Verifică separat A și B în Orbită. | Pe A vezi **Alertă preluată**, pe B **Alertă primită**. La dispecerat rămân **2 cazuri · 1 preluat**. |
-
-**Dacă nu vine răspunsul**, ține aplicația deschisă și caută un releu activ. Telefonul reîncearcă timp de 120 s. Poți apăsa mai devreme **Oprește încercarea**. Dacă vezi **Fără confirmare**, încă nu știi dacă alerta a ajuns. Oprirea nu retrage un caz deja primit. Notează durata. Când revine legătura, apasă **Reia aceeași alertă**. Se păstrează identificatorul și ora inițială.
-
-**Pentru o rundă nouă în simulare**, revino la panou, apasă **Resetare** și confirmă ștergerea. Repetă proba cu B preluat. Doar B trebuie să vadă preluarea.
-
-## Pe telefon și la stație
-
-- **[Android](android/README.md)** · Rulează `android/build.sh` și instalează **Voost · Exercițiu**. Pe primul Android (12+) alege **Probă cu două dispozitive**, pe al doilea **Releu**. A, B și operatorul împart primul ecran. Alerta și confirmarea trec prin al doilea aparat.
-- **[iPhone](ios/README.md)** · În Xcode deschide `ios/Voost.xcodeproj`, alege schema **Voost**, destinația iOS 16+ și **Run**. Proba A/B a trecut în iOS Simulator cu transport simulat. Bluetooth pe iPhone fizic rămâne de verificat.
-- **[Stație pe calculator](network/README.md)** · Din rădăcina proiectului rulează `python3 network/server.py`. Ține deschisă consola la `http://127.0.0.1:8788/`. În Chrome cu Web Bluetooth, apasă **Conectează releul** după pornirea lui. Pentru Wi-Fi privat folosește [opțiunea `--lan`](network/README.md#wi-fi-privat-și-https-opționale) și portul 8787 pe telefoane.
-
-**La prima configurare cu roluri separate**, alege o singură stație, pe calculator sau pe un telefon în rolul **Dispecerat**. Pe A și pe B alege **Participant**, introdu doar codul propriu de 16 cifre de la stație și apasă **Continuă**. Voluntarul alege **Releu**, fără coduri.
-
-Pentru traseul offline, activează Bluetooth fără asociere, acordă permisiunile și alege **Doar Bluetooth** pe aparatele cu adresă salvată. Oprește celelalte retransmiteri. Repetă proba cu aplicațiile participanților și consola în prim-plan. La final, oprește încercările. Confirmă **Resetare** la stația IP cât timp rulează serviciul. Pe fiecare mobil alege **Resetare** și **Șterge**. Redistribuie codurile noi.
-
-În [proba cu A și B pe aparate distincte](docs/PROBE.md#două-alerte-de-pe-două-aparate-o-singură-preluare-pe-calculator), A a transmis prin Bluetooth către B. B a trimis ambele alerte prin HTTP pe USB la calculator. Doar A a văzut preluarea.
-
-Pentru probele în sală, [Voost · Lanț](chain/README.md) oferă ordine fixă și alegerea automată a vecinului pe tablete de test. Modul automat a fost încercat în sală. [Jurnalele POS](chain/timing/README.md) permit confruntarea cadrelor între tablete. [Seriile individuale](docs/RAZA-SERII.md) păstrează distanța declarată și ultima corecție. [Diagnosticul opțional prin Motorola](chain/wireless/README.md) are propria probă Wi-Fi, separată de transmisia alertei.
-
-[Ce rămâne de verificat](docs/ROADMAP.md) · [Contract de transport](docs/TRANSPORT.md) · [Probe locale A/B](tests/OFFLINE.md)
-
-## Lucru în echipă
-
-Voost Rescue Mesh și [Voost X](https://github.com/Voost-Vision/hackstage-voost-x) sunt singurele proiecte active. Fiecare responsabil își coordonează agenții și validează propria demonstrație.
-
-[Reguli de lucru](AGENTS.md) · [Glosar](GLOSSARY.md) · [Prompt de lucru](docs/PROMPT.md) · [Alerta fără semnal](docs/adr/0002-alerta-fara-semnal.md) · [Primire și preluare](docs/adr/0001-primire-si-preluare.md)
-
-## Surse, licențe și contribuții AI
-
-Echipa a stabilit scenariul și deciziile de produs. OpenAI Codex (GPT-6.3 Astra) a contribuit la implementare, interfețe, simulări, teste, documentație, grafică, animație și muzică. [Terminalele Mesh](web/mesh.js) folosesc Web Crypto. Simulatorul folosește date fictive. Pentru proba de teren, Codex a implementat [citirea unei poziții Android în prim-plan](tests/phone-fix/README.md), [pachetul geografic](tests/geo-packet/README.md), [probele pe traseu](chain/tests/geo-route/README.md), jurnalul local și afișarea offline. Poziția vine numai de la telefonul participantului. Codex a implementat și [revenirea pe T1 cu acord unic](chain/tests/t1-recovery/README.md), [verificările stației](network/mac/radio/resume/README.md) și [refacerea legăturii Android](chain/tests/central-resume/README.md).
+Dacă legătura se întrerupe, telefonul păstrează [ultima stare confirmată](docs/adr/0001-primire-si-preluare.md) și reîncearcă timp de 120 de secunde. **Fără confirmare** înseamnă că încă nu știm dacă mesajul a ajuns. Butonul **Reia aceeași alertă** păstrează același caz.
 
 <details>
-<summary>Inventare de componente, surse și licențe</summary>
+<summary>Vezi pe harta operatorului cum apar două alerte din același punct</summary>
 
-- [Orbită](docs/ORBITA-ACCES.md#surse-și-contribuții), [clientul Android](android/CENTRAL.md#surse-și-contribuții), [releul BLE](android/BLE.md#surse-și-contribuții), [lanțul Sunmi](chain/README.md) și [aplicația iOS](ios/README.md#surse-și-contribuții) folosesc API-urile browserului, Android SDK 33 și Apple SDK pentru iOS 16+.
-- [Stația Mac și harta](network/mac/README.md#verificare-și-surse) au fost implementate în proiect cu OpenAI Codex (GPT-6.3 Astra), inclusiv stilul stradal, serviciul de afișare și testele. Harta locală folosește [OpenLayers 10.11.0](https://openlayers.org/) (BSD-2-Clause) și date © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL 1.0), extrasul România [Geofabrik](https://download.geofabrik.de/europe/romania.html) în format Shortbread 1.0. Au folosit Apple Clang 16.0.0, macOS SDK 15.2, Cocoa, WebKit și CoreBluetooth (licența Apple), Python 3.9.6 (PSF License Version 2) și Chrome 158.0.8127.108 (licența Google Chrome). [Capturile fizice și rezultatele](docs/PROBE.md#dispecerat-mac-prin-bluetooth) provin din exercițiile echipei.
-- [Stația IP](network/README.md#surse-și-contribuții) a fost testată cu biblioteca standard Python 3.12.3 (PSF License Version 2) și OpenSSL 3.0.13 (Apache-2.0) pentru TLS. Vezi și [consola exclusiv BLE](desktop/README.md#surse-și-contribuții), [laboratorul de mulțime](lab/README.md#limite-și-surse), [fișa de teren](hall/README.md#surse-și-contribuții) și [instrumentele de test](tests/OFFLINE.md#surse-și-contribuții).
-- Propunerile pentru [participant](concepts/mobile/README.md#surse-și-limite) și [operator](concepts/operator/README.md#surse-și-contribuții), [galeria](presentation/kit/README.md#surse-și-contribuții), [prezentarea live](presentation/live/README.md#proveniență-și-contribuții), [filmul probei fizice](film/proba/SURSE.md), [Atlas](film/atlas/README.md#surse-versiuni-licențe-și-contribuții) și [Cinema](film/cinema/README.md#proveniență-și-contribuții) au inventare separate.
-- [Materialele filmului „Rămân cu tine”](film/multime/README.md#surse-și-contribuții) includ animație și muzică realizate cu OpenAI Codex, voci sintetice și efecte ElevenLabs. Cadrele sunt simulate.
-- [Atlasul CAD](cad/README.md#surse-licențe-și-contribuții) folosește datele [documentațiilor publice](cad/project/README.md), hărțile ilustrate, OpenStreetMap și Copernicus. Include analize și reconstrucții realizate în proiect cu OpenAI Codex, Open CASCADE, ezdxf și Three.js. [Studioul CAD și suprapunerea](cad/publicare/README.md) folosesc aceeași geometrie, regia din acest depozit și fundaluri opționale de la furnizori.
-- [Studioul 3D](festival/README.md#origine-licențe-și-ai) folosește Three.js 0.180.0 (MIT). [Sursele decorului](festival/SURSE.md) includ observații din filmări publice, ESA WorldCover 2021 v200 (CC BY 4.0), Copernicus Sentinel și repere OpenStreetMap (ODbL 1.0).
+![Dispeceratul cu două cazuri suprapuse pe hartă. A este preluat, B așteaptă în continuare.](docs/juriu/dispecerat.png)
+
+[Probă în Chrome](network/test_browser.cjs) cu alerte și coordonate fictive pe harta offline din București. Date © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), prin Geofabrik.
 
 </details>
 
-[Metoda de măsurare și verificarea evaluatorului](bench/README.md). OpenAI Codex a generat evaluatorul și testele sale cu biblioteca standard Python și exemple fictive create pentru exercițiu. Performanța produsului se raportează după o probă pe o versiune identificată.
+## Două alerte, o singură preluare
+
+[Intră în festivalul 3D](https://voost-rescue-studio.ioan-cristian427.workers.dev/festival#sos) și joacă rolul operatorului într-un browser cu WebGL 2.
+
+1. Apasă **SOS în mulțime** de două ori. Așteaptă să vezi **Alertă primită** pe ambele telefoane.
+2. Selectează **SOS A**, oprește **Releu** și apasă **Preiau cazul A**. Tu ai preluat cazul, dar niciun telefon nu a aflat încă.
+3. Pornește din nou **Releu**. Pe A apare **Alertă preluată**. Pe B rămâne **Alertă primită**. La dispecerat sunt tot două cazuri.
+
+[![Simularea 3D a festivalului. Traseul alertei A trece prin mulțime până la cortul medical M1. Operatorul poate prelua cazul.](docs/juriu/festival.jpg)](https://voost-rescue-studio.ioan-cristian427.workers.dev/festival#sos)
+
+*În [modelul 3D](festival/exercitiu/README.md), publicul, corturile și incidentele sunt fictive. Traseul ilustrează schimbul de mesaje. Distanțele și timpii din model nu estimează acoperirea Bluetooth.*
+
+## Ce am verificat pe aparate reale
+
+| Probe din 12 decembrie 2026 | Rezultate observate |
+| --- | --- |
+| [Motorola → trei relee Sunmi → MacBook](docs/PROBE.md#traseu-impus-și-retur-demonstrat) | În cazul nr. 3, telefonul a confirmat primirea după **3,4 s** și preluarea după **294,1 s** de la trimitere. Al doilea timp include pauza, reacția operatorului și reluarea. |
+| [Mod avion, Wi-Fi oprit, Bluetooth reactivat](docs/PROBE.md#modul-avion-pe-participant-și-la-capăt) | În cazul nr. 7, cu aceste setări pe Motorola și pe ultimul releu, primirea s-a confirmat în **2,1 s**. Operatorul nu a preluat cazul în cele 120 s de observație. |
+| [Două dispozitive, un singur caz preluat](docs/PROBE.md#două-alerte-de-pe-două-aparate-o-singură-preluare-pe-calculator) | A a transmis prin Bluetooth către B. B a trimis ambele alerte la calculator prin HTTP pe USB. După reconectare, [A a primit preluarea](docs/probe-ble/after-A.png), [B doar primirea](docs/probe-ble/final-B.png). [Stația a păstrat două cazuri](docs/probe-ble/station.png). |
+
+**Limite.** Într-o [probă fără răspuns](docs/PROBE.md#alegerea-automată-și-proba-fără-răspuns), ultima tabletă indica o conexiune, deși Mac-ul căuta releul. Acoperirea într-o mulțime reală rămâne de măsurat. Pe iPhone am verificat fluxul [în simulator](docs/PROBE.md#ios-în-simulator).
+
+Pentru un [prim pilot](docs/FEZABILITATE-FESTIVAL.md) propunem o zonă delimitată, cu participanți înscriși, relee Android verificate de organizator și un operator la stație. Am măsura câte alerte ajung și câte răspunsuri se întorc după întreruperi.
+
+## Încearcă offline într-un minut
+
+Descarcă proiectul din **Code → Download ZIP**, dezarhivează-l și deschide [web/index.html](web/index.html) în Chrome din copia locală. Simulatorul folosește logica de mesagerie a aplicației, cu două telefoane și un releu simulate.
+
+1. Lasă releul oprit. Alege **Deschide Orbită · A**, ține apăsat **SOS** două secunde și apasă **Înapoi la probă**. La același reper, apasă **Trimite alerta B**.
+2. Apasă **Pornește releul**. După ambele confirmări de primire, apasă **Oprește releul**, apoi **Preiau cazul A**.
+3. Repornește releul. Verifică preluarea numai pe A și **2 cazuri · 1 preluat** la dispecerat. Apasă **Resetare**, confirmă și repetă alegând B.
+
+[Ghid pentru telefoane și stație](docs/DEMO.md) · [Android](android/README.md) · [iOS](ios/README.md) · [Protocolul alertelor](docs/TRANSPORT.md) · [Teste automate](tests/OFFLINE.md) · [Ce mai avem de verificat](docs/ROADMAP.md)
+
+## Echipa, sursele și contribuțiile AI
+
+**Voost Vision · HACKSTAGE 2026** · Responsabil de proiect — **Radu**
+
+Echipa a stabilit scenariul și deciziile de produs. Radu a condus probele din sală și a operat dispeceratul. OpenAI Codex (GPT-6.3 Astra) a contribuit la cod, interfețe, simulări, teste, configurarea aparatelor, analiza jurnalelor, documentație, grafică, animație și muzică. Capturile provin din simulatorul aplicației, din proba hărții și din exercițiul 3D al proiectului.
+
+<details>
+<summary>Biblioteci, date, licențe și contribuții pe componente</summary>
+
+- [Terminalele Mesh](web/mesh.js) folosesc Web Crypto. Datele simulatorului sunt fictive. Pentru proba de teren, Codex a implementat [citirea unei poziții Android în prim-plan](tests/phone-fix/README.md), [pachetul geografic](tests/geo-packet/README.md), [probele pe traseu](chain/tests/geo-route/README.md), [jurnalul local](tests/trial-log/README.md) și afișarea offline. Poziția vine numai de la telefonul participantului și rămâne la stație până la resetare.
+- Codex a implementat [revenirea pe primul releu cu acord unic](chain/tests/t1-recovery/README.md), [verificările stației](network/mac/radio/resume/README.md) și [refacerea legăturii Android](chain/tests/central-resume/README.md).
+- [Orbită](docs/ORBITA-ACCES.md#surse-și-contribuții), [clientul Android](android/CENTRAL.md#surse-și-contribuții), [releul BLE](android/BLE.md#surse-și-contribuții), [lanțul Sunmi](chain/README.md) și [aplicația iOS](ios/README.md#surse-și-contribuții) folosesc API-urile browserului, Android SDK 33 și Apple SDK pentru iOS 16+.
+- [Stația Mac și harta](network/mac/README.md#verificare-și-surse) au fost implementate în proiect cu OpenAI Codex (GPT-6.3 Astra), inclusiv stilul stradal, serviciul de afișare și testele. Harta locală folosește [OpenLayers 10.11.0](https://openlayers.org/) (BSD-2-Clause) și date © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL 1.0), extrasul România [Geofabrik](https://download.geofabrik.de/europe/romania.html) în format Shortbread 1.0. Au folosit Apple Clang 16.0.0, macOS SDK 15.2, Cocoa, WebKit și CoreBluetooth (licența Apple), Python 3.9.6 (PSF License Version 2) și Chrome 158.0.8127.108 (licența Google Chrome). [Capturile fizice și rezultatele](docs/PROBE.md#dispecerat-mac-prin-bluetooth) provin din exercițiile echipei.
+- [Stația IP](network/README.md#surse-și-contribuții) a fost testată cu biblioteca standard Python 3.12.3 (PSF License Version 2) și OpenSSL 3.0.13 (Apache-2.0) pentru TLS. Vezi și [consola exclusiv BLE](desktop/README.md#surse-și-contribuții), [laboratorul de mulțime](lab/README.md#limite-și-surse), [fișa de teren](hall/README.md#surse-și-contribuții) și [instrumentele de test](tests/OFFLINE.md#surse-și-contribuții).
+- Propunerile pentru [participant](concepts/mobile/README.md#surse-și-limite) și [operator](concepts/operator/README.md#surse-și-contribuții), [recepția SOS](concepts/sos/receptie/README.md#surse-și-contribuții), [galeria](presentation/kit/README.md#surse-și-contribuții), [prezentarea live](presentation/live/README.md#proveniență-și-contribuții), [filmul probei fizice](film/proba/SURSE.md), [Atlas](film/atlas/README.md#surse-versiuni-licențe-și-contribuții), [Cinema](film/cinema/README.md#proveniență-și-contribuții) și [Cinema cu Orbită](film/cinema/orbita/README.md#surse-licențe-și-ai) au inventare separate.
+- [Materialele filmului „Rămân cu tine”](film/multime/README.md#surse-și-contribuții) includ animație și muzică realizate cu OpenAI Codex, voci sintetice și efecte ElevenLabs. Cadrele sunt simulate.
+- [Atlasul CAD](cad/README.md#surse-licențe-și-contribuții) folosește datele [documentațiilor publice](cad/project/README.md), hărțile ilustrate, OpenStreetMap și Copernicus. Include analize și reconstrucții realizate în proiect cu OpenAI Codex, Open CASCADE, ezdxf și Three.js. [Studioul CAD și suprapunerea](cad/publicare/README.md) folosesc aceeași geometrie, regia din acest depozit și fundaluri opționale de la furnizori.
+- [Studioul 3D](festival/README.md#origine-licențe-și-ai) folosește Three.js 0.180.0 (MIT). [Sursele decorului](festival/SURSE.md) includ observații din filmări publice, ESA WorldCover 2021 v200 (CC BY 4.0), Copernicus Sentinel și repere OpenStreetMap (ODbL 1.0).
+- [Metoda de măsurare](bench/README.md) separă reacția operatorului de confirmarea afișată pe telefon. Codex a generat evaluatorul și testele sale cu biblioteca standard Python și exemple fictive create pentru exercițiu.
+
+</details>
