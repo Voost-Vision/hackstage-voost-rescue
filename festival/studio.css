@@ -25,3 +25,4 @@ body.collapsed aside,body.clean .chrome,[hidden]{display:none!important}body.col
 #ruler span{display:block;position:relative;padding-bottom:4px;border-bottom:2px solid var(--mint)}#ruler span:before,#ruler span:after{content:"";position:absolute;bottom:0;height:6px;border-left:2px solid var(--mint)}#ruler span:before{left:0}#ruler span:after{right:0}
 @media(min-width:761px) and (max-width:980px){#brand span{display:inline}#telemetry{top:68px;right:13px}}
 @media(min-width:761px) and (max-width:915px){#telemetry{display:none}}
+#observed{border-left:3px solid var(--mint);padding:8px 14px;background:#1f2936}#observedTitle{color:var(--mint)}

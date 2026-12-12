@@ -84,28 +84,18 @@ function stall(block,shop) {
   }
   if(textile) dresses(block,w,trim)
   else service(block,shop)
-  // Brise-soleil cu benzi, acoperiș de cort sau fronton în trepte.
+  // Siluete de module joase, cu atic plin sau cadru deschis.
   if(style===0) {
-    for(const side of [-1,1]){
-      const e=side*(w/2+.1)
-      b.face([e,height+.09,.76],[0,height+1.61,.76],[0,height+1.61,-t],[e,height+.09,-t],trim,linen)
-      b.face([e,height+.09,.76],[0,height+.09,.76],[0,height+1.61,.76],null,cream,flute)
-      b.face([e,height+.09,-t],[0,height+.09,-t],[0,height+1.61,-t],null,wall)
-      d.beam([e,height+.1,.78],[0,height+1.61,.78],.089,W,neon)
-    }
+    b.box(0,height+.34,-.67,w,.57,1.21,trim,flute)
+    b.panel(0,height+.57,-.056,w-.15,.05,W,neon)
   } else if(style===1) {
-    b.box(0,height+.33,-.74,w*.75,.52,1.31,wall,flute)
-    b.box(0,height+.69,-.74,w*.51,.21,1.31,trim)
-    b.panel(0,height+.52,-.07,w*.71,.05,W,neon)
+    for(const s of [-1,1]) b.box(s*(w/2-.1),height+.41,-.43,.2,.8,.2,iron)
+    b.box(0,height+.78,-.43,w,.16,.2,iron)
   } else {
     for(let i=-3;i<=3;i++) b.box(i*w*.133,height+.27,-t*.53,.23,.36,t*.81,cream,wood)
   }
-  for(let i=0;i<11;i++){
-    const l=w*(i/11-.5),r=l+w/11
-    const c=i%2?trim:cream
-    b.face([l,2.83,1.57],[r,2.83,1.57],[r,3.15,.06],[l,3.15,.06],c,linen)
-    d.panel((l+r)/2,2.74,1.57,r-l,.18,c,linen)
-  }
+  b.box(0,2.92,.8,w,.12,1.54,style===1?iron:trim)
+  d.panel(0,2.91,1.576,w-.2,.052,W,honey)
   const span=Math.min(w*.82,6.1)
   b.box(0,3.51,.196,span+.18,span*.216+.12,.29,iron)
   b.panel(0,3.51,.352,span,span*.216,W,sign(id))

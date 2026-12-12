@@ -68,15 +68,23 @@ export const places=[
   ]],
   ['Atracții și sport',[
     ['roata','Roata panoramică',views['Roată']],
-    ['carusel','Leagăne și pendul',[-139,21,-88,-138,11,-147,52]],
+    ['tren','Trenulețul promenadei',[212,2.15,61,201,1.04,53,35],'park'],
+    ['vele','Pavilionul cu vele',[-42,4,43,-57,5.4,24,44],'park'],
+    ['arcada','Arcada dinspre atracții',[-235,3.5,-224,-221,5.5,-194,42]],
+    ['carusel','Leagăne și pendul',[-142,21,-88,-138,16,-147,52]],
     ['planete','Muzeul Planetelor',[-101,23,110,-145,9,38,53],'park'],
     ['jocuri','Hype Play · jocuri și cupolă',[253,47,181,190,2,109,57]],
+    ['tobogane','Piste și rampe colorate',[192,10,109,166,6.6,81,48]],
+    ['gonflabile','Parcurs gonflabil',[221,15,155,178,3,136,42]],
+    ['escalada','Turn de escaladă',[190,5.2,125,200,6.6,110,56]],
+    ['umbrare','Umbrare și piața de jocuri',[202,1.7,166,181,4.35,154,61]],
     ['fantana','Fântâna sferică',[250,6,188,239,4.5,169,50]],
     ['cupola','Sub cupola de jocuri',[233,2.1,87,232,1.1,80,74]],
-    ['cinema','Space Theater · ecran de 33 m',[153,13,16,121,5.1,10,46]],
+    ['cinema','Space Theater · ecran de 33 m',[148,6,24,121,5.1,13,44]],
     ['ateliere','Jocuri, terarii și ateliere',[-197,6,-9,-175,2.6,-33,51]],
     ['tiroliana','Tiroliana de pe peluză',[-38,26,-67,-57,8,-9,55]],
     ['sport','Padel și baschet',views.Sport],
+    ['terenuri','Terenurile de vară',[-36,16,-53,-52,1,-80,57],'park'],
     ['role','Pista cu role',[-205,12,4,-224,0,-18,52],'park'],
     ['fotbal','Minifotbal',[-108,17,150,-90,0,127,53],'park']
   ]],
@@ -88,6 +96,7 @@ export const places=[
     ['coasta','De la epavă la lac',[1627,1140,1551,146,0,1303,58]]
   ]],
   ['Dincolo de incintă',[
+    ['corturi','Glamping · aspect orientativ',[-204,3.8,-311.5,-177,1.47,-311.4,57]],
     ['camping','Camping',[-168,36,-388,-43,0,-279,53]],
     ['parcare','Parcarea de vest',[-488,92,155,-403,0,-84,52]],
     ['autocare','Autocare și platformă',[-333,48,-250,-405,0,-310,55]],
@@ -127,4 +136,17 @@ export const coast=[
   [284,113,-146,-102,11,52,55],
   [1,88,-73,-123,15,113,53],
   [-110,45,2,-140,16,144,55]
+];
+
+// Turul pornește dinspre bazin și urcă deasupra copertinelor.
+export const detailsTour=[
+  [251,10.7,193,240,4.7,167,48],
+  [234,13.7,167,213,3.8,137,53],
+  [218,16.3,146,197,4.4,116,54],
+  [208,19.5,124,184,5,92,55],
+  [195,23,105,159,6.6,87,52],
+  [166,28,108,116,6,112,54],
+  [128,34,103,63,7.2,147,55],
+  [92,24,94,52,10,151,53],
+  [67,12,100,54,10,154,54]
 ];

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as T from 'three'
 import { create } from './index.js'
+import { caption, finish, sign, uv } from './atlas.js'
+import { measure, plane } from './masuratori.mjs'
 import { front, market, food, cafe, fashion, north, lane, crescent, south } from './market.js'
 
 const camera = new T.PerspectiveCamera(48,16/9,.08,780)
@@ -70,7 +72,7 @@ test('geometrie finită în cele două amprente, culoare libere pe toată înăl
   }
 })
 
-test('la 1,66 m se vede firma CAISĂ și pavajul este la 25 mm',t=>{
+test('la 1,66 m se vede panoul de înghețată și pavajul este la 25 mm',t=>{
   camera.position.set(95,1.66,-28)
   camera.lookAt(78,2.47,-37.4)
   camera.updateMatrixWorld()
@@ -160,7 +162,7 @@ test('editarea unui stand rămâne locală și supraviețuiește schimbării edi
   root.updateMatrixWorld(true)
 })
 
-test('83 de firme distincte, cu numerele complete pe fiecare categorie și ID-urile inițiale',()=>{
+test('83 de identificatori distincți, cu numerele complete pe fiecare categorie și ID-urile inițiale',()=>{
   const vendors=[...front,...market]
   assert.equal(new Set(vendors.map(o=>o.name)).size,83)
   for(const [kind,start,count] of [[food,1,48],[cafe,49,8],[fashion,1,27]]){
@@ -216,4 +218,103 @@ test('cadrele noi au deschidere spre firme și spre ambele scene, în fiecare ed
         label+' '+hit?.object.parent.name+' '+hit?.point.toArray())
     }
   }
+})
+
+test('panourile comerciale indică produse sau categorii, fără numele din editor',()=>{
+  const vendors=[...front,...market]
+  const ids=new Set(vendors.map(shop=>shop.name))
+  for(const shop of vendors){
+    assert.ok(!ids.has(caption(shop)))
+    assert.equal(caption(shop),shop.food ?? shop.kind.toUpperCase())
+  }
+  assert.equal(caption(front[3]),'ÎNGHEȚATĂ')
+})
+
+test('la nivelul ochilor se văd coloanele, meniul și peretele scenei în ambele ediții',()=>{
+  const ray=new T.Raycaster()
+  for(const edition of ['festival','park']){
+    for(const [x,z,name,depth] of [
+      [82,-28,'Terasele de est',-19.54],
+      [110,-28,'Terasele de est',-19.54],
+      [161,-28,'Terasele de est',-19.54],
+      [196,-28,'Terasele de est',-19.54],
+      [83+18*.69*.218,-28,'Stand · CAISĂ',-38.945],
+      [150,35,'Amfiteatrul The Fool',45.54]
+    ]){
+      camera.position.set(x,1.66,z)
+      frame(0,.45,edition)
+      ray.set(camera.position,new T.Vector3(0,0,Math.sign(depth-z)))
+      const [hit]=ray.intersectObjects(solids,false)
+      assert.equal(hit?.object.parent.name,name)
+      const delta=Math.abs(hit.point.z-depth)
+      if(name==='Terasele de est') assert.ok(delta>.45 && delta<.65)
+      else assert.ok(delta<.003)
+    }
+  }
+})
+
+test('omografia păstrează colțurile și respinge o fațadă fără arie',()=>{
+  const corners=[[11,7],[105,9],[122,95],[19,97]]
+  const project=plane(corners)
+  for(const [i,[x,y]] of [[0,0],[1,0],[1,1],[0,1]].entries()){
+    const [a,b]=project(x,y)
+    assert.ok(Math.hypot(a-corners[i][0],b-corners[i][1])<1e-8)
+  }
+  assert.throws(()=>plane([[1,0],[2,0],[3,0],[4,0]]),/degenerat/)
+})
+
+test('reproiecția geometriei și a pasului din texturile emise',async()=>{
+  const {holes,screen,theater:[front,oblique],restaurant,periods,shade}=await measure()
+  assert.deepEqual(holes,{columns:110,rows:34})
+  assert.ok(Math.abs(screen.width-6.3)<1e-5)
+  assert.ok(front.corners.max<5 && front.edges.max<5)
+  assert.ok(oblique.corners.max<23 && oblique.edges.max<25)
+  assert.equal(restaurant.px.length,16)
+  assert.ok(restaurant.max<9)
+  assert.ok(periods.trim.meanError<.5 && periods.counter.meanError<.25)
+  assert.ok(shade.day.mean<16 && shade.aerial.mean<6)
+  assert.ok(shade.hemX>415 && shade.hemX<450 && shade.hemError<5)
+  assert.ok(shade.videoDelta<.1)
+})
+
+test('harta liniară distinge pânza de aluminiu și păstrează textele separate',()=>{
+  const body=stands.get('Amfiteatrul The Fool').children[0]
+  const {roughnessMap,metalnessMap,emissiveMap}=body.material
+  assert.equal(roughnessMap,metalnessMap)
+  assert.equal(roughnessMap.colorSpace,T.NoColorSpace)
+  const sample=(id,channel)=>{
+    const {width,height,data}=roughnessMap.image
+    const [u,v,s,t]=uv[id]
+    return data[(Math.floor((v+t)*height/2)*width+Math.floor((u+s)*width/2))*4+channel]
+  }
+  assert.ok(sample(finish.linen,1)>sample(finish.aluminium,1))
+  assert.ok(sample(finish.aluminium,2)>sample(finish.linen,2))
+  const signs=Array.from({length:front.length+market.length+2},(_,i)=>sign(i))
+  assert.ok(Object.values(finish).every(id=>!signs.includes(id)))
+  const [u,v,s,t]=uv[finish.bar]
+  const {width,height,data}=emissiveMap.image
+  let lit=0
+  for(let y=t*height;y<v*height;y++) for(let x=u*width;x<s*width;x++){
+    const i=4*(width*y+x)
+    if(data[i]>200 && data[i+2]>130) lit++
+  }
+  assert.ok(lit>300)
+})
+
+test('frontul dinspre exterior rămâne pe scenă și urmează pivotul The Fool',()=>{
+  const stage=stands.get('Amfiteatrul The Fool')
+  const ray=new T.Raycaster()
+  assert.equal([...stands.keys()][22],stage.name)
+  assert.ok(stage.children[0].geometry.boundingBox.min.z>=-5.156)
+  for(const angle of [Math.PI,.41]){
+    stage.rotation.y=angle
+    stage.updateMatrixWorld(true)
+    const origin=stage.localToWorld(new T.Vector3(1,6.115,-13))
+    const goal=stage.localToWorld(new T.Vector3(1,6.115,-4.978))
+    ray.set(origin,goal.clone().sub(origin).normalize())
+    const [hit]=ray.intersectObject(stage.children[0])
+    assert.ok(hit && hit.point.distanceTo(goal)<1e-4)
+  }
+  stage.rotation.y=Math.PI
+  stage.updateMatrixWorld(true)
 })

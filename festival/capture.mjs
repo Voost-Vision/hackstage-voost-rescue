@@ -5,7 +5,8 @@ import {once} from 'node:events';
 
 const still=process.argv.includes('--stills');
 const custom=process.argv.find(s=>s.endsWith('.json'));
-const compact=process.argv.includes('--mic');
+const review=process.argv.includes('--detalii');
+const compact=review||process.argv.includes('--mic');
 if(compact&&(still||custom))throw Error('Varianta mică folosește survolul festivalului.');
 const [fps,width,height]=compact?[18,768,432]:[24,1920,1080];
 mkdirSync('build',{recursive:true});
@@ -37,7 +38,7 @@ try{
       if(project.sequence==='mine'&&project.shots.length<2)throw Error('Traseul personal trebuie să aibă cel puțin două cadre.');
     }
     const n=Math.round(seconds*fps);
-    const out=compact?'build/survol-mic.mp4':custom?'build/regie.mp4':'build/survol.mp4';
+    const out=review?'build/detalii.mp4':compact?'build/survol-mic.mp4':custom?'build/regie.mp4':'build/survol.mp4';
     const ff=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-threads','1','-filter_threads','1',
       '-f','image2pipe','-framerate',String(fps),'-c:v','mjpeg','-i','pipe:0',
       '-an','-vf','scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p',
@@ -48,8 +49,9 @@ try{
     try{
       for(let i=0;i<n;i++){
         const at=i/(n-1),t=baseTime+i/fps;
-        const params=custom?undefined:{night:.33+.52*at,crowd:1,haze:.68,quality:compact?'low':'high'};
-        const jpeg=await getFrame({t,at,params});
+        const params=custom?undefined:review?{night:.24,crowd:.84,haze:.47,quality:'low',edition:'park'}:
+          {night:compact?.37:.33+.52*at,crowd:1,haze:.68,quality:compact?'low':'high'};
+        const jpeg=await getFrame({t,at,params,sequence:review?'detailsTour':undefined});
         if(!ff.stdin.write(jpeg))await once(ff.stdin,'drain');
         if(i%(fps*4)===0)console.log(i+'/'+n);
       }

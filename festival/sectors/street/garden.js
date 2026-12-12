@@ -53,7 +53,7 @@ function tree({base:b},h,rng) {
   }
 }
 
-function planter(block,x,z,h,isPalm,rng) {
+function planter(block,x,z,h,isPalm,rng,young=false) {
   const {base:b,detail:d}=block
   block.at(x,z,0,()=>{
     b.trunk(0,0,0,1.24,0,.44,0,1.39,0xccb497,9)
@@ -67,7 +67,8 @@ function planter(block,x,z,h,isPalm,rng) {
       b.face([x-.15,.46,z+.06],[x+.15,.46,z-.1],[x*1.17,.71+rng()*.64,z*1.17],null,leaf[j%6])
       d.face([x+.12,.46,z+.19],[x-.1,.46,z-.11],[x*1.23,.86+rng()*.36,z*1.23],null,leaf[(j+2)%6])
     }
-    if(isPalm) palm(block,h,rng)
+    if(young) sapling(b,h,rng)
+    else if(isPalm) palm(block,h,rng)
     else tree(block,h,rng)
     block.contact(0,0,5.51,5.51)
     for(const s of [-1,1]) {
@@ -124,61 +125,119 @@ function border(block,x,z,rng) {
   block.pool(x,z+.69,3.8,2.19,0xffb36e)
 }
 
-function bench({base:b,detail:d},x,z) {
-  for(const s of [-1,1]) b.box(x+s*.87,.201,z,.173,.4,.522,iron)
-  for(let i=0;i<4;i++) b.box(x,.446,z-.213+i*.143,2.54,.085,.134,timber,wood)
-  for(const s of [-1,1]) d.box(x+s*.87,.608,z-.29,.069,.593,.069,iron)
-  d.box(x,.797,z-.31,2.54,.232,.088,timber,wood)
+function bench({base:b},x,z) {
+  for(const s of [-1,1]) b.box(x+s*1.193,.201,z,.154,.4,.522,0xeae8df)
+  b.box(x,.446,z,2.54,.106,.522,0xf5f3ed)
 }
 
-// Ghirlande pe cabluri parabolice, paralele cu fiecare front.
-function festoon(block,l,r,z,offset) {
-  const {base:b}=block
-  const spans=Math.ceil((r-l)/16), span=(r-l)/spans
-  const cable=(x,y)=>[x,y,z]
-  for(let i=0;i<=spans;i++){
-    const left=l+i*span
-    b.box(left,2.36,z,.133,4.72,.133,iron)
-    b.box(left,.363,z,.273,.724,.273,dusk,flute)
-    b.box(left,4.803,z,.19,.28,.19,W,ice)
-    block.contact(left,z,1.54,1.22)
-    block.pool(left,z,6.83,6.58,(i+offset)%3?0xffbe6e:0x72dafa)
-    if(i===spans) break
-    const node=j=>cable(left+span*j/12,4.62-3.63*j/12*(1-j/12))
-    for(let j=0;j<12;j++){
-      const [x,y]=node(j)
-      const [nx,ny]=node(j+1)
-      b.face(cable(x,y),cable(nx,ny),cable(nx,ny+.025),cable(x,y+.025),iron)
-      if(!j) continue
-      const cold=(j+offset)%4===0
-      const delay=j%3===0 ? .34:.123
-      b.panel(x,y-delay/2,z,.031,delay,iron)
-      const center=y-delay-.091
-      for(let k=0;k<4;k++){
-        const edge=i=>[x+Math.cos(i*tau/4)*.083,center,z+Math.sin(i*tau/4)*.083]
-        b.face([x,center+.112,z],edge(k+1),edge(k),null,W,cold?ice:honey)
-        b.face([x,center-.092,z],edge(k),edge(k+1),null,W,cold?ice:honey)
-      }
-      block.halo(x,y-delay-.09,z+.075,.86,cold?0x87f6ff:0xffbd5a)
+// Trunchi subțire și patru volume de frunziș pe frontul pietonal.
+// Cele 27 de eșantioane păstrează secvența aleatoare a restului platoului.
+function sapling(b,h,rng) {
+  b.trunk(0,.44,0,.098,0,h*.74,0,.044,0x694e37,6,false)
+  for(let i=0;i<4;i++){
+    const a=2.4*i,r=i===3?0:.65
+    const x=r*Math.cos(a),z=r*Math.sin(a),y=h*(i===3 ? .9 : .61+rng()*.16)
+    b.beam([0,h*.45,0],[x,y,z],.052,0x694e37)
+    const ring=Array.from({length:6},(_,j)=>
+      [x+Math.cos(j*tau/6),y+rng()*.53,z+Math.sin(j*tau/6)])
+    for(const [j,p] of ring.entries()){
+      const q=ring[(j+1)%6]
+      b.face([x,y+1.23,z],q,p,null,leaf[2+(i+j)%4])
+      b.face([x,y-.74,z],p,q,null,leaf[(i+j)%3])
     }
   }
 }
 
-export function terraces(block,west,rng) {
-  const l=west?5:52, r=west?34:241
-  for(const z of [-35.74,-22.23]){
-    festoon(block,l,r,z,z<-30?0:1)
+function lamp(block,x,z,side) {
+  const {base:b}=block
+  b.box(x,2.77,z,.105,5.54,.105,iron)
+  b.box(x+.85*side,5.53,z,1.8,.084,.085,iron)
+  b.box(x+1.48*side,5.52,z,.71,.13,.26,iron)
+  b.floor(x+1.48*side,5.45,z,.63,.21,W,honey)
+  block.halo(x+1.48*side,5.42,z,.88,0xffdb94)
+  block.contact(x,z,1.54,1.22)
+  block.pool(x+1.48*side,z,7.36,8.35,0xffce88)
+}
+
+// Pânza se strânge între prinderi. La capăt, tivul coboară și se
+// retrage spre ax. Păstrăm fante între țesătură și profilele metalice.
+function sail(b,d,angle) {
+  const c=Math.cos(angle), s=Math.sin(angle)
+  function p(t,u) {
+    const bow=1-u*u
+    const hem=t*t*bow
+    const radius=.79+(3.75*Math.cos(tau/12)-.79)*t-.17*hem
+    const side=1.875*u*t*(1-.18*Math.sin(t*Math.PI))
+    const height=4.075+2.025*t-.19*hem-.092*Math.sin(t*Math.PI)
+    return [c*radius-s*side,height,s*radius+c*side]
   }
+  for(let i=0;i<4;i++){
+    const a=i/2-1, e=a+.5
+    b.face(p(0,0),p(.33,a),p(.33,e),null,0xffcb82,linen)
+    for(const [t,u] of [[.33,.67],[.67,1]])
+      b.face(p(t,a),p(u,a),p(u,e),p(t,e),0xffcb82,linen)
+    const fold=u=>{
+      const [x,y,z]=p(1,u)
+      return [x,y-.025,z]
+    }
+    d.face(p(1,a),p(1,e),fold(e),fold(a),0xb7834b)
+  }
+}
+
+function sunshade(block,x,z) {
+  const {base:b,detail:d}=block
+  block.at(x,z,0,()=>{
+    const metal=0xc4d1d6
+    const profile=(g,a,b,width)=>g.beam(a,b,width,metal,finish.aluminium)
+    b.trunk(0,0,0,.44,0,3.98,0,.88,0xf5f4ed,6)
+    b.post(0,3.98,0,.89,.074,metal,6)
+    b.post(0,4.054,0,.41,.49,iron,6)
+    const point=(i,r,y)=>[Math.cos(i*tau/6)*r,y,Math.sin(i*tau/6)*r]
+    for(let i=0;i<6;i++) {
+      const tip=point(i,3.9,6.25)
+      profile(b,point(i,.87,4.05),tip,.079)
+      d.beam(point(i,3.75,6.1),tip,.024,iron)
+      profile(b,point(i,.87,5.03),point(i,2.14,4.97),.065)
+      profile(b,point(i,.87,4.05),point(i,.87,5.03),.078)
+      profile(b,point(i,.87,5.03),point(i+1,.87,5.03),.065)
+      profile(d,point(i,.445,.03),point(i,.885,3.97),.024)
+      d.beam(point(i,.38,4.53),point(i,.83,4.05),.09,iron)
+      profile(d,point(i,.87,5.03),point(i,3.82,6.32),.054)
+      profile(d,point(i,3.82,6.32),tip,.058)
+      sail(b,d,(i+.5)*tau/6)
+      // Proiectoare sub inelul de la capătul coloanei.
+      b.at(0,0,0,tau/4-(i+.5)*tau/6,g=>{
+        g.box(0,3.918,.817,.22,.115,.139,iron)
+        g.floor(0,3.857,.817,.184,.128,W,finish.lilac)
+      })
+    }
+    block.halo(0,4.03,.86,2.86,0xbc66ff)
+    block.lights.at(0,0,0,Math.PI,()=>block.halo(0,4.03,.86,2.86,0xbc66ff))
+    block.contact(0,0,3.22,3.22)
+    block.pool(0,0,7,7,0xd990ff)
+  })
+}
+
+export function terraces(block,west,rng) {
+  for(const x of (west?[7,33]:[54,74,98,121,145,171,192,218,238])){
+    lamp(block,x,-35.74,1)
+    lamp(block,x,-22.23,-1)
+  }
+  if(!west) for(const x of [82,110,161,196]) sunshade(block,x,-19.54)
   // Coroanele arborilor rămân retrase față de culoarele publicului.
   for(const x of (west?[29]:[72.1,95.3,114.3,141,163.7,189,220,241])){
-    planter(block,x,-39.55,4.9+rng()*1.72,true,rng)
+    planter(block,x,-39.55,4.1+rng()*1.33,false,rng,true)
   }
-  for(const x of (west?[9,32]:[79,107.3,135,166,200,234])){
+  for(const x of (west?[9,32]:[76.5,104.7,135,167,201.7,234])){
     planter(block,x,-18.63,4.97+rng()*1.88,false,rng)
   }
   for(const x of (west?[6,18,26]:[58,64,70,88,95,101,119,127,144,151,179,187,209,217,222,239])){
     const z=-20.43
-    table(block,x,z,x%3?0xd66449:dusk,x%4!==0)
+    table(block,x,z,x%3?iron:dusk,false)
+    if([58,64,88,119,144,179,209].includes(x)){
+      table(block,x+2.8,z,iron,false)
+      block.contact(x+2.8,z,4.53,4.65)
+    }
     block.contact(x,z,4.53,4.65)
   }
   for(const x of (west?[7,13,22]:[61,68,76,90.68,101,118,146,170,182,214,224])) {

@@ -1,0 +1,114 @@
+{
+  "survol": {
+    "url": "https://cdn.nibiru.net/media/nibiru/events/homepage/site_clip_3_web_1.mp4",
+    "sha256": "53b8dea43722f53cec38d9cca7e666b09adfd9020efbafd07c1e598aac39284d",
+    "width": 1080,
+    "height": 1080,
+    "fps": 30.0,
+    "declared": 456,
+    "frames": 456,
+    "transitions": 0,
+    "duplicates": 0,
+    "median_codes": [
+      31.0,
+      90.5,
+      152.0
+    ]
+  },
+  "arena": {
+    "url": "https://cdn.nibiru.net/media/nibiru/events/homepage/NIBIRU_ARENAf_compressed.mp4",
+    "sha256": "51a907eb0075639322ee15ec0c5486f2e47bc9bb912b78008a3b9f62b4199e7d",
+    "width": 1080,
+    "height": 1080,
+    "fps": 24.0,
+    "declared": 412,
+    "frames": 412,
+    "transitions": 29,
+    "duplicates": 0,
+    "median_codes": [
+      0.0,
+      9.0,
+      135.4
+    ]
+  },
+  "sport": {
+    "url": "https://cdn.nibiru.net/assets/about/leisure.mp4",
+    "sha256": "23442e7e33a785733a7453ae3c04c68f37f12f7b0dee36b0d66d38b5aa240c1f",
+    "width": 1080,
+    "height": 1080,
+    "fps": 25.0,
+    "declared": 1113,
+    "frames": 1113,
+    "transitions": 104,
+    "duplicates": 0,
+    "median_codes": [
+      24.0,
+      77.0,
+      189.0
+    ]
+  },
+  "pavilioane": {
+    "url": "https://cdn.nibiru.net/assets/about/business.mp4",
+    "sha256": "7dfb91a3fef2a16507f0271100b3c4dcce631397a5b38e5d208e481d8141e0c7",
+    "width": 1080,
+    "height": 1080,
+    "fps": 25.0,
+    "declared": 770,
+    "frames": 770,
+    "transitions": 42,
+    "duplicates": 0,
+    "median_codes": [
+      16.0,
+      83.5,
+      208.0
+    ]
+  },
+  "spectacol": {
+    "url": "https://cdn.nibiru.net/assets/about/divertisment.mp4",
+    "sha256": "9c1520643c27d1a2d9dabb637e64b2826c51d0bdf6d91566b8f347648699138b",
+    "width": 1080,
+    "height": 1080,
+    "fps": 25.0,
+    "declared": 592,
+    "frames": 592,
+    "transitions": 79,
+    "duplicates": 0,
+    "median_codes": [
+      10.0,
+      34.5,
+      162.0
+    ]
+  },
+  "jocuri": {
+    "url": "https://cdn.nibiru.net/assets/locations/hype-play/clip.mp4",
+    "sha256": "5b780dfe9ed39b44e3c08131fd8d29cc03059b5de93d91b6688511baf3a1e254",
+    "width": 540,
+    "height": 960,
+    "fps": 30.0,
+    "declared": 450,
+    "frames": 450,
+    "transitions": 42,
+    "duplicates": 0,
+    "median_codes": [
+      24.0,
+      95.5,
+      196.0
+    ]
+  },
+  "berarie": {
+    "url": "https://cdn.nibiru.net/assets/locations/beer-garden/clip.mp4",
+    "sha256": "cd8e2c9a1d3455394ac4323a70eacb3026d4251e763ce072861797ad1c8a951a",
+    "width": 960,
+    "height": 720,
+    "fps": 30.0,
+    "declared": 600,
+    "frames": 600,
+    "transitions": 115,
+    "duplicates": 0,
+    "median_codes": [
+      14.0,
+      79.0,
+      249.0
+    ]
+  }
+}

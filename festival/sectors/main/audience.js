@@ -54,7 +54,7 @@ function barrier({ box, strut }, x, z, length, across = false) {
 }
 
 export function runway(r, wash) {
-  const { box, neon, bar, lights } = r;
+  const { box, neon } = r;
   // Pivot în centrul podiumului. La capăt, un octogon cu apotema de 5,4 m.
   const a = 5.4, edge = 2*a*Math.tan(Math.PI/8);
   const boundary = new T.Shape();
@@ -64,6 +64,12 @@ export function runway(r, wash) {
   boundary.lineTo(-a, 17-edge/2);
   boundary.lineTo(-a, 17+edge/2);
   boundary.lineTo(-edge/2, 17+a);
+  // Decupaj pentru scară în interiorul amprentei inițiale.
+  const half = 1.43, steps = 12, tread = 0.3;
+  boundary.lineTo(-half, 17+a);
+  boundary.lineTo(-half, 17+a-steps*tread);
+  boundary.lineTo(half, 17+a-steps*tread);
+  boundary.lineTo(half, 17+a);
   boundary.lineTo(edge/2, 17+a);
   boundary.lineTo(a, 17+edge/2);
   boundary.lineTo(a, 17-edge/2);
@@ -77,7 +83,13 @@ export function runway(r, wash) {
   deck.name = 'Pasarela cu capăt octogonal';
   deck.receiveShadow = true;
   r.group.add(deck);
+  for (let i = 0; i < steps; i++) {
+    const y = 2.18*(i+1)/steps, z = -17-a+(i+0.5)*tread;
+    box(0, y/2, z, 2*half, y, tread, ink);
+    box(0, y-0.02, z-0.11, 2*half, 0.05, 0.095, zinc);
+  }
   for (let i = 1; i < 8; i++) {
+    if (i === 4) continue;
     const yaw = i*Math.PI/4;
     const dx = a*Math.sin(yaw), dz = a*Math.cos(yaw);
     const cut = (i === 1 || i === 7) ? (3-edge/2)*Math.SQRT2 : 0;
@@ -86,20 +98,25 @@ export function runway(r, wash) {
       edge-cut, 0.066, 0.14, i%2 ? ice : sun, yaw);
     for (let j = 0; j < 5; j++) {
       const t = (edge-cut)*(j-2)/5 + shift;
-      box(dx*1.01+t*Math.cos(yaw), 1.02, -17+dz*1.01-t*Math.sin(yaw), (edge-cut)*0.17, 1.84, 0.11, coal, yaw);
+      const x = dx*1.01+t*Math.cos(yaw), z = -17+dz*1.01-t*Math.sin(yaw);
+      box(x, 1.02, z, (edge-cut)*0.19, 1.84, 0.11, 0x89ad4e, yaw);
+      box(x+dx*0.015, 1.33, z+dz*0.015, (edge-cut)*0.195, 0.43, 0.1, ink, yaw);
+      neon(x+dx*0.026, 1.33, z+dz*0.026, (edge-cut)*0.16, 0.12, 0.06, ice, yaw);
     }
   }
   for (const s of [-1, 1]) {
+    box(s*(edge/2+half)/2, 1.02, -17-a-0.05, edge/2-half, 1.84, 0.11, 0x89ad4e);
     const length = 39-join;
     neon(s*2.99, 2.184, 22-length/2, 0.095, 0.05, length, ice);
     neon(s*3.07, 0.23, 22-length/2, 0.066, 0.06, length, iris);
     for (let i = 0; i < 17; i++) {
-      box(s*3.01, 1.03, 22-length+(i+0.5)*length/17, 0.08, 1.89, length/17-0.09, ink);
+      box(s*3.01, 1.03, 22-length+(i+0.5)*length/17, 0.08, 1.89, length/17-0.035, 0x89ad4e);
       neon(s*2.66, 2.196, -11.2+i*2, 0.16, 0.045, 0.41, i%4 === 0 ? sun : rose);
     }
-    for (let i = 0; i < 7; i++) {
-      const x = s*(0.6+i*0.49), z = -17+0.08*i;
-      bar([x, 2.21, z-1.42], [x, 2.21, z+1.42], 0.09, i%2 ? iris : ice, lights);
+    for (let i = 0; i < 4; i++) {
+      const z = -19.3+i*1.49;
+      box(s*4.22, 2.39, z, 0.61, 0.42, 0.78, ink);
+      box(s*4.22, 2.62, z, 0.53, 0.08, 0.52, coal);
     }
   }
   wash(r.group, spot => {

@@ -1,3 +1,5 @@
+import {strideLength} from './gait.js'
+
 // Coordonatele sunt relative la pivotul de pe sol. +Z este înaintea figurii.
 const tau = 2 * Math.PI
 
@@ -7,7 +9,7 @@ function person(rng, x, z, yaw, style) {
   return {
     x, z, yaw, style, scale, width: scale * (0.9 + rng() * 0.22),
     r: shade * (0.74 + rng() * 0.53), g: shade, b: shade * (0.78 + rng() * 0.47),
-    phase: tau * rng(), rate: (rng() < 0.25 ? 3.1 : 6.2) + rng() * 0.6,
+    phase: tau * rng(), rate: ((rng() < 0.25 ? 3.1 : 6.2) + rng() * 0.6) * (style < 14 ? 0.36 : 1),
     track: null, near: false, distance: 0,
   }
 }
@@ -57,10 +59,10 @@ function audience(rng, width, depth, count, stageX, stageZ, main = false) {
 }
 
 // Două circuite concentrice, întoarceri în semicerc și perechi oprite pe margini.
-function promenade(rng, sections, vertical) {
+function promenade(rng, sections, vertical, narrow = false) {
   const people = []
   for (const [start, end] of sections) {
-    for (const radius of [1.05, 2.85]) {
+    for (const radius of [1.05, narrow ? 2.6 : 2.85]) {
       const length = end - start
       const lap = 2 * length + tau * radius
       const speed = radius === 1.05 ? 1.36 : 1.09
@@ -69,10 +71,12 @@ function promenade(rng, sections, vertical) {
         if (rng() < 0.52) continue
         const p = person(rng, 0, 0, 0, 24 + Math.floor(rng() * 6))
         p.track = {start, end, radius, length, lap, speed, vertical, drift: rng() * 0.62 - 0.31, offset: (i + rng() * 0.43) * lap / slots}
-        p.rate = tau * speed / (1.36 * p.scale)
+        if (narrow) p.track.drift *= 0.5
+        p.rate = tau * speed / (strideLength(p.style) * p.scale)
         people.push(p)
       }
     }
+    if (narrow) continue
     for (const side of [-1, 1]) {
       for (let a = start + 2; a < end - 2; a += 5 + rng() * 11) {
         for (const sign of [-1, 1]) {
@@ -109,11 +113,22 @@ export function walk(p, time) {
   p.yaw = (vertical ? angle : Math.PI / 2 - angle) + (back ? Math.PI : 0)
 }
 
+// Două cercuri de conversație, cu participanții întorși spre interior.
+function friends(rng) {
+  return Array.from({length: 7}, (_, i) => {
+    const side = i % 2 ? -1 : 1
+    const angle = tau * Math.floor(i / 2) / (side < 0 ? 3 : 4) + rng() * 0.31
+    const radius = 0.83 + rng() * 0.24
+    return person(rng, radius * Math.sin(angle), side * 1.87 + radius * Math.cos(angle),
+      angle + Math.PI + (rng() - 0.5) * 0.48, Math.floor(rng() * 14))
+  })
+}
+
 export function zones(seed) {
   // Un singur eșantion din secvența comună, independent de câte încercări cere plasarea.
   let value = 1 + Math.floor(seed() * 2147483646)
   const rng = () => (value = value * 16807 % 2147483647) / 2147483647
-  return [
+  const areas = [
     {label: 'Publicul scenei principale', x: -140, z: 48, temporary: true,
       people: audience(rng, 164, 156, 12200, 0, 94, true)},
     {label: 'Publicul din Arenă', x: 54, z: 110.5, people: audience(rng, 74, 65, 2350, 0, 44.5)},
@@ -127,5 +142,14 @@ export function zones(seed) {
     {label: 'Publicul de la piațetă', x:145, z:5.4, people:audience(rng, 8, 9, 33, -12, 0)},
     {label: 'Pietoni între curțile de nord', x:35, z:-143,
       people:promenade(rng,[[-84,-62],[-30,-5],[17,63],[78,88]],false)},
+    {label:'Pietoni în piața de jocuri', x:224.25, z:134, people:promenade(rng,[[-12,12]],true)},
+    {label:'Publicul traseului gonflabil', x:178, z:152, people:audience(rng,51,9,142,1,-7)},
+    {label:'Publicul cinematografului', x:135.8, z:18, people:audience(rng,12,10,70,-14,-7)},
   ]
+
+  // Generăm completările după cele 13 grupuri, fără a le decala distribuțiile.
+  areas[9].park = {label: 'Pietoni pe aleea de vară', x: -31.5, z: -107,
+    people: promenade(rng, [[-18.5, 18.5]], false, true)}
+  areas[3].park = {label: 'Prieteni la capătul promenadei', x: -30.5, z: -43, people: friends(rng)}
+  return areas
 }

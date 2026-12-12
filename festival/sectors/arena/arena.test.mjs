@@ -168,3 +168,103 @@ test('Centrul discului rămâne fix din rotație și deplasare, iar culorile de 
     assert.ok(center.clone().applyMatrix3(matrix).distanceTo(center) < 1e-6)
   }
 })
+
+test('Aripile au trei benzi orizontale pe parte, cu retrageri și întoarceri spre disc', () => {
+  const pos = root.getObjectByName('Aripi în cascadă').geometry.attributes.position
+  for (const side of [-1, 1]) {
+    const rows = new Map()
+    for (let i = 0; i < pos.count; i++) {
+      const x = side * pos.getX(i), y = pos.getY(i)
+      if (x <= 0) continue
+      if (!rows.has(y)) rows.set(y, new T.Box3())
+      rows.get(y).expandByPoint(new T.Vector3(x, y, pos.getZ(i)))
+    }
+    const levels = [...rows.keys()].sort((a,b) => a - b)
+    assert.equal(levels.length, 6)
+    let end = Infinity
+    for (let i = 0; i < levels.length; i += 2) {
+      const lower = rows.get(levels[i]), upper = rows.get(levels[i+1])
+      assert.equal(lower.max.x, upper.max.x)
+      assert.ok(lower.max.x < end && lower.max.z - lower.min.z > 3)
+      assert.ok(lower.max.x - lower.min.x > 3 * (levels[i+1] - levels[i]))
+      end = lower.max.x
+    }
+  }
+})
+
+test('Ecranele sunt vizibile din cele trei poziții ale studioului, inclusiv prin portal', () => {
+  function shot(eye, aim, fov) {
+    const lens = new T.PerspectiveCamera(fov, 16 / 9, 0.1, 1000)
+    lens.position.set(...eye)
+    lens.lookAt(...aim)
+    lens.updateMatrixWorld()
+    return lens
+  }
+  function visible(group, lens, target, name) {
+    const point = group.localToWorld(new T.Vector3(...target))
+    const origin = lens.position
+    const projected = point.clone().project(lens)
+    assert.ok(projected.toArray().every(n => Math.abs(n) <= 1))
+    const ray = new T.Raycaster(origin, point.clone().sub(origin).normalize())
+    const hit = ray.intersectObjects(group.children.filter(o => o.visible && !o.userData.noExport))[0]
+    assert.equal(hit?.object.name, name, String(target))
+    assert.ok(hit.point.distanceTo(point) < 0.01, String(target))
+  }
+  const arena = editable.get('Arena · Eclipsă')
+  const central = editable.get('Scena Centrală · Maree')
+  const arenaView = shot([29,8,66], [56,11,152], 50)
+  for (const [edition, lens] of [
+    ['park', shot([189,6,-107], [221,6,-142], 51)],
+    ['festival', shot([174,9,-104], [221,7,-142], 49)]
+  ]) {
+    camera.position.copy(lens.position)
+    show(2, {edition})
+    for (const target of [[0,7,-7.08], [0,16,-4.45], [-11,20,-1.45], [11,20,-1.45], [-17,4,-4], [17,4,-4]]) {
+      visible(central, lens, target, 'Fâșii de apus')
+    }
+    visible(arena, arenaView, [0,14.8,-16.2], 'Ecran circular')
+    for (const side of [-1, 1]) {
+      for (const [y,z] of [[4.1,-0.5], [8.8,-3.36], [12.525,-4.75]]) {
+        visible(arena, arenaView, [side * 31, y, z], 'Aripi în cascadă')
+      }
+      visible(central, lens, [side * 20.8, 12, -6.4], 'Fâșii de apus')
+      // Boxele pot acoperi centrul semicercului. Marginea exterioară rămâne vizibilă.
+      visible(central, lens, [side * 17.25, 8, -8], 'Semicercuri laterale')
+    }
+  }
+})
+
+test('Ordinea, numele și pivoții proiectelor existente se păstrează', () => {
+  const turn = Math.PI / 2
+  assert.deepEqual([...editable].map(([name, group]) =>
+    [name, group.position.x, group.position.z, group.rotation.y]), [
+    ['Arena · Eclipsă', 54, 155, Math.PI],
+    ['Arena · Galeria de vest', 1.5, 108, turn],
+    ['Arena · Galeria de est', 106.5, 108, -turn],
+    ['Arena · Porticul de nord', 54, 64.6, 0],
+    ['Scena Centrală · Maree', 221, -142, -turn / 2],
+    ['Scena Centrală · Terasa de vest', 177, -157.5, turn],
+    ['Scena Centrală · Terasa de sud', 234, -111.6, Math.PI]
+  ])
+})
+
+test('Coroana rămâne metalică, iar grafica aripilor trece de la albastru la chihlimbar și alb', () => {
+  const metal = root.getObjectByName('Coroană metalică').material
+  const body = root.getObjectByName('Construcție').material
+  assert.ok(metal.metalness > body.metalness && metal.roughness < body.roughness)
+  const map = root.getObjectByName('Aripi în cascadă').material.map
+  function average(time) {
+    show(time)
+    const {width, height, data} = map.image
+    const row = Math.floor((map.offset.y + 8.8 / 88) * height) % height
+    const sums = [0,0,0]
+    for (let x = 0; x < width; x++) {
+      for (let c = 0; c < 3; c++) sums[c] += data[4 * (row * width + x) + c] / width
+    }
+    return sums
+  }
+  const blue = average(0), gold = average(15), white = average(20)
+  assert.ok(blue[2] > blue[0] + 90)
+  assert.ok(gold[0] > gold[1] && gold[1] > gold[2])
+  assert.ok(white.every(c => c >= 235))
+})

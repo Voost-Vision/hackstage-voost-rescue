@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {mkdirSync,readFileSync,statSync,writeFileSync} from 'node:fs';
 import {openSet} from './browser.mjs';
 import {bearing,coordinates,referenceLength} from './geo.js';
-import {tour,walk,circuit,coast,places,pathAt} from './paths.js';
+import {tour,walk,circuit,coast,places,pathAt,detailsTour} from './paths.js';
 
 const draft=process.argv.includes('--draft');
 const html=draft?'build/work.html':'index.html';
@@ -13,7 +13,7 @@ assert.ok(Math.abs(coordinates(0,0).lat-43.96454)<.00001);
 const all=places.flatMap(([,list])=>list);
 assert.equal(new Set(all.map(a=>a[0])).size,all.length);
 for(const [,label,shot] of all)assert.ok(shot.length===7 && shot.every(Number.isFinite),label);
-for(const route of [tour,walk,circuit,coast]){
+for(const route of [tour,walk,circuit,coast,detailsTour]){
   const steps=route===coast?1872:route===circuit?1344:384;
   let last=pathAt(route,0);
   for(let i=1;i<=steps;i++){
@@ -35,7 +35,7 @@ try{
     console.log(view,s.calls,s.triangles,s.objects);
     assert.deepEqual(s.failures,[]);
     if(!draft){
-      assert.equal(s.objects,91);assert.ok(s.triangles>1000);
+      assert.equal(s.objects,96);assert.ok(s.triangles>1000);
       assert.equal(s.sectors.main.meshes===0,edition!=='festival');
       assert.equal(s.sectors.crowd.meshes===0,crowd===0);
     }
@@ -46,6 +46,10 @@ try{
   if(!draft){
     const initial=await get();
     assert.equal(initial.sequence,'tour');
+    const before={...initial,objects:initial.objects.filter(o=>!['crowd-10','crowd-11','crowd-12','commons-19','commons-20'].includes(o.key))};
+    assert.equal(before.objects.length,91);
+    await page.evaluate(data=>film.restore(data),JSON.stringify(before));
+    assert.deepEqual((await get()).objects,initial.objects);
     for(const key of ['festival','parc','promenada']){
       const data=readFileSync('regie-'+key+'.json','utf8');
       await page.evaluate(json=>film.restore(json),data);

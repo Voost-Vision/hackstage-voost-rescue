@@ -2,6 +2,8 @@
 
 Propunere de decor comun pentru festivalul din 8–12 iulie 2026 și parcul de vară din 2026. Tot ce se vede în afara incintei este o interpretare pentru film. Pozițiile din scenă nu permit orientarea pe teren.
 
+[Măsurătorile reviziei după 76b3792](MASURATORI.md) includ fotografiile, timpii, citirile în pixeli, calculele, ipotezele, limitele și drepturile. Revizia privește epava, Obeliscul, digurile, apa, plaja și solul din incintă.
+
 ## Repere și surse
 
 Consultare la 12 decembrie 2026. Geometria, materialele, texturile și animația sunt create procedural în acest sector. Datele geografice susțin pozițiile unor repere și estimarea profilului litoral. Vizionarea nu încarcă fișiere externe.
@@ -42,9 +44,9 @@ Punctele sunt în ordinea latitudine N, longitudine E. Pentru a obține X și Z 
 
 | Reper și sursă | N, E în grade | X, Z în metri | Ce apare în model |
 | --- | --- | --- | --- |
-| [Epava Evangelia](https://mapcarta.com/W31137490) | 43.96068, 28.65068 | 718, 163 | Două fragmente pe o lungime de aproximativ 131 m, bordaj și punți parțiale. Unghiul și degradarea sunt estimate. |
+| [Epava Evangelia](https://mapcarta.com/W31137490) | 43.96068, 28.65068 | 718, 163 | Două fragmente pe 131,5 × 17,47 m, prova spre uscat, axă la 26° față de +X, degradare estimată. |
 | [Reperul de la dig](https://constanta.guide/costinesti/ce-explorez/epava-evangelia/) | 43.96135, 28.64755 | 457, 192 | Fișa descrie țărmul, lungimea inițială de 131,5 m și ruptura. Punctul e la circa 263 m de cel al epavei. Am folosit poziția din larg pentru corpul navei. |
-| [Obeliscul](https://constanta.guide/costinesti/ce-explorez/obeliscul/) | 43.94667, 28.63746 | 343, 2010 | Siluetă albă cu arce desenate aici, de 18,5 m, pe plaja dintre lac și mare. |
+| [Obeliscul](https://constanta.guide/costinesti/ce-explorez/obeliscul/) | 43.94667, 28.63746 | 343, 2010 | Două ramuri continue și patru arce mediane. Înălțime 18,5 m, deschidere modelată 5,84 m. |
 | [Lacul Costinești](https://constanta.guide/costinesti/ce-explorez/lacul-costinesti/) | 43.94627, 28.63451 | 142, 2142 | Oglindă de apă de circa 7,23 ha în decor, canal de 20 m lățime, pod și pontoane. Fișa indică circa 7 ha, canalul, terasele, vilele și teatrul. |
 | [Parcul de distracții](https://mapcarta.com/W226370787) | 43.94638, 28.63086 | −133, 2245 | Un carusel în acest punct. Parcul de 96 × 88 m, jocurile și culorile sunt recuzită. Prezența fiecărei atracții în 2026 este neconfirmată. |
 | [Terasa de lângă teatru](https://constanta.guide/costinesti/unde-mananc/terasa-for-you/) | 43.94476, 28.63416 | 181, 2308 | Terasă generică, teatru în evantai la circa 48 m spre sud-vestul grilei. Poziția teatrului este estimată. |
@@ -71,7 +73,7 @@ Am eșantionat în memorie clasa 6 din același SCL Sentinel-2B din 10 iulie 202
 | 4200 | 1110 | 1100 |
 | 4500 | 1225 | 1225 |
 
-[Secțiunile comune](sections.js) aliniază faleza, nisipul, apa, promenada și podul. Marea și lacul sunt la Y = −7 m. Profilul central se aplatizează sub Obelisc. În zona golfului din sud, faleza urcă până la aproximativ 13 m față de apă. Aceste cote, cele cinci diguri, treptele, vegetația și lățimile plajelor sunt interpretări. Străzile, parcelele, iluminatul și clădirile comune sunt procedurale. Densitatea scade în Schitu. Nu s-au verificat individual clădirile, starea din fiecare zi sau toate instalațiile sezoniere.
+[Secțiunile comune](sections.js) aliniază faleza, nisipul, apa, promenada și podul. Marea și lacul sunt la Y = −7 m. Profilul central se aplatizează sub Obelisc. În zona golfului din sud, faleza urcă până la aproximativ 13 m față de apă. Cele șase diguri și brațul transversal urmează aproximativ axele din TCI. Cotele, treptele, vegetația și lățimile plajelor sunt interpretări. Străzile, parcelele, iluminatul și clădirile comune sunt procedurale. Densitatea scade în Schitu. Nu s-au verificat individual clădirile, starea din fiecare zi sau toate instalațiile sezoniere.
 
 ## Integrare și filmare
 
@@ -83,8 +85,8 @@ Grupurile de vile, copaci și terase folosesc instanțe și praguri de distanț�
 
 | Cadru | Cameră | Țintă | Unghi |
 | --- | --- | --- | ---: |
-| Epava | 829, 37, 235 | 713, 1, 179 | 42° |
-| Obeliscul | 405, 24, 1971 | 343, 8, 2010 | 34° |
+| Epava | 781, 30, 39 | 718, 1, 163 | 38° |
+| Obeliscul | 385, 8.5, 2020 | 343, 9.25, 2010 | 33° |
 | Lacul | 391, 186, 2263 | 142, −7, 2142 | 55° |
 | Podul | 325, 6.5, 2094 | 302, 2.4, 1992 | 52° |
 | Caruselele | −20, 54, 2331 | −133, 6, 2245 | 43° |
@@ -94,8 +96,14 @@ Grupurile de vile, copaci și terase folosesc instanțe și praguri de distanț�
 
 OpenAI Codex a extins geometria, texturile procedurale, iluminatul, verificările, documentația și calculul pozițiilor în acest sector. Three.js 0.180.0, MIT, rămâne singura bibliotecă în execuție. Eșantionarea suplimentară a folosit Python, Requests și Pillow, fără raster salvat în proiect. Contains modified Copernicus Sentinel data (2026).
 
-În directorul sectorului, cu Three.js instalat, rulează pe rând `nice -n 17 taskset -c 6,7 node verify.mjs`, apoi aceeași comandă cu argumentele `0`, `0.5` și `0.999`, separat. Proba standard pornește de la 4325. Celelalte trei fixează toate extragerile.
+În directorul sectorului, cu Three.js instalat, rulează pe rând `nice -n 17 taskset -c 7 node verify.mjs`, apoi aceeași comandă cu argumentele `0`, `0.5` și `0.999`, separat. Proba standard pornește de la 4325. Celelalte trei fixează extragerile generatorului furnizat sectorului. Textura de oxid are propriul generator determinist.
 
 În Node 26.14.0 au trecut cele patru probe. Am verificat 748 de raze verticale în zonele rezervate, limitele triunghiurilor și instanțelor, profilul apei, cotele lacului și podului, calibrarea a șase puncte, revenirea animației, ambele ediții și păstrarea editărilor. Pentru fiecare cadru, la ambele niveluri de detaliu, raza centrală intersectează întâi reperul dorit dintre suprafețele opace vizibile. Am parcurs și axa Z din 45 în 45 m cu camera la X = 150, Y = 14.
 
-Pe sămânța standard, la festival, noaptea, Y = 1,67, sunt 45 de loturi și 69 042 de triunghiuri. La lac sunt 52 de loturi și 79 478 de triunghiuri. Maximele în cele patru serii sunt 54 de loturi și 87 352 de triunghiuri, înainte de eliminarea obiectelor din afara cadrului. Nu sunt măsurători de timp sau cadre pe secundă. Probele vizuale și rezultatele exporturilor întregului decor sunt în [ghidul studioului](../../README.md#probe-efectuate).
+Pe sămânța standard, la festival, noaptea, Y = 1,67, sunt 45 de loturi și 70 482 de triunghiuri. La lac sunt 52 de loturi și 80 918 de triunghiuri. Maximele în cele patru serii sunt 54 de loturi și 88 792 de triunghiuri, înainte de eliminarea obiectelor din afara cadrului. Nu sunt măsurători de timp sau cadre pe secundă. Probele vizuale și rezultatele exporturilor întregului decor sunt în [ghidul studioului](../../README.md#probe-efectuate).
+
+În revizie am verificat suplimentar pivoții și ordinea grupurilor, ariile triunghiurilor la repere și diguri, deschiderea magaziilor, ruptura și pupa, dimensiunile și golurile Obeliscului, continuitatea apei statice la canal și încadrarea completă a ambelor siluete la 16:9. Proiecții simple de control în memorie, fără randare completă a studioului. Comparativ cu baza, în proba standard sunt 1 440 de triunghiuri în plus și același număr de loturi.
+
+La comparația în memorie cu `76b3792`, folosind sămânța calculată de studio din `terrain`, toate cele 63 de loturi și-au păstrat numele și ordinea. Generatorul a ajuns la aceeași stare finală. Am verificat pozițiile vârfurilor și matricile instanțelor. Diferă apa statică, îmbinarea canalului sub valuri, epava, digurile și pietrele lor, monumentul și luminile de la bază. Cele două camere pentru repere și-au păstrat cheile și au primit încadrări noi.
+
+Am compilat și legat shaderul de apă cu fragmentele Three.js și ceață exponențială, într-un context software OpenGL ES 3.2, Mesa 25.2.8, cu conversie de ieșire liniară. Am probat separat în memorie [exportul proiectului](../../exports.js) numai pe teren, cu Node, înlocuitori temporari pentru FileReader și canvas și codare PNG prin zlib. [Khronos glTF Validator 2.0.0-dev.3.10](https://www.npmjs.com/package/gltf-validator/v/2.0.0-dev.3.10), Apache-2.0, din dependențele de test ale studioului, a raportat zero erori și zero avertismente în ambele variante. Au rămas mesajele informative `UNSUPPORTED_EXTENSION` și `UNUSED_OBJECT`. Aceste probe punctuale nu măsoară performanța WebGL sau rezultatul pe telefon. Nu am rulat proba cu alerte și nu am folosit radio.

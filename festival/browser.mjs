@@ -9,6 +9,8 @@ export async function openSet(width=1280, height=720, file='index.html',capture=
       '--disable-background-networking','--disable-extensions','--disable-sync','--no-first-run']
   });
   const page=await browser.newPage({viewport:{width,height},offline:true});
+  // Randarea software împărțită cu alte capturi poate întârzia primul cadru.
+  if(process.env.SOFTWARE_GL)page.setDefaultTimeout(120000);
   const errors=[];
   page.on('pageerror', e=>{console.error(e.message);errors.push(e.message)});
   page.on('console', m=>{if(m.type()==='error')errors.push(m.text()); if(m.type()!=='debug')console.log(m.text().slice(0,600))});
