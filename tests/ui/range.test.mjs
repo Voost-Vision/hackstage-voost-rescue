@@ -33,6 +33,7 @@ async function setup(t) {
       return id;
     };
     window.clearTimeout = key => timers.delete(key);
+    window.pendingTimers = () => timers.size;
     window.advance = (ms, dispatch = true) => {
       clock += ms;
       if (!dispatch) return;
@@ -58,6 +59,7 @@ async function setup(t) {
     window.historyGroups = () => [...document.querySelectorAll("#rp-history article")].map(e => e.innerText);
     window.results = () => [...document.querySelectorAll("#rp-results li")].map(row =>
       [row.querySelector("span").innerText, row.querySelector("b").innerText]);
+    window.readProbe = (...keys) => keys.map(key => document.querySelector("#rp-" + key).textContent);
     window.setDistance = value => {
       const field = document.querySelector("#rp-input");
       field.value = value;
@@ -68,6 +70,143 @@ async function setup(t) {
   });
   return page;
 }
+
+test("RSSI · citiri valide pe prima legătură, vechime, pierdere și închidere", async t => {
+  const { evaluate } = await setup(t);
+  const missing = ["Fără date", ""];
+  assert.deepEqual(await evaluate(() => {
+    probe.signal(-50);
+    probe.link(1, "ready");
+    probe.signal(-60);
+    probe.link(7, "ready");
+    for (const bad of [0, -128, 1, "-30", -33.2, undefined, [], {}, NaN, Infinity]) probe.signal(bad);
+    return readProbe("dbm", "age");
+  }), missing);
+  assert.deepEqual(await evaluate(() => {
+    probe.signal(-127);
+    advance(9500, false);
+    probe.link(7, "ready");
+    probe.signal(-128);
+    advance(500);
+    return [...readProbe("dbm", "age"), pendingTimers(), historyData(), tx.length];
+  }), ["-127 dBm", "acum 10 s", 1, null, 0]);
+  assert.deepEqual(await evaluate(layout), []);
+  assert.equal(await evaluate(() => document.querySelector("#rp-ten").getBoundingClientRect().bottom <= innerHeight), true);
+  assert.deepEqual(await evaluate(() => {
+    probe.signal(null);
+    advance(5000);
+    return [...readProbe("dbm", "age"), pendingTimers()];
+  }), [...missing, 0]);
+  assert.deepEqual(await evaluate(() => {
+    probe.signal(-1);
+    probe.link(0, "retry");
+    probe.signal(-71);
+    probe.link(5, "ready");
+    return [...readProbe("dbm", "age"), pendingTimers()];
+  }), [...missing, 0]);
+  assert.deepEqual(await evaluate(() => {
+    probe.signal(-1);
+    const live = readProbe("dbm", "age");
+    const previous = probe;
+    probe.close();
+    mountProbe();
+    previous.signal(-10);
+    advance(30000);
+    return [...live, ...readProbe("dbm", "age"), pendingTimers()];
+  }), ["-1 dBm", "acum", ...missing, 0]);
+});
+
+test("RSSI · intervalul fiecărei probe, fără transfer între încercări sau între conexiuni", async t => {
+  const { click, evaluate } = await setup(t);
+  await click('[data-relays="3"]');
+  await click("#rp-table");
+  assert.deepEqual(await evaluate(async () => {
+    probe.link(7, "ready");
+    probe.signal(-40);
+    document.querySelector("#rp-five").click();
+    probe.signal(-41); // criptarea încă nu s-a încheiat
+    await waitReady();
+    probe.signal(-127);
+    advance(400);
+    probe.signal(-80);
+    probe.signal("-70");
+    await probe.frame(2, 0, tx[0].packet);
+    probe.signal(-1);
+    probe.signal(-61);
+    advance(600);
+    return readProbe("count", "median", "min", "max", "phase", "distance");
+  }), ["4 citiri", "-70,5", "-127", "-1", "Așteptăm returul", "3 relee · Pe masă"]);
+  assert.deepEqual(await evaluate(layout), []);
+  assert.deepEqual(await evaluate(async () => {
+    await probe.frame(0, 0, tx[1].packet);
+    probe.signal(-42); // pauza automată
+    advance(1000);
+    await waitReady();
+    document.querySelector("#rp-pause").click();
+    await probe.frame(2, 0, tx.at(-1).packet);
+    advance(150);
+    await probe.frame(0, 0, tx.at(-1).packet);
+    advance(20000);
+    probe.signal(-43); // pauza cerută de utilizator
+    return readProbe("count", "time", "dbm");
+  }), ["4 citiri", "Pauză", "-43 dBm"]);
+  await click("#rp-pause");
+  assert.deepEqual(await evaluate(async () => {
+    advance(0);
+    await waitReady();
+    probe.signal(-73);
+    await probe.frame(2, 0, tx.at(-1).packet);
+    probe.link(0, "retry");
+    probe.link(7, "ready");
+    probe.signal(-44); // legătură nouă, proba trimisă rămâne întreruptă
+    await probe.frame(0, 0, tx.at(-1).packet);
+    return readProbe("dbm", "count", "phase");
+  }), ["-44 dBm", "5 citiri", "Traseu întrerupt"]);
+  assert.deepEqual(await evaluate(async () => {
+    advance(10000);
+    probe.link(0, "retry");
+    advance(1000);
+    await waitReady();
+    probe.signal(-45);
+    advance(10000); // fără legătură pe toată durata
+    advance(1000);
+    await waitReady();
+    advance(9500);
+    probe.link(5, "ready");
+    advance(499, false);
+    probe.signal(-72);
+    advance(1, false);
+    probe.signal(-46); // termen atins, temporizatorul încă nu a rulat
+    await probe.frame(2, 0, tx.at(-1).packet);
+    probe.signal(-47); // seria s-a încheiat
+    return [...readProbe("dbm", "count", "median", "min", "max"), tx.length, historyData()];
+  }), ["-47 dBm", "6 citiri", "-72,5", "-127", "-1", 7, [
+    { relays: 3, m: null, result: "ok", ms: 1000 },
+    { relays: 3, m: null, result: "ok", ms: 150 },
+    { relays: 3, m: null, result: "expired", ms: 10000 },
+    { relays: 3, m: null, result: "offline", ms: 10000 },
+    { relays: 3, m: null, result: "expired", ms: 10000 }
+  ]]);
+  await click("#rp-attempts summary");
+  assert.deepEqual(await evaluate(() => [...document.querySelectorAll("#rp-results small")].map(e => e.innerText)), [
+    "RSSI · 4 citiri · mediană -70,5 dBm", "RSSI · 0 citiri", "RSSI · 1 citire · -73 dBm",
+    "RSSI · 0 citiri", "RSSI · 1 citire · -72 dBm"
+  ]);
+  assert.deepEqual(await evaluate(layout), []);
+  await click("#rp-ten");
+  assert.deepEqual(await evaluate(async () => {
+    await waitReady();
+    return [...readProbe("count", "median", "min", "max"), results()];
+  }), ["0 citiri", "—", "—", "—", []]);
+  await evaluate(() => { probe.signal(-62); advance(250); });
+  await click("#rp-stop");
+  assert.deepEqual(await evaluate(() => [...readProbe("count", "median"), historyData().at(-1)]),
+    ["1 citire", "-62", { relays: 3, m: null, result: "stopped", ms: 250 }]);
+  await evaluate(() => { window.confirm = () => true; });
+  await click("#rp-clear");
+  assert.deepEqual(await evaluate(() => [...readProbe("count", "median"), historyData(), results()]),
+    ["0 citiri", "—", null, []]);
+});
 
 function layout() {
   const issues = [];
