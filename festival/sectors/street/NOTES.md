@@ -1,42 +1,65 @@
 # Promenada · Exercițiu · Reconstrucție 3D
 
-Propunere de decor comun pentru festivalul din 8–12 iulie 2026 și parcul de vară din 2026. Ambele ediții folosesc aceeași geometrie. Toate firmele, meniurile și picturile murale sunt fictive. Decorul nu servește la orientare.
+Decor comun festivalului din 8–12 iulie 2026 și parcului din vara lui 2026. Toate firmele, meniurile, picturile murale și obiectele de scenă sunt fictive. Decorul este destinat filmării. Nu oferă orientare și nu conține persoane, date radio sau incidente.
 
-## Cadru la nivelul ochilor
+## Cadre de filmare
 
-În grila locală, așază camera la **X = 95 m, Y = 1,66 m, Z = −28 m** și orienteaz-o spre X = 78 m, Y = 2,47 m, Z = −37,4 m. Pentru reproducere directă în Three.js folosește `camera.position.set(95, 1.66, -28)` și `camera.lookAt(78, 2.47, -37.4)`, cu unghi vertical de 48° și raport 16∶9. La `night = 1`, firma „CAISĂ” se vede între stâlp și ghirlandă, deasupra tejghelei. În stânga, frontoanele calde se succed spre piațetă. Cadrul a fost probat fără figuranți. Camera, mulțimea, lumina generală și eticheta permanentă a exercițiului aparțin ansamblului.
+Poziție și țintă în metri pe grila de construcție, în ordinea X, Y, Z. Unghi vertical de 48°, raport 16∶9. În Three.js, aplică prima coloană numerică prin `camera.position.set(...)` și a doua prin `camera.lookAt(...)`. Calibrarea geografică se aplică o singură dată în ansamblu.
 
-## Scară și ipoteze
+| Cadru | Poziție | Țintă |
+| --- | --- | --- |
+| Promenadă, firma „CAISĂ”, cadru inițial | 95, 1.66, −28 | 78, 2.47, −37.4 |
+| Food Corner, curtea de nord | 67, 2.1, −145 | 78, 3.535, −163.048 |
+| Cafeneaua „CEAI ȘI CĂRȚI” | 98, 2, −141 | 106, 3.535, −122.352 |
+| Fashion Street, vitrina „CROIALA” | 122, 2, −72.6 | 113.5, 3.535, −57.552 |
+| Frontul curbat de est | 199, 4.5, −52 | 212.835, 3.535, −68.689 |
+| Tarabele dinspre amfiteatru | 211, 3.5, 15 | 194.352, 3.535, 19.6 |
+| The Fool, de peste gradene | 145, 7.3, 14 | 155, 6.285, 45.41 |
+| Piațeta Nibiru, podiumul mic | 151, 4.7, 10.5 | 131.35, 2.375, 6 |
 
-- Aleea longitudinală are 12 m lățime, iar cea transversală 13 m. Plăcile de 80 × 40 cm sunt la Y = 0,025 m. Cele două benzi ale sectorului lasă terenul descoperit între Z = −102 și −100. La vest, pavajul se oprește la X = −22 în dreptul sectorului scenei.
-- Cele 18 standuri au lățimi între 12 și 22 m, corpuri de circa 8,5 m adâncime și tejghele de 1,09 m față de pavaj. Fiecare are un pivot la baza fațadei, inclusiv pentru firma și reflexele sale. Mobilierul public, ghirlandele și jardinierele rămân pe loc la mutarea unui stand. După mutări manuale trebuie reverificate culoarele.
-- Cele patru familii de fațade folosesc copertine cu festoane, etaje retrase, arcade sau frontoane. În spatele lor apar galerii, terase sub pânze întinse, șase insule de gazon și arbori ornamentali. Reflexele sunt plane aditive, iar umbrele de contact sunt gradiente transparente. Efectele sunt excluse din export prin `noExport`.
-- Pozițiile, capacitatea comercială, paleta, înălțimile și aspectul clădirilor sunt alegeri de scenografie. Coordonatele se referă la grila de construcție. Calibrarea geografică se aplică o singură dată în ansamblu.
+Am verificat în geometria sectorului șase raze spre firma „CAISĂ” și câte o rază centrală spre celelalte firme în ambele ediții. Iluminatul general, figurația și eticheta permanentă a exercițiului aparțin ansamblului.
+
+## Legenda și editarea
+
+[Inventarul](market.js) alocă fiecare număr o singură dată în categoria lui. Sunt 48 de puncte de mâncare (1–48), opt cafenele sau baruri (49–56) și 27 de magazine de modă (1–27). Numărul din legendă ajută la verificarea acoperirii. Asocierea lui cu o vitrină din decor este convențională. Repetările aceluiași număr pe desen, partenerii, serviciile și alte categorii ale parcului nu intră în total.
+
+Primele 18 standuri rămân editabile individual, cu aceleași ID-uri, în aceeași ordine. „NISIP FIN” are acum pragul la (17, −73), iar „FOC DOMOL” la (19, 16), în coordonate X, Z. Am retras inclusiv pavajul și efectele din X < 1 pentru Z > −100, unde se află cinematograful și cupolele. Culoarele de 12 și 13 m rămân libere. Dalele de 80 × 40 cm sunt la Y = 0,025 m. Rostul dintre sectoare la Z între −102 și −100 rămâne teren.
+
+După cele 18 standuri sunt înregistrate șase grupuri. Cele 65 de vitrine suplimentare se mută în grup, împreună cu mobilierul propriei curți. Pavajul comun, grădinile laterale și terasele vechi rămân fixe. Verifică din nou limitele după mutări manuale.
+
+| Grup | Pivot X, Z | Conținut și dimensiuni estimate |
+| --- | --- | --- |
+| Curțile de nord | 34, −143 | 20 de puncte între două fronturi, terase sub pânze, umbrele și arbori |
+| Aleea modei | 115, −69 | 24 de puncte, două șiruri de vitrine cu haine pe umerașe, fanioane și o cafenea |
+| Terasele de pe arc | 222, −12 | 18 puncte pe cotul aleii și în jurul unei curți cu pânză întinsă |
+| Piața mirodeniilor | 190, 19 | Trei tarabe cu deschideri de 10,8 m lângă gradene |
+| Amfiteatrul The Fool | 155, 41 | Scenă de 15 × 8,24 m spre −Z, microfon, taburet, cortine, proiectoare, opt rânduri în patru sectoare de arc, rază exterioară 21,16 m |
+| Piațeta Nibiru | 133, 6 | Podium circular în trei trepte, rază la bază 5,81 m, pânză ondulată, inel de piatră și iluminat |
 
 ## Matrice de surse
 
-| Sursă consultată | Ediție și fapt folosit | Limită și contribuție |
+| Sursă publică sau internă | Observație | Limită și transpunere |
 | --- | --- | --- |
-| [NIBIRU · Harta](https://nibiru.net/harta) | Prezentarea publică a parcului în 2D și 3D | Pagina textuală identifică modurile de vizualizare. Nu am măsurat contururi sau distanțe în harta interactivă. |
-| [NIBIRU · Despre](https://nibiru.net/despre) | Parc de vară 2026, zonă pietonală cu terase, restaurante și spații verzi | Motivele funcționale au inspirat distribuția curților și a vitrinelor. |
-| [NIBIRU · Prezentare](https://nibiru.net/) | Pietonal public descris la circa 200 m, restaurante și standuri | Reper de ordin de mărime. Latura comercială de la estul intersecției ocupă aproximativ 199 m din decor. |
-| [Beach, Please! · Despre](https://beach-please.ro/about) | Contextul festivalului din iulie 2026, zonă de alimentație | Nu am dedus configurația standurilor din capacitatea sau programul festivalului. |
-| [Contractul de sector](../../CONTRACT.md) | Ambele ediții, amprente, convenție metrică și culoare rezervate | Sursa limitelor de construcție. Toate dimensiunile interioare sunt estimate. |
+| [NIBIRU, harta oficială 2026 v2](https://nibiru.net/harta/harta-oficiala-2026-v2.webp) | Consultată vizual. Legenda enumeră Food Corner, Cafenea / Bar și Fashion Street. Fronturi în șiruri și pe arc, peluze între alei, Piațeta Nibiru V, amfiteatrul D la sud de piațetă și lângă zona de jocuri E. | Încredere ridicată în categorii și indicii din legendă, medie în vecinătăți. Pozițiile individuale, adâncimile, vegetația și numărul treptelor sunt alegeri pentru filmare. |
+| [Beach, Please! 2026, harta scenelor publicată de InfoMusic](https://static.infomusic.ro/media/2026/07/harta-beach-please-2026-scene.jpg) | Consultată vizual. Legenda din iulie numește The Fool la D. Desenul păstrează gradenele arcuite între piață și jocuri. | Susține includerea amfiteatrului în ambele ediții. Nu confirmă programul fiecărei scene sau funcționarea tuturor comercianților în fiecare zi. |
+| [Harta NIBIRU](https://nibiru.net/harta), [prezentare](https://nibiru.net/despre), [festival](https://beach-please.ro/about) și [matricea ansamblului](../../SURSE.md) | Contextul sezonului 2026, pietonal, clădiri joase, terase și spații verzi | Repere de ansamblu din documentarea proiectului. Nu s-au dedus dimensiuni prin măsurarea imaginilor. |
+| [Contractul de sector](../../CONTRACT.md) | Ambele ediții, amprente, convenție metrică și culoare rezervate | Dimensiunile interioare sunt estimări artistice. Standurile inițiale au lățimi de 12–22 m, iar cele noi de 6–16 m. |
 
-Am folosit informațiile publice consultate la 12 decembrie 2026 doar ca repere descriptive. Nu am inclus hărți, fotografii, texturi, modele, sigle sau cod ale organizatorilor. Drepturile asupra paginilor rămân la titulari.
+Imaginile au fost consultate în memorie pe 12 decembrie 2026. Drepturile asupra lor rămân la titulari. Nu distribuim hărți, fotografii, texturi, modele, sigle sau cod ale organizatorilor. Geometria și materialele sunt generate local, fără fonturi și active externe.
 
-Singura bibliotecă a sectorului este [Three.js 0.180.0 din npm](https://www.npmjs.com/package/three/v/0.180.0), licență MIT, © 2010–2025 autorii three.js. Texturile, alfabetul și datele de probă se generează local, fără fonturi sau fișiere externe. OpenAI Codex a conceput și scris aici geometria, ilustrațiile procedurale, textele, testele și această notă, după cerințele lui Radu.
+Singura bibliotecă a sectorului este [Three.js 0.180.0 din npm](https://www.npmjs.com/package/three/v/0.180.0), licență MIT, © 2010–2025 autorii three.js. OpenAI Codex a scris în acest proiect geometria, ilustrațiile, alfabetul, textele, testele și documentația după cerințele lui Radu. Extinderea continuă cele patru fișiere de lucru ale aceleiași sarcini din acest sector, atlas.js, garden.js, market.js și shops.js.
 
-## Probă proprie
+## Probă proprie și limite
 
-Cu dependența instalată, rulează `node --test street.test.js` din acest director. Proba folosește modulele standard Node.js și Three.js, cu generator determinist pornit de la 123.
+Cu Three.js disponibil, rulează în acest director `nice -n 17 taskset -c 8,9 node --test --test-isolation=none street.test.js`. Cele opt teste au trecut pe Node.js 26.14.0, cu sămânța 123. Acoperă limitele fiecărui triunghi, cele două culoare, pavajul, firmele și camerele, separarea amprentelor comerciale, inventarul, editările, schimbările de ediție, ziua, apusul, noaptea, revenirea în timp și nivelurile de detaliu.
 
-Cele cinci teste au trecut pe Node.js 26.14.0. Verifică proiecția fiecărui triunghi în limitele rezervate și culoarele la înălțimea publicului, pavajul în patru puncte, vizibilitatea firmei prin șase raze, trecerile zi–apus–noapte, revenirea în timp, schimbarea ediției, păstrarea editărilor și bugetul geometric.
+Geometriile sunt comasate pe material și pivot, cu o planșă comună pentru firme și finisaje. Indicii detaliilor apropiate sunt retrași din desenare la distanță. Umbrele de contact dispar de la 34 m la calitate înaltă și 22 m la calitate redusă. Efectele folosesc materiale transparente excluse din export prin `noExport`. Proiectoarele folosesc suprafețe emisive și reflexe aditive.
 
-| Probă, numai sectorul | Rezultat |
+| Probă geometrică la noapte, sector izolat | Rezultat calculat |
 | --- | --- |
-| Cadrul propus, noapte, calitate înaltă | 36 apeluri de desenare, 61.581 triunghiuri după filtrarea camerei |
-| Grilă la Y = 1,66 m, pas 1 m, calitate înaltă, inclusiv în spatele camerei | 67 plase, maximum 87.731 triunghiuri la X = 90 și Z = −45 |
-| Plonjon de la 250 m, toate plasele | 58.951 triunghiuri |
+| Grilă la Y = 1,66 m, pas 1 m, calitate înaltă, inclusiv în spatele camerei | 82 de plase construite, maximum 67 de apeluri active și 88.979 de triunghiuri, vârful de triunghiuri la X = 170, Z = −39 |
+| Cadrul inițial, după filtrarea volumului camerei, calitate înaltă | 30 de apeluri și 55.497 de triunghiuri |
+| Cadrul inițial, fără filtrarea camerei | 80.152 de triunghiuri la calitate înaltă, 74.060 la calitate redusă |
+| Plonjon de la 250 m, fără filtrarea camerei | 65.840 de triunghiuri |
 
-Am inspectat local cadre de 960 × 540 în Chrome 158 cu WebGL și SwiftShader, lumină de probă și sol plat. În cadrul nocturn, contorul WebGL a indicat 37 apeluri și 61.583 triunghiuri cu planul de sol inclus. Am verificat și pavajul de la peste 300 m. Aceste măsurători exclud umbrele globale și postprocesarea. Nu am verificat filmul integrat, exportul GLB, frecvența cadrelor pe telefoane sau scenariul de confirmare selectivă. Sectorul nu implementează alerte sau transmisii radio.
+Valorile sunt calculate din plasele active și intervalele de indici. Nu includ umbrele globale și postprocesarea. Nu s-au făcut randări ale extinderii sau măsurători GPU. Nu am probat filmul integrat, exportul GLB, alte dispozitive sau confirmarea selectivă a alertelor.
