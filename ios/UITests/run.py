@@ -12,6 +12,8 @@ import xml.etree.ElementTree as ET
 
 IOS = Path(__file__).resolve().parents[1]
 NAME = "VoostUITests"
+# Original 18, two ways to send, five Orbită states per phone, two direct sends after reset.
+EXPECTED_CAPTURES = 18 + 2 + 5 * 2 + 2
 
 
 def prepare(work):
@@ -110,8 +112,9 @@ def run(work, output):
             name = Path(shot["suggestedHumanReadableName"]).name.split("_")[0]
             if name[:2].isdigit():
                 shutil.copyfile(work / "export" / shot["exportedFileName"], captures / f"{name}.png")
-    if len(list(captures.glob("*.png"))) != 18:
-        raise RuntimeError("Lipsesc capturi din proba celor două telefoane")
+    count = len(list(captures.glob("*.png")))
+    if count != EXPECTED_CAPTURES:
+        raise RuntimeError(f"Proba celor două telefoane a exportat {count} capturi din {EXPECTED_CAPTURES}")
     print(f"OK · {NAME} · {output}")
 
 
