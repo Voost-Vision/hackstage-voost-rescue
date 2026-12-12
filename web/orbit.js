@@ -54,7 +54,7 @@ globalThis.Orbit = (() => {
     }
   }
 
-  const twoSteps = `<button id="alternative" aria-haspopup="dialog">
+  const twoSteps = `<button id="alternative" type="button" aria-label="Trimite în doi pași" aria-controls="orbitSheet">
       ${icon('<path d="M6.5 11a6 6 0 1 1 10-4M10 15V7.5a1.6 1.6 0 1 1 3.2 0V12l4.8 1.3a3 3 0 0 1 2 3.3L19 22h-9l-5-6a1.6 1.6 0 0 1 2.3-2.2L10 16"/>')}
       Trimite în doi pași ${icon('<path d="m9 6 6 6-6 6"/>')}
     </button>
@@ -78,13 +78,20 @@ globalThis.Orbit = (() => {
     const sheet = $("orbitSheet");
     let pointer, holdTimer;
     const stop = event => {
-      if (event?.pointerId != null && event.pointerId !== pointer) return;
+      if (pointer == null || (event && event.pointerId !== pointer)) return;
       clearTimeout(holdTimer);
+      const id = pointer;
       pointer = undefined;
+      if (button.hasPointerCapture(id)) button.releasePointerCapture(id);
       button.parentElement.classList.remove("holding");
       $("orbitHold").textContent = "Ține apăsat 2 s";
     };
     cancel = stop;
+    // SOS can disappear while the finger is still down. Don't synthesize a click
+    // on the next screen when it lifts. Keyboard activation still uses click.
+    button.ontouchstart = event => {
+      if (event.cancelable) event.preventDefault();
+    };
     button.onpointerdown = event => {
       if (event.button !== 0 || !event.isPrimary || pointer != null || sheet.open) return;
       pointer = event.pointerId;
@@ -124,6 +131,20 @@ globalThis.Orbit = (() => {
   window.addEventListener("blur", () => cancel());
   document.addEventListener("visibilitychange", () => cancel());
 
+  // A web view may deliver the next tap without a compatibility click after SOS.
+  // Handle a stationary tap on Back once, through the normal button action.
+  const back = $("overview");
+  let tappingBack = false;
+  back.ontouchstart = event => { tappingBack = event.touches.length === 1; };
+  back.ontouchmove = back.ontouchcancel = () => { tappingBack = false; };
+  back.ontouchend = event => {
+    const tap = tappingBack;
+    tappingBack = false;
+    if (!tap || back.hidden || event.touches.length || !event.cancelable || event.defaultPrevented) return;
+    event.preventDefault();
+    back.click();
+  };
+
   function draw({root, phone, fields, time, seconds, send, detail}) {
     dismiss();
     const s = phone.state, i = phone.slot;
@@ -156,7 +177,7 @@ globalThis.Orbit = (() => {
         <h1 tabindex="-1" id="orbitTitle">${title}</h1><p>${note}</p></div>
       <div class="orb">${dial}
         ${s ? '<div class="orbit-badge">' + icon(signs[phase], 48) + '</div>' :
-          '<button id="sos" aria-label="Ține apăsat 2 secunde pentru SOS sau apasă Enter pentru confirmare"><strong>SOS</strong><span id="orbitHold">Ține apăsat 2 s</span></button>'}
+          '<button id="sos" type="button" aria-label="Ține apăsat 2 secunde pentru SOS sau apasă Enter pentru confirmare"><strong>SOS</strong><span id="orbitHold">Ține apăsat 2 s</span></button>'}
       </div>${route}`;
     if (s) preview(s.place, s.reason, s.point);
     else bind(send, detail);

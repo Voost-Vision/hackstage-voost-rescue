@@ -183,6 +183,112 @@ test("Orbită · schimbarea ecranului păstrează formularul, cazul și separare
   assert.match(await page.evaluate(() => document.getElementById("total").textContent), /1 caz · 1 preluat/);
 });
 
+test("Orbită · butonul în doi pași și activarea SOS fără gest cer confirmare", async t => {
+  const page = await openSimulator(t, {width: 360, height: 740, mobile: false});
+  await page.click("[data-orbit='0']");
+  const label = "Trimite în doi pași";
+  assert.deepEqual(await page.evaluate(() => {
+    const button = document.querySelector("#alternative");
+    return [button instanceof HTMLButtonElement, button.type, button.innerText.trim(),
+      button.getAttribute("aria-label"), button.hasAttribute("aria-haspopup")];
+  }), [true, "button", label, label, false]);
+
+  for (const id of ["sos", "alternative"]) {
+    await page.evaluate(id => {
+      const control = document.getElementById(id);
+      control.focus();
+      control.click(); // Activare fără evenimente de pointer.
+    }, id);
+    assert.deepEqual(await page.evaluate(() => [
+      document.querySelector("#orbitSheet").open, document.activeElement.id,
+      document.querySelector("#orbitSheet small").textContent,
+    ]), [true, "orbitCancel", "Exercițiu · Simulare"]);
+    await page.click("#orbitCancel");
+    assert.deepEqual(await page.evaluate(() => [
+      document.querySelector("#orbitSheet").open, document.activeElement.id,
+      document.querySelector(".orbit-view").dataset.phase,
+    ]), [false, id, "ready"]);
+  }
+});
+
+test("Orbită · anulare, SOS lung pe A, întoarcere din prima atingere și preluare doar pe A", async t => {
+  const page = await openSimulator(t, {width: 402, height: 874, mobile: true});
+  async function back(slot) {
+    await page.evaluate(() => { window.clicks = []; });
+    await page.click("#overview");
+    assert.deepEqual(await page.evaluate(() => [
+      document.querySelector("#overview").hidden, document.activeElement.dataset.orbit,
+      document.querySelector("#switch").checkVisibility(), window.clicks,
+    ]), [true, String(slot), true, ["overview"]]);
+  }
+  async function checkOrbit(slot, title, receipt, taken) {
+    assert.deepEqual(await page.evaluate(() => [
+      document.querySelector("#title").textContent, document.querySelector("#orbitTitle").textContent,
+      ...Array.from(document.querySelectorAll("#orbitRoute li div"), step => step.firstChild.textContent.trim()),
+      document.querySelector(".labels b").textContent, document.querySelector("#mode").textContent,
+    ]), [slot ? "Telefon B" : "Telefon A", title,
+      receipt ? "Primire confirmată" : "Primire neconfirmată",
+      taken ? "Preluare confirmată" : "Preluare neconfirmată", "Exercițiu", "Simulare"]);
+  }
+
+  await page.click("[data-orbit='0']");
+  await page.touch("touchStart", await page.center("#sos"));
+  await page.touch("touchCancel");
+  await pause(2100);
+  assert.deepEqual(await page.evaluate(() => [
+    document.querySelector(".orbit-view").dataset.phase, document.querySelector("#orbitHold")?.textContent,
+    document.querySelector("#orbitSheet")?.open,
+  ]), ["ready", "Ține apăsat 2 s", false]);
+
+  // Ridicarea degetului după schimbarea ecranului nu trebuie să apese noul conținut.
+  await page.evaluate(() => {
+    window.clicks = [];
+    document.addEventListener("click", event => window.clicks.push(event.target.id || event.target.tagName), true);
+  });
+  await page.touch("touchStart", await page.center("#sos"));
+  await until(page, () => document.querySelector(".orbit-view").dataset.phase === "waiting");
+  await page.touch("touchEnd");
+  await checkOrbit(0, "Aștept confirmarea", false, false);
+  assert.deepEqual(await page.evaluate(() => window.clicks), []);
+  // Simulăm o primă atingere livrată fără clicul de compatibilitate al browserului.
+  await page.evaluate(() => document.querySelector("#overview").addEventListener("touchstart",
+    event => event.preventDefault(), {once: true, passive: false}));
+  await back(0);
+
+  await page.click("[data-orbit='1']");
+  await page.click("#alternative");
+  await page.click("#orbitCancel");
+  await page.click("#alternative");
+  await page.click("#orbitSubmit");
+  await until(page, () => document.querySelector(".orbit-view").dataset.phase === "waiting");
+  await checkOrbit(1, "Aștept confirmarea", false, false);
+  await page.touch("touchStart", await page.center("#overview"));
+  await page.touch("touchCancel");
+  await checkOrbit(1, "Aștept confirmarea", false, false);
+  await back(1);
+  assert.equal(await page.evaluate(() => document.querySelector("#total").textContent), "0 cazuri · 0 preluate");
+
+  await page.click("#switch");
+  await until(page, () => document.querySelectorAll(".timeline .done").length === 4);
+  await page.click("#switch");
+  const caseA = await page.evaluate(() => Array.from(document.querySelectorAll("[data-take]"))
+    .find(button => button.textContent === "Preiau cazul A").dataset.take);
+  await page.click(`[data-take='${caseA}']`);
+  for (const slot of [0, 1]) {
+    await page.click(`[data-orbit='${slot}']`);
+    await checkOrbit(slot, "Alertă primită", true, false);
+    await back(slot);
+  }
+  await page.click("#switch");
+  await until(page, () => document.querySelector("#phone0 [role=status] strong").innerText === "Preluare confirmată");
+  for (const slot of [0, 1]) {
+    await page.click(`[data-orbit='${slot}']`);
+    await checkOrbit(slot, slot ? "Alertă primită" : "Alertă preluată", true, slot === 0);
+    await back(slot);
+  }
+  assert.equal(await page.evaluate(() => document.querySelector("#total").textContent), "2 cazuri · 1 preluat");
+});
+
 test("Probă pe masă · ambele sensuri BLE obligatorii și închiderea radioului", async t => {
   const page = await openSimulator(t,{width:390,height:820,mobile:true},undefined,bridge);
   await page.click("[data-role=range]");
