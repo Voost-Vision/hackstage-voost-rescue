@@ -1,3 +1,4 @@
+import {theater} from './sectors/cinema/index.js';
 import * as T from 'three';
 import {Batch,mesh,pose,repeat,tau} from './sectors/edge/geometry.js';
 
@@ -207,41 +208,5 @@ export function pavilions(root,m,edit){
   mesh(center,'Baghete',lit,m.lit);
   // La curbura redusă, lungimea desfășurată rămâne 33 de metri.
   const screen=group(root,edit,'Space Theater · ecran panoramic',120,11);
-  const frame=new Batch(),ribbon=new Batch(),arc=.29,radius=33/arc;
-  const p=(u,y,inset=0)=>{
-    const a=arc*(u-.5);
-    return [radius-(radius-inset)*Math.cos(a),y,(radius-inset)*Math.sin(a)];
-  };
-  for(let i=0;i<72;i++){
-    const u=i/72,v=(i+1)/72;
-    const strip=(target,tone,low,high,x)=>target.face(tone,p(u,low,x),p(v,low,x),p(v,high,x),p(u,high,x));
-    strip(frame,iron,.12,10.68,-.19);
-    strip(ribbon,0x941b44,.33,8.49,0);
-    strip(ribbon,0xffdac7,8.66,10.42,0);
-    if(i%3!==0&&i>1&&i<70)strip(frame,0x9b1740,8.94,10.1,.06);
-    for(let j=0;j<6;j++){
-      const y=t=>.41+j*1.23+.6*Math.sin(t*17+j*1.77)*Math.sin(t*Math.PI);
-      const h=t=>.29+.48*Math.cos(t*14-j*2.1)**2;
-      ribbon.face([0xff394f,0xfe9576,0xfff0df,0xffc6ba,0xff6e7c,0x772754][j],
-         p(u,y(u),.067),p(v,y(v),.067),p(v,y(v)+h(v),.067),p(u,y(u)+h(u),.067));
-    }
-    if(i%6===0){
-      frame.beam(iron,p(u,.05,-.42),p(u,10.6,-.42),.173,6);
-      frame.beam(iron,p(u,.2,-.4),p(v+.069,10.6,-.4),.065);
-    }
-    for(const y of [.29,8.56,10.48])ribbon.beam(0x998fff,p(u,y),p(v,y),.075);
-  }
-  for(const side of [0,1]){
-    frame.beam(iron,p(side,.05,-.08),p(side,10.52,-.08),.5,8,.91,true);
-    for(let i=0;i<21;i++){
-      const y=i*.5+.32;
-      ribbon.beam(0xff3896,p(side,y,-.08),p(side,y+.105,-.08),.56+i*.021,8);
-    }
-  }
-  frame.box(iron,2,.34,0,7,.64,3.74);
-  frame.box(0x161a31,2.81,1.25,0,.93,1.29,4.37);
-  for(const s of [-1,1])for(let i=0;i<4;i++)frame.box(0x191729,2.63,.43+i*.82,3.79*s,1.2,.81,1.07);
-  ribbon.box(0xf7ab8f,3.3,1.81,0,.087,.073,4.31);
-  mesh(screen,'Spatele ecranului și montanți',frame,m.solid).castShadow=true;
-  mesh(screen,'Unde de culoare',ribbon,m.lit);
+  theater(screen,m);
 }
