@@ -8,6 +8,12 @@ Un singur om răspunde de proiect, de la experiența participantului până la d
 
 Înainte să începi, verifică numele din README și instrucțiunile primite. Când echipa confirmă atribuirea sau o schimbare, actualizează acel singur loc. Agenții colegului lucrează aici numai la cererea responsabilului, pe o sarcină delimitată.
 
+## Configurație obligatorie pentru toți subagenții
+
+Fiecare subagent folosit pentru Voost Rescue Mesh, indiferent de rol sau de cine îl pornește, trebuie să ruleze pe **Astra 6.3** (`gpt-6.3-astra`), cu **Extra High** (`reasoningEffort=xhigh`) sau **High** (`reasoningEffort=high`) și **Fast** activ (`serviceTier=priority`). Regula se aplică și subagenților porniți de alți subagenți, fără excepții.
+
+Verifică toate cele trei setări înainte de lansare. Dacă nu le poți confirma sau aplica, nu porni subagentul și anunță responsabilul. Nu accepta înlocuirea automată a modelului, a nivelului de raționament sau a modului Fast.
+
 ## Cum lucrează agenții
 
 - Verifică ultima versiune de pe `main`, ramurile active și lucrările în curs. Dacă mai mulți agenți lucrează simultan, fiecare are o sarcină distinctă, o ramură proprie și o copie de lucru separată.
@@ -16,12 +22,14 @@ Un singur om răspunde de proiect, de la experiența participantului până la d
 
 **Probă pentru întregul produs.** Operatorul preia doar una dintre două alerte. Verificați pe ambele telefoane cine primește confirmarea.
 
-## Limitele sarcinii
+## Reguli obligatorii pentru implementare și istoricul Git
 
-- Lucrează într-o sesiune nouă, deschisă numai în acest repo. Primești de la responsabil cerința de produs și criteriile observabile. Dacă ai deja în context soluția unei alte implementări, lasă implementarea unei sesiuni independente.
-- Creează aici, în timpul concursului, codul, testele, datele de probă și materialele echipei. Nu transfera fișiere, fragmente, pseudocod, prompturi, setări sau rezultate din alte proiecte. Nu traduce o implementare în alt limbaj. Alege soluția independent.
+- Analiza tehnică a altui proiect rămâne într-o sesiune separată, doar în citire. Agentul care a văzut soluția poate răspunde responsabilului, dar nu implementează produsul. Aceeași limită se aplică unei sesiuni care a primit explicații despre acea soluție.
+- Deschide fiecare sarcină de implementare într-o sesiune nouă, limitată la acest repo. Responsabilul transmite doar cerințele și criteriile observabile. De exemplu, „după reconectare, operatorul vede un singur caz” este o cerință. Agentul de implementare alege independent arhitectura și modul de realizare.
+- Scrie de la zero aici, în timpul concursului, tot codul echipei. Creează aici și testele, datele de probă și materialele proiectului. Nu transfera fișiere, fragmente, pseudocod, prompturi, setări sau rezultate din alte proiecte. Nu traduce o implementare în alt limbaj.
 - Sunt permise documentația publică și componentele publice ale terților cu licență compatibilă. Consemnează sursa, versiunea și licența. Dacă originea unei contribuții e neclară, separ-o de produs și anunță responsabilul. Continuă numai cu partea independentă.
-- Verifică schimbările și sursele înainte de fiecare commit. Păstrează autorii, datele și istoricul reale. Actualizează în README contribuțiile AI, bibliotecile, componentele și datele folosite. Nu declara rezultate pe care nu le-ai măsurat.
+- Verifică fișierele și sursele înainte de fiecare commit. Păstrează toate commit-urile, autorii și datele reale. Fă fiecare corecție printr-un commit nou. Nu rescrie istoricul, nu combina commit-uri existente și nu forța actualizarea ramurilor.
+- Ghidul pentru utilizatori descrie folosirea produsului, demonstrația și limitele verificate. Procedurile interne rămân aici. În README declară exact sursele, bibliotecile, componentele, datele și contribuțiile AI. Orice afirmație despre originea codului sau rezultatele probelor trebuie să poată fi verificată.
 - Dezvoltă pe probe proprii. Evaluatorul păstrează separat cazurile de control, datele de referință și rezultatele. El măsoară o versiune fixă și comunică observațiile. Nu ajusta produsul pe răspunsurile de control.
 
 [Regulamentul HACKSTAGE](https://hackstage.ai/rules), art. 2.2 și 5.2–5.5. Intervalul publicat pentru construcție începe pe 12 decembrie 2026 la 10:00 și se încheie pe 13 decembrie 2026 la 10:00, ora Bucureștiului. Urmează eventualele modificări oficiale comunicate echipei.
