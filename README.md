@@ -8,9 +8,9 @@ Lângă scenă, prietenului tău i se face rău. În zgomotul mulțimii, nimeni 
 
 Cu **Voost Rescue Mesh**, ții apăsat **SOS** două secunde. Telefoanele voluntarilor din mulțime pot duce alerta prin Bluetooth până la dispeceratul festivalului, fără internet. Pe telefon afli mai întâi că mesajul a ajuns, apoi că un operator a preluat cazul.
 
-**[Încearcă simularea 3D în browser](https://voost-rescue-studio.ioan-cristian427.workers.dev/festival#sos)** · [Probe pe aparate reale](#ce-am-verificat-pe-aparate-reale) · [Demonstrație offline](#încearcă-offline-într-un-minut)
+**[Încearcă simularea 3D în browser](https://voost-rescue-studio.ioan-cristian427.workers.dev/festival#sos)** · [Probe pe aparate reale](#ce-am-verificat-pe-aparate-reale) · [Demonstrație offline](#încearcă-offline-într-un-minut) · **[Voost X · cod public](https://github.com/Voost-Vision/hackstage-voost-x-alex)**
 
-**Dacă nu poți folosi telefonul**, poți ridica brațele în X deasupra capului. **Voost X**, al doilea prototip al echipei, folosește AI pentru a semnala personalului unde și când apare gestul în imaginile camerelor, fără recunoaștere facială. [Codul Voost X](https://github.com/Voost-Vision/hackstage-voost-x) are acces separat. Poți încerca Rescue Mesh direct din linkul de mai sus.
+**Dacă nu poți folosi telefonul**, poți ridica brațele în X deasupra capului. **Voost X**, al doilea prototip al echipei, folosește AI pentru a semnala personalului unde și când apare gestul în imaginile camerelor, fără recunoaștere facială. Depozitul public este disponibil mai sus. [Depozitul privat Voost X](https://github.com/Voost-Vision/hackstage-voost-x) necesită acces separat.
 
 <!-- Video de prezentare · adaugă aici linkul final după publicare. -->
 
