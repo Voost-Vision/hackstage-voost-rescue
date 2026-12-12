@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ro">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Voost · Atlas CAD 2026</title>
+<style>/*STYLE*/</style>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
+<symbol id="cube" viewBox="0 0 24 24"><path d="M12 2 2 7.5v10L12 23l10-5.5v-10z M2 7.5 12 13l10-5.5M12 13v10"/></symbol>
+<symbol id="plan" viewBox="0 0 24 24"><path d="M3 3h18v18H3z M3 12h10M13 3v13M17 12h4"/></symbol>
+<symbol id="rule" viewBox="0 0 24 24"><path d="m2 16 14-14 6 6L8 22zM6 12l3 3m0-6 2 2m1-5 3 3"/></symbol>
+<symbol id="layers" viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/></symbol>
+<symbol id="cross" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+<symbol id="extent" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6"/></symbol>
+</defs></svg>
+<header>
+  <div class="brand"><svg viewBox="0 0 32 30" aria-hidden="true"><path fill="#62e9c3" d="M0 2h7l9 15 9-15h7L16 29z"/><path fill="#fff" d="M11 2h10l-5 8z"/></svg>VOOST<span>Atlas CAD</span></div>
+  <div class="switch" aria-label="Ediție"><button id="festival" aria-pressed="true">Beach, Please!</button><button id="park" aria-pressed="false">NIBIRU</button><button id="docs" aria-pressed="false">Proiect</button></div>
+  <div class="right"><a href="/" id="studio" hidden>Studio 3D</a><span class="year">COSTINEȘTI &nbsp; / &nbsp; 2026</span><button class="icon" id="about" aria-label="Despre model"><svg><use href="#info"/></svg></button></div>
+</header>
+<main>
+<aside id="sidebar">
+  <div class="pad">
+    <div class="row"><strong id="listTitle">Sectoare</strong><button class="icon" id="hide" aria-label="Ascunde lista"><svg><use href="#cross"/></svg></button></div>
+    <div class="find"><svg><use href="#search"/></svg><input id="query" type="search" placeholder="Caută în ansamblu" aria-label="Caută grupuri"></div>
+  </div>
+  <div id="list"></div>
+  <div class="foot">
+    <label class="row" id="dtacToggle"><span><i class="dtac"></i>Contur DTAC · 124 puncte</span><input id="dtac" type="checkbox" class="toggle"></label>
+    <label class="row" id="checkToggle"><span><i class="outside"></i>În afara conturului</span><input id="outside" type="checkbox" class="toggle"></label>
+    <label class="row" id="osmToggle"><span><i class="osm"></i>Pavaj și axe OSM</span><input id="context" type="checkbox" class="toggle"></label>
+    <label class="row" id="satToggle"><span><i class="sat"></i>Satelit · 10 iulie 2026</span><input id="sat" type="checkbox" class="toggle"></label>
+    <label class="row" id="mixToggle" hidden><span>Opacitate</span><input id="mix" type="range" min="5" max="100" step="5" value="65"></label>
+    <label class="row" id="parcelToggle"><span><i class="parcel"></i>Parcela 114172</span><input id="parcel" type="checkbox" class="toggle"></label>
+    <label class="row" id="evToggle"><span><i class="evidence"></i>Tipul sursei</span><input id="confidence" type="checkbox" class="toggle"></label>
+    <p id="legend" hidden>Turcoaz pentru repere susținute de imagini. Ocru pentru estimări. Fundal gri pentru platforme și teren. Amplasarea este aproximativă.</p>
+    <div class="row meta"><span id="counts"></span><button id="all">Arată tot</button></div>
+  </div>
+</aside>
+<section id="view" aria-label="Vizualizare interactivă">
+  <canvas id="ground" aria-hidden="true" hidden></canvas>
+  <canvas id="canvas" tabindex="0" aria-label="Ansamblu CAD interactiv"></canvas>
+  <canvas id="annot" aria-hidden="true"></canvas>
+  <div class="top">
+    <button id="show" class="paper icon" aria-label="Arată lista" hidden><svg><use href="#layers"/></svg></button>
+    <div class="toolbar paper">
+      <button id="iso" aria-pressed="true"><svg><use href="#cube"/></svg>3D</button>
+      <button id="top" aria-pressed="false"><svg><use href="#plan"/></svg>Plan</button>
+      <button id="groundButton" aria-label="Fundal hartă" aria-controls="mapOptions" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3z M9 2v17 M15 5v17"/></svg><span>Hartă</span></button>
+      <button id="ruler" aria-pressed="false"><svg><use href="#rule"/></svg>Măsoară</button>
+    </div>
+  </div>
+  <div class="study paper" hidden id="study"><button id="site">Teren</button><button id="bpmap">Amplasare BP</button><button id="nbmap">Amplasare parc</button><button id="zoning">PUZ</button><button id="catalog">67 corpuri</button><button id="retail">Hală</button><button id="garden">Grădină</button><button id="plaza">Piațetă</button></div>
+  <div id="brief" class="paper" hidden><small id="refTag"></small><b id="refMain"></b><span id="refText"></span><button id="more">Vezi documentele ↗</button></div>
+  <section id="mapOptions" class="paper" aria-label="Suprapunere CAD" hidden>
+    <div class="row"><strong>Suprapunere CAD</strong><button class="icon" id="dismissMap" aria-label="Închide fundalul"><svg><use href="#cross"/></svg></button></div>
+    <label>Fundal<select id="groundSource">
+      <option value="none">Fără hartă</option>
+      <option value="osm">Străzi · OpenStreetMap</option>
+      <option value="official">Harta organizatorului</option>
+      <option value="satellite">Satelit · 10 iulie 2026</option>
+    </select></label>
+    <label id="layoutRow">Geometrie<select id="layout">
+      <option value="placed">Poziții după harta ilustrată</option>
+      <option value="complete">Ansamblul CAD complet</option>
+    </select></label>
+    <label id="fadeRow"><span class="row">Opacitate CAD <output id="fadeValue">80%</output></span><input id="fade" type="range" min="0" max="100" step="5" value="80"></label>
+    <p id="backgroundNote"></p>
+  </section>
+  <div id="mapStamp" hidden><span id="mapState" role="status"></span><a id="attribution" href="#" target="_blank" rel="noopener"></a></div>
+  <div id="north" class="north" title="Nord geografic aproximativ"><div id="needle"><b>N</b><svg viewBox="0 0 22 32"><path d="M11 1 1 28l10-5Z" fill="#16292c"/><path d="M11 1v22l10 5Z" fill="#94a7a5"/></svg></div></div>
+  <div id="status" role="status">Se pregătește geometria…</div>
+  <div id="measurement" class="paper" hidden aria-live="polite"></div>
+  <div class="zoom paper"><button id="plus" aria-label="Apropie">+</button><button id="minus" aria-label="Depărtează">−</button><button id="fit" aria-label="Încadrează incinta" title="Încadrează incinta"><svg><use href="#home"/></svg></button></div>
+  <div id="card" class="paper" hidden>
+    <div class="row"><small id="tag"></small><button id="close" class="icon" aria-label="Închide detaliile"><svg><use href="#cross"/></svg></button></div>
+    <h2 id="title"></h2>
+    <p id="source"></p><p id="coverage" hidden></p>
+    <small class="gross">Gabarit pe axele locale</small><dl id="dims"></dl>
+    <div class="row actions"><button id="focus"><svg><use href="#extent"/></svg>Încadrează</button><button id="isolate" aria-pressed="false">Izolează</button></div>
+  </div>
+  <div id="scale"><span></span><i></i></div>
+  <div class="shortcuts paper" id="views"></div>
+  <div class="hint" id="hint">Trage pentru rotire &nbsp; · &nbsp; Clic dreapta pentru deplasare &nbsp; · &nbsp; Alege un obiect</div>
+</section>
+</main>
+<footer><span class="notice"><b>EXERCIȚIU</b> <span>Model estimativ · Fără utilizare în teren</span></span><span id="coord">Grilă locală &nbsp; / &nbsp; metri</span></footer>
+<dialog id="help"><div class="row"><small>VOOST &nbsp; / &nbsp; 2026</small><button class="icon" id="dismiss" aria-label="Închide"><svg><use href="#cross"/></svg></button></div>
+<h2>Cum citești modelul</h2>
+<p>În iulie, scena principală ocupă peluza din vest. Comută pe NIBIRU pentru a vedea în același loc expoziția de vară. Selectează un grup în listă sau direct în desen și apasă „Încadrează”.</p>
+<p>În 3D rotești cu un deget și deplasezi cu două. În plan, două apăsări pe hartă măsoară distanța orizontală. Punctele apropiate se fixează pe repere când sunt disponibile. Esc închide unealta sau selecția.</p>
+<h3>Hartă și poziții</h3>
+<p>În „Hartă”, alege străzile din OpenStreetMap, desenul organizatorului sau imaginea Sentinel. Străzile și desenul se încarcă online de la furnizor, când le alegi. Satelitul funcționează și offline la 10 m/pixel. În timpul suprapunerii, fundalul înlocuiește relieful convențional. Opacitatea schimbă vizibilitatea modelului.</p>
+<p>„Poziții după harta ilustrată” arată corpurile și amprentele reperate pe desen. „Ansamblul CAD complet” păstrează amplasarea de studio, inclusiv diferențele față de hărți. Revino la „Fără hartă” pentru a vedea tot litoralul. <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Semnalează o problemă pe OpenStreetMap</a>.</p>
+<h3>Ce înseamnă cotele</h3>
+<p>Un metru în model corespunde unui metru convențional. Dimensiunile grupului sunt cele ale cutiei de încadrare pe axele locale. Cotele provin din model și din interpretarea filmărilor. Scara survolului presupune terenuri de padel de 10 × 20 m.</p>
+<p>Poligonul roșu arată imobilul 114172 înainte de alipire. Poziția decorului față de parcelă este aproximativă. Verificarea în pixeli privește numai proiecția reperelor. Harta este nepotrivită pentru intervenții, orientare sau construcții.</p>
+<h3>Documentația publicată</h3>
+<p>În „Proiect”, vezi amplasamentul, catalogul și o interpretare a halei. Planul de amplasare A2.1 lipsește din PDF. Pătratele au exact ariile individuale și înălțimile maxime publicate. Dispunerea este cea din tabel. C1–C67 nu sunt numerele comercianților.</p>
+<p>În „Amplasare BP” și „Amplasare parc”, citești o a doua propunere pentru amplasarea clădirilor. Cele cinci repere pentru fiecare hartă ilustrată dau scara, translația și rotația. Patru puncte suplimentare servesc la verificare. Rezultatele se referă la desen. Fiecare ansamblu a rămas la dimensiunile din studio.</p>
+<p>În parc, simbolurile G indică alimentație și cafenele, iar M modă. G9 și G49 se repetă. M16 și G39 sunt parțial acoperite. Distanțele dintre simboluri sunt aproximative. Aceste coduri sunt distincte de cele 67 de corpuri din memoriu.</p>
+<p>În „Grădină” și „Piațetă” vezi două reconstrucții locale din fotografiile Elis Pavaje, fără poziționare pe parcelă. Pentru grădină am folosit discul Arenei de 18,60 m, iar pentru piațetă un ecran de 33 m pe arc. Ambele cote sunt ipoteze.</p>
+<p>În PUZ, zonele colorate combină planșa din 25 februarie cu inventarul de coordonate din iunie. Două colțuri, W și E, sunt deduse. Este o interpretare de studiu. Suma calculată depășește totalul propus cu 97,65 m².</p>
+<p>În „Teren”, pavajul ocru este o singură suprafață cu 18 decupaje, desenată de comunitatea OpenStreetMap pe 28 iulie. Măsoară circa 41.993 m². În memoriu apar 58.056 m² de circulații pietonale. Definițiile și datele diferă. Nu putem atribui întregul pavaj esplanadei.</p>
+<p>Conturul verde este al proiectului de amenajări. Decizia de mediu din 20 iulie 2026 este ulterioară festivalului. Datele OpenStreetMap sunt o referință separată. Transformare WGS84 prin EPSG 15995.</p>
+<p>„În afara conturului” evidențiază în roșu porțiunile din machetă care depășesc proiectul din iunie. Procentul din fișa obiectului se referă la proiecția contururilor grupului, inclusiv piesele de deasupra solului. Parcarea și campingul pot fi firesc exterioare. Comparația include și variantele de amplasare. Sunt excluse litoralul, reperele cartografice și simbolurile comerciale.</p>
+<p>În plan, „Satelit” suprapune imaginea Sentinel-2 din 10 iulie la 10 m/pixel. Reglează opacitatea pentru a compara volumele mari. Obiectele mici și muchiile clădirilor nu se pot măsura pe această imagine. Selectarea și măsurarea folosesc geometria de dedesubt.</p>
+<div id="sources"></div>
+<p id="proof"></p><p id="credit"></p><details><summary>Licența Three.js</summary><pre id="licence"></pre></details>
+</dialog>
+<script id="data" type="application/json">/*DATA*/</script>
+<script>/*BUNDLE*/</script>
+</body></html>
