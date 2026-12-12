@@ -68,6 +68,8 @@ Pe aceeași versiune `fe19b40` au trecut probele Swift pentru client, releu și 
 
 Am repetat [proba din Orbită](ORBITA-ACCES.md) cu pagina și aplicația din `8b2de6b`, folosind testul mai strict din [VoostUITests.swift](../ios/UITests/VoostUITests.swift) pe același model simulat. La 12 decembrie 2026, pe Mac Mini, XCUITest a trecut în 145,325 s, cu 32 de capturi și zero eșecuri. Acest interval include întreaga automatizare. În WKWebView, **Trimite în doi pași** a apărut ca buton cu numele exact, iar o singură atingere pe **Înapoi la probă** a readus panoul după apăsarea lungă SOS. După reconectare, A a văzut preluarea, B doar primirea. La stație au rămas două cazuri. Radio simulat.
 
+Am repetat pe Mac Mini și după modificările din `953d9b2`. Au trecut probele Swift ale clientului, releului și rețelei, apoi același scenariu XCUITest în 144,514 s cu 32 de capturi, o probă trecută și zero eșecuri. Am verificat din nou butonul în WKWebView și preluarea doar pe A, în simulator.
+
 ## Zece confirmări pe masă cu un singur releu
 
 Pe 12 decembrie 2026 am instalat APK-ul din `608295a` (SHA-256 `591423d671eb4bf63f03c189ac82a361dd417a6b18bb3485c36dd73d7096ad0d`) pe Motorola edge 50 ultra și pe prima Sunmi V2. În [proba de distanță](RAZA.md) am selectat **Pe masă**, fără o distanță declarată. Legătura BLE era deja stabilită, fără asociere, cu un singur releu și IP oprit în aplicație. Ambele aparate erau conectate la USB pentru controlul prin ADB. Pe Motorola se aflau participantul și stația de măsurare. Fiecare încercare a folosit o alertă fictivă distinctă și patru treceri BLE.
@@ -157,3 +159,18 @@ Pentru fiecare dintre primele trei serii am verificat câte 10 citiri pe fiecare
 **Întrerupere în repaus.** Înaintea controlului, fără o serie activă, jurnalul primei tablete arată pierderea conexiunii spre 2 la 356612 ms de la pornire și suspendarea intrării pentru telefon. Au urmat 68 de deconectări GATT 133. La 848479 ms interfața Bluetooth a fost raportată ca dezactivată, la 852493 ms legătura spre 2 era pregătită, iar la 857008 ms telefonul era din nou conectat. Pierderea și revenirea pe legătura dintre primele tablete sunt separate de circa 496 s pe ceasul primei tablete. Nu am stabilit cauza sau dacă legătura s-ar fi refăcut fără schimbarea stării Bluetooth.
 
 Acestea sunt măsurători dus-întors cu stația de exercițiu pe Motorola. Numărul mic de probe și distanțele aproximative nu stabilesc raza sigură, câte tablete sunt necesare în sală sau timpul până la preluarea de către o persoană.
+
+### Primele două amplasări cu tabletele depărtate
+
+Am păstrat Motorola `cd1b9da`, prima Sunmi cu Lanț 0.4 și celelalte două cu 0.2. Trei tablete fizice, fără IP în Voost, cu legături BLE impuse de numere. Înainte de deplasare, [controlul pe USB](probe-ble/chain-control-line.png) a avut 5 primiri din 5 în 3286, 3279, 3070, 3402 și 4511 ms, p50 de 3286 ms și p95 de 4511 ms. Distanțele nu au fost măsurate. Cele zece citiri pe Motorola au fost între −79 și −67 dBm, mediana −68,5 dBm. Pe 1 am observat în direct între secvențele 1475 și 1544 zece cadre primite și zece puse pe retur. Cele zece citiri de la 2 au avut mediana −34 dBm, între −39 și −33 dBm.
+
+Radu a descris ordinea fizică de la calculator către telefon. În ambele deplasări aplicația de pe telefon a păstrat aceeași etichetă „3 relee · 30 m”. Acest număr descrie configurația propusă. Calculatorul a rămas în afara traseului. Tableta 3 întorcea pachetele, iar stația de exercițiu și participantul erau pe Motorola.
+
+| Ordine fizică de la masă | Primiri în 10 s | Fără legătură în tot intervalul | Trimitere încercată, fără confirmare |
+| --- | ---: | ---: | ---: |
+| 3, 1, 2, Motorola lângă 2 | 0/5 | 2 | 3 |
+| 3, 2, 1, Motorola lângă 1 | 0/5 | 2 | 3 |
+
+În prima amplasare, distanțele rămân neclare. Pentru a doua, estimarea de circa 10 m între două tablete consecutive ar însemna circa 20 m de la telefon la 3 în linie dreaptă, dacă erau aliniate. Primul interval, de la calculator la 3, nu contribuie. Nu avem o măsurare fizică a segmentelor. Am exclus aceste două serii din probele distanței până la 1.
+
+În [istoricul comun](probe-ble/chain-spaced-history.png) apar 10 expirări, dintre care 4 fără legătură. Am calculat prima serie prin diferență față de [ultimele cinci probe](probe-ble/chain-spaced-second.png). În ultima serie, primele trei au avut o tentativă de trimitere. Primele două au fiecare câte o citire de la 1, −55 și −61 dBm. Ultimele două încercări nu au putut trimite. Fiecare expirare reprezintă 10 s de observație. Starea de sus din captură a fost citită la revenire. Conexiunea cu 1 sau acceptarea locală a cererii nu arată ce a ajuns la 2 sau la 3. Nu deducem o cauză radio din ordinea aparatelor.
