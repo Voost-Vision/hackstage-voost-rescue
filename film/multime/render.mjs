@@ -1,10 +1,10 @@
 import {build} from '../../festival/node_modules/esbuild/lib/main.js'
 import {openSet} from '../../festival/browser.mjs'
-import {mkdirSync,writeFileSync,readFileSync,existsSync,renameSync} from 'node:fs'
+import {mkdirSync,copyFileSync,writeFileSync,readFileSync,existsSync,renameSync} from 'node:fs'
 import {resolve} from 'node:path'
 
 const args=process.argv.slice(2),test=args[0]==='test'
-const jury=process.env.JURIU==='1',out=jury?'build/juriu':'build'
+import {jury,mesh,out} from './editie.mjs'
 const dir=out+(test?'/stills':'/scene')
 mkdirSync(dir,{recursive:true})
 const bundle=await build({entryPoints:['regie.js'],bundle:true,format:'iife',target:'es2022',write:false,
@@ -30,7 +30,7 @@ const bundle=await build({entryPoints:['regie.js'],bundle:true,format:'iife',tar
   .replace('const uniforms={sunInCamera','const uniforms={focus:{value:0},sunInCamera').replace('uniforms.power.value=ramp','uniforms.focus.value=window.focal||0; uniforms.power.value=ramp')}))
  }}]})
 const html=dir+'.html'
-writeFileSync(html,'<!doctype html><meta charset="utf-8"><style>body{margin:0}</style><canvas></canvas><script>window.jury='+jury+';/*'+readFileSync('../../festival/node_modules/three/LICENSE','utf8')+'*/\n'+bundle.outputFiles[0].text.replaceAll('</script','<\\/script')+'</script>')
+writeFileSync(html,'<!doctype html><meta charset="utf-8"><style>body{margin:0}</style><canvas></canvas><script>window.jury='+jury+';window.mesh='+mesh+';/*'+readFileSync('../../festival/node_modules/three/LICENSE','utf8')+'*/\n'+bundle.outputFiles[0].text.replaceAll('</script','<\\/script')+'</script>')
 const {browser,page,errors}=await openSet(test?1024:1920,test?576:1080,html)
 try{
 const frames=test?args.slice(1).map(t=>Math.round(t*24)):Array.from({length:Math.round((+args[1]-args[0])*24)},(_,i)=>i+Math.round(args[0]*24))
@@ -38,8 +38,17 @@ let m=Date.now(),done=0
 for(const i of frames){
  const name=dir+'/'+String(i).padStart(4,'0'),f=name+'.jpg'
  if(!test&&existsSync(f)&&existsSync(name+'.json')&&!args.includes('again'))continue
+ // Pot fi reutilizate numai cadrele 3D comune, înainte de montaj și text.
+ if(mesh&&!test&&args.includes('--reuse')){
+   const src=i<348||i>=1164?i:i>=420&&i<528?i-72:null
+   const ref='build/juriu/scene/'+String(src).padStart(4,'0')
+   if(src!==null&&existsSync(ref+'.jpg')&&existsSync(ref+'.json')){
+     for(const ext of ['.jpg','.json'])copyFileSync(ref+ext,name+ext)
+     continue
+   }
+ }
  // Reluarea gestului pe ecranul dispeceratului folosește chiar secvența 3D anterioară.
- if(jury&&i>=44.5*24&&i<47.25*24){
+ if(jury&&!mesh&&i>=44.5*24&&i<47.25*24){
    const f='build/juriu/scene/'+String(i-7*24).padStart(4,'0')+'.jpg'
    const src=existsSync(f)?f:'build/scene/'+String(i+12*24).padStart(4,'0')+'.jpg'
    if(!test&&!existsSync(f))throw Error('Randează mai întâi gestul din secvența 37,5–40,25 s')

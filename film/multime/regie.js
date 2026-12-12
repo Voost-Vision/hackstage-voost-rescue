@@ -11,7 +11,7 @@ import {create as rides} from '../../festival/sectors/rides/index.js'
 import {create as crowd} from '../../festival/sectors/crowd/index.js'
 import {create as commons} from '../../festival/commons.js'
 import {createTent} from '../../festival/exercitiu/corturi/index.js'
-import {juryShot} from './juriu.js'
+import {juryShot,meshShot} from './juriu.js'
 import {actors} from './actori.js'
 
 const canvas=document.querySelector('canvas'),renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance'})
@@ -53,7 +53,7 @@ const shots=[
 ]
 window.cadre=(t)=>{
  const j=shots.findLastIndex(([start])=>start<=t), base=shots[j]
- const {start,n,path,u,actor=t,cut,monitor}=window.jury?juryShot(t,shots):{
+ const {start,n,path,u,actor=t,cut,monitor}=window.mesh?meshShot(t,shots):window.jury?juryShot(t,shots):{
   start:base[0],n:base[1],path:base[2],u:(t-base[0])/(shots[j+1][0]-base[0])}
  const shot=pathAt(path,u*.7+.3*u*u*(3-2*u)),[x,y,z,tx,ty,tz,fov,roll=0]=shot
  const at=actor+2.1
@@ -64,7 +64,7 @@ window.cadre=(t)=>{
  window.focal=0
  const markers=play(actor,start,u,cut,t)
  if(monitor)window.focal=camera.position.distanceTo(new V(tx,ty,tz))
- if(cut===26||cut===47.25)window.focal=camera.position.distanceTo(new V(-30.98,1.88,46.84))
+ if(cut===26||cut===47.25||cut===33.5)window.focal=camera.position.distanceTo(new V(-30.98,1.88,46.84))
  if(window.jury)state.exposure=monitor?1.07:1.16
  for(const fn of ticks)fn(at,state)
  draw(at,state)

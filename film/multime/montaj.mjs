@@ -5,7 +5,7 @@ import {once} from 'node:events'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
 
-const jury=process.env.JURIU==='1',out=jury?'build/juriu':'build',count=jury?1440:2016
+import {jury,mesh,out,count,original,clockFrame} from './editie.mjs'
 const args=process.argv.slice(2),test=args.length>0,folder=out+'/grafica'
 mkdirSync(folder,{recursive:true})
 const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--disable-gpu','--disable-background-networking']})
@@ -19,8 +19,10 @@ const css=fonts.map(([family,weight])=>{
  return read(root+weight+'.css','utf8').match(/@font-face\s*\{[^}]+\}/g).filter(s=>s.includes('-latin-')).map(s=>s.replace(/url\(\.\/(.*?)\)/g,(_,src)=>'url(data:font/woff2;base64,'+read(root+src).toString('base64')+')')).join('\n')
 }).join('\n')
 const html=out+'/montaj.html'
-write(html,`<!doctype html><meta charset="utf-8"><style>${css}</style><canvas width="1920" height="1080"></canvas><script>${read('grafica.js','utf8')}
-${jury?read('grafica_juriu.js','utf8'):''}</script>`)
+write(html,`<!doctype html><meta charset="utf-8"><style>${css}</style><canvas width="1920" height="1080"></canvas><script>window.mesh=${mesh||original};
+${read('grafica.js','utf8')}
+${jury?read('grafica_juriu.js','utf8'):''}
+${mesh?read('grafica_mesh.js','utf8'):''}</script>`)
 try{
  await page.goto(pathToFileURL(resolve(html)).href)
  await page.evaluate(async()=>{for(const t of ['italic 900 60px "Barlow Condensed"','italic 500 60px Newsreader','700 40px "Inter Tight"','500 40px "Inter Tight"'])if(!(await document.fonts.load(t,'AȘȚăîșâ')).length)throw Error('Lipsește fontul '+t)})
@@ -33,9 +35,11 @@ try{
  const now=Date.now()
  try{
   for(const i of Q){
-   const id=String(i).padStart(4,'0'),f=out+'/scene/'+id
+   const id=String(i).padStart(4,'0'),index=clockFrame(i)
+   const source=original?'build':out
+   const f=source+'/scene/'+String(index).padStart(4,'0')
    if(!existsSync(f+'.jpg'))throw Error('Lipsește '+f)
-   const jpeg=await page.evaluate(([i,id,p,j])=>(j?juryFrame:frame)(i/24,id,p),[i,read(f+'.jpg').toString('base64'),JSON.parse(read(f+'.json')),jury])
+   const jpeg=await page.evaluate(([i,id,p,j,m])=>(m?meshFrame:j?juryFrame:frame)(i/24,id,p),[index,read(f+'.jpg').toString('base64'),JSON.parse(read(f+'.json')),jury,mesh])
    if(err.length)throw Error(err.join(', '))
    const data=Buffer.from(jpeg,'base64')
    if(test)write(folder+'/'+id+'.jpg',data)

@@ -6,9 +6,9 @@ HACKSTAGE 2026 · Voost Vision · **Activ din 12 decembrie 2026**
 
 Releu Bluetooth pentru alerte SOS la festival, în zone fără semnal mobil.
 
-## [Rămân cu tine · film de prezentare](film/multime/README.md)
+## [Rămân cu tine · cele două filme pentru juriu](film/multime/README.md)
 
-Doi prieteni arată cum poți cere ajutor cu Voost Rescue Mesh și Voost X. [Versiunea pentru juriu](film/multime/README.md#versiunea-pentru-juriu) durează 60 de secunde. Filmul extins durează 84 de secunde. Toate cadrele sunt simulate în [studioul 3D](festival/README.md). [Sursele și contribuțiile filmului](film/multime/README.md#surse-și-contribuții) includ mărturia din 2025, datele decorului 2026, animația și muzica realizate cu OpenAI Codex, vocile și efectele ElevenLabs și licențele componentelor.
+Cum ceri ajutor fără să-ți lași prietenul singur? [Primul film](film/multime/README.md#voost-rescue-mesh) urmărește alerta prin mulțime și confirmarea până la telefon. [Al doilea](film/multime/README.md#voost-rescue-mesh-și-voost-x) arată și gestul Voost X. Fiecare durează 60 de secunde. Variantele extinse au 64,5 și 84 de secunde. După mărturia din 2025 urmează o situație fictivă în [decorul 3D estimativ al festivalului](festival/README.md). Drona apare doar în simularea cu Voost X. [Sursele și contribuțiile filmelor](film/multime/README.md#surse-și-contribuții) includ datele decorului, animația și muzica realizate cu OpenAI Codex, vocile și efectele ElevenLabs și licențele componentelor.
 
 ## Scenariu de demo
 

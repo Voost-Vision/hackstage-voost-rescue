@@ -116,7 +116,7 @@ async function juryFrame(t,id,m){
    text('VOOST',-162,13,212,'huge',paper,'left',-3.1)
    ctx.restore()
    mask(56.82,57.22,59.53,60,kk=>text('Viața, pe primul loc.',960,654+28*(1-kk),107,'serif',paper,'center',-2.2))
-   text('VOOST RESCUE MESH     +     VOOST X',960,836,34,'sans',lime,'center',4.4)
+   text(window.mesh?'VOOST RESCUE MESH':'VOOST RESCUE MESH     +     VOOST X',960,836,34,'sans',lime,'center',4.4)
  })
  mask(.03,.24,59.43,59.84,k=>{
    ctx.shadowColor='rgba(0,0,0,.93)';ctx.shadowBlur=9

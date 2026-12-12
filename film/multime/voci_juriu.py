@@ -13,7 +13,7 @@ extra={
 script={**voci.script,**extra}
 def dubla(k):
     return folder/'duble' if k in extra else voci.dubla(k)
-def record():
+def record(lines=extra,path=dubla,seed=2642):
     session=requests.Session()
     session.headers['xi-api-key']=os.environ['ELEVENLABS_API_KEY']
     base='https://api.elevenlabs.io/v1/'
@@ -22,11 +22,11 @@ def record():
     quota=q.json()
     if quota['character_limit']-quota['character_count']<5000:
         raise SystemExit('Verifică bugetul inclus')
-    for i,(k,txt) in enumerate(extra.items()):
-        dest=dubla(k)/(k+'.wav')
+    for i,(k,txt) in enumerate(lines.items()):
+        dest=path(k)/(k+'.wav')
         dest.parent.mkdir(parents=True,exist_ok=True)
         if dest.exists():continue
-        model=dict(text=txt,model_id='eleven_v3',language_code='ro',seed=2642+i,
+        model=dict(text=txt,model_id='eleven_v3',language_code='ro',seed=seed+i,
           voice_settings=dict(stability=.5,similarity_boost=.85,speed=.98))
         r=session.post(base+'text-to-speech/3z9q8Y7plHbvhDZehEII/with-timestamps',
            params=dict(output_format='pcm_44100'),json=model,timeout=90)

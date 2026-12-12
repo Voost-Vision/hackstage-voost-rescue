@@ -1,17 +1,16 @@
-"""Partitură, sincronizare și mix stereo pentru ambele versiuni la 24 cadre pe secundă."""
-from pathlib import Path
-import math,json,os
+"""Partitură, sincronizare și mix stereo pentru filmele la 24 cadre pe secundă."""
+import math,json
 import numpy as np
 from scipy import signal,ndimage
 from scipy.io.wavfile import read,write
-jury=os.getenv('JURIU')=='1'
+from editie import jury,mesh,original,folder,long_lines
 if jury:
- import muzica_juriu as short
- from muzica_juriu import script,dubla,folder,starts
+ if mesh:import muzica_mesh as short
+ else:import muzica_juriu as short
+ script,dubla,starts=short.script,short.dubla,short.starts
  duration=60
 else:
  from voci import script,dubla
- folder=Path('build')
  duration=84
 fs=44100
 rng=np.random.default_rng(42)
@@ -21,6 +20,9 @@ if jury:marks=list(starts.values())
 else:
  marks=[.86,5.08,10.36,16.79,20.23,24.94,28.06,32.36,40.20,42.03,45.31,49.29,52.26,55.97,60.25,64.22,68.53,74.97,78.61]
  starts=dict(zip(script,marks,strict=True))
+ if original:
+  starts={key:starts[key] for key in long_lines}
+  marks=list(starts.values())
 def grid(d):return np.arange(round(fs*d))/fs
 def gain(d):return 10**(d/20)
 def rms(x):return np.sqrt((x*x).mean()+1e-12)
@@ -66,7 +68,8 @@ for k,at in starts.items():
  duck[int(at*fs):int((at+d)*fs)]=1
  s=script[k].replace('S O S','SOS').replace('Vust Ics','Voost X').replace('Vust','Voost').replace('Beach, Please,','Beach, Please!')
  if jury and k=='langa':s=s.replace('Acum, imaginează','Imaginează')
- cues.append([at,at+d,s,k])
+ offset=19.5 if original and at>=68.5 else 0
+ cues.append([at-offset,at+d-offset,s,k])
 (folder/'replici.json').write_text(json.dumps(cues,ensure_ascii=False,indent=2))
 space(vo,.92,.029,5100)
 # Marea lasă loc publicului. Auzul se restrânge în momentul întrebării.
@@ -81,7 +84,7 @@ else:
  ambient('multime',29.5,-39,2,1.9,2200)
  ambient('susur',44.3,-37,1.4,1)
  ambient('multime',49.1,-34,1.75,2.8,3200)
- ambient('rotor',59.46,-34,1.05,1)
+ if not original:ambient('rotor',59.46,-34,1.05,1)
  ambient('multime',63.09,-36,1.9,1.9,2900)
  ambient('susur',68.76,-38,1,2.9)
  ambient('bataie',70.77,-32,1.67,1.48)
@@ -151,5 +154,10 @@ else:score*=np.interp(grid(duration),[0,14.75,15.6,19.48,20.2,72.4,73.6,76.48,77
 score*=np.power(.65,duck[:,None])
 for name,z in [('voci',vo),('efecte',sfx),('partitura',score),('mix',vo+score+sfx)]:
  y=filt(z,30,'highpass')*taper(grid(duration),duration,.15,.93)[:,None]
+ if original:
+  # Păstrăm întreaga introducere. Leagă cele două ambianțe înainte de replica de la 49,03 s.
+  a,b,n=round(49*fs),round(68.5*fs),round(.5*fs)
+  blend=np.linspace(0,math.pi/2,n)[:,None]
+  y=np.concatenate([y[:a-n],y[a-n:a]*np.cos(blend)+y[b-n:b]*np.sin(blend),y[b:]])
  print(name,round(20*np.log10(rms(y)),1),round(np.max(abs(y)),2))
  write(folder/(name+'.wav'),fs,y.astype('float32'))

@@ -38,3 +38,25 @@ export function juryShot(t,shots){
  const monitor=cut===44.5
  return {start,n,path:monitor?laptop:override||path,u,actor:from+(to-from)*u,cut,monitor}
 }
+
+// Secvențe proprii filmului dedicat releului. Ajutorul pleacă din mijlocul
+// mulțimii, iar confirmarea revine pe același drum după gestul operatorului.
+const relay=[
+ [14.5,72.5,72.5,75.5,[[-101.44,1.08,83.96,-101.76,.858,82.99,40],[-101.72,1.04,84.056,-101.75,.877,82.99,39]]],
+ [17.5],
+ [27.5,40,40,42,[[-36.5,4.2,38,-30,2,47,37,1],[-33,2.52,40.5,-30,2,47,37,0]]],
+ [29,40,42,44,laptop],
+ [30.75,44,44,44.82],
+ [33.5,40,42.15,44,[[-31.55,1.73,44.88,-30.98,1.74,46.84,29,0],[-31.54,1.8,45.34,-30.98,1.79,46.84,26,0]]],
+ [36.25,37,37.05,39.9,[[-35,44,20,-42,2,50,45,2],[-61,76,15,-66,2,65,41,0],[-95,59,25,-83,2,72,41,-2],[-118,38,47,-97,2,81,39,-4],[-116,18,65,-102,1,83,34,0]]],
+ [41,44,45,48.5],
+ [44.5,24.5,24.5,27.8,[[-102.54,2.59,83.94,-102,.45,83.14,41,4],[-102.55,1.84,84.27,-101.96,.68,83.08,43,0]]],
+ [48.5]
+]
+export function meshShot(t,shots){
+ if(t<14.5||t>=48.5)return juryShot(t,shots)
+ if(t>=17.5&&t<27.5)return juryShot(t-3,shots)
+ const j=relay.findLastIndex(([a])=>a<=t),[cut,id,from,to,override]=relay[j]
+ const u=(t-cut)/(relay[j+1][0]-cut),[start,n,path]=shots.find(([s])=>s===id)
+ return {start,n,path:override||path,u,actor:from+(to-from)*u,cut,monitor:cut===29}
+}

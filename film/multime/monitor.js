@@ -12,6 +12,27 @@ export function operatorDisplay(lid){
    ctx.font='bold '+sz+'px Arial';ctx.fillStyle=color;ctx.textAlign=align;ctx.fillText(s,x,y)
  }
  return t=>{
+   if(window.mesh){
+     screen.visible=t>=29&&t<30.75
+     if(!screen.visible)return
+     const color='#74dcff'
+     ctx.fillStyle='#061127';ctx.fillRect(0,0,1536,1056)
+     type('VOOST RESCUE MESH',68,114,64);type('EXERCIȚIU',1468,114,51,color,'right')
+     ctx.fillStyle='#15293d';ctx.fillRect(66,173,1404,5)
+     for(let i=0;i<3;i++){
+       const u=(t-29+.45*i)%1.35/1.35
+       ctx.beginPath();ctx.arc(362,535,166+u*100,0,Math.PI*2);ctx.strokeStyle=color
+       ctx.lineWidth=7;ctx.globalAlpha=1-u;ctx.stroke()
+     }
+     ctx.globalAlpha=1;ctx.beginPath();ctx.arc(362,535,156,0,Math.PI*2);ctx.fillStyle=color;ctx.fill()
+     type('SOS',362,569,112,'#071021','center')
+     type('Alertă primită',682,511,113,color)
+     type('Scena principală',689,628,75)
+     ctx.fillStyle='#142d42';ctx.beginPath();ctx.roundRect(69,828,1398,153,41);ctx.fill()
+     type('În așteptarea preluării',768,933,72,'#e1efff','center')
+     surface.needsUpdate=true
+     return
+   }
    screen.visible=!!window.replay&&t>=44.5&&t<47.25
    if(!screen.visible)return
    const lime='#c8ff4b',white='#fffcf3'

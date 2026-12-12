@@ -102,7 +102,7 @@ function story(root){
  b.legs[0](v(-.12,.025,.429),v(-.14,-.07,.86));b.legs[1](v(.126,.219,.352),v(.16,-.075,.705))
  for(const i of [-1,1])b.arms[(i+1)/2](v(i*.26,.215,.105),v(i*.267,-.048,.227),v(0,-.82,.35))
  return (t,start,second)=>{
-   const kneel=start===24.5||start===72.5||start===20
+   const kneel=start===24.5||start===72.5||start===20||window.mesh&&(start===32.5||start===37)
    b.body.scale.y=1+.009*Math.sin(t*5)
    a.base.position.set(kneel?-.08:0,kneel?.462:.947,kneel?-.36:0)
    a.base.rotation.y=kneel?.42:0
@@ -115,7 +115,10 @@ function story(root){
    if(window.jury){
      const nod=ease(second,51.68,52.64)-ease(second,52.64,53.42)
      const blink=twinkle(second,[12.6,35.65,38.9,52.25,54.86])
-     const voice=syllables(second,[[54.04,54.29],[54.34,54.61],[54.85,55.08],[55.08,55.31],[55.31,55.55]])
+     const spoken=window.mesh&&second<17.5?
+       [[14.66,14.89],[14.93,15.11],[15.11,15.37],[15.5,15.73],[15.73,15.99],[16.29,16.56],[16.56,16.83],[16.84,17.1]]:
+       [[54.04,54.29],[54.34,54.61],[54.85,55.08],[55.08,55.31],[55.31,55.55]]
+     const voice=syllables(second,spoken)
      a.head.userData.expression(blink,voice)
      a.head.rotation.x+=.12*nod
      a.head.rotation.z=kneel?-.12+.041*breath:.018*breath
@@ -300,10 +303,11 @@ function dispatch(root){
   p.head.rotation.y=-.12+Math.sin(t*2.7)*.09
   if(replay){
     replay(second)
-    p.head.userData.expression(twinkle(second,[26.25,27.28,47.73]),syllables(second,[[26.23,26.49],[26.5,26.74],[26.76,26.93],[26.95,27.18],[27.18,27.47]]))
+    const speech=window.mesh?second-8.6:second
+    p.head.userData.expression(twinkle(speech,[26.25,27.28,47.73]),syllables(speech,[[26.23,26.49],[26.5,26.74],[26.76,26.93],[26.95,27.18],[27.18,27.47]]))
     p.head.rotation.x=.25+.048*Math.sin(second*6)+.14*(ease(second,47.42,47.8)-ease(second,47.8,48.36))
     p.head.rotation.y=-.084+.044*Math.cos(second*5)
-    const shift=ease(second,25.9,26.86)-ease(second,27.23,27.65)
+    const shift=ease(speech,25.9,26.86)-ease(speech,27.23,27.65)
     p.arms[0](v(-.257,.22,.111),v(-.169+.061*shift,.097,.385+.03*shift),v(.27,-.11,1))
   }
  }

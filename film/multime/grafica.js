@@ -73,9 +73,14 @@ function route(t,m,times=[32.69,33.94,35.65,37.78,39.46]){
 }
 function episode(x,y,number,txt,color,sub,k){
  ctx.save();ctx.translate(x+36*(1-k),y)
- rectangle(0,-29,66,39,color)
- text(number,33,1,29,'sans',ink,'center')
- text(sub,88,0,28,'sans',color,'left',3.3)
+ if(window.mesh){
+   rectangle(0,-25,7,30,color)
+   text(sub,26,0,28,'sans',color,'left',3.3)
+ }else{
+   rectangle(0,-29,66,39,color)
+   text(number,33,1,29,'sans',ink,'center')
+   text(sub,88,0,28,'sans',color,'left',3.3)
+ }
  text('VOOST',-4,145,151,'huge',paper,'left',-1)
  text(txt,-4,273,151,'huge',color,'left',-1)
  ctx.restore()
@@ -180,7 +185,7 @@ async function frame(t,id,m){
    text('VOOST',-162,13,212,'huge',paper,'left',-3.1)
    ctx.restore()
    mask(78.55,79.18,83.5,84,kk=>text('Viața, pe primul loc.',960,675+34*(1-kk),102,'serif',paper,'center',-2.2))
-   text('VOOST RESCUE MESH     +     VOOST X',960,852,33,'sans',lime,'center',4.7)
+   text(window.mesh?'VOOST RESCUE MESH':'VOOST RESCUE MESH     +     VOOST X',960,852,33,'sans',lime,'center',4.7)
  })
  mask(.08,.38,83.49,83.92,k=>{
    ctx.save()
