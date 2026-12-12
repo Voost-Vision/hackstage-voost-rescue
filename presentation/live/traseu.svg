@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 640" fill="#11293a">
+  <title>Un Motorola și un releu separat Sunmi V2</title>
+  <desc>A, B și stația sunt pe același ecran. Mesajele trec printr-un releu cu ecranul stins. Ruta IP este oprită.</desc>
+  <defs>
+    <pattern id="dot" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(25)"><circle cx="2" cy="2" r="2" fill="#11293a"/></pattern>
+    <path id="star" d="M0-39Q3-4 28 0Q3 4 0 39Q-3 4-28 0Q-3-4 0-39Z"/>
+  </defs>
+  <circle cx="382" cy="322" r="262" fill="#ffb629"/>
+  <path d="M129 387q103 246 348 197 132-33 170-186-79 86-240 101-160 3-278-112Z" fill="url(#dot)"/>
+  <use href="#star" x="125" y="58" fill="#ec5029"/><use href="#star" x="632" y="134"/>
+  <use href="#star" transform="translate(650 75) scale(.5)" fill="#07887d"/>
+  <g stroke="#11293a" stroke-width="9" stroke-linejoin="round" stroke-linecap="round">
+    <rect x="59" y="110" width="269" height="436" rx="39"/>
+    <rect x="45" y="99" width="269" height="435" rx="39" fill="#fff5df"/>
+    <path d="M149 124h48m-57 386h62"/>
+    <rect x="72" y="160" width="90" height="127" rx="12" fill="#fb6238"/>
+    <rect x="183" y="160" width="90" height="127" rx="12" fill="#098a82"/>
+    <rect x="72" y="337" width="201" height="134" rx="13" fill="#ffc33b"/>
+    <path d="M155 389v-26h33v26m-48 5h64m-46 0v11m28-11v11" fill="none" stroke-width="6"/>
+    <path d="M316 201q67-60 153 0m-34 2 34-2-9-33M466 425q-73 60-142 0m34-1-34 1 8 32" fill="none"/>
+    <path d="M519 482q-24 0-24-26V263l-12-47q-6-40 37-47h136q46 7 41 47l-11 48v192q0 26-28 26Z"/>
+    <path d="M510 474q-25 0-25-26V256l-12-47q-6-40 37-47h136q46 7 41 47l-11 47v192q0 26-28 26Z" fill="#fa5930"/>
+    <rect x="510" y="240" width="140" height="198" rx="10"/>
+    <path d="M515 201h129"/>
+    <path d="m534 335 68-68m-53 93 73-73" fill="none" stroke="#284455"/>
+    <path d="M350 266q-36 45 0 90m80-90q36 45 0 90" fill="none" stroke-width="6"/>
+    <path d="m369 291 41 41-20 21v-84l20 21-41 41" fill="none" stroke-width="7"/>
+  </g>
+  <g font-family="Arial, sans-serif" font-weight="bold" text-anchor="middle">
+    <g font-size="78" fill="#fff5df"><text x="117" y="251">A</text><text x="228" y="251">B</text></g>
+    <text x="172" y="448" font-size="32">Stația</text>
+    <text x="183" y="594" font-size="36">Motorola</text>
+    <text x="590" y="536" font-size="36" stroke="#fff5df" stroke-width="9" paint-order="stroke">Sunmi V2</text>
+    <text x="390" y="401" font-size="28">BLE</text>
+  </g>
+</svg>
