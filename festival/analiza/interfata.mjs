@@ -1,0 +1,64 @@
+import {openSet} from '../browser.mjs';
+import assert from 'node:assert/strict';
+import {mkdirSync} from 'node:fs';
+import {stations,mark} from '../perspectiva.js';
+const html=process.argv.includes('--public')?'build/publicare/candidat/public/index.html':'index.html';
+mkdirSync('build/optica',{recursive:true});
+const {browser,page,errors}=await openSet(1024,654,html,false);
+try{
+  const field=id=>page.locator('#'+id);
+  const expect=async (id,value)=>assert.equal(await field(id).inputValue(),value);
+  const show=async id=>{
+    await page.evaluate(id=>{location.hash=id},id);
+    await page.waitForFunction(id=>id==='survol'?document.querySelector('#sequence').value==='flight':
+      document.querySelector('#places').value===id,id);
+    await expect('edition','park');
+    assert.deepEqual(errors,[]);
+  };
+  const still=async id=>{
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+    assert.ok(await field('brand').isVisible());
+    assert.match(await field('brand').textContent(),/Exercițiu · Reconstrucție 3D/);
+    await page.screenshot({path:'build/optica/ui-'+id+'.jpg',quality:92});
+    console.log(id,await field('deviation').innerText());
+  };
+  await page.waitForFunction(()=>document.querySelector('#loading').hidden);
+  assert.equal(await page.evaluate(()=>!!window.film),false);
+  await show('survol');
+  assert.equal(await field('end').innerText(),'32 s');
+  assert.equal(await field('station').locator('option').count(),48);
+  await page.locator('[data-tab=camera]').click();
+  await field('nextStation').click();await expect('station','1');
+  await field('prevStation').click();await expect('station','0');
+  await show('martor');
+  await expect('station',String(stations.indexOf(mark)));
+  await page.waitForFunction(()=>document.querySelector('#deviation').textContent.includes('9 repere'));
+  await still('martor');
+  const normal=await field('deviation').innerText();
+  assert.ok(await field('control').isVisible());
+  await page.keyboard.press('f');
+  assert.ok(!await field('control').isVisible());
+  assert.ok(await field('brand').isVisible());
+  await page.keyboard.press('Escape');
+  await show('apus');
+  assert.match(await field('sunProfile').textContent(),/293,3°/);
+  await show('nocturna');
+  await page.locator('[data-tab=light]').click();
+  await field('power').locator('input').fill('0');
+  assert.equal(await field('lampLevel').textContent(),'Proiectoare stinse');
+  await field('power').locator('input').fill('1.35');
+  assert.match(await field('lampLevel').textContent(),/putere relativă/);
+  await show('fileu');
+  assert.equal(await field('power').locator('input').inputValue(),'1');
+  await field('lampLevel').scrollIntoViewIfNeeded();
+  await still('fileu');
+  await field('panel').click();
+  await page.setViewportSize({width:390,height:844});
+  await show('martor');await still('mobil');
+  assert.equal(await field('deviation').innerText(),normal);
+  assert.ok(await field('control').isVisible());
+  await page.selectOption('#places','main');await expect('edition','festival');await expect('sequence','tour');
+  await page.waitForFunction(()=>document.querySelector('#deviation').hidden);
+  assert.deepEqual(errors,[]);
+  console.log('OK · control, 48 de camere, apus, nocturnă, mod de filmare și portret');
+}finally{await browser.close()}

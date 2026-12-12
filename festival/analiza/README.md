@@ -48,10 +48,10 @@ Opt corpuri pe stâlpi la 6,04 m luminează cele două terenuri. La distanța r,
 | Celule | 150 | 240 |
 | Câmp uniform la mediană | 11,17 % | 18,39 % |
 | Calculul cu opt surse | 4,69 % | 7,21 % |
-| WebGL cu sursele terenului oprite | 8,15 % | 12,77 % |
-| WebGL cu sursele la 100 % | 5,07 % | 7,84 % |
+| WebGL cu sursele terenului oprite | 9,41 % | 14,17 % |
+| WebGL cu sursele la 100 % | 5,23 % | 7,96 % |
 
-[Proba de randare](proba.json) compară toate centrele din film, păstrate identic cu și fără proiectoare. În cadrul 321 mediana Y în film este 0,1494. În randare rezultă 0,0118 cu proiectoarele oprite și 0,1450 la reglajul de bază. Nu am eliminat zonele în funcție de culoarea rezultată în WebGL. Proba măsoară comportamentul unui singur material în două perspective ale aceleiași secvențe. Este o verificare internă, cu același sistem de înregistrare. Valorile nu descriu o precizie pentru întregul amplasament, un flux în lumeni sau o iluminare în lux.
+[Proba de randare](proba.json) compară toate centrele din film, păstrate identic cu și fără proiectoare. În cadrul 321 mediana Y în film este 0,1494. În randare rezultă 0,0115 cu proiectoarele oprite și 0,1450 la reglajul de bază. Nu am eliminat zonele în funcție de culoarea rezultată în WebGL. Proba măsoară comportamentul unui singur material în două perspective ale aceleiași secvențe. Este o verificare internă, cu același sistem de înregistrare. Valorile nu descriu o precizie pentru întregul amplasament, un flux în lumeni sau o iluminare în lux.
 
 Pentru reproducere, în directorul festival, folosește același mediu Python ca mai sus. Prima comandă scrie în build/optica doar tabele numerice. Următoarele folosesc exclusiv studioul local, cu accesul la rețea dezactivat în Chrome. Fișierele JPG sunt randări proprii. Comprimarea, placa grafică și versiunea driverului pot schimba ușor rezultatele.
 
@@ -61,3 +61,80 @@ node --test perspectiva.test.mjs fotometrie.test.mjs
 SOFTWARE_GL=1 node analiza/proba.mjs
 python3 -B analiza/proba.py
 ```
+
+## Volumetria promenadei și a peluzei
+
+[Optsprezece repere pe cornișe și acoperișuri](fronturi.json) provin din cadrele 276, 303, 336 și 354, citite la 905 × 905 și readuse la 1.080 × 1.080. [Calculul](fronturi.py) lasă deoparte ultima observație când există cel puțin trei vederi. La cele 15 repere cu verificare, eroarea în imagine variază între 0,79 și 29,76 px, cu mediana de 3,74 px. Am folosit aceste repere pentru [trei pavilioane ale parcului](../terase.js). Locul extremității vestice a fațadei galbene rămâne deosebit de incert.
+
+[Proba de sensibilitate](sensibilitate.py) repetă triangularea celor 28 de repere manuale în toate cele 1.648 de combinații de deplasări cu ±1 px pe fiecare axă, în imaginea la care s-a făcut citirea. Camerele, focala, originea și scara rămân fixe. La butucul roții, în cele 256 de combinații, cea mai mare deplasare tridimensională este 2,291 m, iar abaterea verticală maximă 0,337 m. Pentru pânza din est deplasarea maximă este 0,226 m. [Rezultatele](sensibilitate.json) descriu efectul schimbării citirilor. Nu includ erorile de cameră, de identificare a reperului sau de scară și nu constituie intervale de încredere.
+
+[Cotele clădirilor](inaltimi.json) provin din două serii disjuncte de câte nouă cadre ale aceluiași survol. [Metoda](inaltimi.py) compară imagini rectificate pe 31 de plane orizontale între 2,50 și 10 m, din 25 în 25 cm. Grila are pasul de 20 cm. Similaritatea este o corelație locală normalizată și regularizată, pe 11 × 11 celule, cu minimum șase perechi. Am păstrat celulele peste 0,57. O regiune trebuie să aibă minimum 80 de celule și o diferență între quartile de maximum 1 m în fiecare serie. Medianele celor două serii trebuie să fie la cel mult 0,50 m distanță. Aceste praguri sunt alegeri de modelare. O celulă nu reprezintă o măsurătoare fizică independentă.
+
+| Regiune de acoperiș acceptată | Prima serie, m | A doua serie, m |
+|---|---:|---:|
+| Turcoaz vest | 8,00 | 7,75 |
+| Turcoaz est | 8,00 | 8,00 |
+| Turcoaz sud | 8,50 | 8,50 |
+| Turcoaz sud-vest | 8,50 | 8,25 |
+| Galben | 5,75 | 5,75 |
+| Terasa nordică | 3,75 | 3,75 |
+| Fațada cu lamele | 6,25 | 6,00 |
+
+Cele cinci regiuni rămase au o dispersie prea mare. Am păstrat geometrie estimativă pentru pergolă și fronturile antracit, roz, verde și vișiniu. [Volumetria](../sectors/street/etaje.js) folosește mediana primei serii pentru cele șapte regiuni acceptate. [Proba cu raze verticale](../sectors/street/street.test.js) verifică suprafețele din model.
+
+[Profilurile de vegetație](gradini.json) sunt ajustate în 14 camere și verificate în alte șapte. La patru din șase segmente, ponderea eșantioanelor verzi depășește 50% pe ax și rămâne sub 30% în exterior. Ultimele două segmente au și la margini mult verde. [Secțiunile din est și nord](nord.json) folosesc încă o citire în două grupe de câte șase cadre. Am limitat insula estică la Z = −37,5 m. Pe trei fâșii de teren din nord sunt 16.173 de citiri, în 30 de grupe vizibile. Fiecare are cel puțin 91,26% galben-verde și 0% gri luminos după [criteriul cromatic](nord.py). Pentru această vedere de vară am ales un teren deschis. Nu rezultă că întreaga zonă de camping a fost liberă în toate zilele.
+
+## Apusul și tonurile decorului
+
+[Șase profile ale umbrei](apus.json), cadrele 144–198, indică unghiuri între −0,34° și +2,21° față de +X. [Calculul](apus.py) compară pe pavaj benzi întunecate și margini iluminate. Mediana unghiurilor, 0,495°, și rotația grilei dau un azimut solar aproximativ de 293,3°. Elevația de 8,7° este aleasă pentru filmare. Nu avem data și ora captării. [Lumina reglabilă](../soare.js) folosește acest azimut numai la apus cu rotația la zero.
+
+| Cadru din survol | Y în umbră, film | Y în umbră, studio | Y în soare, film | Y în soare, studio |
+|---|---:|---:|---:|---:|
+| 180 · 6,00 s | 0,1904 | 0,1421 | 0,3691 | 0,3730 |
+| 198 · 6,60 s | 0,1577 | 0,1304 | 0,2696 | 0,2259 |
+
+[Proba WebGL](proba.json) cu SwiftShader folosește o ceață de 0,32 și figurația oprită. Umbra rămâne prea întunecată în ambele cadre. Comparația găsește axul umbrei separat în fiecare imagine. În studio rezultă 1,37° și 1,09°. Reflexiile, pavajul și decupajul influențează estimarea.
+
+Pentru culoare folosim 23 de suprafețe fixe din [analiză](culori.py), eșantionate la 13 × 13 puncte. Am estimat opt coeficienți pe 325 de perechi de mediane din 24 de perspective. Am alternat perspectivele, păstrând alte 23 pentru control. Cadrul 372 rămâne exclus. [Corecția](../light.js) aplică după compresia luminanței trei contraste, trei deplasări de canal și două componente de dispersie spre soare. Acțiunea se reduce în umbrele adânci și în afara apusului, între 0,25 și 0,69, cu maxim la 0,45. [Fișierul de calibrare](culori.json) păstrează coeficienții și proba de la reglare. După eliminarea unei suprafețe de acoperiș redundante, am randat din nou 47 de imagini cu reglajul oprit și 47 cu acesta activ. [Controlul final](control_culori.json) recitește ambele serii efective, pe aceleași 314 perechi rezervate, cu GPU Intel.
+
+| Material | Perechi | Mediana ΔE76 fără corecție | Cu corecție |
+|---|---:|---:|---:|
+| Acoperișuri | 40 | 15,42 | 14,35 |
+| Câmp nordic | 7 | 5,01 | 7,96 |
+| Vegetație | 17 | 14,83 | 9,60 |
+| Gazon | 40 | 12,82 | 10,41 |
+| Pavaj | 111 | 15,43 | 14,84 |
+| Terasă | 15 | 16,84 | 16,08 |
+| Terenuri albastre | 84 | 19,35 | 16,15 |
+| Toate | 314 | 15,56 | 14,32 |
+
+ΔE76 este distanța euclidiană în CIELAB între medianele cromatice pereche. Valori mici indică o potrivire mai bună. Percentila 90 agregată scade de la 30,02 la 27,55. Eroarea absolută medie RGB pe o scară de 255 scade de la 27,57 la 25,57. Pe câmp, ΔE76 se înrăutățește, iar pe terasă crește eroarea RGB. Discrepanțele rămân vizibile. Aceleași suprafețe pot apărea în multe cadre, uneori acoperite parțial. Măsurăm reproducerea unui montaj digital, cu expunere, balans de alb și compresie necunoscute.
+
+[Patru momente din animația Arenei](scene.json) dau mediana Y în zona ramei între 0,411 și 0,488. În [fotografiile analizate](../sectors/tonuri/README.md) intervalul este 0,294–0,541. Faza spectacolului și calibrarea camerelor diferă. Este un reper de contrast pentru grafica originală.
+
+### Reproducerea verificărilor suplimentare
+
+Comenzile pornesc tot din directorul festival cu mediul Python de mai sus. Pentru ferestrele de măsură ale Arenei se folosește și [Pillow 10.2.0](https://pypi.org/project/pillow/10.2.0/) sub licența HPND. Păstrează constante dispozitivul și setările grafice între cele două rulări de culoare. Opțiunea de acces public încarcă sursa în memorie și verifică amprenta. Rularea scrie rezultate noi în build/optica. Coeficienții integrați rămân cei din fișierul de calibrare din Git.
+
+```bash
+python3 -B analiza/fronturi.py
+python3 -B analiza/sensibilitate.py
+for nume in apus gradini nord inaltimi
+do
+  python3 -B "analiza/$nume.py" --consulta-public
+done
+node analiza/culori.mjs --initial
+python3 -B analiza/culori.py --consulta-public
+node analiza/culori.mjs
+python3 -B analiza/culori.py
+python3 -B analiza/control_culori.py
+SOFTWARE_GL=1 node analiza/scene.mjs
+python3 -B analiza/scene.py
+node analiza/interfata.mjs
+```
+
+### Planșa offline
+
+[Deschide comparația](../build/lumina.html) direct de pe disc. Selectează unghiul, glisează pe imagine și activează centrele măsurate ca să vezi pe ce suprafață au fost calculate abaterile. Ambele imagini sunt randări proprii. Pozițiile cercurilor sunt proiecții pe pardoseală ale centrelor celulelor de 30 × 30 cm. În fișier sunt incluse numai randări ale decorului, centrele de eșantionare și statistici sintetice. Deschiderea nu necesită internet sau WebGL.
+
+După [proba nocturnă](#cât-de-aproape-ajunge-iluminarea-nocturnă), în același mediu Python, rulează `python3 -B analiza/plansa.py` din festival, apoi `node analiza/plansa.test.mjs`. Generatorul verifică rezultatele numerice cu cele din Git. Diferențele dintre implementările grafice pot necesita o verificare nouă. Fișierul HTML autonom este inclus în arhiva integrală. Cod și material vizual create în acest proiect cu OpenAI Codex, folosind instrumentele documentate mai sus.

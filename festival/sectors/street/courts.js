@@ -44,7 +44,7 @@ function tables(block,xs,z) {
 
 export function northCourt(block,rng) {
   row(block,[-77,-48,-32,-11,11,30,56,78,100,124,148],-155,rng)
-  row(block,[-69,-37,-16,9,29,55,72,93,123,150],-133.6,rng)
+  row(block,[-69,-37,-16,9,33.6,55,72,93,123,150],-133.6,rng)
   tables(block,[-72,-57,-38,-26,-4,20,58,74,89,113,139],-151)
   tables(block,[-65,-49,-32,-9,16,65,84,108,119],-135.5)
   for(const x of [-63,-13,82,135]) canopy(block,x,-143,Math.abs(x)%5)
@@ -53,14 +53,14 @@ export function northCourt(block,rng) {
 }
 
 export function textileCourt(block,rng) {
-  row(block,[8,31,55,84,119,155,188,216,240],-94,rng)
+  row(block,[55,84,92,155,188,216,240],-94,rng)
   row(block,[33,54,76,108,137,163,187],-68,rng)
   tables(block,[59,65,72,176],-72)
   for(const x of [88,97,125,151]) seating(block,x,-69,0x7d5993)
   canopy(block,17,-59,1)
   // Fâșii de pânză și fanioane peste curtea dintre vitrine.
   const {base:b}=block
-  for(const x of [82,102,122,142,149]){
+  for(const x of [82,92,102,114,122]){
     const p=(j,drop)=>[x+j*.16,4.72-.81*Math.sin(j*Math.PI/12)-drop,-64.35-j*1.12]
     for(const j of [0,12]){
       const [u,h,v]=p(j,0)

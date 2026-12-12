@@ -1,3 +1,4 @@
+import { profile, upperRow, boxRow } from './etaje.js'
 import { art, finish, ink, sign } from './atlas.js'
 import { cafe, fashion, food, market } from './market.js'
 
@@ -67,9 +68,10 @@ function service({base:b,detail:d},{width:w,kind,trim,neon,number}) {
 
 function stall(block,shop) {
   const {base:b,detail:d}=block
-  const {width:w,depth:t,wall,trim,neon,id,kind,number}=shop
+  const shape=profile(shop)
+  const {width:w,depth:t,wall,trim,neon,id,kind,number}={...shop,...shape}
   const textile=kind===fashion, style=number%3
-  const height=textile?3.77+(number%4)*.26:4.29+style*.38
+  const height=shape?upperRow(shape):textile?3.77+(number%4)*.26:4.29+style*.38
   const covering=textile?plaster:style===0?brick:flute
   b.box(0,height/2,-(t+1.4)/2,w,height,t-1.4,wall,covering)
   b.box(0,(height+3)/2,-.68,w,height-3,1.46,wall,covering)
@@ -85,7 +87,8 @@ function stall(block,shop) {
   if(textile) dresses(block,w,trim)
   else service(block,shop)
   // Siluete de module joase, cu atic plin sau cadru deschis.
-  if(style===0) {
+  if(shape) boxRow(b,shop,shape)
+  else if(style===0) {
     b.box(0,height+.34,-.67,w,.57,1.21,trim,flute)
     b.panel(0,height+.57,-.056,w-.15,.05,W,neon)
   } else if(style===1) {

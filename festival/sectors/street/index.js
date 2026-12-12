@@ -49,7 +49,7 @@ export function create({root, edit, rng}) {
       stalls(block,zone)
       if(court) court(block,rng)
     })
-    block.mount(pivot,materials,levels,{distance:12})
+    block.mount(pivot,materials,levels,{distance:12,cast:true})
     edit(zone,pivot)
   }
   const firstTitle=shops.length+market.length

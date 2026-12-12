@@ -1,0 +1,114 @@
+{
+  "acoperis": {
+    "pairs": 40,
+    "views": 12,
+    "base": {
+      "mae_rgb": 36.475,
+      "median_de76": 15.42,
+      "p90_de76": 20.142
+    },
+    "studio": {
+      "mae_rgb": 36.5,
+      "median_de76": 14.347,
+      "p90_de76": 19.0
+    }
+  },
+  "camp": {
+    "pairs": 7,
+    "views": 4,
+    "base": {
+      "mae_rgb": 7.81,
+      "median_de76": 5.01,
+      "p90_de76": 6.093
+    },
+    "studio": {
+      "mae_rgb": 7.238,
+      "median_de76": 7.955,
+      "p90_de76": 8.228
+    }
+  },
+  "gradina": {
+    "pairs": 17,
+    "views": 12,
+    "base": {
+      "mae_rgb": 15.118,
+      "median_de76": 14.834,
+      "p90_de76": 20.686
+    },
+    "studio": {
+      "mae_rgb": 13.569,
+      "median_de76": 9.6,
+      "p90_de76": 20.668
+    }
+  },
+  "iarba": {
+    "pairs": 40,
+    "views": 13,
+    "base": {
+      "mae_rgb": 23.525,
+      "median_de76": 12.821,
+      "p90_de76": 25.754
+    },
+    "studio": {
+      "mae_rgb": 20.108,
+      "median_de76": 10.41,
+      "p90_de76": 21.475
+    }
+  },
+  "pavaj": {
+    "pairs": 111,
+    "views": 23,
+    "base": {
+      "mae_rgb": 24.943,
+      "median_de76": 15.428,
+      "p90_de76": 28.717
+    },
+    "studio": {
+      "mae_rgb": 24.027,
+      "median_de76": 14.837,
+      "p90_de76": 24.829
+    }
+  },
+  "terasa": {
+    "pairs": 15,
+    "views": 15,
+    "base": {
+      "mae_rgb": 24.4,
+      "median_de76": 16.841,
+      "p90_de76": 24.474
+    },
+    "studio": {
+      "mae_rgb": 27.956,
+      "median_de76": 16.079,
+      "p90_de76": 22.395
+    }
+  },
+  "teren": {
+    "pairs": 84,
+    "views": 22,
+    "base": {
+      "mae_rgb": 33.472,
+      "median_de76": 19.348,
+      "p90_de76": 41.594
+    },
+    "studio": {
+      "mae_rgb": 28.524,
+      "median_de76": 16.15,
+      "p90_de76": 34.365
+    }
+  },
+  "total": {
+    "pairs": 314,
+    "views": 23,
+    "base": {
+      "mae_rgb": 27.573,
+      "median_de76": 15.556,
+      "p90_de76": 30.022
+    },
+    "studio": {
+      "mae_rgb": 25.567,
+      "median_de76": 14.316,
+      "p90_de76": 27.552
+    }
+  }
+}

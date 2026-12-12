@@ -1,3 +1,4 @@
+import { frontCabins } from './etaje.js'
 import { art, finish, ink, menu, sign } from './atlas.js'
 import { tau } from './mesh.js'
 
@@ -227,7 +228,12 @@ export function buildShop(block,shop,rng) {
     })
   }
   counter(block,shop,rng)
-  if(style===0){
+  const upper=id===2||id===3||id===4
+  if(upper){
+    frontCabins(block,shop)
+    if(style===3) fascia(b,inner,trim)
+    else awning(block,w-.2,iron)
+  } else if(style===0){
     b.box(0,3.84,-4.13,w-.36,.99,8.45,wall,flute)
     b.box(0,4.44,-4.13,w-.2,.19,8.51,trim)
     b.panel(0,4.45,.14,w-.21,.06,W,neon)
@@ -254,7 +260,7 @@ export function buildShop(block,shop,rng) {
   }
   // Aeratoare vizibile din plonjon.
   const top=style===0?4.55:6.71
-  if(style<2) {
+  if(style<2&&!upper) {
     b.box(-w*.26,top+.265,-5.46,2.18,.53,1.34,0x807d70,flute)
     for(const x of [-.54,.54]) d.post(-w*.26+x,top+.53,-5.46,.44,.049,iron,10)
     d.box(w*.3,top+.173,-6.49,1.63,.35,1.54,0x625e55,flute)

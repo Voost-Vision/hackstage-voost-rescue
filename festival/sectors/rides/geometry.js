@@ -181,9 +181,9 @@ export function finishes(rng) {
   })
   const floor = new T.MeshStandardMaterial({ map: paving, roughness: 0.93 })
   const lawn = texture(192, 192, (x, y) => {
-    const stripe = 7*Math.cos(TAU*y/96)
+    const stripe = 4*Math.cos(TAU*y/96)
     const blades = 36*(rng()-0.5) + 10*Math.sin(TAU*(x+2*y)/48)
-    return [122+blades+stripe, 135+blades+stripe, 76+blades]
+    return [104+blades+stripe, 132+blades+stripe, 67+blades]
   })
   const grass = new T.MeshStandardMaterial({ map: lawn, roughness: 1 })
   function pave(parent, x, z, w, d, meadow = false) {

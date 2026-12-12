@@ -28,6 +28,9 @@ if __name__=='__main__':
     for frame in [252,321]:
         ref = np.loadtxt(BUILD/f'celule-{frame}.csv',delimiter=',')
         data[frame] = [read(frame,i,ref) for i in [0,1]]
+    from apus import evaluate
+    for frame in [180,198]:
+        data[frame] = evaluate(cv.imread(str(BUILD/f'studio-{frame}-1.jpg')),frame)
     output = json.dumps(data,ensure_ascii=False,indent=2)+'\n'
     (BUILD/'proba.json').write_text(output)
     print(output)

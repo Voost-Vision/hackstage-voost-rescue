@@ -1,3 +1,4 @@
+import {gardens} from './gradini.js';
 import * as T from 'three';
 import {Batch,mesh,repeat,pose,tau} from './sectors/edge/geometry.js';
 import repere from './analiza/repere.json' with {type:'json'};
@@ -45,7 +46,7 @@ function foliage(){
   stroke(64,0,1,118,1,false,140);
   const map=new T.DataTexture(sample,n,n);
   map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;map.generateMipmaps=true;map.needsUpdate=true;
-  return new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map,alphaTest:.39});
+  return new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map,alphaTest:.53,emissive:0x151f0b,emissiveMap:map});
 }
 export function lineTrees(parent,m,places){
   const b=new Batch(),leaves=new Batch(),rng=noise(977);
@@ -53,15 +54,15 @@ export function lineTrees(parent,m,places){
   b.beam(0x745741,[.04,3.8,.06],[0,5.49,0],.058,5,.014);
   for(let i=0;i<15;i++){
     const angle=i*2.39996,dx=Math.sin(angle),dz=Math.cos(angle);
-    const r=(.74+rng()*.49)*(1-i*.045);
-    const y=2.06+i*.179+.14*rng();
+    const r=(.93+rng()*.92)*(1-i*.046);
+    const y=1.96+i*.197+.35*rng();
     const p=(u,v,w)=>[dx*u+dz*w,y+v,dz*u-dx*w];
     b.beam(0x735844,p(0,0,0),p(r,.97,0),.044,4,.015);
     for(let j=0;j<3;j++){
-      const a=angle+j*.86-.86,dy=.73+.36*rng(),size=.64+.18*rng();
+      const a=angle+j*.86-.86,dy=.73+.36*rng(),size=.44+.34*rng();
       const f=sign=>[Math.sin(a)*r+Math.cos(a)*size*sign,y+dy+.77,Math.cos(a)*r-Math.sin(a)*size*sign];
-      const tone=new T.Color([0x679130,0x557918,0x718c36,0x88a64d,0x58751e][i%5]).multiplyScalar(.78+i*.034);
-      const dark=tone.clone().multiplyScalar(.44);
+      const tone=new T.Color([0x679130,0x557918,0x718c36,0x88a64d,0x58751e][i%5]).multiplyScalar(1.37+i*.056);
+      const dark=tone.clone().multiplyScalar(.72);
       leaves.face([dark,dark,tone,tone],p(r*.22,.12,-size*.72),p(r*.22,.12,size*.72),f(1),f(-1));
     }
   }
@@ -79,12 +80,13 @@ function asphalt(parent){
       +(rng()<.023?-55:0)-(seam?15:0);
     return [k,k,k,255];
   });
-  const mat=new T.MeshStandardMaterial({map,vertexColors:true,roughness:.82});
+  const mat=new T.MeshStandardMaterial({map,vertexColors:true,roughness:.56});
   // Axele urmează bazele umbrarelor observate și evită suprafețele scenelor.
+  const strip=new Batch();
   for(const [x1,x2,z1,z2,c] of [
-    [-65,162,-121,-95,0x878786],[-65,1,-95,-49,0x8e8d89],
-    [1,37,-95,-93,0x8e8d89],[50,157,-95,-93,0x8e8d89],
-    [-65,1,-49,-36,0x818181],[-65,-23,-36,-28,0x787777]
+    [-65,162,-121,-95,0x939fae],[-65,1,-95,-49,0xbbb7ad],
+    [1,37,-95,-93,0xbbb7ad],[50,157,-95,-93,0xbbb7ad],
+    [-65,1,-49,-36,0xb7b2ac]
   ])slab.floor(c,(x1+x2)/2,.031,(z1+z2)/2,x2-x1,z2-z1,9.7);
   for(const z of [-119.5,-117.8,-101.48,-97.6]){
     slab.floor(0x6c6d6f,48.5,.034,z,226,.088,1);
@@ -95,6 +97,12 @@ function asphalt(parent){
     }
   }
   mesh(parent,'Pavaj mineral și rigole',slab,mat);
+  // Piața de la cotul promenadei are suprafață minerală în survolul de vară.
+  for(const [x,z,w,d] of [[142.5,-64,185,58],[184.5,-19.5,131,31],[175,-94,36,2],[180.5,-108,37,26]]){
+    strip.floor(0x85888b,x,.031,z,w,d,9.7);
+  }
+  strip.floor(0xb4aca6,-44,.031,-32,42,8,9.7);
+  return mesh(parent,'Racord la pajiștea parcului',strip,mat);
 }
 
 function sails(body,cloth,light,shade,glow,params){
@@ -142,7 +150,7 @@ function mirror(body,metal,shade){
 }
 
 export function boulevard(group,m,trees,shade){
-  asphalt(group);
+  const strip=asphalt(group);
   const b=new Batch(),cloth=new Batch(),lit=new Batch(),pools=new Batch();
   for(const key of ['umbrar_vest','umbrar_centru','umbrar_est'])sails(b,cloth,lit,shade,pools,repere[key]);
   const rng=noise(673);
@@ -155,8 +163,9 @@ export function boulevard(group,m,trees,shade){
     trees.push(pose(x,0,z,rng()*tau,s*.93,s,s*.93,0xfffacc));
   }
   for(const x of [-59,-46,-34,-22,-9,4,22,32,56,71,99,130,148]){
-    planter(x,-101.75);
-    for(const s of [-1,1]){
+    const clear=x<4||x>36;
+    if(clear)planter(x,-101.75);
+    if(clear)for(const s of [-1,1]){
       const dx=x+s*2.72;
       b.box(0x909597,dx,.29,-101.75,2.97,.45,.67);
       for(let i=0;i<4;i++)b.box(0xc29567,dx,.54,-102.01+i*.18,3.05,.062,.157);
@@ -172,7 +181,7 @@ export function boulevard(group,m,trees,shade){
   }
   for(const z of [-84,-78,-72,-66,-60,-54])planter(-5.57,z,.77);
   for(const z of [-89,-66,-49])planter(-64.78,z,.72);
-  for(const x of [-53,-39,-23,-8,8,27,51,70,94,110,134,157]){
+  for(const x of [-53,-39,-23,-8,51,70,94,110,134,157]){
     const z=-99.52;
     b.beam(0xa4a8ad,[x,.05,z],[x,6.65,z],.086,7,.054);
     b.beam(0xc2c0bc,[x,6.63,z],[x,6.74,z-2.6],.049,6);
@@ -185,6 +194,20 @@ export function boulevard(group,m,trees,shade){
   mesh(group,'Linia de lumină a bulevardului',lit,m.lit);
   mesh(group,'Lumina sub pânze',pools,m.glow);
   const field=new T.Group();group.add(field);
+  gardens(field,m,foliage,lineTrees);
+  // Pajiște sintetică. Doar caracterul deschis este susținut de survol.
+  const fieldMat=new T.MeshLambertMaterial({map:surface(256,(x,y,rand)=>{
+    const a=tau*x/256,b=tau*y/256;
+    const k=183+37*rand()+17*Math.cos(2*b+Math.sin(a))+13*Math.sin(a+b)+10*Math.sin(3*b+4*a)
+      +6*Math.cos(25*a+Math.sin(b));
+    return [k,k,k,255];
+  })});
+  fieldMat.color.set(0xb6b46d);
+  const north=new T.Mesh(new T.PlaneGeometry(410,142),fieldMat);
+  north.name='Terenul nordic de vară';
+  north.rotation.x=-Math.PI*.5;north.position.set(-12,.024,-298);
+  north.geometry.attributes.uv.array.forEach((v,i)=>north.geometry.attributes.uv.array[i]=v*(i%2?2.45:7));
+  north.receiveShadow=true;field.add(north);
   const stand=new Batch(),mirrorMetal=new Batch(),contact=new Batch(),outline=new Batch();
   mirror(stand,mirrorMetal,contact);
   // Pe peluză se vede un pavilion pătrat deschis cu două porți și panouri colorate.
@@ -216,5 +239,5 @@ export function boulevard(group,m,trees,shade){
   mesh(field,'Sferă fațetată',mirrorMetal,m.paint);
   mesh(field,'Contururi sub cornișe',outline,m.lit);
   mesh(field,'Umbrele pavilioanelor',contact,m.shade);
-  return state=>field.visible=state.edition==='park';
+  return state=>strip.visible=field.visible=state.edition==='park';
 }

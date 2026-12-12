@@ -1,11 +1,19 @@
-import {Vector3, MathUtils} from 'three';
+import {CatmullRomCurve3, Vector3, MathUtils} from 'three';
 import model from './analiza/masuratori.json' with {type:'json'};
 import extension from './analiza/extindere.json' with {type:'json'};
 import {corners} from './terenuri.js';
 
 export const cameras=[...extension.cameras,model.cameras.find(c=>c.frame===model.control_frame)].sort((a,b)=>a.frame-b.frame);
 export const flight=cameras.map(c=>c.shot);
-export const mark=cameras.findIndex(c=>c.frame===model.control_frame)/(cameras.length-1);
+// Filmul sursă are porțiuni accelerate în montaj. Parcurgem distanțe egale
+// între cadrele randate, păstrând orientarea și înclinarea fiecărei stații.
+const trajectory=new CatmullRomCurve3(flight.map(s=>new Vector3().fromArray(s)));
+const samples=32;
+trajectory.arcLengthDivisions=samples*(flight.length-1);
+const distances=trajectory.getLengths();
+export const stations=flight.map((_,i)=>distances[i*samples]/distances.at(-1));
+export const mark=stations[cameras.findIndex(c=>c.frame===model.control_frame)];
+export const alongFlight=t=>trajectory.getUtoTmapping(t);
 export const reference=cameras.find(c=>c.frame===model.control_frame).shot;
 const targets=[...Object.values(model.corners),...model.service.find(c=>c.frame===model.control_frame).obs];
 

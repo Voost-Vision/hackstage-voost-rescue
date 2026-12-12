@@ -1,4 +1,4 @@
-"""Verifică exclusiv cele două randări locale scurte ale studioului."""
+"""Verifică exclusiv cele două survoluri și copiile mici ale studioului."""
 from fractions import Fraction
 from hashlib import sha256
 from pathlib import Path
@@ -23,24 +23,25 @@ def verify(name):
         '-of', 'json', str(video)
     ])
     stream = json.loads(stats)['streams'][0]
-    assert (stream['width'], stream['height']) == (768, 432)
+    resolution=(768,432) if name.endswith('-mic') else (1920,1080)
+    assert (stream['width'], stream['height']) == resolution
     assert stream['codec_name'] == 'h264' and stream['pix_fmt'] == 'yuv420p'
-    assert int(stream['nb_frames']) == 180 and float(stream['duration']) == 10
-    assert Fraction(stream['r_frame_rate']) == 18
+    assert int(stream['nb_frames']) == 384 and float(stream['duration']) == 16
+    assert Fraction(stream['r_frame_rate']) == 24
     files = sorted(OUT.glob('cadre-' + digest[:12] + '-*/index.csv'), key=lambda p: p.stat().st_mtime)
     if not files:
         raise ValueError(f'Indexează mai întâi {video.name} cu instrumentul frames.py.')
     index = files[-1]
     with index.open(encoding='utf-8-sig', newline='') as source:
         rows = list(csv.DictReader(source))
-    assert len(rows) == 180
+    assert len(rows) == 384
     for i, row in enumerate(rows):
         assert int(row['cadru']) == i and row['marcaj'] == MARK
-        assert int(row['pts']) * Fraction(row['baza_timp_s']) == Fraction(i, 18)
+        assert int(row['pts']) * Fraction(row['baza_timp_s']) == Fraction(i, 24)
         assert float(row['claritate']) > 0
     subprocess.run([
         'ffmpeg', '-v', 'error', '-xerror', '-threads', '1', '-filter_threads', '1',
-        '-i', str(video), '-an', '-vf', r'select=eq(n\,0)+eq(n\,59)+eq(n\,120)+eq(n\,179),scale=576:-2,tile=2x2',
+        '-i', str(video), '-an', '-vf', r'select=eq(n\,0)+eq(n\,127)+eq(n\,256)+eq(n\,383),scale=576:-2,tile=2x2',
         '-frames:v', '1', '-y', '-threads', '1', '-q:v', '2', str(OUT / ('proba-' + name + '.jpg'))
     ], check=True)
     return {**stream, 'sha256': digest, 'index': str(index.relative_to(BASE)),
@@ -72,6 +73,6 @@ def album():
 
 
 if __name__ == '__main__':
-    report = {name: verify(name) for name in ('detalii', 'survol-mic')}
+    report = {name: verify(name) for name in ('survol','parc','survol-mic','parc-mic')}
     (OUT / 'probe.json').write_text(json.dumps(report, indent=2, ensure_ascii=False)+'\n', encoding='utf-8')
-    print(MARK, '·', album(), 'cadre WebGL · 360 timpi video verificați')
+    print(MARK, '·', album(), 'cadre WebGL · 1.536 de timpi video verificați')
