@@ -1,3 +1,4 @@
+import {flood} from './fotometrie.js';
 import * as T from 'three';
 import {Batch,mesh,tau} from './sectors/edge/geometry.js';
 import masuri from './analiza/masuratori.json' with {type:'json'};
@@ -15,14 +16,14 @@ function sidesOfPadel(b,park,lit,lines,net,glass,benches) {
   park.floor(0xffcf19,1.42,-.017,10,26.8,23.4);
   for(const x of [-5,5+gap]){
     const left=x-5,right=x+5;
-    b.floor(0x104eaa,x,-.011,10,10.07,20.06);
+    b.floor(0x0b70a4,x,-.011,10,10.07,20.06);
     for(const z of [3.05,16.95])lines.floor(white,x,0,z,10,.05);
     lines.floor(white,x,0,10,.05,14.2);
     // Fileul e mai jos în mijloc. Benzile urmăresc segmentul înclinat.
     for(const s of sides){
       const edge=x+s*5;
       net.face(0x192f48,[x,.025,10],[edge,.025,10],[edge,.92,10],[x,.88,10],50,9);
-      b.beam(white,[x,.88,10],[edge,.92,10],.024,5);
+      lines.beam(white,[x,.88,10],[edge,.92,10],.024,5);
       b.box(steel,edge,.49,10,.1,.98,.12);
       for(const z of [0,20]){
         const end=z===20?fence:3.88;
@@ -54,14 +55,32 @@ function sidesOfPadel(b,park,lit,lines,net,glass,benches) {
           b.box(steel,edge,top,z+1,.062,.07,2.1);
         }else b.box(steel,edge,3.14,z+1,.062,.085,2.1);
       }
+      // Panoul grafic pe laterala dinspre baschet și întoarcerea fileului.
+      if(x>0 && s===1){
+        park.box(0x144078,edge-.051,1.56,5.15,.064,3.12,2.24);
+        for(let i=0;i<8;i++){
+          const a=4.05+.26*i;
+          park.box(i%2?0x3e84ba:0xe9bb37,edge-.089,2.62,a,.024,.33,.2);
+          park.box(white,edge-.089,.13+.04*i*i,6.18-i*.07,.024,.12+.04*i,.076);
+        }
+      }
       for(const z of [4,16]){
         b.box(steel,edge,3.04,z,.121,6.08,.121);
         b.box(steel,edge,6.1,z,.23,.26,1.16);
         lit.box(0xdff4ff,edge-s*.14,6.04,z,.13,.19,1.12);
       }
     }
-    park.box(0xef9127,x,wall/2,-.038,10,wall,.065);
-    // Cerceii luminoși, fără logotip sau desen comercial.
+    park.box(0xf89122,x,wall/2,-.038,10,wall,.065);
+    // Forme geometrice originale pe fața dinspre joc.
+    for(let i=0;i<20;i++){
+      const pt=(j,r)=>[x-2.98+r*Math.cos(j*tau/24),1.89+r*Math.sin(j*tau/24),.036];
+      park.face(0xffaa0e,pt(i,.94),pt(i+1,.94),pt(i+1,1.47),pt(i,1.47));
+    }
+    for(let i=0;i<8;i++){
+      const px=x-.32+i*.53,h=.18+.5*(.5+.5*Math.sin(i*.89));
+      park.box(0x222033,px,1.76,.04,.32,h,.018);
+      park.box(0x643a28,px,.99,.04,.409,.066,.029);
+    }
     for(let i=0;i<3;i++)park.beam(0xe37920,[x-4.9+i*.51,.07,-.002],[x-3.1+i*.51,wall-.02,-.002],.16,6);
   }
   for(const z of [5.1,14.8]){
@@ -122,9 +141,31 @@ function basketball(b,park,lit,lines,net){
 // Volumele vizibile la marginile terenurilor. Funcția fiecărui spațiu rămâne
 // necunoscută. Sunt fațade de decor, fără o nouă numerotare comercială.
 function kiosks(park,lit,benches) {
-  function block(x,z,w,d,h,color,back,pergola){
+  function block(x,z,w,d,h,color,back,pergola,open=false){
     const s=back?-1:1;
     const front=z+s*d/2;
+    if(open){
+      for(const k of sides){
+        park.box(steel,x+k*(w/2-.083),h/2,z,.17,h,d);
+        park.box(steel,x,2.95,z+k*(d/2-.081),w,.21,.17);
+        park.box(steel,x,h-.14,z+k*(d/2-.081),w,.24,.17);
+        park.box(0x8c7761,x,1.06,z+k*(d/2-.41),w-.2,1.06,.78);
+        benches.box(0xb18862,x,1.64,z+k*(d/2-.41),w-.2,.11,.93);
+      }
+      park.box(0x202c34,x,3.09,z,w,.16,d);
+      park.box(0x293340,x,h,z,w,.24,d);
+      for(let j=0;j<20;j++){
+        const px=x-w*.49+j*w*.051;
+        park.box(0x151f2b,px,3.63,z+d*.492,.053,1.09,.061);
+        if(j%4===0){
+          lit.box(0xffbb60,px,5.67,z+1,.22,.11,.22);
+          lit.box(0xffdda1,px,2.77,z-1,.16,.12,.17);
+        }
+        for(const k of sides)park.box(0x152939,px,h+.14,z+k*d*.32,.094,.132,d*.34);
+      }
+      park.box(0x1c2834,x,4.16,z+d*.492,w,.072,.062);
+      return;
+    }
     park.box(color,x,1.56,z,w,3.12,d);
     park.box(0x1d2b37,x,1.67,front+s*.05,w-.43,2.52,.11);
     for(let i=0;i<5;i++){
@@ -181,7 +222,7 @@ function kiosks(park,lit,benches) {
     lit.box(0xffdf98,x,3.14,front+s*.068,w-.09,.06,.12);
   }
   for(const [i,tone] of [0x73c2be,0x29303c,0x29303c,0x77bcb8,0xde8b91].entries()){
-    block(-6.48+i*6.05,-5.56,5.99,6.6,6.14,tone,true,false);
+    block(-6.48+i*6.05,-5.56,5.99,6.6,6.14,tone,true,false,i===1||i===2);
   }
   for(const x of [26.9,39.7])block(x,-5.46,6.1,5.72,5.74,0xcf7a8a,true,true);
   for(const [x,w,c] of [[-3.52,12.36,0xa2002b],[9.62,13.4,0x9e3529],[23.69,13.4,0x1c252b],[38.36,6.45,0x1e222b]]){
@@ -199,7 +240,11 @@ function kiosks(park,lit,benches) {
     }
   }
   // Estradă acoperită între fileuri, chenar bleu și bancă.
-  park.box(0x15244a,14.01,1.4,9.3,1.69,2.8,4.22);
+  for(const s of sides)for(const d of sides)park.box(0x142444,14.01+.8*s,1.42,9.3+d*2.03,.095,2.84,.095);
+  park.box(0x1b2c47,14.75,1.4,9.3,.12,2.8,4.11);
+  for(const d of sides)park.box(0x173659,14.01,.54,9.3+1.6*d,1.65,1.08,.72);
+  park.box(0x192a3c,13.07,1.99,8.53,.145,1.12,1.64);
+  lit.box(0x38f5ff,12.99,1.98,8.53,.02,.99,1.51);
   lit.box(0x3e97ff,14.01,2.66,9.3,1.95,.11,4.41);
   park.box(white,14.01,2.91,9.3,1.98,.33,4.52);
 }
@@ -217,22 +262,24 @@ export function sport(root,m,edit) {
   const shopLight=new Batch();
   kiosks(park,shopLight,benches);
   const pixels=new Uint8Array(32*32*4).fill(255);
-  for(let i=0;i<1024;i++)if(i%32>1&&i>63)pixels[4*i+3]=0;
+  for(let i=0;i<1024;i++)if(i%32>2&&i>95)pixels[4*i+3]=0;
   const grid=new T.DataTexture(pixels,32,32);
   grid.wrapS=grid.wrapT=T.RepeatWrapping;
   grid.generateMipmaps=true;grid.magFilter=T.LinearFilter;grid.minFilter=T.LinearMipmapLinearFilter;grid.needsUpdate=true;
-  const wire=new T.MeshBasicMaterial({map:grid,vertexColors:true,transparent:true,opacity:.73,side:T.DoubleSide,depthWrite:false});
-  mesh(plane,'Padel și baschet · structuri',b,m.solid).castShadow=true;
+  const wire=new T.MeshBasicMaterial({map:grid,vertexColors:true,transparent:true,opacity:.81,side:T.DoubleSide,depthWrite:false});
+  const lamps=flood(m.solid,m.lit);
+  mesh(plane,'Padel și baschet · structuri',b,lamps.material).castShadow=true;
   mesh(plane,'Fileuri',net,wire);
-  mesh(plane,'Marcaje',lines,m.solid);
-  mesh(plane,'Reflectoare',lit,m.lit);
+  mesh(plane,'Marcaje',lines,lamps.material);
+  mesh(plane,'Reflectoare',lit,lamps.emit);
   const trim=mesh(plane,'Firme luminoase',shopLight,m.lit);
-  const seasonal=mesh(plane,'Culori și împrejmuire de vară',park,m.solid);
+  const seasonal=mesh(plane,'Culori și împrejmuire de vară',park,lamps.material);
   seasonal.castShadow=true;
   const furniture=mesh(plane,'Mobilier la marginea terenurilor',benches,m.solid);
   const panes=new T.MeshStandardMaterial({side:T.DoubleSide,transparent:true,opacity:.185,depthWrite:false,vertexColors:true,roughness:.17});
   mesh(plane,'Panouri vitrate',glass,panes);
   return state=>{
+    lamps.update(state);
     under.visible=!state.prop;
     trim.visible=seasonal.visible=furniture.visible=state.edition==='park';
   };

@@ -31,3 +31,8 @@ body.collapsed aside,body.clean .chrome,[hidden]{display:none!important}body.col
 #deviation{position:absolute;left:50%;bottom:122px;transform:translateX(-50%);white-space:nowrap;pointer-events:none;font:12px ui-monospace,monospace;color:var(--mint);background:#091322ed;padding:8px 11px;border-radius:7px}
 #ctrlTools{display:flex;align-items:center;gap:6px;margin-top:12px;font-size:13px}
 @media(max-height:460px){#deviation{bottom:105px;font-size:10px;padding:4px 8px}}
+#photometry{background:#121923;border:1px solid var(--line);margin:10px 0;padding:10px 12px;border-radius:8px;font-size:13px}
+#photometry summary{cursor:pointer;color:var(--mint);font-weight:550}
+#profile{display:block;width:100%;margin:7px auto;border-radius:6px}
+#lampLevel{color:var(--mint);font-size:12px}
+#photometry p{margin:6px 0 0}

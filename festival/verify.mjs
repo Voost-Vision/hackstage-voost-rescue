@@ -13,7 +13,7 @@ assert.ok(Math.abs(bearing-22.81)<.1);
 assert.ok(Math.abs(coordinates(0,0).lat-43.96454)<.00001);
 const all=places.flatMap(([,list])=>list);
 assert.equal(new Set(all.map(a=>a[0])).size,all.length);
-for(const [,label,shot] of all)assert.ok(shot.length===(label==='Survol · control optic'?8:7) && shot.every(Number.isFinite),label);
+for(const [id,label,shot] of all)assert.ok(shot.length===(['martor','fileu','nocturna'].includes(id)?8:7) && shot.every(Number.isFinite),label);
 for(const route of [tour,walk,circuit,coast,detailsTour,flight]){
   const steps=route===flight?768:route===coast?1872:route===circuit?1344:384;
   let last=pathAt(route,0);

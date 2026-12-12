@@ -34,3 +34,30 @@ done
 Calculul depinde de versiunile bibliotecilor, de aritmetica mașinii și de păstrarea acelorași fișiere video de către organizator. Nicio cerere de rețea la vizionarea studioului. Utilitare locale de analiză, fără includerea binarelor în decor — [Python 3.12.3](https://www.python.org/downloads/release/python-3123/) (PSF), [NumPy 1.26.4](https://pypi.org/project/numpy/1.26.4/) și [SciPy 1.15.3](https://pypi.org/project/scipy/1.15.3/) (BSD-3-Clause), [opencv-python-headless 4.11.0.86](https://pypi.org/project/opencv-python-headless/4.11.0.86/) (ambalaj MIT, OpenCV Apache-2.0, FFmpeg din pachet LGPL-2.1 sau ulterior), [Requests 2.31.0](https://pypi.org/project/requests/2.31.0/) (Apache-2.0).
 
 Drepturile tuturor imaginilor, filmelor și planurilor sunt ale titularilor. Consultare factuală, fără licență presupusă de distribuire. Codul, calculele, citirile, interpretarea, testele și documentația au fost realizate pentru proiect cu OpenAI Codex. Nu am folosit texturi sau modele extrase. Rezultatul este o propunere de decor. Nu avem o scanare geodezică sau fotometrie absolută.
+
+## Cât de aproape ajunge iluminarea nocturnă
+
+Filmarea publică [Activități](https://cdn.nibiru.net/assets/about/leisure.mp4) are imagini de 1.080 × 1.080 la 25 de cadre pe secundă. Păstrăm amprenta în [inventar](inventar.json). Cele două perspective sunt la 10,08 și 12,84 s. [Calculul](nocturna.py) ajustează camera pe 12 puncte ale împrejmuirii, peretelui, fileului și marcajelor. Eroarea mediană a acestor proiecții este 3,62 și 1,49 px. Maximum 13,65 și respectiv 4,87 px. O omografie separată cu opt puncte de pe planul pardoselii localizează probele pe terenul din dreapta. Zona de joc din fundal și banda fileului sunt excluse.
+
+Fiecare celulă de 30 × 30 cm folosește o mediană pe o grilă 7 × 7. Păstrăm celulele cu cel puțin 36 de eșantioane albastre din 49 în film. Considerăm o curbă de transfer de tip sRGB și calculăm Y cu ponderile 0,2126, 0,7152 și 0,0722 după liniarizare. Normalizăm la mediana regiunii din fiecare imagine. Compresia, expunerea automată, culorile editate, optica și reflectanța suprafeței afectează toate valorile.
+
+Opt corpuri pe stâlpi la 6,04 m luminează cele două terenuri. La distanța r, pentru un unghi θ față de ax, contribuția este proporțională cu max(0, cos θ) ridicat la o putere, înmulțit cu (6,04 / r)³. Acest ultim factor include și cosinusul incidenței pe planul orizontal. Am ajustat direcția pe două axe, exponentul, ponderea perechilor din spate și o componentă difuză pe cele 150 de celule din cadrul 252. [Parametrii și verificarea](nocturna.json) sunt comuni celor două imagini. În [studio](../fotometrie.js) evaluăm câmpul la 25 cm și interpolăm în coordonatele locale ale terenurilor. Baschetul, reflexiile verticale și scăderea luminii la fileu sunt interpretări vizuale. Planșa din Lumină reprezintă distribuția pe sol înainte de tonemapping. Reglajul este inclus în proiectul JSON.
+
+| Medie a abaterilor absolute față de Y normalizat din film | 252 · ajustare | 321 · verificare |
+|---|---:|---:|
+| Celule | 150 | 240 |
+| Câmp uniform la mediană | 11,17 % | 18,39 % |
+| Calculul cu opt surse | 4,69 % | 7,21 % |
+| WebGL cu sursele terenului oprite | 8,15 % | 12,77 % |
+| WebGL cu sursele la 100 % | 5,07 % | 7,84 % |
+
+[Proba de randare](proba.json) compară toate centrele din film, păstrate identic cu și fără proiectoare. În cadrul 321 mediana Y în film este 0,1494. În randare rezultă 0,0118 cu proiectoarele oprite și 0,1450 la reglajul de bază. Nu am eliminat zonele în funcție de culoarea rezultată în WebGL. Proba măsoară comportamentul unui singur material în două perspective ale aceleiași secvențe. Este o verificare internă, cu același sistem de înregistrare. Valorile nu descriu o precizie pentru întregul amplasament, un flux în lumeni sau o iluminare în lux.
+
+Pentru reproducere, în directorul festival, folosește același mediu Python ca mai sus. Prima comandă scrie în build/optica doar tabele numerice. Următoarele folosesc exclusiv studioul local, cu accesul la rețea dezactivat în Chrome. Fișierele JPG sunt randări proprii. Comprimarea, placa grafică și versiunea driverului pot schimba ușor rezultatele.
+
+```bash
+python3 -B analiza/nocturna.py --consulta-public
+node --test perspectiva.test.mjs fotometrie.test.mjs
+SOFTWARE_GL=1 node analiza/proba.mjs
+python3 -B analiza/proba.py
+```

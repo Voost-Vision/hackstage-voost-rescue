@@ -12,7 +12,7 @@ const targets=[...Object.values(model.corners),...model.service.find(c=>c.frame=
 // Același pătrat de referință, centrat și la ecran lat și în portret.
 export function matchAspect(shot,aspect){
   const out=shot.slice();
-  out[6]=Math.min(90,MathUtils.radToDeg(2*Math.atan(Math.tan(MathUtils.degToRad(shot[6]/2))/Math.min(aspect,1))));
+  out[6]=Math.min(110,MathUtils.radToDeg(2*Math.atan(Math.tan(MathUtils.degToRad(shot[6]/2))/Math.min(aspect,1))));
   return out;
 }
 export function cameraMatrix(camera,target,roll){

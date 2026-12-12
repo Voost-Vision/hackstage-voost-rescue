@@ -1,3 +1,4 @@
+import {lightMeter} from './fotometrie.js';
 import {cameraMatrix,flight,mark,matchAspect,guides} from './perspectiva.js';
 import {markers} from './labels.js';
 import {houseLights,spill} from './effects.js';
@@ -54,7 +55,7 @@ export function start(modules,openings) {
   controls.mouseButtons.RIGHT=null;
   controls.maxDistance=5500;controls.minDistance=.8;
   controls.zoomToCursor=true;controls.maxPolarAngle=Math.PI*.94;
-  const state={camera,night:.45,azimuth:0,haze:.78,exposure:1,quality:'high',crowd:.6,edition:'festival'};
+  const state={camera,lamps:1,night:.45,azimuth:0,haze:.78,exposure:1,quality:'high',crowd:.6,edition:'festival'};
   const draw=studio(renderer,scene,camera,random(12));
   const roots={},changes=[],entries=[],ticks=[],enabled={};
   let roll=0;
@@ -88,7 +89,8 @@ export function start(modules,openings) {
     const scale=capture?1:Math.min(devicePixelRatio,(state.quality==='high'?1920:1080)/w,1.5);
     renderer.setSize(Math.max(2,Math.round(w*scale)),Math.max(2,Math.round(h*scale)),false);
     camera.aspect=w/h;
-    if($('places').value==='martor')pose(matchAspect(locations.get('martor').shot,camera.aspect));
+    const key=$('places').value;
+    if(['martor','nocturna','fileu'].includes(key))pose(matchAspect(locations.get(key).shot,camera.aspect));
     camera.updateProjectionMatrix();redraw();
   }
   const formatM=x=>x.toFixed(1).replace('.',',')+' m';
@@ -116,14 +118,18 @@ export function start(modules,openings) {
     if(!location)return;
     stop();
     if(location.edition)state.edition=location.edition;
-    if(['sport','terenuri','martor','nocturna'].includes(key)){enabled.gate=false;enabled.commons=true}
+    if(['sport','terenuri','martor','nocturna','fileu'].includes(key)){enabled.gate=false;enabled.commons=true}
+    if(['nocturna','fileu'].includes(key)){
+      state.night=1;state.haze=.32;state.lamps=1;state.exposure=1;
+      $('photometry').open=true;
+    }
     if(key==='martor'){
       $('sequence').value='flight';duration=32;progress=mark;$('scrub').value=progress;
       $('clock').textContent=(duration*progress).toFixed(1).replace('.',',');
       state.night=.32;state.haze=.35;
     }
     const shot=location.shot.slice();
-    if(key==='martor')shot[6]=matchAspect(shot,camera.aspect)[6];
+    if(['martor','nocturna','fileu'].includes(key))shot[6]=matchAspect(shot,camera.aspect)[6];
     else if(camera.aspect<1){
       // Pe telefon lărgim câmpul vizual pentru a păstra ambele aripi ale scenei.
       shot[6]=Math.min(89,2*Math.atan(Math.tan(rad(shot[6]/2))/camera.aspect)*180/Math.PI);
@@ -159,7 +165,7 @@ export function start(modules,openings) {
   }
   for(const name of Object.keys(views))button('views',name,()=>place(name));
   function adjustNight(n){
-    state.night=n;
+    state.night=n;updateMeter();
     $$('[data-n]').forEach(b=>b.classList.toggle('selected',+b.dataset.n===n));
   }
   $$('[data-n]').forEach(b=>b.onclick=()=>{adjustNight(+b.dataset.n);sync()});
@@ -171,8 +177,15 @@ export function start(modules,openings) {
   field('skyParams','azimuth','Rotire soare',-180,180,1,deg);
   field('skyParams','exposure','Expunere',.3,2,.01,percent);
   field('skyParams','haze','Ceață',0,2,.01,percent);
+  const meter=lightMeter($('profile'),$('lampLevel'));
+  function updateMeter(){if($('photometry').open)meter(state)}
+  changes.push(updateMeter);
+  $('photometry').ontoggle=updateMeter;
+  $('closeUp').onclick=()=>visit('fileu');
+  $('courtView').onclick=()=>visit('nocturna');
+  field('power','lamps','Proiectoare terenuri',0,2,.01,percent,v=>{state.lamps=v;updateMeter()});
   field('people','crowd','Densitate',0,1,.01,percent);
-  changes.push(slider('optics','Unghi vertical',20,90,1,()=>camera.fov,v=>{stop();camera.fov=v;camera.updateProjectionMatrix()},deg));
+  changes.push(slider('optics','Unghi vertical',20,110,1,()=>camera.fov,v=>{stop();camera.fov=v;camera.updateProjectionMatrix()},deg));
   changes.push(slider('optics','Înclinare laterală',-15,15,.1,()=>roll,v=>{stop();roll=v},v=>v.toFixed(1).replace('.',',')+'°'));
   $('checkFrame').onclick=()=>visit('martor');
   $('resetRoll').onclick=()=>{stop();roll=0;sync()};
@@ -302,7 +315,7 @@ export function start(modules,openings) {
       objects:entries.map(({key,node,base,yaw})=>({key,position:node.position.clone().sub(base).toArray(),angle:node.rotation.y-yaw,visible:node.visible}))};
   }
   function restore(json){
-    const data=JSON.parse(json),s=data.settings;
+    const data=JSON.parse(json),s={lamps:1,...data.settings};
     // Verificăm ordinea celor 69 sau 91 de chei ale versiunilor vechi.
     // Numai piesele introduse ulterior primesc transformările de bază.
     if([69,91].includes(data.objects?.length)&&entries.length>data.objects.length){
@@ -314,10 +327,10 @@ export function start(modules,openings) {
       data.objects=entries.map(e=>old.get(e.key)??{key:e.key,position:[0,0,0],angle:0,visible:e.shown});
     }
     const good=(n,lo,hi)=>Number.isFinite(n)&&lo<=n&&n<=hi;
-    const point=p=>Array.isArray(p)&&(p.length===7||p.length===8&&good(p[7],-15,15))&&p.slice(0,6).every(n=>good(n,-10000,10000))&&good(p[6],20,90);
+    const point=p=>Array.isArray(p)&&(p.length===7||p.length===8&&good(p[7],-15,15))&&p.slice(0,6).every(n=>good(n,-10000,10000))&&good(p[6],20,110);
     if(data.version!==1||data.format!==serialize().format||!point(data.camera)||
       !Array.isArray(data.shots)||data.shots.length>80||!data.shots.every(point)||
-      !good(s.night,0,1)||!good(s.crowd,0,1)||!good(s.azimuth,-180,180)||!good(s.haze,0,2)||!good(s.exposure,.3,2)||
+      !good(s.lamps,0,2)||!good(s.night,0,1)||!good(s.crowd,0,1)||!good(s.azimuth,-180,180)||!good(s.haze,0,2)||!good(s.exposure,.3,2)||
       !['festival','park'].includes(s.edition)||!['low','high'].includes(s.quality)||!['mine','walk','tour','circuit','coast','detailsTour','flight'].includes(data.sequence)||
       !good(data.duration,4,90)||!good(data.time,0,1e9)||Object.keys(enabled).some(id=>typeof data.enabled[id]!=='boolean')||
       !Array.isArray(data.objects)||data.objects.length!==entries.length||
