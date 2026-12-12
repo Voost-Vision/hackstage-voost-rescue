@@ -1,0 +1,53 @@
+# Probe locale pentru Voost Rescue Mesh
+
+Din rădăcina proiectului, alege o singură comandă.
+
+```sh
+./tests/run.sh             # modul minimal, echivalent cu --minimal
+./tests/run.sh --browser   # aceleași probe plus interfața în Chrome local
+```
+
+O rulare reușită se încheie cu `OK` și numele modului. Fiecare grup afișează rezultatele proprii. La prima comandă eșuată, scriptul se oprește cu un cod nenul. Liniile `OMIS` arată ce a rămas în afara probei. În modul minimal, `network/test_network.py` raportează și un `skipped` pentru pagina consolei, chiar dacă ai deja variabila `CHROME` definită.
+
+## Proba de urmărit pe ambele telefoane
+
+A și B trimit din același loc fictiv. Dispeceratul primește două alerte. În pauza legăturii, operatorul preia un singur caz. Ambele telefoane simulate arată doar primirea până la întoarcerea confirmării.
+
+| Alegerea operatorului | Telefon A după reconectare | Telefon B după reconectare | Dispecerat |
+| --- | --- | --- | --- |
+| Doar A | Preluare confirmată | Primire confirmată | 2 cazuri, 1 preluat |
+| Doar B | Primire confirmată | Preluare confirmată | 2 cazuri, 1 preluat |
+
+Caută în ieșire `preluare doar A` și `preluare doar B`. [Proba de protocol](../chain/tests/protocol/README.md) repetă ambele alegeri cu unul, două și trei relee, inclusiv cu rolurile grupate. O confirmare pe slotul greșit, o copie sau un răspuns întârziat nu trebuie să schimbe rezultatul. În Chrome, [simulatorul](ui/simulator.test.mjs) verifică pauza și revenirea pentru A, iar [proba pentru B](ui/range.test.mjs) citește ambele stări și numărul cazurilor.
+
+## Cerințe
+
+- Linux cu Bash 4 sau mai nou (`globstar`), utilitarele uzuale de shell, Node.js cu Web Crypto global, `fetch` și `node --test`, Python 3 cu `unittest` și un JDK 17 cu `java` și `javac`. JDK-ul se caută în `JAVA_HOME`, apoi în `~/.local/opt/jdk-17.0.21+9`, apoi în `PATH`. Un `JAVA_HOME` explicit trebuie să indice un JDK valid.
+- Permite porturi temporare pe `127.0.0.1`, scriere în copia de lucru și execuție în directorul temporar (`TMPDIR` sau `/tmp`). Probele își creează și șterg propriile clase, profiluri și jurnale. Pot rămâne directoare `build/` goale.
+- Pentru `--browser`, folosește un executabil local Chrome sau Chromium cu mod headless. Poți indica o cale absolută prin `CHROME`. Implicit sunt căutate, în ordine, `google-chrome`, `chromium` și `chromium-browser`. Dacă lipsește browserul cerut, comanda eșuează.
+
+## Ce rulează
+
+| Grup | Probe incluse |
+| --- | --- |
+| Node și Java | `tests/mesh.test.cjs`, `BleRelay`, `Central`, `RelayChoice`, [receptorul desktop](../desktop/tests/receiver.test.cjs), `lab/*.test.mjs`, `hall/formulas.test.mjs`, [lanțul](../chain/tests/protocol/chain.test.cjs) și [jurnalul](../chain/tests/log/README.md), inclusiv `incidents.cjs`. |
+| JVM cu aserțiuni active | `Frames`, `Combined`, `NetworkRouteTest`. Dacă există `chain/wireless/hub/tests/HotspotTest.java`, se compilează și simularea hotspotului cu dublurile Android și serverul fictiv. |
+| HTTP pe același calculator | [Testele stației](../network/test_network.py) pornesc și `test_e2e.cjs`. `ios/Network/Tests/exercise.cjs --server-only` exercită stația prin Node, fără clientul Swift. |
+| Python | Fișierele `test*.py` din `chain/collect`, `chain/report`, `tests/devices/chain`, `chain/wireless` și `chain/wired`, inclusiv subdirectoare. Ultimele două grupuri sunt opționale. [Cititorul wireless](../chain/wireless/reader/test_read.py) folosește jurnale fictive. |
+| Numai cu `--browser` | `network/test_browser.cjs` prin suita Python, apoi `tests/ui/{simulator,location,orbit}.test.mjs`, toate `tests/ui/range*.test.mjs`, `desktop/tests/browser.test.cjs` și `hall/browser.test.mjs`. |
+
+Probele folosesc fișiere locale și HTTP pe loopback. Chrome pornește cu profiluri temporare, rezoluția numelor externe blocată și un proxy inactiv în afara loopback. Testele pentru dispozitive folosesc dubluri pentru ADB. Scriptul pune în fața `PATH` comenzi care blochează `adb` și `ssh` și semnalează o tentativă chiar dacă testul a tratat eroarea. Aceste măsuri acoperă probele cunoscute. Verifică orice test adăugat în directoarele descoperite automat, în special apelurile prin căi absolute sau conexiunile directe.
+
+Nu se instalează pachete, nu se construiesc sau semnează aplicații și nu sunt necesare exporturi generate. Rămân în afara comenzii Swift/Xcode, aparatele, rețelele externe, materialele de prezentare, filmele și evaluarea separată. Timpii din simulare și de pe loopback nu măsoară latența sau acoperirea radio.
+
+## Verificare din 12 decembrie 2026
+
+Am rulat ambele moduri pe sursele din `0493a5d` și pe o copie temporară a surselor de produs din `f19c8d0`, fără exporturi ignorate. Ambele au trecut. Pe a doua versiune au trecut inclusiv `HotspotTest`, cele 22 de probe din grupul Chrome și cele două probe Chrome pornite separat de suita HTTP. În ambele alegeri A/B am observat stările din tabel. Raportul HTTP a indicat zero confirmări greșite și zero cazuri în plus.
+
+Prima versiune nu conținea `HotspotTest`. Niciuna nu conținea `chain/wired`, deci descoperirea este pregătită, iar probele viitoare rămân de rulat. Pe `5459c22` am repetat doar grupul afectat de schimbarea jurnalului, cu 29 de probe trecute pentru Mesh, protocol și jurnal.
+
+## Surse și contribuții
+
+OpenAI Codex a scris în acest proiect [scriptul](run.sh) și ghidul la cererea lui Radu, pe baza [scenariului](../docs/PROMPT.md), a [deciziei despre confirmări](../docs/adr/0001-primire-si-preluare.md), a probelor din tabel și a documentației lor. Datele fictive provin din aceste suite. Nu s-au adăugat biblioteci sau date externe.
+
+Mediul de verificare a folosit GNU Bash 5.2.21 și GNU coreutils 9.4 (GPLv3 sau ulterior), Node.js 26.14.0 (MIT și licențele componentelor incluse), CPython 3.12.3 (PSF License Version 2), Eclipse Temurin OpenJDK 17.0.21+9 (GPLv2 cu Classpath Exception) și Google Chrome 158.0.8127.107 (licența Google Chrome). Executabilele rămân instalate local.

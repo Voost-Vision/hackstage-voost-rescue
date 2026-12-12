@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# Probe locale ale produsului. Vezi tests/OFFLINE.md.
+set -euo pipefail
+
+usage() {
+    echo 'Utilizare: tests/run.sh [--minimal | --browser]'
+}
+if (( $# > 1 )); then usage >&2; exit 2; fi
+case ${1-} in
+    ''|--minimal) mode=minimal ;;
+    --browser) mode=browser ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+esac
+cd "$(dirname "$0")/.."
+shopt -s globstar
+
+fail() { echo "EROARE · $*" >&2; exit 1; }
+section() { printf '\n== %s ==\n' "$*"; }
+
+# Aceeași ordine ca în probele Node care pornesc Java.
+local_jdk="$HOME/.local/opt/jdk-17.0.21+9"
+if [[ -z ${JAVA_HOME:-} && -x "$local_jdk/bin/javac" ]]; then
+    export JAVA_HOME="$local_jdk"
+fi
+if [[ -n ${JAVA_HOME:-} ]]; then
+    [[ -x "$JAVA_HOME/bin/java" && -x "$JAVA_HOME/bin/javac" ]] || fail "Verifică JAVA_HOME (JDK 17)."
+    export PATH="$JAVA_HOME/bin:$PATH"
+fi
+for tool in node python3 java javac; do
+    command -v "$tool" >/dev/null || fail "Lipsește $tool. Vezi tests/OFFLINE.md."
+done
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/voost-tests.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+# Probele folosesc propriile dubluri. Blochează o căutare accidentală în PATH.
+for tool in adb ssh; do
+    cat > "$work/$tool" <<'BLOCK'
+#!/bin/sh
+echo "Comandă blocată în proba offline: ${0##*/}" >&2
+: > "${0%/*}/blocked"
+exit 126
+BLOCK
+    chmod +x "$work/$tool"
+done
+export PATH="$work:$PATH" PYTHONDONTWRITEBYTECODE=1
+for tool in adb ssh; do
+    [[ $(command -v "$tool") == "$work/$tool" ]] || fail "Protecția pentru $tool nu este activă. Verifică TMPDIR."
+done
+unset CAPTURE ORBIT_SHOTS PYTHON NODE_USE_ENV_PROXY
+export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
+
+section "Voost · $mode · alerte fictive, legături simulate și HTTP pe 127.0.0.1"
+node --version
+python3 --version
+javac -version
+echo 'OMIS · aparate, radio fizic, LAN, Swift/Xcode, semnare, filme și evaluare.'
+if [[ $mode == browser ]]; then
+    if [[ -z ${CHROME:-} ]]; then
+        CHROME=$(command -v google-chrome || command -v chromium || command -v chromium-browser) ||
+            fail "Lipsește Chrome/Chromium local. Setează CHROME sau folosește --minimal."
+    fi
+    VOOST_CHROME=$(command -v "$CHROME") || fail "Executabilul CHROME nu a fost găsit."
+    export VOOST_CHROME
+    "$VOOST_CHROME" --version
+    # Fără rezoluție externă. Numai loopback ocolește proxy-ul inactiv.
+    cat > "$work/browser" <<'BROWSER'
+#!/bin/sh
+exec "$VOOST_CHROME" --disable-background-networking --disable-component-update \
+    --disable-sync --disable-quic --no-pings --proxy-server=http://127.0.0.1:0 \
+    '--proxy-bypass-list=127.0.0.1;localhost' \
+    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost' "$@"
+BROWSER
+    chmod +x "$work/browser"
+    export CHROME="$work/browser"
+else
+    # network/test_network.py activează pagina consolei prin simpla prezență a CHROME.
+    unset CHROME
+    echo 'OMIS · browser (tests/ui, desktop, hall, consola network). Adaugă --browser pentru aceste probe.'
+fi
+
+section 'Mesh A/B, BLE, dispecerat, laborator, sală, protocolul și jurnalul lanțului'
+node --test tests/mesh.test.cjs tests/{BleRelay,Central,RelayChoice}.test.cjs \
+    desktop/tests/receiver.test.cjs lab/*.test.mjs hall/formulas.test.mjs \
+    chain/tests/protocol/chain.test.cjs chain/tests/log/{log.test,incidents}.cjs
+
+section 'Java · cadre, roluri grupate și ruta HTTP pe loopback'
+javac --release 8 -encoding UTF-8 -d "$work" \
+    android/src/{Frame,CentralChannel,BleRelayProtocol,NetworkRoute}.java tests/NetworkRouteTest.java
+# Frames și Combined folosesc String.repeat din JDK-ul gazdă.
+javac -encoding UTF-8 -cp "$work" -d "$work" tests/{Frames,Combined}.java
+for probe in Frames Combined NetworkRouteTest; do
+    java -ea -cp "$work" "ro.voost.mesh.$probe"
+done
+
+# Din verificarea hubului alegem doar simularea JVM, fără DEX sau APK.
+hub=chain/wireless/hub
+if [[ -f $hub/tests/HotspotTest.java ]]; then
+    section 'Diagnostic wireless · hotspot și server simulate'
+    javac --release 8 -encoding UTF-8 -d "$work" "$hub/src/Hotspot.java" \
+        "$hub/tests/doubles/HubServer.java" "$hub"/tests/android/{net/wifi,os,content}/*.java \
+        "$hub/tests/HotspotTest.java"
+    java -ea -cp "$work" ro.voost.hub.HotspotTest
+else
+    echo "OMIS · $hub/tests/HotspotTest.java lipsește din această copie."
+fi
+
+section 'Stație HTTP · Python, Node și două telefoane simulate'
+python3 -B network/test_network.py
+node ios/Network/Tests/exercise.cjs --server-only
+
+# Procese separate pentru modulele cu importuri locale, inclusiv subdirectoare
+# fără __init__.py. Nu executăm comenzile de colectare pe aparate.
+for dir in chain/collect chain/report tests/devices/chain chain/wireless chain/wired; do
+    found=false
+    for suite in "$dir"/**/test*.py; do
+        [[ -f "$suite" ]] || continue
+        found=true
+        section "Python · $suite"
+        python3 -B -m unittest discover -s "${suite%/*}" -p "${suite##*/}" -v
+    done
+    if [[ $found == false ]]; then
+        case $dir in
+            chain/wireless|chain/wired) echo "OMIS · $dir fără teste Python în această copie." ;;
+            *) fail "Lipsesc probele Python din $dir." ;;
+        esac
+    fi
+done
+
+if [[ $mode == browser ]]; then
+    section 'Chrome local · simulator A/B, poziție, Orbită, rază, dispecerat și sală'
+    node --test --test-concurrency=1 tests/ui/{simulator,location,orbit}.test.mjs \
+        tests/ui/range*.test.mjs desktop/tests/browser.test.cjs hall/browser.test.mjs
+fi
+[[ ! -e "$work/blocked" ]] || fail "O probă a încercat să invoce adb sau ssh prin PATH."
+section "OK · $mode · două cazuri simulate, doar telefonul ales confirmă preluarea"
