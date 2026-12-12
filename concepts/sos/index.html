@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <title>Punctul SOS · Trei propuneri de dispecerat · Voost Rescue Mesh</title>
+  <style>
+    :root {
+      --paper: #f9f9f6;
+      --ink: #17201f;
+      --muted: #545d59;
+      --line: #d7dad4;
+      --red: #d9341d;
+      --mono: ui-monospace, "SFMono-Regular", "Liberation Mono", monospace;
+    }
+    * { box-sizing: border-box }
+    body, h1, h2, h3, p { margin: 0 }
+    body {
+      color: var(--ink);
+      background: var(--paper);
+      font: 16px/1.48 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, a { color: inherit; font: inherit; cursor: pointer; touch-action: manipulation }
+    button { border: 0; padding: 0; background: none }
+    a { text-decoration: none }
+    :focus-visible { outline: 3px solid #1975c6; outline-offset: 4px }
+    svg { display: block; flex-shrink: 0 }
+    .icon {
+      width: 20px; height: 20px;
+      fill: none; stroke: currentColor; stroke-width: 1.8;
+      stroke-linecap: round; stroke-linejoin: round;
+    }
+    .wrap { width: min(91%, 1536px); margin-inline: auto }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 16px }
+    .brand, .flags, .switch, .switch button, .open, .answer, .tag, .step {
+      display: inline-flex; align-items: center;
+    }
+    header {
+      position: sticky; top: 0; z-index: 2; background: var(--paper);
+      border-bottom: 1px solid var(--line);
+    }
+    header .wrap { min-height: 66px }
+    .brand { font-size: 19px; letter-spacing: -.05em; font-weight: 580; gap: .28em }
+    .brand b { font-weight: 800 }
+    .brand svg { width: 34px; margin-right: 5px; color: var(--red) }
+    .flags {
+      gap: 10px; white-space: nowrap; font-size: 13px; font-weight: 640;
+      letter-spacing: -.015em;
+    }
+    .flags::before {
+      content: ""; height: 13px; width: 20px;
+      transform: skew(-25deg);
+      background: repeating-linear-gradient(90deg, var(--red) 0 4px, transparent 4px 8px);
+    }
+    .flags i { width: 3px; height: 3px; border-radius: 50%; background: currentColor }
+    .hero {
+      position: relative; isolation: isolate; overflow: hidden;
+      border-bottom: 1px solid var(--line);
+    }
+    .hero .wrap { padding-block: clamp(30px, 3.2vw, 58px); min-height: min(15vw, 310px); align-content: center }
+    .tag, .number {
+      font: 600 12px/1.2 var(--mono); letter-spacing: .12em;
+      text-transform: uppercase; color: var(--muted);
+    }
+    .tag { gap: 10px }
+    .tag::before { content: ""; width: 26px; height: 2px; background: var(--red) }
+    h1 {
+      font-size: clamp(62px, 6.1vw, 102px); line-height: 1.06;
+      font-weight: 680; letter-spacing: -.057em; margin: 9px 0 14px -.05em;
+    }
+    h1 span { color: var(--red) }
+    .intro {
+      max-width: min(49%, 495px); font-size: clamp(16px, 1.25vw, 19px);
+      letter-spacing: -.016em; color: #454e4b; text-wrap: balance;
+    }
+    .map {
+      position: absolute; z-index: -1; top: 0; bottom: 0;
+      width: min(57%, 1160px); right: max(0px, 50% - 1100px);
+      background: #e8ebe4;
+      mask-image: linear-gradient(90deg, transparent, #000 29%);
+      -webkit-mask-image: linear-gradient(90deg, transparent, #000 29%);
+    }
+    .map > svg { width: 100%; height: 100% }
+    .map text { font-family: var(--mono); font-weight: bold; font-size: 14px }
+    .map .sos { font: 800 17px "Inter", sans-serif; letter-spacing: -.5px }
+    .gallery { padding-top: clamp(24px, 2.2vw, 40px) }
+    h2 { font-size: clamp(23px, 1.9vw, 31px); letter-spacing: -.045em; font-weight: 660 }
+    .switch {
+      background: #ebede7; border-radius: 10px; padding: 4px; gap: 2px;
+    }
+    .switch button {
+      font-size: 14px; letter-spacing: -.016em; font-weight: 560;
+      gap: 8px; padding: 8px 14px; line-height: 1.4; border-radius: 7px; color: var(--muted);
+    }
+    .switch .icon { width: 17px; height: 17px }
+    .switch button:hover { color: var(--ink) }
+    .switch button[aria-pressed=true] {
+      color: var(--ink); background: white; box-shadow: 0 1px 4px #17201f22,0 0 0 1px #17201f0c;
+    }
+    .grid {
+      margin-block: 20px 34px; display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(18px, 1.8vw, 34px);
+    }
+    .shot {
+      display: block; position: relative; width: 100%; overflow: hidden;
+      aspect-ratio: 16 / 10; background: #202729; border-radius: 12px;
+      box-shadow: 0 2px 6px #101e1e17, 0 0 0 1px #111f1c12;
+    }
+    article:first-child .shot { background: #fffdf7 }
+    .shot img {
+      display: block; width: 100%; height: 100%; object-fit: contain;
+      transform-origin: var(--x) var(--y); transition: transform .3s ease;
+    }
+    .zoom .shot img {
+      transform: translate(calc(50% - var(--x)),calc(50% - var(--y))) scale(var(--scale));
+    }
+    .expand, .step {
+      display: grid; place-items: center; color: white; border-radius: 8px;
+      border: 1px solid #ffffff55; background: #17201fe6; width: 36px; height: 36px;
+    }
+    .expand { position: absolute; bottom: 10px; right: 10px }
+    .shot:is(:hover, :focus-visible) .expand, .step:hover { color: var(--ink); background: white }
+    .caption { margin-top: 16px; gap: 10px }
+    h3 {
+      display: flex; align-items: center; gap: 11px; font-weight: 660;
+      font-size: clamp(21px, 1.72vw, 30px); letter-spacing: -.04em;
+    }
+    .number { color: var(--red); letter-spacing: .02em; font-size: 14px }
+    article p { color: var(--muted); font-size: 15px; letter-spacing: -.01em; margin-top: 6px }
+    .open {
+      gap: 7px; padding: 9px 13px; line-height: 1.4; font-weight: 590; font-size: 14px;
+      color: white; background: var(--ink); border-radius: 8px; letter-spacing: -.015em;
+    }
+    .open .icon { width: 17px; height: 17px }
+    .open:hover { background: #b92b17 }
+    .exercise {
+      padding: 24px clamp(22px, 2.3vw, 40px); border-radius: 14px;
+      background: #eef0eb; gap: 30px;
+    }
+    .exercise h2 { font-size: 20px; margin-bottom: 3px }
+    .exercise p, footer { font-size: 14px; color: var(--muted); letter-spacing: -.01em }
+    .phones { gap: clamp(20px, 3vw, 60px) }
+    .answer { gap: 12px; white-space: nowrap; font-size: 16px; font-weight: 620; letter-spacing: -.02em }
+    .answer small { display: block; font-size: 13px; color: var(--muted); font-weight: 500 }
+    .answer .icon { width: 29px; height: 42px; stroke-width: 1.65 }
+    .taken { color: #096352 }
+    footer { padding-block: 22px 32px }
+    dialog {
+      border: none; margin: auto; padding: 0; color: white; background: #111615;
+      width: 100%; height: 100%; max-height: none; max-width: none; overflow: hidden;
+    }
+    dialog::backdrop { background: #111615 }
+    dialog[open] { display: grid; grid-template-rows: auto minmax(0,1fr) auto }
+    body:has(dialog[open]) { overflow: hidden }
+    dialog .bar { padding: 12px clamp(16px, 2.5vw, 44px) }
+    dialog .flags::before { background: repeating-linear-gradient(90deg,#ff654d 0 4px,transparent 4px 8px) }
+    #large { width: 100%; height: 100%; object-fit: contain }
+    dialog .open { background: white; color: var(--ink) }
+    dialog .open:hover { background: #e1e6e2 }
+    dialog h2 { font-size: 20px; min-width: 7em; text-align: center }
+    .step { width: 42px; height: 42px }
+    @media (min-width: 1930px) {
+      .map {
+        mask-image: linear-gradient(90deg, transparent, #000 29% 84%, transparent);
+        -webkit-mask-image: linear-gradient(90deg, transparent, #000 29% 84%, transparent);
+      }
+    }
+    @media (min-width: 851px) and (max-height: 920px) {
+      header .wrap { min-height: 58px }
+      .hero .wrap { padding-block: 25px }
+      .gallery { padding-top: 21px }
+      .grid { margin-block: 16px 27px }
+      .exercise { padding-block: 18px }
+      footer { padding-block: 16px }
+    }
+    @media (max-width: 1080px) {
+      .wrap { width: 93% }
+      .caption { flex-wrap: wrap }
+      .caption .open { background: transparent; padding: 9px 0; color: var(--ink) }
+      .caption .open:hover { color: var(--red) }
+      .number { font-size: 12px }
+      h3 { gap: 7px }
+      .map { width: 56% }
+      .exercise { align-items: flex-start }
+    }
+    @media (max-width: 850px) {
+      .grid { grid-template-columns: 1fr; gap: 32px }
+      .gallery, .exercise, footer { max-width: 650px }
+      .gallery > .row { flex-wrap: wrap }
+      .caption { margin-top: 10px }
+      .caption .open { padding: 10px 15px; background: var(--ink); color: white }
+      .caption .open:hover { background: #b92b17; color: white }
+      h3 { font-size: 24px; gap: 10px }
+      .intro { max-width: 52%; text-wrap: pretty }
+      h1 { font-size: clamp(45px, 7vw, 58px) }
+      .map { width: 53% }
+      .exercise, footer { flex-direction: column; align-items: flex-start; gap: 16px }
+      .phones { width: 100%; justify-content: flex-start }
+    }
+    @media (min-width: 621px) and (max-width: 850px) {
+      .marks { transform-origin: 400px 140px; transform: translateX(-29px) scale(.77) }
+      .map text { font-size: 16px }
+    }
+    @media (max-width: 620px) {
+      .wrap { width: 90% }
+      .brand { font-size: 16px }
+      .brand svg { width: 26px; margin-right: 1px }
+      .flags { gap: 6px; font-size: 12px }
+      .flags::before { width: 12px }
+      header .wrap { min-height: 54px; gap: 4px }
+      .hero .wrap { padding-block: 24px 12px }
+      h1 { font-size: clamp(42px, 11.6vw, 63px); margin-block: 7px 10px }
+      .intro { max-width: none; font-size: 15px }
+      .map {
+        position: relative; width: 100%; height: clamp(150px, 40vw, 220px);
+        mask-image: linear-gradient(180deg, transparent, #000 13%);
+        -webkit-mask-image: linear-gradient(180deg, transparent, #000 13%);
+      }
+      .map > svg { width: 115%; margin-left: -15% }
+      .map text { font-size: 16px }
+      .switch { width: 100% }
+      .switch button { flex: 1; padding-inline: 3px; font-size: 13px; gap: 6px; justify-content: center }
+      .gallery > .row { gap: 12px }
+      .gallery { padding-top: 20px }
+      .grid { margin-top: 15px }
+      .phones { flex-wrap: wrap; gap: 16px }
+      .answer { font-size: 14px; gap: 8px }
+      .exercise { padding: 18px }
+      footer { gap: 4px }
+      dialog .bar:last-child { flex-wrap: wrap; justify-content: center }
+      dialog .open { justify-content: center; width: 100% }
+    }
+    @media (max-width: 390px) {
+      .brand { font-size: 14px }
+      .brand svg { width: 22px }
+      .flags { gap: 5px; font-size: 11px }
+      .switch .icon { display: none }
+      h3 { font-size: 21px }
+      .caption .open { padding: 9px 10px }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .shot img { transition: none }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <path id="arrow" d="M5 19 19 5M6 5h13v13"/>
+      <path id="expand" d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>
+      <g id="phone"><rect x="3" y="2" width="23" height="38" rx="5"/><path d="M12 35h5"/></g>
+    </defs>
+  </svg>
+  <header>
+    <div class="wrap row">
+      <div class="brand">
+        <svg viewBox="0 0 36 32" fill="currentColor" aria-hidden="true">
+          <path d="M0 3h8l10 17L28 3h8L20 30h-4zM12 3h12l-6 10z"/>
+        </svg>
+        <b>Voost</b> Rescue Mesh
+      </div>
+      <span class="flags">Exercițiu <i></i> Simulare</span>
+    </div>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="title">
+      <div class="wrap">
+        <span class="tag">Dispecerat</span>
+        <h1 id="title">Punctul <span>SOS</span></h1>
+        <p class="intro">Protocolul actual păstrează reperul inițial. Pozițiile raportate ulterior sunt simulate separat.</p>
+      </div>
+      <div class="map" aria-hidden="true">
+        <svg viewBox="0 0 800 280" preserveAspectRatio="xMidYMid slice" fill="none">
+          <defs>
+            <pattern id="grid" width="52" height="52" patternUnits="userSpaceOnUse">
+              <path d="M0 52V0h52" stroke="#bcc6ba" stroke-width="1" opacity=".6"/>
+              <path d="M0 4V0h4M48 0h4v4M0 48v4h4M48 52h4v-4" stroke="#9eaa9b"/>
+            </pattern>
+            <path id="hill" d="M-225 15C-185-96-70-53-33-104S46-126 95-76S169-34 160 38S71 156 34 120S-88 60-140 104S-245 71-225 15Z"/>
+            <g id="relief" stroke="#c0cbbc">
+              <use href="#hill" transform="scale(1.7)"/>
+              <use href="#hill" transform="scale(1.58) rotate(2)"/>
+              <use href="#hill" transform="scale(1.46) rotate(3)"/>
+              <use href="#hill" transform="scale(1.34) rotate(3.5)"/>
+              <use href="#hill" transform="scale(1.22) rotate(4)"/>
+              <use href="#hill" transform="scale(1.1) rotate(5)"/>
+              <use href="#hill" transform="scale(.98) rotate(7)"/>
+              <use href="#hill" transform="scale(.86) rotate(8)"/>
+              <use href="#hill" transform="scale(.74) rotate(8.5)"/>
+              <use href="#hill" transform="scale(.62) rotate(9)"/>
+              <use href="#hill" transform="scale(.50) rotate(10)"/>
+              <use href="#hill" transform="scale(.38) rotate(12)"/>
+              <use href="#hill" transform="scale(.26) rotate(14)"/>
+            </g>
+          </defs>
+          <path fill="#dbe4d8" d="M385 0H800V91L742 79Q693 62 629 105T526 133L435 119Z"/>
+          <path fill="#d8e3dd" d="M20 115Q116 52 266 168T550 261L577 280H0Z"/>
+          <use href="#relief" transform="translate(213 303) rotate(25)"/>
+          <use href="#relief" transform="translate(678 -37) rotate(-23)"/>
+          <g stroke="#fffefa" stroke-width="6">
+            <path d="M405-32 520 230Q540 275 599 268L866 203"/>
+            <path d="M661 88 727 301M210-60 270 85Q285 114 313 103L448 65M317 280 350 148"/>
+            <path stroke-width="14" d="M55 240 302 167C480 118 460 185 600 113S711 96 815 96"/>
+          </g>
+          <path stroke="#b6c0b4" stroke-width="1.5" stroke-dasharray="7 6" d="M55 240 302 167C480 118 460 185 600 113S711 96 815 96"/>
+          <path fill="url(#grid)" d="M0 0h800v280H0z"/>
+          <g class="marks">
+            <g transform="translate(309 145)">
+              <g stroke="#e64129" fill="#ff492b">
+                <circle r="91" fill-opacity=".028" stroke-opacity=".28"/>
+                <circle r="63" fill-opacity=".065" stroke-opacity=".55"/>
+                <circle r="40" fill-opacity=".15" stroke-opacity=".7"/>
+                <circle r="25" fill="#de351e" stroke="white" stroke-width="4"/>
+              </g>
+              <text class="sos" text-anchor="middle" fill="white" y="6">SOS</text>
+              <rect x="-68" y="40" width="136" height="30" rx="6" fill="#17201f"/>
+              <text text-anchor="middle" fill="white" y="60">Reper inițial</text>
+            </g>
+            <path d="M342 135 483 89 606 170" stroke="#354341" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="2 7"/>
+            <g fill="#20312f" stroke="#fff" stroke-width="3">
+              <circle cx="483" cy="89" r="9"/><circle cx="606" cy="170" r="9"/>
+            </g>
+            <g fill="#fffefa" stroke="#c4ccc1">
+              <rect x="434" y="43" width="98" height="28" rx="6"/>
+              <rect x="557" y="188" width="98" height="28" rx="6"/>
+            </g>
+            <g fill="#23302d" text-anchor="middle">
+              <text x="483" y="62">Raport 01</text>
+              <text x="606" y="207">Raport 02</text>
+            </g>
+          </g>
+        </svg>
+      </div>
+    </section>
+    <section class="wrap gallery" aria-labelledby="gallery-title">
+      <div class="row">
+        <h2 id="gallery-title">Trei propuneri</h2>
+        <div class="switch" role="group" aria-label="Încadrarea capturilor">
+          <button type="button" aria-pressed="false">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M8 4v16"/></svg>
+            Ecrane întregi
+          </button>
+          <button type="button" aria-pressed="true">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg>
+            Puncte SOS
+          </button>
+        </div>
+      </div>
+      <div class="grid zoom">
+        <article style="--x: 49.5%; --y: 50%; --scale: 2.25">
+          <button type="button" class="shot" aria-label="Mărește captura · Panoramă" aria-haspopup="dialog">
+            <img src="panorama/panorama.png" alt="Panoramă · Vezi un punct SOS și o zonă fără coordonate.">
+            <span class="expand"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#expand"/></svg></span>
+          </button>
+          <div class="row caption">
+            <h3><span class="number">01</span> <span>Panoramă</span></h3>
+            <a class="open" href="panorama/index.html" aria-label="Deschide Panoramă">
+              Deschide <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow"/></svg>
+            </a>
+          </div>
+          <p>Vezi un punct SOS și o zonă fără coordonate.</p>
+        </article>
+        <article style="--x: 38%; --y: 47%; --scale: 2.45">
+          <button type="button" class="shot" aria-label="Mărește captura · Detaliu" aria-haspopup="dialog">
+            <img src="detaliu/detaliu.png" alt="Detaliu · Compari punctul inițial cu ultima raportare.">
+            <span class="expand"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#expand"/></svg></span>
+          </button>
+          <div class="row caption">
+            <h3><span class="number">02</span> <span>Detaliu</span></h3>
+            <a class="open" href="detaliu/index.html" aria-label="Deschide Detaliu">
+              Deschide <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow"/></svg>
+            </a>
+          </div>
+          <p>Compari punctul inițial cu ultima raportare.</p>
+        </article>
+        <article style="--x: 61%; --y: 42%; --scale: 2.75">
+          <button type="button" class="shot" aria-label="Mărește captura · Simultan" aria-haspopup="dialog">
+            <img src="simultan/dispecerat.png" alt="Simultan · Urmărești șase cazuri sau alegi „Probă A/B”.">
+            <span class="expand"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#expand"/></svg></span>
+          </button>
+          <div class="row caption">
+            <h3><span class="number">03</span> <span>Simultan</span></h3>
+            <a class="open" href="simultan/index.html" aria-label="Deschide Simultan">
+              Deschide <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow"/></svg>
+            </a>
+          </div>
+          <p>Urmărești șase cazuri sau alegi „Probă A/B”.</p>
+        </article>
+      </div>
+    </section>
+    <section class="wrap exercise row" aria-labelledby="test-title">
+      <div>
+        <h2 id="test-title">Proba cu două alerte</h2>
+        <p>Preia doar cazul A. Când revine confirmarea, verifică ambele telefoane.</p>
+      </div>
+      <div class="phones row">
+        <div class="answer taken">
+          <svg class="icon" viewBox="0 0 29 42" aria-hidden="true"><use href="#phone"/><path d="m9 20 4 4 7-8"/></svg>
+          <div><small>Telefonul A</small>Alertă preluată</div>
+        </div>
+        <div class="answer">
+          <svg class="icon" viewBox="0 0 29 42" aria-hidden="true"><use href="#phone"/><circle cx="14.5" cy="20" r="4"/></svg>
+          <div><small>Telefonul B</small>Alertă primită</div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap row">
+    <span>Preluarea nu confirmă sosirea unei echipe.</span>
+    <span>Simulare locală · Date și repere fictive</span>
+  </footer>
+  <dialog aria-labelledby="capture-name">
+    <div class="bar row">
+      <span class="flags">Exercițiu <i></i> Simulare</span>
+      <form method="dialog">
+        <button class="step" aria-label="Închide captura" autofocus>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14m0-14L5 19"/></svg>
+        </button>
+      </form>
+    </div>
+    <img id="large" alt="">
+    <div class="bar row">
+      <div class="row">
+        <button type="button" class="step" id="prev" aria-label="Captura precedentă">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+        </button>
+        <h2 id="capture-name" aria-live="polite"></h2>
+        <button type="button" class="step" id="next" aria-label="Captura următoare">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
+      </div>
+      <a class="open"><span></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow"/></svg></a>
+    </div>
+  </dialog>
+  <script>
+    const grid = document.querySelector('.grid');
+    const modes = document.querySelectorAll('.switch button');
+    modes.forEach((button, index) => {
+      button.onclick = () => {
+        grid.classList.toggle('zoom', index === 1);
+        modes.forEach(mode => mode.setAttribute('aria-pressed', mode === button));
+      };
+    });
+
+    const viewer = document.querySelector('dialog');
+    const large = document.querySelector('#large');
+    const openLink = viewer.querySelector('a');
+    const cards = document.querySelectorAll('article');
+    let current = 0;
+    function show(index) {
+      current = (index + cards.length) % cards.length;
+      const card = cards[current];
+      const image = card.querySelector('img');
+      large.src = image.src;
+      large.alt = image.alt;
+      document.querySelector('#capture-name').textContent = card.querySelector('h3').textContent;
+      openLink.href = card.querySelector('a').href;
+      openLink.querySelector('span').textContent = card.querySelector('a').getAttribute('aria-label');
+    }
+    cards.forEach((card, index) => {
+      card.querySelector('.shot').onclick = () => {
+        show(index);
+        viewer.showModal();
+      };
+    });
+    document.querySelector('#prev').onclick = () => show(current - 1);
+    document.querySelector('#next').onclick = () => show(current + 1);
+    viewer.addEventListener('keydown', event => {
+      if (event.altKey || event.metaKey || event.ctrlKey) return;
+      if (event.key === 'ArrowLeft') show(current - 1);
+      if (event.key === 'ArrowRight') show(current + 1);
+    });
+  </script>
+</body>
+</html>

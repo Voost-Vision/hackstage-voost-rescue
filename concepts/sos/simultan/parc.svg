@@ -1,0 +1,229 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-600 -380 2200 1500" fill="none">
+  <title>Plan inventat al Parcului Aurora</title>
+  <defs>
+    <pattern id="grass" patternUnits="userSpaceOnUse" width="46" height="41">
+      <path d="M7 12l1 2 2-3m21 19 1 2 3-3" stroke="#719e70" stroke-width="1" opacity=".21"/>
+      <circle cx="15" cy="36" r="1" fill="#9dc68c" opacity=".35"/>
+    </pattern>
+    <pattern id="pavers" patternUnits="userSpaceOnUse" width="13" height="13" patternTransform="rotate(-12)">
+      <path d="M0 13V0H13" stroke="#bfa88b" stroke-width="1.1" opacity=".24"/>
+    </pattern>
+    <pattern id="waves" width="95" height="68" patternUnits="userSpaceOnUse">
+      <path d="M20 13q4 3 8 0t8 0 8 0m-8 5h9m19 29q4 3 8 0t8 0m-76 9h6" stroke="#ebfffc" stroke-width="1.6" stroke-linecap="round" opacity=".68"/>
+    </pattern>
+    <g id="tree">
+      <ellipse cx="3" cy="5" rx="8" ry="7" fill="#678f68" opacity=".23"/>
+      <circle r="8" fill="#87bc8d" stroke="#699f79" stroke-width="1"/>
+      <circle cx="-1" cy="-2" r="6" fill="#a9d399"/>
+      <path d="M-5-2a5 5 0 0 1 4-4" stroke="#d4e8b3" stroke-width="1.4" stroke-linecap="round"/>
+    </g>
+    <g id="spruce">
+      <circle cx="3" cy="4" r="6.8" fill="#618f63" opacity=".22"/>
+      <circle r="6.8" fill="#70ab87" stroke="#649f81"/>
+      <path d="M-6 2Q-8-7 2-6L4-2 0 2Z" fill="#94c395"/>
+    </g>
+    <g id="trees">
+      <use href="#tree"/><use href="#tree" x="12" y="12"/><use href="#spruce" x="-4" y="16"/>
+      <use href="#spruce" x="27" y="-2"/><use href="#spruce" x="13" y="-8"/>
+      <use href="#tree" transform="translate(24 22) scale(1.25)"/><use href="#tree" x="41" y="9"/>
+      <use href="#spruce" x="46" y="24"/><use href="#tree" x="59" y="20"/>
+    </g>
+    <g id="grove">
+      <use href="#trees"/><use href="#trees" transform="translate(66 -11) rotate(25)"/>
+      <use href="#trees" transform="translate(5 29) rotate(18)"/><use href="#trees" x="59" y="36"/>
+      <use href="#spruce" x="34" y="39"/><use href="#tree" x="44" y="-16"/>
+    </g>
+    <pattern id="wood" patternUnits="userSpaceOnUse" width="156" height="89">
+      <use href="#grove" x="15" y="16" opacity=".84"/>
+    </pattern>
+    <g id="row">
+      <use href="#tree"/><use href="#tree" x="20"/><use href="#tree" x="40"/>
+      <use href="#tree" x="60"/><use href="#tree" x="80"/><use href="#tree" x="100"/>
+    </g>
+    <g id="tent">
+      <rect x="-10" y="-9" width="27" height="27" rx="2" fill="#837466" opacity=".24"/>
+      <rect x="-13" y="-13" width="26" height="26" rx="1" fill="#fffdf3" stroke="#b8ae98" stroke-width="1.3"/>
+      <path d="M-12 12 0-1 12 12ZM12-12V12L0-1Z" fill="#d3d5d5"/>
+      <path d="M-12-12 0-1 -12 12Z" fill="#f3eddd"/>
+      <path d="M-12 12 0-1 12 12Z" fill="#e0e3e3"/>
+      <circle r="1.7" fill="#a8a599"/>
+    </g>
+    <g id="market">
+      <use href="#tent"/><use href="#tent" x="32"/><use href="#tent" x="64"/><use href="#tent" x="96"/>
+      <path d="M-11 13H11M53 13H75" stroke="#d89058" stroke-width="4"/>
+      <path d="M21 13H43M85 13H107" stroke="#8495c2" stroke-width="4"/>
+    </g>
+    <g id="booth">
+      <rect x="-11" y="-5" width="36" height="21" rx="2" fill="#455961" opacity=".2"/>
+      <rect x="-14" y="-9" width="36" height="21" rx="2" fill="#efd5a2" stroke="#c49f74"/>
+      <path d="M-14 3H22V12H-14Z" fill="#daa672"/>
+      <path d="M-12 1H20M-12-7H20" stroke="#fcf1d3" stroke-width="2"/>
+    </g>
+    <g id="bench" stroke-linecap="round">
+      <path d="M0 1H10" stroke="#aa8565" stroke-width="4"/>
+      <path d="M0 0H10" stroke="#e9c599" stroke-width="2"/>
+    </g>
+    <g id="seat">
+      <use href="#bench"/><use href="#bench" y="9"/><use href="#bench" y="18"/>
+      <use href="#bench" x="17"/><use href="#bench" x="17" y="9"/><use href="#bench" x="17" y="18"/>
+    </g>
+    <g id="bunting">
+      <path d="M0 0q25 12 50 0t50 0" stroke="#798470"/>
+      <path d="M4 2l7 2-5 5Zm41 0-7 2 5 5Zm22-7 7-1-3 6Z" fill="#d28057"/>
+      <path d="M15 5l7 1-4 5ZM55-2l7-2-2 7ZM90-4l7 3-5 4Z" fill="#7595ba"/>
+      <path d="M27 6l7-1-2 6ZM79-6l7 1-5 6Z" fill="#e7ac39"/>
+    </g>
+    <g id="sail">
+      <path d="M0 0Q15-9 30 0Q15 8 0 0" fill="#78afbd"/>
+      <path d="M1-3Q15-10 29-3Q15 4 1-3" fill="#fffef1"/>
+      <path d="M14-3 7-15 24-5Z" fill="#ffefcd" stroke="#d9a971"/>
+    </g>
+    <path id="water" d="M890-380Q830-207 860-148C895-66 774 47 792 145S820 240 767 316S715 478 834 556S777 894 730 1120H1600V-380Z"/>
+    <path id="isle" d="M1600 183C1300 173 1100 98 995 163S970 258 927 307S872 419 963 475S1015 744 1055 1120H1600Z"/>
+    <path id="spine" d="M-500 550Q-95 590 71 436C141 371 265 311 409 265S587 254 764 285L941 312C1029 333 1125 411 1300 368"/>
+    <path id="lanes" d="M-62-75 135 126Q164 151 200 145L504 87Q563 79 600 90L758 136M158 140Q105 231 167 370Q224 475 384 493Q576 515 691 423L759 282M221 730Q277 517 326 390T403 251M249-100Q255 11 293 127L351 272M533 234Q541 304 602 339L696 417M409 265Q427 330 527 412L639 557M580 80 544 233M565 91 624-65M129 254Q38 284-95 240M634 718Q711 654 743 736M1052 125Q950 299 1105 485"/>
+    <path id="coast" d="M712-215C904-42 741 42 764 149S786 237 742 299S667 460 805 570S821 750 784 836"/>
+    <path id="side" d="M38 483Q85 488 140 454L275 338M173 419Q130 447 78 419M230 141 255 198Q280 221 313 213L343 207M135 141 100 118 46 167Q30 203 13 235L-10 279M210 130 170 12 52-45M15 15Q43 95 117 124M205 345Q258 378 338 392L477 343 329 286M376 485Q430 435 522 414L653 364Q682 361 707 378M404 504 431 693M689 422 752 478M570 319Q585 289 649 269M581 244Q630 191 725 203L770 215M616 230Q605 195 622 159L671 98M611 24Q664 65 779 63M521 18Q462 33 379-30M-150 402Q0 343 122 339M925 331Q1006 345 1063 254M678 405Q581 479 542 438"/>
+    <path id="plaza" d="M311 135 503 98Q529 94 529 121L518 233 352 286Z"/>
+  </defs>
+
+  <rect x="-600" y="-380" width="2200" height="1500" fill="#deecd2"/>
+  <path d="M-450-315H1277V743H-450Z" fill="#cfe4c3"/>
+  <path d="M144 145 510 61 780 90 754 318 651 483 281 497 100 333Z" fill="#e2edd2"/>
+  <path d="M13 236 89 150 178 161 89 270 42 334 -53 342ZM208 342 299 293 337 319 291 371ZM555 453 682 402 673 459 566 490ZM404 254 514 238 553 308 469 328Z" fill="#c4dfb8"/>
+  <path d="M30 40Q73 35 157 137L200 21 268-24 353 91 542 12 612 41 742 12 818-104 970-355H-520L-490 380 -62 365Z" fill="url(#wood)" opacity=".55"/>
+  <path d="M-600 704 133 460 274 529 511 515 697 456 1056 551 1350 1030H-600ZM868-40H1400V532L935 428Z" fill="url(#wood)" opacity=".65"/>
+  <rect x="-600" y="-380" width="2200" height="1500" fill="url(#grass)"/>
+  <use href="#water" fill="#a1d6dd" stroke="#9fcdb1" stroke-width="17"/>
+  <use href="#water" fill="#afe0e6" stroke="#7abec7" stroke-width="3"/>
+  <use href="#water" fill="url(#waves)"/>
+  <use href="#isle" fill="#c4dfbd" stroke="#90c6b0" stroke-width="9"/>
+  <use href="#isle" fill="url(#wood)" stroke="#82bba6" stroke-width="2"/>
+  <use href="#sail" transform="translate(900 183) rotate(-35)"/>
+  <use href="#sail" transform="translate(811 412) rotate(15) scale(.8)"/>
+  <use href="#sail" transform="translate(883 91) rotate(11) scale(.7)"/>
+
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#b7c8ac">
+      <use href="#side" stroke-width="10"/><use href="#lanes" stroke-width="21"/>
+      <use href="#coast" stroke-width="16"/><use href="#spine" stroke-width="32"/>
+    </g>
+    <use href="#side" stroke="#fffae9" stroke-width="8"/>
+    <use href="#coast" stroke="#fffaec" stroke-width="13"/>
+    <use href="#lanes" stroke="#fff9e9" stroke-width="18"/>
+    <use href="#plaza" fill="#f4ead6"/>
+    <use href="#plaza" fill="url(#pavers)"/>
+    <use href="#spine" stroke="#fffaf0" stroke-width="28"/>
+    <use href="#spine" stroke="#d5c6ab" stroke-width="1.3" stroke-dasharray="6 6"/>
+  </g>
+
+  <!-- Pasarela peste apă -->
+  <g transform="translate(760 284) rotate(9)">
+    <rect x="3" y="-8" width="188" height="30" fill="#639499" opacity=".38"/>
+    <rect y="-16" width="190" height="32" fill="#e9dac3" stroke="#aa9a89" stroke-width="2"/>
+    <path d="M0 0H190" stroke="#cfb997" stroke-width="28" stroke-dasharray="1 6"/>
+    <path d="M0-16H190M0 16H190" stroke="#686f8f" stroke-width="3"/>
+    <path d="M0-16H190M0 16H190" stroke="#4d536e" stroke-width="6" stroke-dasharray="4 19"/>
+  </g>
+
+  <!-- Scena și gradenele -->
+  <g transform="translate(418 149) rotate(-11)">
+    <path d="M-80-21H83L72 22H-71Z" fill="#516679" opacity=".32" transform="translate(3 6)"/>
+    <path d="M-68-24H68V17H-68Z" fill="#718394" stroke="#4a6074" stroke-width="2"/>
+    <path d="M-67-22H67L38 0H-41Z" fill="#a0b6bf"/>
+    <path d="M-67-22H67L38 0H-41ZM-40 0 -66 15H66L38 0Z" stroke="#d4e3df" stroke-width="2"/>
+    <path d="M-35-16H35L19-5H-19Z" fill="#c6d6d9"/>
+    <path d="M-69 17H69M-75-22V14M75-22V14" stroke="#45566d" stroke-width="9"/>
+    <path d="M-68 17H68" stroke="#f6c477" stroke-width="3" stroke-dasharray="4 6"/>
+    <path d="M-51 26H51M-42 31H42" stroke="#8e99a5" stroke-width="3"/>
+    <path d="M-75 39Q-8 68 75 39" stroke="#d5bc96" stroke-width="9" stroke-dasharray="31 7"/>
+    <use href="#bunting" x="-54" y="65"/>
+  </g>
+  <!-- Paviloane, mese și corturi -->
+  <g transform="translate(661 135) rotate(16)">
+    <rect x="-42" y="-28" width="92" height="76" rx="16" fill="#8b9378" opacity=".3"/>
+    <rect x="-46" y="-33" width="91" height="75" rx="16" fill="#ded9df" stroke="#a49bb4" stroke-width="2"/>
+    <path d="M-44 3 0-32 44 3 0 41Z" fill="#bdd0dd"/>
+    <path d="M-44 3 0 0 44 3 0 41Z" fill="#a9afcb"/>
+    <circle r="22" fill="#f2eef4" stroke="#a09dbb" stroke-width="2"/>
+    <circle r="12" fill="#c8c0dd"/>
+  </g>
+  <g transform="translate(186 203) rotate(-10)">
+    <use href="#market"/><use href="#market" y="57" transform="rotate(180 48 57)"/>
+    <use href="#bunting" y="28"/>
+  </g>
+  <g transform="translate(198 281) rotate(-18) scale(.86)">
+    <use href="#seat"/><use href="#seat" x="47"/><use href="#seat" x="94"/>
+  </g>
+  <g transform="translate(476 54) rotate(-13)"><use href="#booth"/><use href="#booth" x="-46"/></g>
+  <g transform="translate(393 397) rotate(-15)">
+    <use href="#booth"/><use href="#booth" x="45"/><use href="#seat" x="0" y="25"/>
+    <use href="#seat" x="44" y="25"/>
+  </g>
+  <g transform="translate(536 387) rotate(-20) scale(.92)"><use href="#market"/></g>
+  <g transform="translate(78 312) rotate(-21)">
+    <use href="#tent"/><use href="#tent" x="35"/><use href="#booth" x="-50"/>
+  </g>
+  <g transform="translate(240 425) rotate(25) scale(.85)">
+    <use href="#tent"/><use href="#tent" x="33"/><use href="#tent" x="66"/>
+  </g>
+  <g transform="translate(605 483) rotate(-26)">
+    <use href="#seat"/><use href="#seat" x="42"/>
+  </g>
+  <!-- Poartă, arc, fântână și ponton -->
+  <g transform="translate(143 135) rotate(40)">
+    <rect x="-10" y="-32" width="19" height="64" fill="#8095ab" stroke="#627086"/>
+    <path d="M0-36V36" stroke="#cdd4db" stroke-width="12" stroke-dasharray="5 6"/>
+  </g>
+  <g transform="translate(161 375) rotate(-33)">
+    <rect x="-9" y="-31" width="23" height="62" rx="4" fill="#738683" opacity=".25"/>
+    <rect x="-10" y="-34" width="19" height="62" rx="4" fill="#7fb9a5" stroke="#508e7d" stroke-width="2"/>
+    <path d="M-5-30V25M4-30V25" stroke="#cce9d0" stroke-width="2"/>
+  </g>
+  <circle cx="326" cy="390" r="49" fill="#fff9eb" stroke="#e6d9bd" stroke-width="2"/>
+  <g transform="translate(326 390)">
+    <circle r="34" fill="#d6dbd3" stroke="#aebfb5" stroke-width="2"/>
+    <circle r="28" fill="#98d6e0" stroke="#7eb8c1" stroke-width="2"/>
+    <circle r="16" stroke="#dcf7f5" stroke-width="3" stroke-dasharray="14 5"/>
+    <circle r="7" fill="#fcfbf5" stroke="#b6cecb"/>
+    <path d="M-39-5V5M39-5V5M-5-39H5M-5 39H5" stroke="#c09c72" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <path d="M705 402H774M770 386V422" stroke="#9d846c" stroke-width="14"/>
+  <path d="M705 402H774M770 386V422" stroke="#ddba8c" stroke-width="11" stroke-dasharray="4 1"/>
+  <g>
+    <use href="#grove" transform="translate(0 77) rotate(45)"/>
+    <use href="#trees" transform="translate(183 57) rotate(37)"/>
+    <use href="#trees" transform="translate(273 18) rotate(51)"/>
+    <use href="#row" transform="translate(303 100) rotate(-11) scale(.96)"/>
+    <use href="#trees" transform="translate(320 154) rotate(75) scale(.8)"/>
+    <use href="#row" transform="translate(551 125) rotate(99) scale(.77)"/>
+    <use href="#trees" transform="translate(602 145) rotate(69) scale(.79)"/>
+    <use href="#trees" transform="translate(612 49) rotate(-22)"/>
+    <use href="#grove" transform="translate(697 -18) rotate(5) scale(.84)"/>
+    <use href="#trees" transform="translate(728 85) rotate(-20) scale(.72)"/>
+    <use href="#trees" transform="translate(744 153) rotate(71) scale(.85)"/>
+    <use href="#row" transform="translate(639 244) rotate(8)"/>
+    <use href="#trees" transform="translate(760 235) rotate(-68) scale(.69)"/>
+    <use href="#trees" transform="translate(89 166) rotate(113)"/>
+    <use href="#trees" transform="translate(102 223) rotate(9) scale(.7)"/>
+    <use href="#grove" transform="translate(109 270) rotate(158) scale(.82)"/>
+    <use href="#trees" transform="translate(20 378) rotate(-15)"/>
+    <use href="#trees" transform="translate(156 186) rotate(78) scale(.78)"/>
+    <use href="#row" transform="translate(185 176) rotate(-12)"/>
+    <use href="#row" transform="translate(295 312) rotate(24) scale(.55)"/>
+    <use href="#trees" transform="translate(190 393) rotate(-31) scale(.58)"/>
+    <use href="#trees" transform="translate(70 492) rotate(-42)"/>
+    <use href="#trees" transform="translate(177 463) rotate(-4)"/>
+    <use href="#row" transform="translate(364 291) rotate(-14) scale(.8)"/>
+    <use href="#trees" transform="translate(500 268) rotate(30) scale(.85)"/>
+    <use href="#grove" transform="translate(705 328) rotate(144) scale(.65)"/>
+    <use href="#trees" transform="translate(665 379) rotate(-12) scale(.64)"/>
+    <use href="#trees" transform="translate(657 468) rotate(-20)"/>
+    <use href="#trees" transform="translate(607 415) rotate(124) scale(.65)"/>
+    <use href="#row" transform="translate(494 466) rotate(-16) scale(.72)"/>
+    <use href="#row" transform="translate(332 464) rotate(4) scale(.87)"/>
+    <use href="#spruce" x="377" y="370"/><use href="#tree" x="390" y="364"/>
+    <use href="#trees" transform="translate(964 263) rotate(-45)"/>
+    <use href="#grove" transform="translate(966 339) rotate(38)"/>
+  </g>
+</svg>
