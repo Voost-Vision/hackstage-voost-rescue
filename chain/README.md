@@ -8,12 +8,41 @@ Din rădăcina proiectului, cu același SDK și JDK ca la [APK-ul participantulu
 
 1. Pornește Bluetooth. Pentru scanare pe Android 7.1.1, activează și Locația sistemului și acordă permisiunea la cerere pe tabletele intermediare. Numai aplicația de test declară permisiunea de locație pentru API 24–30. Nu citește coordonate. APK-ul obișnuit rămâne fără această permisiune.
 2. Selectează același total pe toate tabletele. Începe cu **3 din 3**, opțiunea **Măsoară**, apoi **Pornește releul**. Lasă tableta pe baterie. Alege **2 din 3** pe următoarea și **1 din 3** pe cea de lângă telefon. Verifică legăturile pe fiecare. ADB este doar pentru pregătire și citirea ulterioară a probelor. Nu folosi ADB prin TCP pe rețeaua evenimentului.
-3. Pe Motorola alege [proba de distanță](../docs/RAZA.md) și **Pe masă**. Alertele și confirmările parcurg întregul lanț în ambele sensuri. Oprește releul 2, repetă și verifică expirările. Repornește și așteaptă reconectarea. Păstrează seriile cu geometrii diferite separat. Pentru proba A/B, alege **Probă cu două dispozitive** pe Motorola. Preia doar A cu releul din mijloc oprit, apoi repornește-l. Verifică fiecare participant și numărul de cazuri.
+3. Pe Motorola alege [proba de distanță](../docs/RAZA.md) și selectează numărul de relee și **Pe masă**. Alertele și confirmările parcurg întregul lanț în ambele sensuri. Oprește releul 2, repetă și verifică expirările. Repornește și așteaptă reconectarea. Păstrează seriile cu geometrii diferite separat. Pentru proba A/B, alege **Probă cu două dispozitive** pe Motorola. Preia doar A cu releul din mijloc oprit, apoi repornește-l. Verifică fiecare participant și numărul de cazuri.
 4. Pentru o stație separată folosește pe ultima tabletă **USB** cu `adb reverse tcp:18787 tcp:8787` către [stația locală](../network/README.md) sau **Rețea** cu adresa stației de exercițiu accesibile pe LAN privat ori prin HTTPS. Configurează codul fictiv al stației pe telefonul participantului. Oprește IP pe telefon pentru a izola ruta BLE. Scoate tunelul după test cu `adb reverse --remove tcp:18787`. Stația prin USB necesită cablu doar la ultimul releu.
 5. Oprește fiecare releu din aplicație sau din notificarea Android. Următoarea pornire reia setările selectate cu contoarele la zero. Închide separat rolul de pe Motorola prin **Resetare**. Serviciul de pe tabletă este în prim-plan cu notificare și poate fi oprit de sistem. Afișarea „conectat” este locală acelei legături. Nici conectarea, nici acceptarea unui pachet într-o coadă nu confirmă primirea la dispecerat.
 
+## Ce rămâne pe fiecare tabletă
+
+**Jurnal pe tabletă** arată ultimele 40 de evenimente, începând cu cel mai recent. Funcționează pe baterie, fără cablu și fără internet. După oprire se pot șterge prin **Șterge…** și confirmare. Repornirea resetează contoarele de pe ecran și începe o sesiune nouă în jurnal. Dacă vrei să păstrezi probele, exportă înainte de ștergerea datelor aplicației sau dezinstalare.
+
+- `in` este legătura spre telefon sau tableta precedentă. `out` este legătura spre următorul nivel. `net` este legătura cu stația IP. Numerele 1, 2 și 3 reprezintă poziții configurate. Nu identificăm aparate după nume sau adresă.
+- Urmărește `scan`, `found`, `connect`, `discover`, `subscribe`, `register`, apoi `ready`. La o întrerupere caută `disconnect`, `error` și `drop`. De exemplu, `gatt_133` înregistrează codul raportat de Android. Cauza exactă poate rămâne necunoscută.
+- Urmărește referința aceluiași pachet prin `receive`, `send`, `write`, `reply`, `return` și `notify`. Cererea și confirmarea criptată sunt două pachete distincte. Un mesaj acceptat în coada de retur se poate pierde ulterior. Verifică rezultatul pe telefon.
+- `t` arată milisecundele de la pornirea acelei sesiuni. `ms` arată durata locală a etapei când se poate determina. La `status` este intervalul de la starea anterioară a acelei legături. La deconectare este timpul de la conectare dacă există această măsurătoare. `-1` indică lipsa unei durate. Nu scădea timpi de pe două aparate diferite.
+
+Jurnalul JSONL v1 stă în spațiul privat al aplicației. Păstrăm fișierul curent și generația precedentă, cu rotație la aproximativ 4 MiB fiecare. O coadă de 512 operații protejează transmisia de întârzierile scrierii. Umplerea cozii, închiderea bruscă sau lipsa de spațiu pot lăsa goluri. Lista afișează numărul scrierilor ratate în procesul curent. În versiunea 0.3 exportul omite o ultimă linie neterminată, iar lista folosește ambele generații. Vezi [testele de întrerupere](tests/log/README.md).
+
+Datele includ sesiune aleatoare, poziție, mod, număr de ordine, ora aparatului în milisecunde de la epoca Unix, timp monoton, starea bateriei citită la primul eveniment și apoi cel mult o dată pe minut, coduri tehnice, port, slot și primele 16 cifre hexazecimale SHA-256 ale cadrului cifrat. Această referință permite corelarea. Nu se scriu conținutul, cheia, pachetul, numele, identificatorii ADB, adresele radio sau IP ori coordonatele. Ține exporturile și rapoartele locale.
+
+## Raport cu un singur cablu
+
+După probă, conectează pe rând câte o V2 la calculatorul autorizat. Rulează prima comandă o dată pentru fiecare tabletă. A doua generează un [raport HTML offline](report/README.md) în `build/chain/collect/`. În lipsa unui marcaj inițial se include istoricul complet disponibil. Pentru a separa seriile, vezi [colectorul](collect/README.md).
+
+```sh
+python3 -B chain/collect/collect.py read 1
+python3 -B chain/collect/collect.py report 1
+```
+
+Cu o singură tabletă autorizată disponibilă și fără alt dispozitiv USB, poți exporta și direct, într-un fișier nou pentru fiecare aparat. Furnizorul acceptă numai citirea locală de către ADB autorizat. Nu este necesar acces root.
+
+```sh
+mkdir -p build/chain
+adb -d exec-out content read --uri content://ro.voost.chain.logs/events > build/chain/t1.jsonl
+```
+
 ## Cum se probează traseul
 
-Primul releu anunță serviciul obișnuit `63c31e00-0b15-4f20-99e9-2b473c4e6300`. Nivelurile 2 și 3 folosesc prefixele `63c31e12` și `63c31e13`, cu restul identic. Fiecare tabletă intermediară ascultă ca periferic și caută în rol central numai serviciul următor. Filtrul identifică un nivel și nu autentifică un anumit aparat. Folosește o singură tabletă pe nivel. Înregistrarea grupată transportă porturile A, B și dispecerat cu aceleași cadre de 64 de caractere, patru fragmente BLE per cadru. Numai ultima tabletă întoarce pachetele în modul de măsurare. Participantul și stația sunt pe același Motorola în acest mod. Sunt patru traversări de legătură pentru fiecare tabletă, deci 12 în total pentru o primire confirmată cu trei tablete. În modul USB sau Rețea, ultima trimite cererile stației, iar numai răspunsul stației revine pe lanț. La pierdere se reia legătura. Terminalele sunt responsabile de repetarea mesajului. Măsurarea de distanță are o singură încercare la fiecare probă.
+Primul releu anunță serviciul obișnuit `63c31e00-0b15-4f20-99e9-2b473c4e6300`. Nivelurile 2 și 3 folosesc prefixele `63c31e12` și `63c31e13`, cu restul identic. Fiecare tabletă intermediară ascultă ca periferic și caută în rol central numai serviciul următor. Filtrul identifică un nivel și nu autentifică un anumit aparat. Folosește o singură tabletă pe nivel. Înregistrarea grupată transportă porturile A, B și dispecerat cu aceleași cadre de 64 de caractere, patru fragmente BLE per cadru. Numai ultima tabletă întoarce pachetele în modul de măsurare. Participantul și stația sunt pe același Motorola în acest mod. Sunt patru traversări de legătură pentru fiecare tabletă, deci 12 în total pentru o primire confirmată cu trei tablete. În modul USB sau Rețea, ultima trimite cererile stației, iar numai răspunsul stației revine pe lanț. La pierdere se încearcă reluarea legăturii. [Probele pe masă](../docs/PROBE.md#trei-tablete-în-lanț) includ și o reconectare nereușită. Terminalele sunt responsabile de repetarea mesajului. Măsurarea de distanță are o singură încercare la fiecare probă.
 
 OpenAI Codex a scris în proiect aplicația de test, adaptarea conectorului comun pentru API 25 și probele Android simulate pe baza cerințelor lui Radu și a protocolului [Voost](../docs/TRANSPORT.md). Date fictive. Fără biblioteci terțe adăugate. [Permisiunile BLE](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions) și [API-ul GATT](https://developer.android.com/reference/android/bluetooth/BluetoothDevice) din Android Developers, consultate pentru sistemul Sunmi. Android SDK Platform 33 revizia 3 și Build Tools 34.0.0 (Android SDK License), Java 8 prin Temurin 17.0.21+9 (GPLv2 cu Classpath Exception), instrumentele de test descrise în [CENTRAL.md](../android/CENTRAL.md). Nu distribuim uneltele.

@@ -71,3 +71,25 @@ Pe aceeași versiune `fe19b40` au trecut probele Swift pentru client, releu și 
 Pe 12 decembrie 2026 am instalat APK-ul din `608295a` (SHA-256 `591423d671eb4bf63f03c189ac82a361dd417a6b18bb3485c36dd73d7096ad0d`) pe Motorola edge 50 ultra și pe prima Sunmi V2. În [proba de distanță](RAZA.md) am selectat **Pe masă**, fără o distanță declarată. Legătura BLE era deja stabilită, fără asociere, cu un singur releu și IP oprit în aplicație. Ambele aparate erau conectate la USB pentru controlul prin ADB. Pe Motorola se aflau participantul și stația de măsurare. Fiecare încercare a folosit o alertă fictivă distinctă și patru treceri BLE.
 
 [Telefonul](probe-ble/range-moto.png) a confirmat **10 din 10** primiri, cu p50 de 760 ms și p95 de 799 ms, zero expirări și zero opriri. [Releul](probe-ble/range-relay.png) a procesat 20 de pachete criptate. Acesta este un timp dus-întors cu legătura pregătită. Nu am măsurat aici descoperirea, distanța, preluarea de către o persoană, funcționarea pe baterie sau acoperirea în mulțime.
+
+## Trei tablete în lanț
+
+Pe 12 decembrie 2026 am pregătit [trei poziții fixe](../chain/README.md) pe trei Sunmi V2 cu Android 7.1.1. Toate au folosit **Voost · Lanț 0.2**, din `f4f5906`, SHA-256 `2d67f0c171127a99243540902342f84f8756f347708f7a1686033570a2ff56f6`. Motorola edge 50 ultra, Android 17, a rulat [proba de distanță](RAZA-LANT.md) din `22f7290`, SHA-256 `d159cb59bdd67b89d035f53b2e23463edad8cbc23492741436a6698a56840c55`. Am ales **3 relee · Pe masă**. ADB prin USB pe MacBook a controlat ecranele și a citit jurnalele. În prima serie, 1 și 3 au funcționat pe baterie, 2 și Motorola erau pe cablu. Aplicația nu a folosit IP sau asociere Bluetooth.
+
+În acest montaj participantul și stația de probă rulează pe același Motorola. Fiecare mesaj merge până la 3, care îl întoarce prin 2 și 1. Stația de pe Motorola autentifică cererea și generează confirmarea, care urmează din nou traseul. Pentru o primire confirmată sunt necesare 12 treceri între aparate. Modul **Măsoară** al tabletei 3 face doar ecou. Un operator nu a preluat cazuri în aceste serii.
+
+### Rezultate în ordinea testării
+
+| Situație | Primiri confirmate | Expirări la 10 s | Ce am observat |
+| --- | ---: | ---: | --- |
+| [Legături pregătite](probe-ble/chain-connected.png) | [5 din 5](probe-ble/chain-5-moto.png) | 0 | [Durate în ordine](probe-ble/chain-5-detail.png) de 3863, 3444, 3511, 3882 și 3388 ms. Mediana 3511 ms. p95 și maxim 3882 ms. |
+| [Releul 2 oprit](probe-ble/chain-off-middle.png) | [0 din 5](probe-ble/chain-off-moto.png) | 5 | Legătura locală cu 1 rămâne activă. Nicio primire confirmată. |
+| [Releul 2 repornit](probe-ble/chain-retry-middle.png) | [0 din 5](probe-ble/chain-retry-moto.png) | 5 | 2 s-a înregistrat la 3 în 3571 ms de la începutul căutării. 1 nu s-a înregistrat la 2 în timpul seriei. |
+
+Nicio încercare oprită manual în cele trei serii. Fiecare probă trimite o singură dată. Ecranul „Releu BLE conectat” de pe telefon se referă doar la legătura cu 1. Nu arată dacă se poate ajunge la 3. Numărul de relee este o etichetă aleasă de persoana care conduce testul. O distanță, raza prin mulțime și acoperirea întregii săli nu au fost măsurate.
+
+### Verificare în jurnal
+
+[Contoarele tabletei 2](probe-ble/chain-5-middle.png) arată zece pachete primite și zece puse pe retur. În cele 60 de rânduri adăugate în prima serie apar zece referințe distincte ale cadrelor criptate. Pentru fiecare am găsit, în ordine, `receive`, `send`, `write`, `reply`, `return` și `notify_0`. Alternanța cerere, confirmare apare de cinci ori. Duratele locale de la primire până la punerea în coada de retur pe 2 au fost 634, 963, 697, 690, 563, 875, 1049, 694, 556 și 604 ms. Nu adunăm aceste durate cu valorile de pe telefon. După oprire și repornire, în sesiunea nouă de pe 2 n-a apărut niciun `receive` până la ultima citire din seria a treia.
+
+Înaintea seriilor, Android a raportat repetat eroarea GATT 133 la încercarea de conectare de pe 2. După oprirea și repornirea Bluetooth pe această tabletă s-a putut stabili legătura. Capturile din pregătire arată [2 legat spre 3](probe-ble/chain-middle.png) și [1 legat spre 2](probe-ble/chain-entry.png), în momente diferite. Aceste observații nu izolează cauza erorii și nu garantează recuperarea după o nouă oprire. Jurnalele brute rămân locale. Capturile din aplicație sunt micșorate și decupate pentru a elimina barele de sistem.
