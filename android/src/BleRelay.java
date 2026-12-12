@@ -37,6 +37,8 @@ final class BleRelay implements Closeable {
         void status(int connectedMask, String state);
         default void trace(String event, String code, Frame frame) {}
         default void released(int slot) {}
+        // Local desk only, after responding to each valid registration or fragment.
+        default void deskContact() {}
     }
 
     private static final UUID SERVICE = UUID.fromString("63c31e00-0b15-4f20-99e9-2b473c4e6300");
@@ -48,7 +50,7 @@ final class BleRelay implements Closeable {
     private static final int CHECK_MS = 2000;
     private static final int MISSING_CHECKS = 3;
     private static final int RECONNECT_CHECKS = 6000 / CHECK_MS;
-    private static final int IDLE_CHECKS = 30000 / CHECK_MS;
+    private static final int REFRESH_CHECKS = 30000 / CHECK_MS;
 
     private final Context context;
     private final Events events;
@@ -129,7 +131,8 @@ final class BleRelay implements Closeable {
         Advertisement advertising;
         boolean accepting;
         final Map<BluetoothDevice, Integer> misses = new HashMap<>();
-        int checksToRefresh = IDLE_CHECKS;
+        int checksToRefresh = REFRESH_CHECKS;
+        boolean discoveryExtended;
         BleRelayProtocol.Notification<BluetoothDevice> inFlight;
         int lastMask = -1;
 
@@ -182,7 +185,10 @@ final class BleRelay implements Closeable {
 
         @Override public void onServiceAdded(int status, BluetoothGattService service) {
             post(() -> {
-                if (status != SUCCESS || !serviceId.equals(service.getUuid())) {
+                // We add exactly one service per server. A replay must not
+                // replace a live advertiser or tear down registered clients.
+                if (advertising != null || accepting) return;
+                if (status != SUCCESS || service == null || !serviceId.equals(service.getUuid())) {
                     fail("retry");
                     return;
                 }
@@ -250,7 +256,7 @@ final class BleRelay implements Closeable {
                     advertisedBefore = true;
                     if (!accepting) worker.postDelayed(checkAdapter, CHECK_MS);
                     accepting = true;
-                    checksToRefresh = IDLE_CHECKS;
+                    checksToRefresh = REFRESH_CHECKS;
                     report();
                 })) stop();
             }
@@ -301,7 +307,8 @@ final class BleRelay implements Closeable {
                     continue;
                 } else if (devices == null || previous + 1 < MISSING_CHECKS) {
                     misses.put(device, devices == null ? 0 : previous + 1);
-                } else {
+                } else if (inFlight == null || !device.equals(inFlight.device)) {
+                    // A pending fragment has its own five-second deadline.
                     misses.remove(device);
                     // Report the role change without inventing a GATT status.
                     links.disconnect(device);
@@ -315,20 +322,26 @@ final class BleRelay implements Closeable {
                 fail("disabled");
                 return;
             }
+            int before = lastMask;
             reconcile();
+            // A role vanished without a disconnect callback. Renew discovery
+            // once while the remaining branch is still usable, even if its
+            // writes keep postponing the routine idle refresh.
+            boolean silentLoss = lastMask != before && lastMask > 0;
             if (advertising != null && currentAdvertiser() == null) {
                 retryAdvertising();
-            } else if (--checksToRefresh == 0) {
-                checksToRefresh = IDLE_CHECKS;
-                if (links.subscribers().isEmpty()) {
-                    // No Android callback tells us that the service was
-                    // lost between polls. Recreate it only when unused.
+            } else if (silentLoss || --checksToRefresh == 0) {
+                checksToRefresh = REFRESH_CHECKS;
+                discoveryExtended = false;
+                if (links.mask() == 0 && inFlight == null) {
+                    // An abandoned CCCD write can outlive the server in a
+                    // stale Android snapshot. No role can exchange data here.
+                    if (!links.subscribers().isEmpty()) events.trace("error", "register_timeout", null);
                     stop();
                     open();
                     return;
                 }
-                // Only renew discovery on a quiet, incomplete route. Preserve
-                // GATT subscriptions, roles, fragments and notification queues.
+                // Renew only the ad, leaving GATT and its queues intact.
                 if (links.waitingForRole() && advertising != null) {
                     stopAdvertising();
                     advertise();
@@ -351,7 +364,9 @@ final class BleRelay implements Closeable {
             if (closed || active != this || !accepting) return;
             int mask = links.mask();
             if (mask != lastMask) {
-                checksToRefresh = lastMask > 0 && mask == 0 ? RECONNECT_CHECKS : IDLE_CHECKS;
+                checksToRefresh = lastMask > 0 && mask == 0 && links.subscribers().isEmpty()
+                        ? RECONNECT_CHECKS : REFRESH_CHECKS;
+                discoveryExtended = false;
                 lastMask = mask;
                 events.status(mask, mask == 0 ? "listen" : "ready");
             }
@@ -388,9 +403,12 @@ final class BleRelay implements Closeable {
                 if (status == SUCCESS && newState == BluetoothProfile.STATE_CONNECTED) {
                     misses.remove(device);
                     links.connect(device);
-                    // Leave time for discovery and a CCCD write at the end of
-                    // an idle interval. Raw connections do not reserve roles.
-                    checksToRefresh = Math.max(checksToRefresh, RECONNECT_CHECKS);
+                    // Allow late discovery once. Repeated raw connections
+                    // without a CCCD write must not defer recovery forever.
+                    if (!discoveryExtended && checksToRefresh < RECONNECT_CHECKS) {
+                        checksToRefresh = RECONNECT_CHECKS;
+                        discoveryExtended = true;
+                    }
                     events.trace("connect", "ok", null);
                 } else if (status != SUCCESS || newState == BluetoothProfile.STATE_DISCONNECTED) {
                     misses.remove(device);
@@ -436,8 +454,16 @@ final class BleRelay implements Closeable {
             boolean enable = Arrays.equals(value, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
             boolean disable = Arrays.equals(value, BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE);
             post(() -> {
-                boolean accepted = !prepared && offset == 0 && CCCD.equals(descriptor.getUuid())
-                        && (enable || disable) && links.subscribe(device, enable);
+                boolean valid = !prepared && offset == 0 && CCCD.equals(descriptor.getUuid())
+                        && (enable || disable);
+                boolean joining = valid && enable && !links.subscribed(device);
+                boolean accepted = valid && links.subscribe(device, enable);
+                if (!accepted && joining && response && accepting) {
+                    // A request on this server can arrive without CONNECTED.
+                    // Still require a successful response and a separate registration.
+                    links.connect(device);
+                    accepted = links.subscribe(device, true);
+                }
                 if (response && !respond(device, id, accepted ? SUCCESS : REJECT, 0, null)) return;
                 if (accepted) {
                     misses.remove(device);
@@ -445,7 +471,10 @@ final class BleRelay implements Closeable {
                         List<BluetoothDevice> devices = connected();
                         if (devices != null && devices.contains(device)) misses.put(device, 0);
                     }
-                    checksToRefresh = IDLE_CHECKS;
+                    if (joining && links.mask() == 0) {
+                        checksToRefresh = REFRESH_CHECKS;
+                        discoveryExtended = false;
+                    }
                 }
                 report();
             });
@@ -483,8 +512,12 @@ final class BleRelay implements Closeable {
                 }
                 if (!respond(device, id, SUCCESS, 0, null)) return;
                 if (misses.containsKey(device)) misses.put(device, 0);
-                checksToRefresh = IDLE_CHECKS;
+                boolean fromDesk = deskHere && links.port(device) == Frame.DESK;
+                // The only accepted two-byte desk write is its registration.
+                // Repeating it proves contact but must not hide a missing branch.
+                if (!fromDesk || copy.length != 2) checksToRefresh = REFRESH_CHECKS;
                 report();
+                if (fromDesk && !closed) events.deskContact();
                 if (frame != null && !closed) events.incoming(links.sendingPort(device), frame);
             });
         }
@@ -517,6 +550,7 @@ final class BleRelay implements Closeable {
         @Override public void onNotificationSent(BluetoothDevice device, int status) {
             post(() -> {
                 if (links.sent(device, status == SUCCESS)) {
+                    if (status == SUCCESS && misses.containsKey(device)) misses.put(device, 0);
                     if (inFlight != null && (status != SUCCESS || inFlight.value[1] == 3)) {
                         events.trace(status == SUCCESS ? "notify" : "error", "notify_" + status, inFlight.frame);
                     }
