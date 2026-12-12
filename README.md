@@ -6,6 +6,10 @@ HACKSTAGE 2026 · Voost Vision · **Activ din 12 decembrie 2026**
 
 Releu Bluetooth pentru alerte SOS la festival, în zone fără semnal mobil.
 
+## [Rămân cu tine · film de prezentare](film/multime/README.md)
+
+În 84 de secunde, doi prieteni arată cum poți cere ajutor cu Voost Rescue Mesh și Voost X. Toate cadrele sunt simulate în [studioul 3D](festival/README.md). [Sursele și contribuțiile filmului](film/multime/README.md#surse-și-contribuții) includ mărturia din 2025, datele decorului 2026, animația și muzica realizate cu OpenAI Codex, vocile și efectele ElevenLabs și licențele componentelor.
+
 ## Scenariu de demo
 
 Un participant trimite o alertă de probă. Un telefon din apropiere o transmite prin Bluetooth către dispecerat. Participantul vede separat când a ajuns alerta și când a preluat-o un operator.
