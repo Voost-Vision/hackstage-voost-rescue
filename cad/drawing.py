@@ -125,13 +125,18 @@ def save_plan(path, scene, edition):
                 block.add_lwpolyline([(a - cx, cz - b) for a, b in profile], close=True, dxfattribs=attrs)
         space.add_blockref(g.id, (cx, -cz), dxfattribs={"layer": LAYER[g.sector]})
         note(space, g.name, cx, -cz, 1.5, "A-ETICHETE", True)
+    from .project import project
+    from .project.maps import reference as project_reference
+
     reference(space, parcel()["local"])
+    project_reference(space, project())
     linear_dimensions(space)
     court_dimensions(space, scene)
     note(space, "VOOST   /   " + EDITIONS[edition] + "   /   2026", -260, 305, 7)
     note(space, DISCLAIMER, -260, 290, 3)
     note(space, "Model 1:1 în metri. X și Y locale. +Y corespunde axei −Z din studio.", -260, 280, 3)
     note(space, "Roșu R-114172 = imobil înainte de alipire. Poziționare convențională.", -260, 272, 3)
+    note(space, "Verde R-DTAC-124 = proiect GRIDPOLIS. Nu reprezintă gardul festivalului.", -260, 265, 3)
     doc.set_modelspace_vport(820, center=(-45, -20))
     doc.saveas(path)
 
@@ -152,7 +157,10 @@ def check_plan(path, groups=None):
     )
     if delta > 1e-7 or not contour.closed or len(space.query("POINT")) != 66:
         raise ValueError(f"Control cadastral eșuat în {path}")
+    from .project.maps import check
+
     return {
+        **(check(space) if groups is not None else {}),
         "blocks": len(refs),
         "dimensions": len(space.query("DIMENSION")),
         "max_parcel_error_m": delta,
