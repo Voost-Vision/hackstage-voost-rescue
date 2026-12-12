@@ -265,6 +265,7 @@ h1 { font-size: clamp(26px, 2.15vw, 42px); letter-spacing: -.045em }
 .relay h2 { color: var(--signal); font-size: clamp(18px, 1.35vw, 24px); letter-spacing: -.02em }
 .relay p, .participants p { font-size: clamp(14px, 1vw, 18px); margin-top: 5px; color: #b6c4db }
 #relay {
+  transition: border-color .15s;
   margin-left: auto;
   border: 1px solid #c9d6f34d;
   background: #ffffff09;

@@ -112,7 +112,6 @@
     card.querySelector(".reception").textContent = `Primită la ${time}`;
     const locate = card.querySelector(".locate");
     locate.setAttribute("title", `Localizează alerta ${id}`);
-    locate.setAttribute("aria-label", `Localizează alerta ${id}, ${landmark}, primită la ${time}`);
     locate.addEventListener("click", () => festivalMap.locate(pin));
     const action = card.querySelector(".take");
     action.dataset.take = id;
