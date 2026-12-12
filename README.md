@@ -4,33 +4,61 @@ HACKSTAGE 2026 · Voost Vision · **Activ din 12 decembrie 2026**
 
 **Responsabil de proiect** — Radu
 
-Releu Bluetooth pentru alerte SOS la festival, în zone fără semnal mobil.
+La festival, fără semnal mobil, poți trimite o alertă prin Bluetooth. Telefonul unui voluntar din apropiere o transmite la dispecerat și îți aduce răspunsul.
 
-## Scenariu de demo
+- **Alertă primită** înseamnă că mesajul a ajuns la dispecerat.
+- **Alertă preluată** înseamnă că un operator și-a asumat cazul. Sosirea unei echipe rămâne neconfirmată.
 
-Un participant trimite o alertă de probă. Un telefon din apropiere o transmite prin Bluetooth către dispecerat. Participantul vede separat când a ajuns alerta și când a preluat-o un operator.
+**Este un exercițiu.** Folosește doar date fictive. Aplicația nu contactează serviciile de urgență.
 
-Folosim doar alerte fictive, fără legătură cu serviciile de urgență.
+## Încearcă offline într-un minut
+
+În Chrome, deschide [web/index.html](web/index.html) direct din copia locală a proiectului. Pe mobil, alege **Simulare locală** în aplicație. Sub marcajul **Simulare** găsești două telefoane, releul și dispeceratul pe același ecran. Mesajele circulă în memorie, fără internet sau Bluetooth.
+
+| Timp | Ce faci | Ce verifici |
+| --- | --- | --- |
+| 0–15 s | Lasă releul oprit. Alege **Deschide Orbită · A**. La **Arcul de Mentă**, ține apăsat **SOS** două secunde. | A arată **Aștept confirmarea**. |
+| 15–30 s | Apasă **Înapoi la probă**, apoi **Deschide Orbită · B**. La același reper alege **Trimite în doi pași** și **Trimite alerta SOS**. Revino la probă. | Ambele telefoane așteaptă. Dispeceratul are zero cazuri. |
+| 30–40 s | Apasă **Pornește releul**. Lasă telefoanele să reîncerce singure. | Apar două cazuri și **Primire confirmată** pe ambele telefoane. |
+| 40–50 s | Apasă **Oprește releul**, apoi doar **Preiau cazul A** la dispecerat. | Operatorul vede preluarea. Pe ambele telefoane rămâne doar primirea. |
+| 50–60 s | Pornește iar releul. Verifică separat A și B în Orbită. | Pe A vezi **Alertă preluată**, pe B **Alertă primită**. La dispecerat rămân **2 cazuri · 1 preluat**. |
+
+**Dacă nu vine răspunsul**, ține aplicația deschisă și caută un releu activ. Telefonul reîncearcă timp de 120 s. Poți apăsa mai devreme **Oprește încercarea**. Dacă vezi **Fără confirmare**, încă nu știi dacă alerta a ajuns. Oprirea nu retrage un caz deja primit. Notează durata. Când revine legătura, apasă **Reia aceeași alertă**. Se păstrează identificatorul și ora inițială.
+
+**Pentru o rundă nouă**, revino la panou, apasă **Resetare** și confirmă ștergerea. Repetă proba cu B preluat. Doar B trebuie să vadă preluarea.
+
+## Pe telefon și la stație
+
+- **[Android](android/README.md)** · Rulează `android/build.sh` și instalează **Voost · Exercițiu**. Pe primul Android (12+) alege **Probă cu două dispozitive**, pe al doilea **Releu**. A, B și operatorul împart primul ecran. Alerta și confirmarea trec prin al doilea aparat.
+- **[iPhone](ios/README.md)** · În Xcode deschide `ios/Voost.xcodeproj`, alege schema **Voost**, destinația iOS 16+ și **Run**. Proba A/B a trecut în iOS Simulator cu transport simulat. Bluetooth pe iPhone fizic rămâne de verificat.
+- **[Stație pe calculator](network/README.md)** · Din rădăcina proiectului rulează `python3 network/server.py`. Ține deschisă consola la `http://127.0.0.1:8788/`. În Chrome cu Web Bluetooth, apasă **Conectează releul** după pornirea lui. Pentru Wi-Fi privat folosește [opțiunea `--lan`](network/README.md#wi-fi-privat-și-https-opționale) și portul 8787 pe telefoane.
+
+**Cu roluri separate**, alege o singură stație, pe calculator sau pe un telefon în rolul **Dispecerat**. Pe A și pe B alege **Participant**, introdu doar codul propriu de 16 cifre de la stație și apasă **Continuă**. Voluntarul alege **Releu**, fără coduri.
+
+Pentru traseul offline, activează Bluetooth fără asociere, acordă permisiunile și alege **Doar Bluetooth** pe aparatele cu adresă salvată. Oprește celelalte retransmiteri. Repetă proba cu aplicațiile participanților și consola în prim-plan. La final, oprește încercările. Confirmă **Resetare** la stația IP cât timp rulează serviciul. Pe fiecare mobil alege **Resetare** și **Șterge**. Redistribuie codurile noi.
+
+În [proba cu A și B pe aparate distincte](docs/PROBE.md#două-alerte-de-pe-două-aparate-o-singură-preluare-pe-calculator), A a transmis prin Bluetooth către B. B a trimis ambele alerte prin HTTP pe USB la calculator. Doar A a văzut preluarea.
+
+[Ce rămâne de verificat](docs/ROADMAP.md) · [Contract de transport](docs/TRANSPORT.md) · [Probe locale A/B](tests/OFFLINE.md)
 
 ## Lucru în echipă
 
 Voost Rescue Mesh și [Voost X](https://github.com/Voost-Vision/hackstage-voost-x) sunt singurele proiecte active. Fiecare responsabil își coordonează agenții și validează propria demonstrație.
 
-[Reguli de lucru](AGENTS.md) · [Glosar](GLOSSARY.md) · [Prompt de lucru](docs/PROMPT.md) · [Decizii de produs](docs/adr/)
+[Reguli de lucru](AGENTS.md) · [Glosar](GLOSSARY.md) · [Prompt de lucru](docs/PROMPT.md) · [Alerta fără semnal](docs/adr/0002-alerta-fara-semnal.md) · [Primire și preluare](docs/adr/0001-primire-si-preluare.md)
 
-### Decizii de produs
+## Surse, licențe și contribuții AI
 
-- [Cum cer ajutor dacă telefonul meu nu are semnal?](docs/adr/0002-alerta-fara-semnal.md)
-- [Când pot spune că un om mi-a preluat alerta?](docs/adr/0001-primire-si-preluare.md)
+Echipa a stabilit scenariul și deciziile de produs. OpenAI Codex (GPT-6.3 Astra) a contribuit la implementare, interfețe, simulări, teste, documentație, grafică, animație și muzică. [Terminalele Mesh](web/mesh.js) folosesc Web Crypto și date fictive create în proiect, fără GPS.
 
-### Pașii propuși până la demo
+<details>
+<summary>Inventare de componente, surse și licențe</summary>
 
-1. Trimiteți o alertă fără legătură directă cu stația. Porniți releul și urmăriți confirmarea primirii pe telefonul participantului.
-2. Opriți releul după primire. Operatorul preia cazul. La reconectare, același participant află ce s-a întâmplat.
-3. Arătați și o încercare fără răspuns. Precizați ce a mers pe telefoane și ce a fost simulat.
+- [Orbită](docs/ORBITA-ACCES.md#surse-și-contribuții), [clientul Android](android/CENTRAL.md#surse-și-contribuții), [releul BLE](android/BLE.md#surse-și-contribuții), [lanțul Sunmi](chain/README.md) și [aplicația iOS](ios/README.md#surse-și-contribuții) folosesc API-urile browserului, Android SDK 33 și Apple SDK pentru iOS 16+.
+- [Stația IP](network/README.md#surse-și-contribuții) a fost testată cu biblioteca standard Python 3.12.3 (PSF License Version 2) și OpenSSL 3.0.13 (Apache-2.0) pentru TLS. Vezi și [consola exclusiv BLE](desktop/README.md#surse-și-contribuții), [laboratorul de mulțime](lab/README.md#limite-și-surse), [fișa de teren](hall/README.md#surse-și-contribuții) și [instrumentele de test](tests/OFFLINE.md#surse-și-contribuții).
+- Propunerile pentru [participant](concepts/mobile/README.md#surse-și-limite) și [operator](concepts/operator/README.md#surse-și-contribuții), [galeria](presentation/kit/README.md#surse-și-contribuții), [prezentarea live](presentation/live/README.md#proveniență-și-contribuții), [filmul probei fizice](film/proba/SURSE.md), [Atlas](film/atlas/README.md#surse-versiuni-licențe-și-contribuții) și [Cinema](film/cinema/README.md#proveniență-și-contribuții) au inventare separate.
+- [Studioul 3D](festival/README.md#origine-licențe-și-ai) folosește Three.js 0.180.0 (MIT). [Sursele decorului](festival/SURSE.md) includ observații din filmări publice, ESA WorldCover 2021 v200 (CC BY 4.0), Copernicus Sentinel și repere OpenStreetMap (ODbL 1.0).
 
-## Evaluare și contribuții
+</details>
 
-[Metoda de măsurare și verificarea evaluatorului](bench/README.md). Exemplele verifică modul de calcul. Performanța produsului se raportează după o probă pe o versiune identificată.
-
-Echipa a stabilit scenariul și deciziile de produs. OpenAI Codex a asistat la redactarea documentației și a generat evaluatorul și testele sale. Acestea folosesc biblioteca standard Python și exemple fictive create pentru exercițiu. Până la această etapă nu s-au folosit seturi externe de date pentru evaluare.
+[Metoda de măsurare și verificarea evaluatorului](bench/README.md). OpenAI Codex a generat evaluatorul și testele sale cu biblioteca standard Python și exemple fictive create pentru exercițiu. Performanța produsului se raportează după o probă pe o versiune identificată.

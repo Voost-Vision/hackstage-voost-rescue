@@ -1,23 +1,79 @@
-# Contract tehnic de lucru pentru prototip
+# Cum circulă o alertă și ce confirmă răspunsul
 
-Punctele terminale folosesc `web/mesh.js`. Porturile 0 și 1 sunt telefoanele A și B, portul 2 este dispeceratul. Releul redirecționează exclusiv între 0 sau 1 și 2, în ambele sensuri. Un pachet este un șir Base64 de 64 de caractere ASCII, expresia `[A-Za-z0-9+/]{62}==`. Câmpul `slot` este 0 sau 1. Un telefon poate trimite doar pe propriul slot. Dispeceratul răspunde pe slotul primit. Mesajele se pot pierde. Telefonul repetă cererea cu același identificator pentru a obține ambele confirmări.
+În [Mesh](../web/mesh.js), `Phone` creează alerta, `Desk` o înregistrează, iar `Desk.take(id, slot)` consemnează [acțiunea operatorului](adr/0001-primire-si-preluare.md). Participantul și stația împart codul de exercițiu. Releul vede ruta și pachetul criptat. Pe Bluetooth Low Energy (BLE) și pe IP, telefonul afișează numai starea pe care o poate verifica în răspunsul stației.
 
-## Extensie BLE pentru legătura cu releul Android
+## De la trimitere la preluare
 
-Serviciul anunțat de releu are UUID `63c31e00-0b15-4f20-99e9-2b473c4e6300`. Caracteristica de scriere cu răspuns are UUID `63c31e01-0b15-4f20-99e9-2b473c4e6300`. Caracteristica de notificări are UUID `63c31e02-0b15-4f20-99e9-2b473c4e6300` cu CCCD standard. Fără nume sau adrese în aplicație.
+1. Telefonul salvează o alertă cu un identificator aleator de 16 octeți. [Pagina](../web/app.js) încearcă imediat, apoi la intervale de 1,5 s și la refacerea legăturii, în limita a 120 s. Refolosește același pachet pe toate căile.
+2. `Desk.receive(slot, packet)` autentifică și validează cererea. Cheia unui caz este perechea **(slot, identificator)**. Două persoane la același reper au cazuri diferite. O copie găsește cazul existent. Stația salvează un caz nou înainte de a răspunde. Dacă salvarea eșuează, nu emite confirmarea.
+3. La fiecare apel valid, `Desk.receive` generează un răspuns autentificat cu starea curentă. După primire, telefonul repetă cererea pentru a afla dacă operatorul a preluat cazul. În pauza legăturii, pe telefon rămâne ultima stare confirmată.
+4. `Phone.confirm(packet, authenticated)` verifică autenticitatea, sensul, slotul, identificatorul curent și indicatorii de stare. Păstrează prima oră locală a fiecărei confirmări. Dacă primul răspuns indică deja preluarea, înregistrează ambele la aceeași oră. O primire întârziată nu anulează preluarea.
+5. Preluarea confirmată, oprirea manuală sau expirarea opresc repetările. Oprirea nu retrage cazul. Un răspuns valid ajuns totuși la `Phone.confirm` poate completa starea și după oprire. Reluarea deschide alte 120 s cu pachetul și ora inițială păstrate.
 
-Clientul central se abonează la notificări, apoi scrie cei doi octeți `[0xF0, port]` pentru a înregistra rolul. Pentru fiecare mesaj, în ordine, trimite patru fragmente prin scriere cu răspuns. În sens invers, releul trimite aceleași patru fragmente prin notificări către clientul destinație. Un fragment conține `[slot, index]` urmat de 16 octeți din șirul ASCII. Indexul ia valorile 0, 1, 2, 3. Nu se intercalează mesaje pe aceeași conexiune. Indexul 0 începe un mesaj nou. O discontinuitate anulează asamblarea. Mesajele incomplete se uită la deconectare. Releul rămâne opac și nu confirmă niciodată primirea la dispecerat.
+## Formatul comun pentru BLE și IP
 
-## Interfața paginii locale cu gazda
+Stația generează câte un cod de 16 cifre. Prima cifră este 1 pentru A sau 2 pentru B, ultima este de control. Codul rămâne la terminale. Din el se derivă cheia AES-GCM de 256 de biți prin PBKDF2 cu SHA-256, 210.000 de iterații și saltul UTF-8 `voost/exercitiu/1`.
 
-Aplicația mobilă încarcă `web/index.html`, `web/mesh.js`, `web/app.js` și `web/style.css`, cu Web Crypto și stocare locală. Înainte de pornirea paginii, gazda expune `window.Voost.configure(role)` și `window.Voost.send(port, slot, packet)`. Rolurile 0, 1, 2 sunt terminalele, 3 este releul, 4 grupează cele trei terminale pentru proba Android cu două dispozitive, iar −1 închide legăturile. Pe iOS, `window.Voost.ios = true` ascunde proba cu roluri grupate BLE. `setRelay(boolean)` activează ori oprește retransmiterea cu acord, independent de client. `setRoute(endpoint)` configurează ruta opțională pe telefon și releu. Gazda trimite `meshRelay(enabled,mask,count,state)` și `meshNetwork(state)` separat de starea clientului BLE. Pagina expune `window.meshFrame(port, slot, packet)` și `window.meshLink(mask, count, status)`. Masca are bitul fiecărui port conectat, contorul indică pachete retransmise, iar starea este una dintre `ready`, `dial`, `listen`, `disabled`, `retry`, `permission` sau `unsupported`. Configurarea și transmiterea sunt asincrone și nu returnează valori.
+Un pachet are 64 de caractere ASCII Base64, `^[A-Za-z0-9+/]{62}==$`. Cei 46 de octeți decodați conțin IV aleator de 12 octeți, 18 octeți cifrați și eticheta de autentificare de 16 octeți. Datele suplimentare autentificate sunt `v1/alert/{slot}` la dus și `v1/reply/{slot}` la întors, în UTF-8. Slotul este 0 sau 1.
 
-## Probă BLE cu două dispozitive Android
+| Conținut după decriptare | Octeții 0–15 | Octetul 16 | Octetul 17 |
+| --- | --- | --- | --- |
+| Cerere | Identificator | Reper, profil și partea inferioară a lui X | Motiv, restul lui X și Y |
+| Răspuns | Același identificator | 1 pentru primire | 0 până la preluare, apoi 1 |
 
-În această probă, când toate cele trei porturi sunt libere, un singur client se poate înregistra cu `[0xF0, 4]`. Telefonul găzduiește ambele identități și stația. Același canal GATT transportă toate fragmentele. Primul octet păstrează slotul în bitul 0, iar bitul 1 indică sensul de la stație spre participant. Releul extern face conversia în ambele sensuri. Clientul nu livrează nimic local, iar în această probă ruta IP directă este dezactivată. Un releu conectat la trei terminale separate continuă să folosească formatul obișnuit.
+În cerere, biții 0–1 ai fiecărui octet final indică reperul, respectiv motivul. În octetul 16, biții 2–3 aleg profilul și 4–7 conțin cei patru biți inferiori ai lui X. În octetul 17, bitul 2 completează X și biții 3–7 conțin Y. Profilul 0 cere X și Y zero, doar reperul. Celelalte trei profiluri fixează precizia și vechimea la trimitere. Grila fictivă are 32 × 32 de celule, pas de 2 m și reperul la (16, 16). Nu se citește GPS.
 
-## Poziția fictivă în pachet
+## Roluri și legătura cu aplicația
 
-Blocul de 18 octeți al cererii conține 16 octeți de identificator aleator și doi octeți de date. În fiecare dintre ultimii doi octeți, biții 0 și 1 păstrează reperul, respectiv motivul. Biții 2 și 3 ai primului aleg unul din patru profiluri, inclusiv doar reperul. Biții 4–7 ai primului octet și bitul 2 al celui de-al doilea codifică poziția X din grilă, iar biții 3–7 ai celui de-al doilea codifică Y. Întreaga grilă este fictivă, 32 × 32 celule la pas de 2 m. Reperul se află la (16, 16). Precizia și vechimea sunt presetări la momentul trimiterii. Coordonatele se raportează doar la reperul inventat și nu se actualizează.
+[Pagina locală](../web/index.html) folosește Web Crypto și stocare locală. [Android](../android/src/MainActivity.java) și [iOS](../ios/Voost/VoostApp.swift) expun `window.Voost` înainte de încărcare. Apelurile sunt asincrone. În browser, fără această interfață, pagina pornește simularea cu pachete în memorie.
 
-Mesajul se cifrează integral cu AES-GCM, inclusiv grila. Formatul păstrează cele patru fragmente BLE și identificatorul la reluare. Alertele vechi cu reper și motiv rămân lizibile. Pentru profilurile noi actualizează și dispeceratul. Releul nu are nevoie de modificări. Acest protocol de exercițiu nu transmite poziția reală.
+| `configure(role)` | Rol și efect |
+| --- | --- |
+| `-1` | Oprește clientul terminalului. Pagina îl folosește și la alegerea rolului sau în simulare. Retransmiterea se controlează separat. |
+| `0`, `1` | Participant A, respectiv B. Portul propriu coincide cu slotul. Configurarea singură nu pornește căutarea. |
+| `2` | Dispecerat BLE. Primește cereri de pe ambele sloturi și răspunde pe slotul primit. |
+| `3` | Ecranul de releu. Pornirea cere acord. Nu se înregistrează un port 3 pe radio. |
+| `4` | Android grupează porturile 0, 1 și 2 pe o legătură pentru proba cu două dispozitive sau măsurare. Fără IP direct. `Voost.ios = true` ascunde ambele opțiuni. |
+
+- `setActive(slot, enabled, until)` controlează numai participantul separat, după `configure`. La trimitere, reluare sau restaurarea unei încercări active, pagina transmite `true` și termenul absolut în milisecunde de la epoca Unix. La oprire, expirare sau confirmarea preluării transmite `false, 0`. Clientul BLE și ruta IP directă se închid în fundal. La revenire se pot redeschide dacă termenul nu a trecut.
+- `send(port, slot, packet)` pleacă de la portul participantului ori de la 2. Gazda livrează un pachet complet prin `window.meshFrame(port, slot, packet, via)`, cu portul destinației și `via` egal cu `ble` sau `ip`. Simularea locală omite sursa.
+- `setRelay(boolean)` permite sau oprește retransmiterea, inclusiv pe un participant voluntar. `setRoute(endpoint)` configurează adresa de bază pentru participant și releu. Șirul gol dezactivează IP. Resetarea oprește retransmiterea și șterge adresa și runda locală. Istoricul măsurătorilor se șterge separat.
+- `window.meshLink(mask, count, status)` descrie clientul, iar `window.meshRelay(enabled, mask, count, state)` descrie releul. Masca folosește câte un bit pentru porturile 0–2. Contorul este local. Stările BLE sunt `dial`, `listen`, `ready`, `retry`, `disabled`, `permission` și `unsupported`. `window.meshNetwork(state)` raportează separat `off`, `configured`, `invalid`, `ready` sau `retry`. `window.meshSignal(dbm)` oferă o citire RSSI opțională pentru măsurarea Android.
+
+### Cum află clientul BLE că traseul a răspuns
+
+Rezultatul boolean din `Phone.confirm` indică o schimbare de stare. Separat, în fereastra activă, funcția apelează `authenticated` și pentru o primire validă repetată. Numai pentru un răspuns BLE al participantului separat, pe aceeași sesiune și legătură, pagina apelează `Voost.confirmed(slot, packet)` cu pachetul exact. Un răspuns IP poate actualiza ecranul fără a valida legătura BLE.
+
+Clientul compară pachetul cu răspunsurile recente ale legăturii curente. Schimbarea releului se face între pachete, la repetarea unei cereri. [Android](../android/CENTRAL.md) reține până la opt răspunsuri și poate căuta o alternativă după 7 s fără confirmare. După validare păstrează ruta pentru acea cerere până la deconectare. [iOS](../ios/Tests/RELEE.md) reține până la trei răspunsuri, poate căuta după 6 s de trimiteri repetate și amână căutarea cu 12 s la validare. Această selecție nu se aplică stației sau rolului grupat.
+
+## Cadre BLE
+
+| GATT | UUID |
+| --- | --- |
+| Serviciu anunțat | `63c31e00-0b15-4f20-99e9-2b473c4e6300` |
+| Scriere cu răspuns | `63c31e01-0b15-4f20-99e9-2b473c4e6300` |
+| Notificări cu CCCD standard | `63c31e02-0b15-4f20-99e9-2b473c4e6300` |
+
+Clientul se abonează, apoi scrie `[0xF0, port]`. Un singur client ocupă un port. UUID-ul identifică serviciul, fără a autentifica aparatul. La reconectare se reiau abonarea și înregistrarea. O scriere GATT reușită confirmă numai schimbul cu releul.
+
+Un pachet trece în patru fragmente consecutive de câte 18 octeți. Fiecare conține `[antet, index]` și următoarele 16 caractere ASCII. Indicii sunt 0, 1, 2, 3. Indexul 0 reîncepe asamblarea. O discontinuitate sau deconectarea anulează mesajul incomplet. Clientul scrie pe rând cu răspuns, iar releul trimite notificări la destinație. Cozile sunt limitate și mesajele se pot pierde.
+
+- **Porturi separate** · Antetul este slotul. Cererea circulă de la slot la 2, răspunsul de la 2 la slot. [Releul iOS](../ios/Relay/RelayRouter.swift) acceptă numai înregistrările 0–2.
+- **Porturi grupate** · [Releul Android](../android/src/BleRelayProtocol.java) acceptă `[0xF0, 4]` când toate trei sunt libere. Bitul 0 păstrează slotul. Bitul 1 este 0 spre stație și 1 spre participant. [Clientul grupat](../android/src/CentralChannel.java) primește prin notificări și cererea, și răspunsul. Nu face livrare directă între rolurile de pe același aparat.
+
+## Lanțul fix de tablete Android
+
+[Voost · Lanț](../chain/README.md) folosește una până la trei tablete, câte una pe nivel. Primul serviciu este cel obișnuit. La nivelurile 2 și 3 se schimbă primul grup al UUID-ului în `63c31e12`, respectiv `63c31e13`. Fiecare [tabletă intermediară](../chain/src/ChainService.java) se înregistrează cu 4 la următoarea, păstrează portul sursă și deschide intrarea locală după `ready`. La pierderea ieșirii BLE retrage intrarea. La revenire o recreează și ignoră evenimentele vechi. Ordinea este configurată manual.
+
+- **Măsoară** · Ultima tabletă întoarce cadrul către portul destinației. În proba grupată stația de pe telefon generează confirmarea, care parcurge la rândul ei întregul lanț. Cu trei tablete sunt [12 traversări BLE](../chain/tests/protocol/README.md) pentru cerere și răspuns împreună. [Măsurarea automată](../web/range.js) trimite cel mult o dată pe probă, cu termen de 10 s inclusiv așteptarea legăturii. Verifică doar primirea, fără operator.
+- **USB sau Rețea** · Ultima tabletă trimite doar cererile prin IP la o stație separată. Răspunsul stației revine pe lanț la slotul de origine.
+
+## Stația pe calculator
+
+[Consola comună](../network/README.md) are un singur `Desk` pentru BLE și IP. Portul local 8788 servește interfața. Portul 8787 pentru clienți ascultă implicit pe `127.0.0.1`, cu opțiune pentru o rețea privată. Pe [Android](../android/NETWORK.md) și [iOS](../ios/Network/README.md), participantul poate încerca IP în paralel cu BLE. Dacă releul are o adresă configurată, trimite și el cererea prin IP și întoarce răspunsul prin BLE pe slotul solicitantului.
+
+- `POST /v1/alert/0` sau `POST /v1/alert/1` primește `Content-Type: text/plain`, `Content-Length: 64` și exact pachetul, fără linie nouă. `202` cu corp gol cere o nouă încercare. La `200`, telefonul verifică pachetul de răspuns cu `Phone.confirm`.
+- [Serviciul HTTP](../network/server.py) păstrează în memorie până la 32 de pachete distincte pe slot. După 150 s de inactivitate intrarea expiră la următorul acces. [Fila operatorului](../network/desk.js) preia cererile prin `POST /v1/desk` și actualizează răspunsurile la preluare. Un răspuns pregătit poate circula și cu fila închisă. Cazurile noi cer fila activă.
+- [Consola exclusiv BLE](../desktop/README.md) servește local fișierele pe 8765. Alertele trec prin Web Bluetooth. Fiecare consolă are propriile coduri și cazuri, lizibile în stocarea locală. Folosește o singură consolă și doar date fictive.
+
+[Proba comună A/B](../tests/OFFLINE.md) · [Rezultate pe aparate](PROBE.md) · [Ce rămâne simulat](ROADMAP.md)
