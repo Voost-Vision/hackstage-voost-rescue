@@ -20,10 +20,11 @@ final class NetworkRoute {
               endpoint.utf8.allSatisfy({ (33...126).contains($0) }),
               let parts = URLComponents(string: endpoint),
               let scheme = parts.scheme?.lowercased(), scheme == "http" || scheme == "https",
-              let host = parts.host, !host.isEmpty else { return nil }
+              let name = parts.host, !name.isEmpty else { return nil }
         if let port = parts.port, !(1...65535).contains(port) { return nil }
 
         // Match the supplied authority verbatim, before accepting any URL normalization.
+        let host = name == "::1" ? "[::1]" : name
         let port = parts.port.map { ":\($0)" } ?? ""
         let origin = "\(scheme)://\(host)\(port)"
         guard endpoint.lowercased() == origin.lowercased() ||
@@ -136,8 +137,13 @@ private final class ReplyReader: NSObject, URLSessionDataDelegate, @unchecked Se
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask,
                     didReceive response: URLResponse,
                     completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void) {
-        guard let http = response as? HTTPURLResponse, http.expectedContentLength <= 64,
-              http.statusCode == 202 || (http.statusCode == 200 && http.mimeType == "text/plain") else {
+        guard let http = response as? HTTPURLResponse, http.expectedContentLength <= 64 else {
+            completionHandler(.cancel)
+            return
+        }
+        let header = http.value(forHTTPHeaderField: "Content-Type") ?? ""
+        let type = header.components(separatedBy: ";").first?.trimmingCharacters(in: .whitespaces).lowercased()
+        guard http.statusCode == 202 || (http.statusCode == 200 && type == "text/plain") else {
             completionHandler(.cancel)
             return
         }
