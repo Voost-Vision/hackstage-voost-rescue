@@ -26,6 +26,7 @@ import android.os.ParcelUuid;
 import android.os.SystemClock;
 
 import java.io.Closeable;
+import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -45,6 +46,11 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private static final UUID NOTIFY = UUID.fromString("63c31e02-0b15-4f20-99e9-2b473c4e6300");
     private static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
     private static final int TIMEOUT_MS = 12000;
+    private static final int PEER_CHECK_MS = 2000;
+    private static final int MISSING_CHECKS = 3;
+    private static final int RETURN_GRACE_MS = 12000;
+    private static final int RETRY_GAP_MS = 6000;
+    private static final int SHORTCUT_INTERVAL_MS = 15000;
     private static final int RSSI_IDLE_MS = 100;
     private static final int RSSI_INTERVAL_MS = 1000;
     private static final RelayChoice.ScanPacer SCANS = new RelayChoice.ScanPacer();
@@ -60,6 +66,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private Handler worker;
     private Search search;
     private BluetoothGatt link;
+    private PeerWatch watch;
     private boolean discoveryStarted;
     private BluetoothGattCharacteristic tx;
     private BluetoothGattCharacteristic rx;
@@ -71,6 +78,11 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private boolean readingSignal;
     private long nextSample;
     private int requiredDepth;
+    private byte[] afterSubscribe;
+    private final String[] requests = new String[Frame.DESK];
+    private final long[] firstSend = new long[Frame.DESK], lastSend = new long[Frame.DESK];
+    private boolean renewed;
+    private long nextShortcut;
 
     // Depth zero selects the participant's automatic BLE route. Positive
     // depths are reserved for supervised measurements. Set before start().
@@ -179,7 +191,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
             this.onPath = Objects.requireNonNull(onPath);
         }
 
-        boolean offer(ScanResult result) {
+        boolean offer(ScanResult result, boolean shortcut) {
             BluetoothDevice device = result.getDevice();
             ScanRecord record = result.getScanRecord();
             if (device == null || record == null) return false;
@@ -208,6 +220,10 @@ final class Central extends BluetoothGattCallback implements Closeable {
             int relay = ids.getInt(8);
             if (ids.get(3) != mode || root == 0 || root == self || relay == root || relay == self
                     || ids.getInt(12) != 0) return false; // no room to append self
+            // A silent route may bypass one hop to its own root. Never
+            // oscillate between two relays while that desk is unavailable.
+            if (shortcut && (relay != 0 || device.equals(current.device)
+                    || root != ByteBuffer.wrap(current.path).getInt(1))) return false;
             byte[] path = Arrays.copyOfRange(ids.array(), 3, relay == 0 ? 8 : 12);
             candidates.add(new Parent(device, path, result.getRssi(), missed.indexOf(device)));
             candidates.sort(ORDER);
@@ -287,7 +303,9 @@ final class Central extends BluetoothGattCallback implements Closeable {
     synchronized void releaseSlot(int slot) {
         if (closed || worker == null || route == null || slot < 0 || slot >= Frame.DESK) return;
         worker.post(() -> {
-            if (!closed && channel != null && channel.ready()) write(channel.releaseSlot(slot));
+            if (closed || channel == null || !channel.ready()) return;
+            requests[slot] = null;
+            write(channel.releaseSlot(slot));
         });
     }
 
@@ -299,7 +317,10 @@ final class Central extends BluetoothGattCallback implements Closeable {
     synchronized void confirmed(int slot, String packet) {
         if (closed || worker == null || choice == null || role != slot) return;
         worker.post(() -> {
-            if (!closed && choice.confirmed(packet, SystemClock.uptimeMillis())) stopScan();
+            if (!closed && choice.confirmed(packet, SystemClock.uptimeMillis())) {
+                stopScan();
+                clearSilence();
+            }
         });
     }
 
@@ -349,7 +370,8 @@ final class Central extends BluetoothGattCallback implements Closeable {
             ScanSettings settings = new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build();
             if (choice != null) choice.newScan();
             search = new Search(scanner, probe);
-            if (tablet) events.trace("scan", "start", null);
+            // A scan event marks the end of the current link in TraceLog.
+            if (tablet && !probe) events.trace("scan", "start", null);
             scanner.startScan(Collections.singletonList(filter), settings, search);
             worker.postDelayed(search.deadline, probe ? RelayChoice.SEARCH_MS : TIMEOUT_MS);
         } catch (SecurityException denied) {
@@ -378,8 +400,8 @@ final class Central extends BluetoothGattCallback implements Closeable {
                 if (closed || search != this || (Build.VERSION.SDK_INT >= 26 && !result.isConnectable())) return;
                 if (requiredDepth != 0 && deskPathDepth(result, serviceId) != requiredDepth) return;
                 if (route != null) {
-                    if (route.offer(result) && !waiting) {
-                        events.trace("found", "service", null);
+                    if (route.offer(result, probe) && !waiting) {
+                        if (!probe) events.trace("found", "service", null);
                         waiting = true;
                         worker.postDelayed(deadline, AutoRoute.COLLECT_MS);
                     }
@@ -462,7 +484,8 @@ final class Central extends BluetoothGattCallback implements Closeable {
                     if (code == SCAN_FAILED_SCANNING_TOO_FREQUENTLY) SCANS.throttled(SystemClock.uptimeMillis());
                     if (probe) {
                         stopScan();
-                        choice.forgetCandidate();
+                        if (choice != null) choice.forgetCandidate();
+                        if (route != null) route.candidates.clear();
                     } else reset(code == SCAN_FAILED_FEATURE_UNSUPPORTED ? "unsupported" : "retry");
                 }
             });
@@ -474,6 +497,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
         release();
         if (switching) events.status(0, 0, "dial");
         if (choice != null) choice.connecting(device);
+        if (tablet || choice != null) watch = new PeerWatch(device);
         request(() -> {
             link = Build.VERSION.SDK_INT >= 26
                     ? device.connectGatt(context, false, this, BluetoothDevice.TRANSPORT_LE,
@@ -481,6 +505,48 @@ final class Central extends BluetoothGattCallback implements Closeable {
                     : device.connectGatt(context, false, this, BluetoothDevice.TRANSPORT_LE);
             return link != null;
         });
+    }
+
+    // Optional, system-wide GATT profile snapshot, independent of the
+    // callbacks on this client. Only trust disappearance after seeing the
+    // peer here. Traffic and failed reads both interrupt a run of misses.
+    private final class PeerWatch implements Runnable {
+        private final BluetoothDevice peer;
+        private Method devices;
+        private int profile;
+        private int missed = -1;
+
+        PeerWatch(BluetoothDevice peer) {
+            this.peer = peer;
+            // Bind the public API only where the host exposes the GATT profile.
+            try {
+                profile = BluetoothProfile.class.getField("GATT").getInt(null);
+                devices = BluetoothManager.class.getMethod("getConnectedDevices", int.class);
+            } catch (ReflectiveOperationException | SecurityException unavailable) {
+                devices = null;
+            }
+        }
+
+        void progress() {
+            if (missed > 0) missed = 0;
+        }
+
+        @Override public void run() {
+            if (closed || watch != this || devices == null) return;
+            try {
+                BluetoothManager manager = context.getSystemService(BluetoothManager.class);
+                List<?> connected = (List<?>) devices.invoke(manager, profile);
+                if (connected == null) progress();
+                else if (connected.contains(peer)) missed = 0;
+                else if (missed >= 0) missed++;
+            } catch (ReflectiveOperationException | RuntimeException unavailable) {
+                progress();
+            }
+            if (missed >= MISSING_CHECKS) {
+                if (tablet) events.trace("error", "peer_missing", null);
+                reset("retry");
+            } else worker.postDelayed(this, PEER_CHECK_MS);
+        }
     }
 
     // Transport operations have a deadline. An idle registered link does
@@ -557,10 +623,17 @@ final class Central extends BluetoothGattCallback implements Closeable {
 
     @Override public void onDescriptorWrite(BluetoothGatt gatt, BluetoothGattDescriptor descriptor, int status) {
         if (defer(() -> onDescriptorWrite(gatt, descriptor, status))) return;
-        if (closed || link != gatt || descriptor != subscription || channel != null) return;
-        if (tablet) events.trace(status == 0 ? "subscribe" : "error", "subscribe_" + status, null);
+        if (closed || link != gatt || descriptor != subscription || (channel != null && afterSubscribe == null)) return;
+        if (tablet) events.trace(status == 0 ? "subscribe" : "error",
+                (afterSubscribe == null ? "subscribe_" : "renew_") + status, null);
         if (status != BluetoothGatt.GATT_SUCCESS) {
             reset("retry");
+            return;
+        }
+        if (afterSubscribe != null) {
+            byte[] first = afterSubscribe;
+            afterSubscribe = null;
+            writeFragment(first);
             return;
         }
         channel = new CentralChannel(role);
@@ -573,7 +646,57 @@ final class Central extends BluetoothGattCallback implements Closeable {
         return status == BluetoothStatusCodes.SUCCESS;
     }
 
-    @SuppressWarnings("deprecation")
+    private void clearSilence() {
+        Arrays.fill(requests, null);
+        renewed = false;
+        if (route != null && nextShortcut != 0) {
+            stopScan();
+            route.candidates.clear();
+            nextShortcut = 0;
+        }
+    }
+
+    // Only repeated, active requests can initiate a repair. A new alert
+    // or a gap in both slots starts a new observation period.
+    private boolean repairReturn(int slot, String packet, byte[] first) {
+        long now = SystemClock.uptimeMillis();
+        if (!packet.equals(requests[slot]) || now - lastSend[slot] > RETRY_GAP_MS) {
+            int other = 1 - slot;
+            if (requests[other] == null || now - lastSend[other] > RETRY_GAP_MS) clearSilence();
+            requests[slot] = packet;
+            firstSend[slot] = now;
+        }
+        lastSend[slot] = now;
+        long silent = now - firstSend[slot];
+        if (silent < RETURN_GRACE_MS) return false;
+        if (!renewed) {
+            // Keep the registered channel and its queue. While this descriptor
+            // is outstanding the head still owns the first fragment.
+            renewed = true;
+            afterSubscribe = first;
+            request(() -> link.setCharacteristicNotification(rx, true) && subscribe());
+            return true;
+        }
+        if (route != null && requiredDepth == 0 && route.current.path.length == 9
+                && silent >= 2 * RETURN_GRACE_MS && search == null) {
+            if (now >= nextShortcut) {
+                nextShortcut = now + SHORTCUT_INTERVAL_MS;
+                route.candidates.clear();
+                scan(true);
+                return channel == null;
+            }
+            if (!route.candidates.isEmpty()
+                    && SystemClock.elapsedRealtime() - route.candidates.get(0).seen < AutoRoute.FRESH_MS) {
+                // Use the ordinary loss path to withdraw the old entrance,
+                // revalidate the advertised path and wait for fresh retries.
+                events.trace("found", "shortcut", null);
+                reset("retry");
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void write(byte[] value) {
         if (value == null) return;
         String packet = channel.startingPacket();
@@ -591,6 +714,13 @@ final class Central extends BluetoothGattCallback implements Closeable {
                 return;
             }
         }
+        if (packet != null && ((choice != null && choice.automatic()) || (route != null && route.mode == 0x72))
+                && repairReturn(channel.current().slot, packet, value)) return;
+        writeFragment(value);
+    }
+
+    @SuppressWarnings("deprecation")
+    private void writeFragment(byte[] value) {
         request(() -> {
             int type = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT;
             if (Build.VERSION.SDK_INT >= 33) return accepted(link.writeCharacteristic(tx, value, type));
@@ -601,13 +731,14 @@ final class Central extends BluetoothGattCallback implements Closeable {
 
     @Override public void onCharacteristicWrite(BluetoothGatt gatt, BluetoothGattCharacteristic target, int status) {
         if (defer(() -> onCharacteristicWrite(gatt, target, status))) return;
-        if (closed || link != gatt || target != tx || channel == null) return;
+        if (closed || link != gatt || target != tx || channel == null || afterSubscribe != null) return;
         if (status != BluetoothGatt.GATT_SUCCESS) {
             if (tablet) events.trace("error", "write_" + status, channel.current());
             reset("retry");
             return;
         }
         worker.removeCallbacks(timeout);
+        if (watch != null) watch.progress();
         boolean registering = !channel.ready();
         if (tablet && registering) events.trace("register", "ok", null);
         if (route != null && channel.releasing()) events.trace("release", "ok", null);
@@ -616,6 +747,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
         if (registering) {
             if (route != null) route.accepted();
             events.status(role == Frame.COMBINED ? 7 : 1 << role, 0, "ready");
+            if (watch != null) worker.post(watch);
         }
         if (next != null) write(next);
         else scheduleSignal();
@@ -669,6 +801,8 @@ final class Central extends BluetoothGattCallback implements Closeable {
         if (closed || link != gatt || source != rx || channel == null) return;
         Frame frame = channel.notification(value);
         if (frame != null) {
+            if (watch != null) watch.progress();
+            if (route != null) clearSilence();
             if (choice != null) choice.received(frame.packet);
             events.packet(channel.receivingPort(), frame.slot, frame.packet);
             scheduleSignal();
@@ -686,6 +820,12 @@ final class Central extends BluetoothGattCallback implements Closeable {
 
     private void release() {
         worker.removeCallbacks(timeout);
+        if (watch != null) worker.removeCallbacks(watch);
+        watch = null;
+        afterSubscribe = null;
+        Arrays.fill(requests, null);
+        renewed = false;
+        nextShortcut = 0;
         worker.removeCallbacks(sample);
         readingSignal = false;
         nextSample = 0;
