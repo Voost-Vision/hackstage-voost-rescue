@@ -40,9 +40,11 @@ def session_card(events, number):
     state = " · ".join(f"{side} {code}" for side, code in states.items()) or "—"
     notes = list(dict.fromkeys(session_notes(events)))
     issues = f'<p class="warn">{esc(" · ".join(notes))}</p>' if notes else ""
-    mode = "loop · ecou" if first.mode == "loop" else first.mode
+    mode = {"loop": "loop · ecou", "auto_loop": "Capăt · ecou", "auto_hop": "Releu automat",
+            "auto_usb": "Capăt · USB", "auto_ip": "Capăt · IP"}.get(first.mode, first.mode)
+    label = f"Jurnal T{first.node}" if first.automatic else f"T{first.node} din {first.size}"
     return f"""<article>
-    <div class="line"><strong>T{first.node} din {first.size} · S{number}</strong>{badge(mode)}</div>
+    <div class="line"><strong>{label} · S{number}</strong>{badge(mode)}</div>
     <code class="small">{esc(first.session)}</code>
     <dl><dt>Evenimente</dt><dd>{len(events)}</dd><dt>Baterie</dt><dd>{level}</dd>
     <dt>Ultimele stări</dt><dd>{esc(state)}</dd><dt>Ultimul eveniment</dt>
@@ -53,7 +55,8 @@ def missing_tablets(log):
     available = defaultdict(set)
     for events in log.sessions:
         e = events[0]
-        available[e.size].add(e.node)
+        if not e.automatic:
+            available[e.size].add(e.node)
     for size, nodes in sorted(available.items()):
         for node in range(1, size + 1):
             if node not in nodes:
@@ -106,9 +109,17 @@ def link_card(events, number, sections):
         note = '<p class="warn">Ultima probă precedă o deconectare.</p>'
     elif signal and retries and retries[-1].seq > signal.latest.seq:
         note = '<p class="warn">Ultima probă precedă o reîncercare.</p>'
+    if first.automatic:
+        title = f"T{first.node} → vecin ales"
+        depths = [int(e.code[-1]) - 1 for e in events if e.event == "route"]
+        subtitle = "Pași BLE spre capăt la conectare · " + (", ".join(map(str, depths)) or "necunoscuți")
+        subtitle += ". Mostrele sesiunii pot proveni de la vecini diferiți."
+    else:
+        title = f"T{first.node} → T{first.node + 1}"
+        subtitle = f"Lanț de {first.size} tablete · măsoară T{first.node}"
     return f"""<article class="link">
-    <div class="line"><h3>T{first.node} → T{first.node + 1} · S{number}</h3>{badge(probes)}</div>
-    <small>Lanț de {first.size} tablete · măsoară T{first.node}</small>
+    <div class="line"><h3>{title} · S{number}</h3>{badge(probes)}</div>
+    <small>{subtitle}</small>
     {signal_panel(signal)}{note}
     <h4>Conectivitate</h4>
     <dl><dt>Deconectări la ieșire</dt><dd>{len(lost)}</dd>
@@ -122,9 +133,11 @@ def link_cards(log, info):
     groups = defaultdict(list)
     for events in log.sessions:
         e = events[0]
+        if e.mode == "auto_hop":
+            yield link_card(events, *info[session_id(e)])
         if e.mode == "hop" and e.node < e.size:
             groups[e.size, e.node].append(link_card(events, *info[session_id(e)]))
-    for size in sorted({events[0].size for events in log.sessions}):
+    for size in sorted({events[0].size for events in log.sessions if not events[0].automatic}):
         for node in range(1, size):
             cards = groups.get((size, node))
             if cards:
@@ -166,6 +179,8 @@ def trace(track, number, sections):
 def packet_card(packet, session_info):
     title, detail = packet.diagnosis()
     labels = badge("Retur observat la T1", "teal") if packet.returned else badge("Fără retur la T1", "amber")
+    if packet.automatic:
+        labels = badge("Retur local observat", "teal") if packet.returned else badge("Fără retur local", "amber")
     if packet.loop:
         labels += badge("loop · ecou de probă", "lilac")
     incidents = sum(bool(e.incident) for e in packet.events)
@@ -174,7 +189,7 @@ def packet_card(packet, session_info):
     tracks = []
     for node in range(1, packet.size + 1):
         local = [t for t in packet.tracks if t[0].node == node]
-        if not local:
+        if not local and not packet.automatic:
             tracks.append(f'<section class="trace absent"><strong>T{node}</strong><p>Fără observații</p></section>')
         for track in local:
             tracks.append(trace(track, *session_info[session_id(track[0])]))
@@ -222,9 +237,10 @@ def render(log, simulation=False):
             rows.append(event_row(e, number))
 
     paths = packets(log)
+    heading = "Fără retur observat" if any(p.automatic for p in paths) else "Fără retur la T1"
     absent = sum(not p.returned for p in paths)
     metrics = (count_label(len(paths), "Trasee de pachet", "trasee")
-               + count_label(absent, "Fără retur la T1", "trasee", True)
+               + count_label(absent, heading, "trasee", True)
                + count_label(sum(counts.values()), "Incidente de verificat", "incidente", True)
                + count_label(len(log.warnings), "Avertismente la import", "surse", True))
     options = [f'<option value="{esc(s)}">{esc(s)}</option>'

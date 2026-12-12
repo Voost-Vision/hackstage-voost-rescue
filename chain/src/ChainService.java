@@ -15,12 +15,15 @@ import android.os.Looper;
 import android.os.PowerManager;
 import java.io.IOException;
 import java.util.UUID;
+import java.nio.ByteBuffer;
+import java.security.SecureRandom;
 
-// A directed chain for an exercise. No participant keys, coordinates or WebView.
+// Fixed measurement chain or an exercise tree rooted at a return point or an IP station.
 public final class ChainService extends Service {
     private static final String CHANNEL = "voost-chain";
     private static final String STOP = "ro.voost.chain.stop";
     static final String USB = "http://127.0.0.1:18787";
+    static final int FIXED = 0, FIND_ECHO = 1, FIND_DESK = 2, ROOT = 3;
     private static final UUID[] LEVELS = {
         UUID.fromString("63c31e00-0b15-4f20-99e9-2b473c4e6300"),
         UUID.fromString("63c31e12-0b15-4f20-99e9-2b473c4e6300"),
@@ -32,7 +35,40 @@ public final class ChainService extends Service {
     private static Observer observer;
     private static ChainService current;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private int position, size, received, returned, generation;
+    private int position, size, received, returned, generation, route;
+    private int self;
+    private byte[] path;
+
+    // These are random, in-memory markers for detecting loops during this run.
+    // The local log number plays no part in discovery or registration.
+    private static int freshMarker() {
+        SecureRandom random = new SecureRandom();
+        int marker;
+        do { marker = random.nextInt(); } while (marker == 0);
+        return marker;
+    }
+
+    private boolean bridge() {
+        return route == FIXED ? position < size : route != ROOT;
+    }
+
+    private boolean echo() {
+        return route == FIND_ECHO || (route == ROOT && origin.isEmpty());
+    }
+
+    static int depth() {
+        return current == null || current.path == null ? 0 : (current.path.length - 1) / 4;
+    }
+
+    private boolean validPath(byte[] candidate) {
+        if (candidate == null || (candidate.length != 9 && candidate.length != 13)
+                || candidate[0] != (echo() ? 0x71 : 0x72)) return false;
+        ByteBuffer view = ByteBuffer.wrap(candidate);
+        int root = view.getInt(1);
+        int second = view.getInt(5);
+        if (root == 0 || root == self || second == 0 || second == root) return false;
+        return candidate.length == 9 ? second == self : second != self && view.getInt(9) == self;
+    }
     private String lower = "dial", upper = "dial", origin = "";
     private BleRelay local;
     private Central next;
@@ -97,7 +133,17 @@ public final class ChainService extends Service {
     static boolean configure(Context context, int position, int size, String origin) {
         if (position < 1 || size < position || size > LEVELS.length || origin == null
                 || (!origin.isEmpty() && (position != size || !NetworkRoute.valid(origin)))) return false;
-        settings(context).edit().putInt("position", position).putInt("size", size)
+        return launch(context, position, size, origin, FIXED);
+    }
+
+    static boolean configureAuto(Context context, int label, int route, String origin) {
+        if (label < 1 || label > 3 || route < FIND_ECHO || route > ROOT || origin == null
+                || (!origin.isEmpty() && (route != ROOT || !NetworkRoute.valid(origin)))) return false;
+        return launch(context, label, LEVELS.length, origin, route);
+    }
+
+    private static boolean launch(Context context, int position, int size, String origin, int route) {
+        settings(context).edit().putInt("position", position).putInt("size", size).putInt("route", route)
             .putString("origin", origin).putBoolean("active", true).apply();
         Intent intent = new Intent(context, ChainService.class);
         try {
@@ -128,7 +174,8 @@ public final class ChainService extends Service {
             builder = new Notification.Builder(this, CHANNEL);
         } else builder = new Notification.Builder(this);
         return builder.setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentTitle("Voost · EXERCIȚIU · Releu " + position + " din " + size)
+            .setContentTitle("Voost · EXERCIȚIU · " + (route == FIXED ? "Releu " + position + " din " + size
+                : route == ROOT ? "Capăt de traseu" : "Releu automat"))
             .setContentText("Transmite pachete criptate prin Bluetooth")
             .setContentIntent(PendingIntent.getActivity(this, 0, home, flags))
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Oprește",
@@ -147,6 +194,12 @@ public final class ChainService extends Service {
         position = p.getInt("position", 1);
         size = p.getInt("size", 1);
         origin = p.getString("origin", "");
+        route = p.getInt("route", FIXED);
+        if (route != FIXED) {
+            self = freshMarker();
+            if (route == ROOT) path = ByteBuffer.allocate(5)
+                .put((byte) (echo() ? 0x71 : 0x72)).putInt(self).array();
+        }
         received = returned = 0;
         lower = upper = "dial";
         try {
@@ -157,12 +210,12 @@ public final class ChainService extends Service {
             return START_NOT_STICKY;
         }
         final int run = generation;
-        TraceLog log = journal = new TraceLog(this, position, size, position < size ? "hop" :
-            origin.isEmpty() ? "loop" : USB.equals(origin) ? "usb" : "ip");
-        if (position < size) {
+        String mode = bridge() ? "hop" : origin.isEmpty() ? "loop" : USB.equals(origin) ? "usb" : "ip";
+        TraceLog log = journal = new TraceLog(this, position, size, route == FIXED ? mode : "auto_" + mode);
+        if (bridge()) {
             lower = "pending";
             beginRecovery();
-            next = new Central(this, LEVELS[position], new Radio.Events() {
+            Radio.Events events = new Radio.Events() {
                 @Override public void trace(String event, String code, Frame frame) {
                     log.record("out", event, code, -1, frame);
                 }
@@ -181,10 +234,16 @@ public final class ChainService extends Service {
                         if (!active(run)) return;
                         upper = value;
                         if ("ready".equals(value)) {
+                            if (route != FIXED && path == null) {
+                                upper = "retry";
+                                report();
+                                return;
+                            }
                             endRecovery();
                             startEntrance(run, log);
                         } else {
                             dbm = 0;
+                            path = null;
                             if (local != null) {
                                 closeEntrance();
                                 lower = "pending";
@@ -200,6 +259,15 @@ public final class ChainService extends Service {
                 @Override public void packet(int port, int slot, String packet) {
                     receive(run, port, slot, packet);
                 }
+            };
+            if (route == FIXED) next = new Central(this, LEVELS[position], events);
+            else next = new Central(this, LEVELS[0], events, self, echo(), announced -> {
+                byte[] copy = announced == null ? null : announced.clone();
+                main.post(() -> {
+                    if (!active(run) || local != null) return;
+                    path = validPath(copy) ? copy : null;
+                    if (path != null) log.record("app", "route", "depth_" + depth(), -1, null);
+                });
             });
         } else if (!origin.isEmpty()) {
             upper = "wait";
@@ -227,7 +295,7 @@ public final class ChainService extends Service {
     private void startEntrance(final int run, final TraceLog log) {
         if (local != null || !active(run)) return;
         final int ticket = ++entrance;
-        local = new BleRelay(this, new BleRelay.Events() {
+        BleRelay.Events events = new BleRelay.Events() {
             @Override public void trace(String event, String code, Frame frame) {
                 if (ticket == entrance) log.record("in", event, code, -1, frame);
             }
@@ -259,7 +327,9 @@ public final class ChainService extends Service {
                     report();
                 });
             }
-        }, LEVELS[position - 1]);
+        };
+        local = route == FIXED ? new BleRelay(this, events, LEVELS[position - 1])
+                : new BleRelay(this, events, LEVELS[0], path.clone());
         local.start();
     }
 
@@ -310,6 +380,8 @@ public final class ChainService extends Service {
         refreshPending = false;
         next = null;
         network = null;
+        path = null;
+        self = 0;
         main.removeCallbacksAndMessages(null);
     }
 

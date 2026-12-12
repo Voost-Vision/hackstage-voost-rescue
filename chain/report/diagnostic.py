@@ -15,6 +15,7 @@ GATT = {"scan", "found", "connect", "discover", "subscribe", "register",
 MAX_LINE = 64 * 1024
 LONG_MAX = (1 << 63) - 1
 V1_FIELDS = frozenset("v session node size mode seq wall t event side code ms ref port slot battery".split())
+AUTO_MODES = ("auto_hop", "auto_loop", "auto_usb", "auto_ip")
 RSSI_CODE = r"rssi_-(?:[1-9][0-9]?|1[01][0-9]|12[0-7])"
 
 
@@ -36,6 +37,10 @@ class Event:
     slot: int
     battery: int
     source: str = field(compare=False)
+
+    @property
+    def automatic(self):
+        return self.mode in AUTO_MODES
 
     @property
     def incident(self):
@@ -72,8 +77,10 @@ def parse(data, source, warnings):
         raise ValueError("format necunoscut, se așteaptă v=1")
     if not integer(data.get("size"), 1, 3) or not integer(data.get("node"), 1, data["size"]):
         raise ValueError("poziție sau lungime de lanț invalidă")
-    if data.get("mode") not in ("hop", "loop", "usb", "ip") or not integer(data.get("seq")):
+    if data.get("mode") not in ("hop", "loop", "usb", "ip", *AUTO_MODES) or not integer(data.get("seq")):
         raise ValueError("mod sau secvență invalidă")
+    if data["mode"] in AUTO_MODES and data["size"] != 3:
+        raise ValueError("capacitate nevalidă pentru traseu automat")
     if not all(string(data.get(k)) and data[k].strip() for k in ("session", "event")):
         raise ValueError("sesiune sau eveniment invalid")
 
@@ -102,10 +109,15 @@ def parse(data, source, warnings):
     # Aceste două observații apar numai pe un releu cu ieșire BLE.
     signal = data["event"] == "signal"
     pending = data["event"] == "status" and data["code"] == "pending"
-    if signal or pending:
-        if (missing or data.keys() != V1_FIELDS or data["mode"] != "hop" or data["node"] >= data["size"]
+    route = data["event"] == "route"
+    if signal or pending or route:
+        bridge = data["mode"] == "auto_hop" or (data["mode"] == "hop" and data["node"] < data["size"])
+        if (missing or data.keys() != V1_FIELDS or not bridge
                 or data["ref"] or data["port"] != -1 or data["slot"] != -1 or data["ms"] > data["t"]):
             raise ValueError("date incompatibile cu măsurarea RSSI sau pauza de intrare")
+        if route and (data["mode"] != "auto_hop" or data["side"] != "app" or data["ms"] != -1
+                      or data["code"] not in ("depth_2", "depth_3")):
+            raise ValueError("cale automată invalidă")
         if signal and (data["side"] != "out" or data["ms"] != -1 or not re.fullmatch(RSSI_CODE, data["code"])):
             raise ValueError("măsurare RSSI invalidă")
         if pending and data["side"] != "in":
@@ -328,12 +340,18 @@ class Packet:
         return chain.from_iterable(self.tracks)
 
     @property
+    def automatic(self):
+        return bool(self.tracks) and self.tracks[0][0].automatic
+
+    @property
     def returned(self):
+        if self.automatic:
+            return any(e.event == "return" for e in self.events)
         return any(e.node == 1 and e.event == "return" for e in self.events)
 
     @property
     def loop(self):
-        return any(e.mode == "loop" for e in self.events)
+        return any(e.mode in ("loop", "auto_loop") for e in self.events)
 
     @property
     def repeated(self):
@@ -341,6 +359,8 @@ class Packet:
         return len(set(steps)) < len(steps) or len({t[0].node for t in self.tracks}) < len(self.tracks)
 
     def route(self):
+        if self.automatic:
+            return []  # Inventory labels imply neither hop order nor number of active bridges.
         # Ordine de protocol, niciodată o cronologie globală. În loop ecoul
         # poate fi pus direct în coada de retur, fără un schimb cu stația.
         path = []
@@ -355,6 +375,9 @@ class Packet:
         return path + reverse
 
     def diagnosis(self):
+        if self.automatic:
+            return ("Rută automată · observații locale",
+                    "Numerele identifică jurnalele. Ordinea și livrarea finală nu se pot deduce din ele.")
         observed = {(e.node, e.event) for e in self.events}
         if self.repeated:
             return ("Runde sau etape repetate",
@@ -395,5 +418,5 @@ def packets(log):
                 by_ref[e.ref].append(e)
         for ref, track in by_ref.items():
             size = track[0].size
-            result.setdefault((size, ref), Packet(ref, size)).tracks.append(track)
+            result.setdefault((size, ref, track[0].automatic), Packet(ref, size)).tracks.append(track)
     return sorted(result.values(), key=lambda p: (p.returned, p.ref, p.size))

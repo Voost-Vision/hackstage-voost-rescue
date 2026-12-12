@@ -20,6 +20,13 @@ final class BleRelay {
 
     BleRelay(Context context, Events events, UUID service) { this.events = events; }
 
+    BleRelay(Context context, Events events, UUID service, byte[] path) {
+        this(context, events, service);
+        if (!service.toString().startsWith("63c31e00") || (path.length != 5 && path.length != 9 && path.length != 13))
+            throw new AssertionError();
+        System.out.println("path " + path[0] + " " + (path.length - 1) / 4);
+    }
+
     void start() {
         if (closed) throw new AssertionError("Repornire pe periferic închis");
         if (id == 0) {

@@ -14,6 +14,15 @@ public final class ServiceProbe {
 
     private void command(String[] args) throws IOException {
         switch (args[0]) {
+            case "auto":
+                if (!ChainService.configureAuto(service, Integer.parseInt(args[1]), Integer.parseInt(args[2]),
+                        args.length == 4 ? ChainService.USB : "")
+                        || service.onStartCommand(null, 0, 1) != Service.START_STICKY
+                        || !ChainService.running()) throw new AssertionError("Pornire automată eșuată");
+                break;
+            case "path":
+                Central.offer(args[1]);
+                break;
             case "start":
                 String origin = args.length == 3 ? ChainService.USB : "";
                 if (!ChainService.configure(service, Integer.parseInt(args[1]), 3, origin)

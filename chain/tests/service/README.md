@@ -17,6 +17,10 @@ Proba folosește Web Crypto din Node.js și caută JDK-ul în `JAVA_HOME`, impli
 - T3 în mod ecou pornește fără client către alt releu. Separat, verificăm închiderea rutei către stația USB simulată.
 - În proba A/B, două telefoane fictive trimit de la același reper. Testul trece fiecare cerere și răspuns prin T1, T2, T3 și înapoi. Verifică portul, slotul și pachetul la fiecare pas. După ambele primiri, oprim T2, semnalăm `retry` la T1 și preluăm doar A. Pe ambele telefoane simulate rămâne confirmată doar primirea. Pornim T2 într-un proces nou, semnalăm `ready` și repetăm cererile în ordinea B, A. Ambele răspunsuri sunt autentificate. Numai A află despre preluare și la dispecerat rămân două cazuri.
 
+## Mod automat
+
+Patru probe suplimentare verifică fiecare etichetă în rolul de capăt, căile absente, circulare sau nepotrivite și ambele variante A/B. Două JVM intermediare cu etichetele 1 și 3 își schimbă ordinea, cu 2 drept capăt. După revenire, numai alegerea operatorului schimbă starea telefonului corespunzător. Căile furnizate de dublurile Java sunt simulate, iar serviciul real decide când deschide și retrage intrarea. Pentru a testa și clasele radio, rulează separat [probele clientului](../auto-central/README.md) și [ale serverului](../auto-server/README.md).
+
 ## Rezultate locale
 
 Pe `f19c8d016bec26521ad5a3298c673b2746788a0d` au trecut 8 din 19 teste. Am observat 11 eșecuri.
@@ -31,7 +35,7 @@ Pe `f19c8d016bec26521ad5a3298c673b2746788a0d` au trecut 8 din 19 teste. Am obser
 
 Pe `3551a4b5a6f101e01afcfe64b879acd24dd9c0c6` au trecut toate cele 19 teste. Proba A/B trece pe **ambele** versiuni fiindcă furnizăm explicit evenimentele de reconectare și folosim intrarea pornită de serviciu. Verificările separate de mai sus detectează refolosirea incorectă a intrării.
 
-Pentru a repeta comparația locală cu testele din commit-ul curent, schimbă valoarea `rev` între cele două versiuni. Rularea pe bază iese cu codul 1.
+Pentru a repeta comparația locală cu cele 19 teste istorice, schimbă valoarea `rev` între cele două versiuni. Rularea pe bază iese cu codul 1.
 
 ```sh
 (
@@ -40,7 +44,7 @@ Pentru a repeta comparația locală cu testele din commit-ul curent, schimbă va
   tmp=$(mktemp -d chain/tests/service/.check.XXXXXX)
   trap 'rm -rf "$tmp"' EXIT
   git archive "$rev" chain/src/ChainService.java android/src/Frame.java android/src/Radio.java web/mesh.js | tar -xf - -C "$tmp"
-  git archive HEAD chain/tests/service | tar -xf - -C "$tmp"
+  git archive 37ffe0a chain/tests/service | tar -xf - -C "$tmp"
   node --test "$tmp/chain/tests/service/service.test.cjs"
 )
 ```

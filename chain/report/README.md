@@ -58,11 +58,17 @@ python3 -m unittest discover -s chain/report -v
 - **Incidente** — tabelul grupează erorile, abandonurile, deconectările, stările de verificat și codurile GATT suspecte. Păstrează codul brut. O deconectare poate fi intenționată. Un eveniment fără `ref` rămâne independent de pachete. Filtrul de etapă și bifa pentru incidente restrâng jurnalul. Filtrul de referință restrânge și traseele. Totalurile descriu întregul import.
 - **Surse** — F indică fișierul, L indică linia. Pentru aceeași poziție, sesiune și secvență, copiile identice după validare se numără o singură dată. În caz de conflict, secvența se exclude. Un mod sau o lungime de lanț contradictorie în aceeași sesiune duce la excluderea sesiunii.
 
+## Trasee automate
+
+În jurnalele `auto_hop`, `auto_loop`, `auto_ip` și `auto_usb`, valoarea `size=3` indică limita, iar `node` este eticheta locală T1, T2 sau T3. Capătul poate avea orice etichetă. O singură tabletă poate transmite direct la capăt. Nu completăm etapele lipsă din ordinea numerelor și nu presupunem că telefonul a primit un răspuns dacă un retur apare într-o coadă.
+
+La alegerea unei căi, releul scrie `side=app`, `event=route`, `code=depth_2` sau `depth_3` cu `ms=-1`. Sunt una sau două legături rămase până la capăt. O schimbare a căii poate aduce alt vecin. Semnalul este cel citit local spre acel vecin. Raportul separă datele în mod fix de cele automate chiar și pentru aceeași referință de cadru. Sunt incluse [probe de validare și redare](test_auto.py) cu date fictive, scrise de OpenAI Codex în acest proiect. Colectorul de pe Windows distribuit inițial a fost pregătit pentru modul fix. Folosește versiunea curentă a [colectorului USB](../collect/README.md) pentru jurnale mixte.
+
 ## Format și limite
 
-Generatorul citește câte un obiect JSON UTF-8 pe linie, versiunea `v=1`. Sunt necesare `session`, `node`, `size` (1–3, cu poziția în lanț), `mode` (`hop`, `loop`, `usb`, `ip`), `seq` și `event`. Câmpurile `side`, `code`, `ref`, `wall`, `t`, `ms`, `port`, `slot` și `battery` completează observația. O referință invalidă este scoasă din corelare. O linie trunchiată, peste 64 KiB, cu chei repetate, cu identitate invalidă sau cu sens explicit incompatibil cu etapa este omisă cu avertisment. Lipsa unor date secundare lasă observația vizibilă cu avertisment.
+Generatorul citește câte un obiect JSON UTF-8 pe linie, versiunea `v=1`. Sunt necesare `session`, `node`, `size` (1–3, cu poziția în lanț), `mode` (`hop`, `loop`, `usb`, `ip` sau variantele automate de mai sus), `seq` și `event`. Câmpurile `side`, `code`, `ref`, `wall`, `t`, `ms`, `port`, `slot` și `battery` completează observația. O referință invalidă este scoasă din corelare. O linie trunchiată, peste 64 KiB, cu chei repetate, cu identitate invalidă sau cu sens explicit incompatibil cu etapa este omisă cu avertisment. Lipsa unor date secundare lasă observația vizibilă cu avertisment.
 
-Două tipuri de rând cer toate câmpurile v1 valide, fără alte câmpuri, pe un releu `hop` cu `node < size`. Ambele au `ref=""`, `port=-1` și `slot=-1`.
+Semnalul, pauza de intrare și anunțul unei căi cer toate câmpurile v1 valide, fără alte câmpuri, pe un releu `hop` cu `node < size` sau `auto_hop`. Anunțul de cale apare numai în modul automat. Toate au `ref=""`, `port=-1` și `slot=-1`.
 
 - `side="out"`, `event="signal"`, `code="rssi_-62"`, `ms=-1`. Sunt acceptate numai valori întregi de la −127 la −1 inclusiv, scrise cu cifre ASCII, fără zerouri inițiale.
 - `side="in"`, `event="status"`, `code="pending"`. Acest marcaj opțional indică închiderea intrării cât timp releul așteaptă ieșirea.

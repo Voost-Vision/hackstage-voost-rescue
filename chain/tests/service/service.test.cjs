@@ -261,3 +261,92 @@ test("A/B prin trei servicii, cu preluarea lui A în timpul opririi lui T2", asy
   assert.equal(desk.state.length, 2);
   for (const run of [first, middle, last]) await run("stop");
 });
+
+test("Mod automat · capătul poate avea orice etichetă", async t => {
+  for (const n of [1, 2, 3]) {
+    const run = tablet(t);
+    const started = await run("auto " + n + " 3");
+    assert.deepEqual(links(started), ["open 1"]);
+    assert.deepEqual(select(started, "path"), ["path 113 1"]);
+    assert.deepEqual(select(await run(`incoming 1 1 1 ${packet}`), "return"), [`return 1 2 1 ${packet}`]);
+    await run("stop");
+    const desk = await run("auto " + n + " 3 usb");
+    assert.deepEqual(links(desk), ["net start", "open 2"]);
+    assert.deepEqual(select(desk, "path"), ["path 114 1"]);
+    assert.deepEqual(select(await run(`incoming 2 1 1 ${packet}`), "net"), [`net send 1 ${packet}`]);
+    await run("stop");
+  }
+});
+
+test("Mod automat · nu anunță o cale absentă, circulară sau din alt exercițiu", async t => {
+  const run = tablet(t);
+  assert.deepEqual(links(await run("auto 3 2")), ["central start"]);
+  for (const cmd of ["", "path cycle,", "path wrong,", "path mismatch,"]) {
+    assert.deepEqual(links(await run(cmd + "status ready")), []);
+    await run("status retry");
+  }
+  assert.deepEqual(links(await run("path one,status ready")), ["open 1"]);
+  assert.deepEqual(links(await run("status retry")), ["close 1"]);
+  assert.deepEqual(links(await run("status ready")), []);
+  const fresh = await run("path two,status ready");
+  assert.deepEqual(select(fresh, "path"), ["path 114 3"]);
+  assert.deepEqual(select(fresh, "log app route"), ["log app route depth_3"]);
+  assert.deepEqual(select(await run(`incoming 1 1 1 ${packet}`), "send"), []);
+  assert.deepEqual(select(await run(`incoming 2 1 1 ${packet}`), "send"), [`send 1 1 ${packet}`]);
+  await run("stop");
+  assert.deepEqual(links(await run("path one,status ready")), []);
+});
+
+for (const chosen of [0, 1]) {
+  test("Mod automat · A și B după schimbarea ordinii, operator " + "AB"[chosen], async t => {
+    const a = tablet(t), b = tablet(t), anchor = tablet(t);
+    // Labels identify local logs only. Both orders attach to T2.
+    await a("auto 3 1");
+    await b("auto 1 1");
+    await anchor("auto 2 3");
+    const native = async (near, far) => {
+      assert.deepEqual(select(await far("path one,status ready"), "path"), ["path 113 2"]);
+      assert.deepEqual(select(await near("path two,status ready"), "path"), ["path 113 3"]);
+    };
+    const tokens = [Mesh.newCode(0), Mesh.newCode(1)];
+    const phones = tokens.map(x => new Mesh.Phone(x)), station = new Mesh.Desk(tokens);
+    const state = () => phones.map(p => [p.state.received !== null, p.state.taken !== null]);
+    async function route(near, far, id, port, slot, body) {
+      const expected = port + " " + slot + " " + body;
+      for (const run of [near, far]) {
+        assert.deepEqual(select(await run("incoming " + id + " " + expected), "send"), ["send " + expected]);
+      }
+      const target = (port === 2 ? slot : 2) + " " + slot + " " + body;
+      assert.deepEqual(select(await anchor("incoming 1 " + expected), "return"), ["return 1 " + target]);
+      for (const run of [far, near]) {
+        assert.deepEqual(select(await run("packet " + target), "return"), ["return " + id + " " + target]);
+      }
+      return target.split(" ")[2];
+    }
+    async function exchange(near, far, id, slot) {
+      const req = await route(near, far, id, slot, slot, phones[slot].outgoing());
+      const ack = await station.receive(slot, req);
+      const response = await route(near, far, id, 2, slot, ack);
+      await phones[slot].confirm(response);
+      await phones[1 - slot].confirm(response);
+    }
+    await native(a, b);
+    for (const i of [0, 1]) {
+      assert.ok(await phones[i].send(2, 1));
+      await exchange(a, b, 1, i);
+    }
+    const before = [[true, false], [true, false]];
+    assert.deepEqual(state(), before);
+    for (const run of [a, b]) assert.deepEqual(links(await run("status retry")), ["close 1"]);
+    assert.ok(station.take(phones[chosen].state.id, chosen));
+    assert.deepEqual(state(), before);
+    await native(b, a);
+    await exchange(b, a, 2, 1 - chosen);
+    assert.deepEqual(state(), before);
+    await exchange(b, a, 2, chosen);
+    await exchange(b, a, 2, 1 - chosen);
+    assert.deepEqual(state(), [[true, chosen === 0], [true, chosen === 1]]);
+    assert.equal(station.state.length, 2);
+    for (const run of [a, b, anchor]) await run("stop");
+  });
+}

@@ -22,6 +22,7 @@ FIELDS = diagnostic.V1_FIELDS
 STATUS = r"(0|-?[1-9][0-9]{0,9})"
 CODES = {
     ("app", "start"): "ok",
+    ("app", "route"): "depth_[23]",
     ("app", "status"): "loop",
     ("app", "stop"): "service",
     ("in", "status"): "listen|ready|pending|permission|unsupported|disabled|retry",
@@ -74,11 +75,12 @@ def validate(data):
         raise ValueError
     if not 1 <= e.seq < 2**31 or (e.seq == 1) != (e.event == "start"):
         raise ValueError
-    if e.wall < 0 or e.ms > e.t or (e.node < e.size) != (e.mode == "hop"):
+    if e.wall < 0 or e.ms > e.t or (not e.automatic and (e.node < e.size) != (e.mode == "hop")):
         raise ValueError
-    if (e.side == "out" and e.mode != "hop") or (e.side == "net" and e.mode not in ("usb", "ip")):
+    mode = e.mode[5:] if e.automatic else e.mode
+    if (e.side == "out" and mode != "hop") or (e.side == "net" and mode not in ("usb", "ip")):
         raise ValueError
-    if e.code == "loop" and e.mode != "loop":
+    if e.code == "loop" and mode != "loop":
         raise ValueError
     pattern = CODES.get((e.side, e.event))
     match = pattern and re.fullmatch(pattern, e.code)

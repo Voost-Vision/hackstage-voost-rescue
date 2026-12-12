@@ -26,13 +26,18 @@ public final class ChainActivity extends Activity implements ChainService.Observ
     private static final int INK = 0xff102f30, GREEN = 0xff00684f, PAPER = 0xffeff5f1;
     private static final int GOLD = 0xffffd66b, RED = 0xff992820, SOFT = 0xff446264;
     private int position, size, mode;
-    private boolean running;
+    private boolean running, automatic, root;
+    private LinearLayout fixedArea, autoArea, destination;
+    private TextView numberLabel;
+    private final Button[] topology = new Button[2], roles = new Button[2], targets = new Button[2];
     private TextView heading, detail, ledIn, ledOut, counts, hint, signal;
     private EditText endpoint;
     private Button action;
     private LinearLayout config, live, modeArea;
     private final Button[] levels = new Button[3], lengths = new Button[3], modes = new Button[3];
 
+    private boolean desk;
+    private boolean bridge() { return automatic ? !root : position < size; }
     private int px(int dp) { return Math.round(dp * getResources().getDisplayMetrics().density); }
     private LinearLayout box(LinearLayout parent, boolean row) {
         LinearLayout view = new LinearLayout(this);
@@ -78,6 +83,12 @@ public final class ChainActivity extends Activity implements ChainService.Observ
             final int index = i;
             group[i] = button(row, names[i], true);
             group[i].setOnClickListener(v -> {
+                if (group == topology) {
+                    automatic = index == 1;
+                    if (!automatic) position = Math.min(size, position);
+                }
+                if (group == roles) root = index == 1;
+                if (group == targets) desk = index == 1;
                 if (group == levels) position = index + 1;
                 if (group == lengths) { size = index + 1; position = Math.min(size, position); }
                 if (group == modes) mode = index;
@@ -93,6 +104,10 @@ public final class ChainActivity extends Activity implements ChainService.Observ
         SharedPreferences p = ChainService.settings(this);
         position = p.getInt("position", 3);
         size = p.getInt("size", 3);
+        int route = p.getInt("route", ChainService.FIXED);
+        automatic = route != ChainService.FIXED;
+        root = route == ChainService.ROOT;
+        desk = route == ChainService.FIND_DESK;
         String origin = p.getString("origin", "");
         mode = origin.isEmpty() ? 0 : origin.equals(ChainService.USB) ? 1 : 2;
         running = p.getBoolean("active", false);
@@ -110,9 +125,17 @@ public final class ChainActivity extends Activity implements ChainService.Observ
         heading = label(body, "", 29, INK, true);
         detail = label(body, "", 16, SOFT, false);
         config = box(body, false);
-        label(config, "Câte tablete sunt în traseu?", 16, INK, true);
-        options(config, lengths, "1", "2", "3");
-        label(config, "Poziția acestei tablete", 16, INK, true);
+        options(config, topology, "Ordine fixă", "Automat");
+        fixedArea = box(config, false);
+        label(fixedArea, "Câte tablete sunt în traseu?", 16, INK, true);
+        options(fixedArea, lengths, "1", "2", "3");
+        autoArea = box(config, false);
+        label(autoArea, "Ce face această tabletă?", 16, INK, true);
+        options(autoArea, roles, "Releu", "Capăt");
+        destination = box(autoArea, false);
+        label(destination, "Unde trimite?", 16, INK, true);
+        options(destination, targets, "Retur de probă", "Dispecerat");
+        numberLabel = label(config, "", 16, INK, true);
         options(config, levels, "1", "2", "3");
         modeArea = box(config, false);
         label(modeArea, "Ce face ultima tabletă?", 16, INK, true);
@@ -168,29 +191,41 @@ public final class ChainActivity extends Activity implements ChainService.Observ
     private void select(Button[] group, int n) {
         for (int i = 0; i < group.length; i++) {
             boolean on = n == i;
-            boolean enabled = group != levels || i < size;
+            boolean enabled = group != levels || automatic || i < size;
             group[i].setEnabled(enabled);
             group[i].setSelected(on);
             style(group[i], on ? INK : Color.WHITE, on ? Color.WHITE : enabled ? INK : 0xffa8b5b4);
         }
     }
     private void update() {
-        heading.setText("Releu " + position + " din " + size);
-        detail.setText(position < size ? "Caută prin Bluetooth numai releul " + (position + 1) + "."
+        heading.setText(automatic ? root ? "Capăt de traseu" : "Releu automat"
+                : "Releu " + position + " din " + size);
+        fixedArea.setVisibility(automatic ? View.GONE : View.VISIBLE);
+        autoArea.setVisibility(automatic ? View.VISIBLE : View.GONE);
+        destination.setVisibility(root ? View.GONE : View.VISIBLE);
+        numberLabel.setText(automatic ? "Etichetă pentru jurnal · orice ordine" : "Poziția acestei tablete");
+        select(topology, automatic ? 1 : 0);
+        select(roles, root ? 1 : 0);
+        select(targets, desk ? 1 : 0);
+        detail.setText(automatic && !root ? (desk ? "Caută o cale spre dispecerat." :
+              "Caută o cale spre capătul de probă. Fără IP.")
+            : bridge() ? "Caută prin Bluetooth numai releul " + (position + 1) + "."
             : mode == 0 ? "Întoarce pachetele spre stația de probă de pe telefon. Fără IP."
             : mode == 1 ? "Stație de exercițiu prin USB pe portul 18787." : "Stație de exercițiu prin rețea.");
         config.setVisibility(running ? View.GONE : View.VISIBLE);
         live.setVisibility(running ? View.VISIBLE : View.GONE);
-        modeArea.setVisibility(position == size ? View.VISIBLE : View.GONE);
+        modeArea.setVisibility(bridge() ? View.GONE : View.VISIBLE);
         endpoint.setVisibility(mode == 2 ? View.VISIBLE : View.GONE);
         select(levels, position - 1);
         select(lengths, size - 1);
         select(modes, mode);
         hint.setTextColor(SOFT);
-        hint.setText(running ? "Poți stinge ecranul. Oprește releul pentru a schimba poziția."
-            : position < size && Build.VERSION.SDK_INT < 31
+        hint.setText(running ? (automatic ? "Jurnal T" + position + " · Poți stinge ecranul."
+                : "Poți stinge ecranul. Oprește releul pentru a schimba poziția.")
+            : bridge() && Build.VERSION.SDK_INT < 31
                 ? "Pentru scanarea BLE activează Locația. Aplicația nu citește poziția GPS."
-                : "Păstrează un singur releu la fiecare poziție. Fără asociere Bluetooth.");
+                : automatic ? "Un singur capăt. Celelalte tablete aleg singure traseul."
+            : "Păstrează un singur releu la fiecare poziție. Fără asociere Bluetooth.");
         action.setText(running ? "Oprește releul" : "Pornește releul");
         style(action, running ? RED : GREEN, Color.WHITE);
     }
@@ -201,20 +236,22 @@ public final class ChainActivity extends Activity implements ChainService.Observ
         if (Build.VERSION.SDK_INT >= 31) {
             needed.add(Manifest.permission.BLUETOOTH_CONNECT);
             needed.add(Manifest.permission.BLUETOOTH_ADVERTISE);
-            if (position < size) needed.add(Manifest.permission.BLUETOOTH_SCAN);
-        } else if (position < size) needed.add(Manifest.permission.ACCESS_FINE_LOCATION);
+            if (bridge()) needed.add(Manifest.permission.BLUETOOTH_SCAN);
+        } else if (bridge()) needed.add(Manifest.permission.ACCESS_FINE_LOCATION);
         needed.removeIf(permission -> checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED);
         if (!needed.isEmpty()) {
             if (ask) requestPermissions(needed.toArray(new String[0]), 19);
             else error("Lipsește permisiunea necesară pentru Bluetooth.");
             return;
         }
-        String origin = position < size || mode == 0 ? "" : mode == 1 ? ChainService.USB : endpoint.getText().toString().trim();
-        if (position == size && mode == 2 && !NetworkRoute.valid(origin)) {
+        String origin = bridge() || mode == 0 ? "" : mode == 1 ? ChainService.USB : endpoint.getText().toString().trim();
+        if (!bridge() && mode == 2 && !NetworkRoute.valid(origin)) {
             error("Introdu o adresă HTTPS sau un server local al exercițiului.");
             return;
         }
-        if (ChainService.configure(this, position, size, origin)) {
+        int route = root ? ChainService.ROOT : desk ? ChainService.FIND_DESK : ChainService.FIND_ECHO;
+        if (automatic ? ChainService.configureAuto(this, position, route, origin)
+                : ChainService.configure(this, position, size, origin)) {
             running = true;
             ledIn.setText("Pornim Bluetooth…");
             ledOut.setText("");
@@ -267,13 +304,16 @@ public final class ChainActivity extends Activity implements ChainService.Observ
             this.size = size;
             update();
         }
-        state(ledIn, position == 1 ? "Telefon" : "Releu " + (position - 1), lower);
-        state(ledOut, position < size ? "Releu " + (position + 1) : origin.isEmpty() ? "Măsurare" : "Stație", upper);
+        state(ledIn, automatic ? "Intrare" : position == 1 ? "Telefon" : "Releu " + (position - 1), lower);
+        int hops = ChainService.depth();
+        String autoTarget = hops > 0 ? "Spre capăt · " + (hops - 1) + (hops == 2 ? " pas" : " pași") : "Spre capăt";
+        state(ledOut, bridge() ? (automatic ? autoTarget : "Releu " + (position + 1))
+            : origin.isEmpty() ? "Măsurare" : "Stație", upper);
         String total = received + " primite    /    " + returned + " puse pe retur";
         if (!total.contentEquals(counts.getText())) counts.setText(total);
         int dbm = ChainService.signal();
-        signal.setVisibility(position < size && enabled ? View.VISIBLE : View.GONE);
-        String sample = "Ultimul semnal de la " + (position + 1) + " · "
+        signal.setVisibility(bridge() && enabled ? View.VISIBLE : View.GONE);
+        String sample = (automatic ? "Semnal spre capăt · " : "Ultimul semnal de la " + (position + 1) + " · ")
             + (dbm >= 0 || !"ready".equals(upper) ? "nemăsurat" : dbm + " dBm");
         if (!sample.contentEquals(signal.getText())) signal.setText(sample);
     }
