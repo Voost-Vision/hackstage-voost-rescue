@@ -1,0 +1,208 @@
+"use strict";
+
+const { join } = require("node:path");
+const { writeFileSync } = require("node:fs");
+
+// JVM doubles for the Android entry points used by the real activity. Neither
+// radio connects to anything. No emulator, server or Android installation.
+module.exports = dir => {
+  const sources = [];
+  function source(pkg, declaration) {
+    const name = declaration.match(/(?:class|interface) (\w+)/)[1];
+    const file = join(dir, name + ".java");
+    writeFileSync(file, `package ${pkg};
+      import android.os.*;
+      import android.location.*;
+      import android.webkit.*;
+      import java.util.*;
+      import java.util.concurrent.Executor;
+      ${declaration}`);
+    sources.push(file);
+  }
+  const android = (pkg, declaration) => source("android." + pkg, "public " + declaration);
+  const local = declaration => source("ro.voost.mesh", declaration);
+
+  source("android", `public class Manifest { public static class permission {
+    public static final String ACCESS_FINE_LOCATION="fine", ACCESS_COARSE_LOCATION="coarse",
+      BLUETOOTH_CONNECT="connect", BLUETOOTH_SCAN="scan", BLUETOOTH_ADVERTISE="advertise",
+      POST_NOTIFICATIONS="notifications";
+  }}`);
+  android("content.pm", "class PackageManager { public static final int PERMISSION_GRANTED=0; }");
+  android("graphics", "class Bitmap {}");
+  android("graphics", "class Color { public static int rgb(int r,int g,int b){return 0;} }");
+  android("view", "class WindowManager { public static class LayoutParams { public static final int FLAG_KEEP_SCREEN_ON=1; } }");
+  android("os", "class Bundle {}");
+  android("os", "class Build { public static class VERSION { public static int SDK_INT=33; } }");
+  android("os", "class Looper { public static Looper getMainLooper(){return null;} }");
+  android("os", `class SystemClock {
+    public static long now = 500_000_000_000L;
+    public static long elapsedRealtimeNanos() { return now; }
+    public static long elapsedRealtime() { return now/1_000_000L; }
+    public static void advance(long ms) {
+      now += ms*1_000_000L;
+      while (!Handler.queue.isEmpty() && Handler.queue.firstKey() <= elapsedRealtime())
+        Handler.queue.pollFirstEntry().getValue().forEach(r -> r.action.run());
+    }
+  }`);
+  android("os", `class Handler {
+    static final TreeMap<Long,List<Job>> queue = new TreeMap<>();
+    static class Job {
+      Handler owner; Runnable action;
+      Job(Handler h, Runnable r){owner=h;action=r;}
+    }
+    public Handler(Looper looper) {}
+    public void postDelayed(Runnable action,long ms) {
+      queue.computeIfAbsent(SystemClock.elapsedRealtime()+ms,t->new ArrayList<>()).add(new Job(this,action));
+    }
+    public void removeCallbacks(Runnable action) {
+      queue.values().forEach(jobs -> jobs.removeIf(j -> j.owner==this && (action==null || j.action==action)));
+    }
+    public void removeCallbacksAndMessages(Object token){removeCallbacks(null);}
+  }`);
+
+  android("location", `class Location {
+    public long time=SystemClock.now;
+    public double lat=10, lon=-20;
+    public float accuracy=25;
+    public boolean mock, measured=true;
+    public double getLatitude(){return lat;}
+    public double getLongitude(){return lon;}
+    public float getAccuracy(){return accuracy;}
+    public long getElapsedRealtimeNanos(){return time;}
+    public boolean isMock(){return mock;}
+    public boolean hasAccuracy(){return measured;}
+  }`);
+  android("location", `interface LocationListener {
+    void onLocationChanged(Location location);
+    void onProviderDisabled(String provider);
+  }`);
+  android("location", `class LocationRequest {
+    public static final long PASSIVE_INTERVAL=Long.MAX_VALUE;
+    public static class Builder {
+      public Builder(long interval){}
+      public Builder setMinUpdateIntervalMillis(long ms){return this;}
+      public Builder setDurationMillis(long ms){assert ms>0 && ms<=120_000;return this;}
+      public LocationRequest build(){return new LocationRequest();}
+    }
+  }`);
+  android("location", `class LocationManager {
+    public static final String GPS_PROVIDER="gps", PASSIVE_PROVIDER="passive",
+      FUSED_PROVIDER="fused", NETWORK_PROVIDER="network";
+    public final Map<String,Location> cache=new HashMap<>();
+    public final Map<String,LocationListener> listeners=new HashMap<>();
+    public boolean enabled=true, noGps;
+    public int accesses;
+    public boolean isLocationEnabled(){return enabled;}
+    public boolean isProviderEnabled(String name){return enabled;}
+    public Location getLastKnownLocation(String name){accesses++;return cache.get(name);}
+    public void requestLocationUpdates(String name,LocationRequest request,Executor executor,LocationListener l){
+      accesses++;
+      assert name.equals("gps") || name.equals("passive");
+      if(noGps && name.equals("gps"))throw new SecurityException();
+      listeners.put(name,l);
+    }
+    public void removeUpdates(LocationListener listener){listeners.values().removeIf(l -> l==listener);}
+  }`);
+
+  android("app", `class Activity {
+    public WebView contentView;
+    public LocationManager gps=new LocationManager();
+    public Set<String> grants=new HashSet<>();
+    public int request=-1;
+    public List<String> asked;
+    public boolean defer;
+    public Queue<Runnable> tasks=new ArrayDeque<>();
+    public void runOnUiThread(Runnable r){if(defer)tasks.add(r);else r.run();}
+    public void drain(){defer=false;while(!tasks.isEmpty())tasks.remove().run();}
+    public void onCreate(Bundle b){}
+    protected void onStart(){} protected void onResume(){} protected void onPause(){}
+    protected void onStop(){} protected void onDestroy(){}
+    public boolean isFinishing(){return false;} public boolean isDestroyed(){return false;}
+    public void setContentView(WebView view){contentView=view;}
+    public Activity getWindow(){return this;}
+    public void addFlags(int flags){} public void setStatusBarColor(int c){}
+    public Activity getAssets(){return this;}
+    public java.io.InputStream open(String name) throws java.io.IOException{return null;}
+    public <T> T getSystemService(Class<T> type){return type.cast(gps);}
+    public Executor getMainExecutor(){return Runnable::run;}
+    public int checkSelfPermission(String name){return grants.contains(name)?0:-1;}
+    public void requestPermissions(String[] names,int code){
+      assert request==-1; request=code; asked=Arrays.asList(names);
+    }
+    public void onRequestPermissionsResult(int code,String[] names,int[] results){
+      assert request==code; request=-1;
+    }
+  }`);
+  android("app", `class AlertDialog {
+    public static class Builder {
+      public Builder(Activity a){}
+      public Builder setTitle(String s){return this;} public Builder setMessage(String s){return this;}
+      public Builder setNegativeButton(String s,java.util.function.BiConsumer<Object,Integer> l){return this;}
+      public Builder setPositiveButton(String s,java.util.function.BiConsumer<Object,Integer> l){return this;}
+      public Builder setOnCancelListener(java.util.function.Consumer<Object> l){return this;}
+      public void show(){}
+    }
+  }`);
+  const web = body => android("webkit", body);
+  web("@interface JavascriptInterface {}");
+  web("interface ValueCallback<T> { void onReceiveValue(T value); }");
+  web("class JsResult { public void cancel(){} public void confirm(){} }");
+  web("class WebChromeClient { public boolean onJsConfirm(WebView v,String url,String m,JsResult r){return false;} }");
+  web("interface WebResourceRequest { String getUrl(); }");
+  web(`class WebResourceResponse {
+    public final String mime;
+    public WebResourceResponse(String type,String encoding,java.io.InputStream s){mime=type;}
+  }`);
+  web(`class WebViewClient {
+    public boolean shouldOverrideUrlLoading(WebView v,String url){return false;}
+    public void onPageStarted(WebView v,String url,android.graphics.Bitmap b){}
+    public void onPageFinished(WebView v,String url){}
+    public void doUpdateVisitedHistory(WebView v,String url,boolean reload){}
+    public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){return null;}
+  }`);
+  web(`class WebView {
+    public WebViewClient client;
+    public Object bridge;
+    public String url;
+    public boolean gesture=true;
+    public List<String> states=new ArrayList<>();
+    public WebView(android.app.Activity a){}
+    public WebView getSettings(){return this;}
+    public void setJavaScriptEnabled(boolean b){} public void setDomStorageEnabled(boolean b){}
+    public void setGeolocationEnabled(boolean b){assert !b;}
+    public void setAllowFileAccess(boolean b){assert !b;} public void setAllowContentAccess(boolean b){assert !b;}
+    public void setBlockNetworkLoads(boolean b){assert b;}
+    public void setWebViewClient(WebViewClient c){client=c;} public void setWebChromeClient(WebChromeClient c){}
+    public void addJavascriptInterface(Object b,String name){assert name.equals("Voost");bridge=b;}
+    public void loadUrl(String s){url=s;client.onPageStarted(this,s,null);client.onPageFinished(this,s);}
+    public String getUrl(){return url;}
+    public void destroy(){}
+    public void evaluateJavascript(String script,ValueCallback<String> result) {
+      if(result!=null){
+        assert script.contains("navigator.userActivation.isActive");
+        result.onReceiveValue(Boolean.toString(gesture));
+      } else if(script.startsWith("window.meshFix")){
+        assert script.matches("window[.]meshFix[?][.][(][01],'(preparing|ready|idle|expired|denied|unavailable)'[)]");
+        states.add(script);
+      }
+    }
+  }`);
+
+  local(`class RelayService {
+    interface Observer {void relay(boolean enabled,int mask,int count,String state);void route(String state);}
+    static boolean enabled(MainActivity h){return false;} static void listen(Observer o){}
+    static void detach(Observer o){} static void configure(MainActivity h,boolean b,String origin){}
+  }`);
+  local(`class NetworkRoute {
+    interface Listener {void reply(int slot,String packet);void status(String state);}
+    NetworkRoute(String origin,Listener l){throw new AssertionError();}
+    static boolean valid(String value){return true;} void close(){} void send(int slot,String packet){}
+  }`);
+  local(`class Central {
+    static int starts;
+    Central(MainActivity h,int role,Radio.Events events){}
+    void start(){starts++;} void close(){} void requireDeskPath(int depth){}
+    void confirmed(int slot,String packet){} void send(int port,int slot,String packet){}
+  }`);
+  return sources;
+};
