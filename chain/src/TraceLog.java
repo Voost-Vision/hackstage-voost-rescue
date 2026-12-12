@@ -5,13 +5,11 @@ import android.os.BatteryManager;
 import android.os.SystemClock;
 import org.json.JSONException;
 import org.json.JSONObject;
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -32,6 +30,7 @@ final class TraceLog {
     private static final Object FILES = new Object();
     private static final ThreadPoolExecutor WRITER = new ThreadPoolExecutor(
         1, 1, 0, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(512));
+    private interface Pending extends Runnable {}
     static final AtomicInteger missed = new AtomicInteger();
     private final String session = UUID.randomUUID().toString().substring(0, 12);
     private final Context context;
@@ -72,24 +71,27 @@ final class TraceLog {
         if ("stop".equals(event)) ended = true;
         String ref = reference(frame);
         int slot = frame == null ? -1 : frame.slot;
-        try {
-            WRITER.execute(() -> {
-                try {
-                    if (t - batteryAt >= 60000) {
-                        BatteryManager manager = context.getSystemService(BatteryManager.class);
-                        int b = manager == null ? -1 : manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
-                        battery = b >= 0 && b <= 100 ? b : -1;
-                        batteryAt = t;
-                    }
-                    long duration = duration(side, event, code, ref, t);
-                    JSONObject row = new JSONObject().put("v", 1).put("session", session).put("node", node)
-                        .put("size", size).put("mode", mode).put("seq", seq).put("wall", wall).put("t", t)
-                        .put("event", event).put("side", side).put("code", code).put("ms", duration)
-                        .put("ref", ref).put("port", port).put("slot", slot).put("battery", battery);
-                    append(context, row.toString());
-                } catch (IOException | JSONException | RuntimeException error) { missed.incrementAndGet(); }
-            });
-        } catch (java.util.concurrent.RejectedExecutionException busy) { missed.incrementAndGet(); }
+        enqueue(() -> {
+            try {
+                if (t - batteryAt >= 60000) {
+                    BatteryManager manager = context.getSystemService(BatteryManager.class);
+                    int b = manager == null ? -1 : manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+                    battery = b >= 0 && b <= 100 ? b : -1;
+                    batteryAt = t;
+                }
+                long duration = duration(side, event, code, ref, t);
+                JSONObject row = new JSONObject().put("v", 1).put("session", session).put("node", node)
+                    .put("size", size).put("mode", mode).put("seq", seq).put("wall", wall).put("t", t)
+                    .put("event", event).put("side", side).put("code", code).put("ms", duration)
+                    .put("ref", ref).put("port", port).put("slot", slot).put("battery", battery);
+                append(context, row.toString());
+            } catch (IOException | JSONException | RuntimeException error) { missed.incrementAndGet(); }
+        });
+    }
+
+    private static synchronized void enqueue(Pending action) {
+        try { WRITER.execute(action); }
+        catch (java.util.concurrent.RejectedExecutionException busy) { missed.incrementAndGet(); }
     }
 
     // Only measure intervals on one device, within one service run. An IP
@@ -120,15 +122,41 @@ final class TraceLog {
     private static File file(Context context, boolean older) {
         return new File(context.getFilesDir(), older ? "previous.jsonl" : "events.jsonl");
     }
+
+    // LF commits one JSONL record. A power loss can leave an unfinished
+    // suffix. Never join it to the next start or send it to the USB reader.
+    private static long completeEnd(RandomAccessFile data) throws IOException {
+        long end = data.length();
+        if (end == 0) return 0;
+        data.seek(end - 1);
+        if (data.read() == '\n') return end;
+        byte[] block = new byte[4096];
+        while (end > 0) {
+            int n = (int) Math.min(end, block.length);
+            end -= n;
+            data.seek(end);
+            data.readFully(block, 0, n);
+            for (int i = n - 1; i >= 0; i--) if (block[i] == '\n') return end + i + 1;
+        }
+        return 0;
+    }
+
     private static void append(Context context, String row) throws IOException {
         synchronized (FILES) {
             File dest = file(context, false);
-            if (dest.length() >= LIMIT) {
-                File old = file(context, true);
-                if (!dest.renameTo(old)) throw new IOException("rotate");
+            byte[] data = (row + "\n").getBytes(StandardCharsets.UTF_8);
+            try (RandomAccessFile stream = new RandomAccessFile(dest, "rw")) {
+                long end = completeEnd(stream);
+                if (end < stream.length()) stream.setLength(end);
+                if (end < LIMIT) {
+                    stream.seek(end);
+                    stream.write(data);
+                    return;
+                }
             }
-            try (FileOutputStream stream = new FileOutputStream(dest, true)) {
-                stream.write((row + "\n").getBytes(StandardCharsets.UTF_8));
+            if (!dest.renameTo(file(context, true))) throw new IOException("rotate");
+            try (RandomAccessFile stream = new RandomAccessFile(dest, "rw")) {
+                stream.write(data);
             }
         }
     }
@@ -144,7 +172,9 @@ final class TraceLog {
                     File file = file(context, i == 0);
                     if (file.exists()) {
                         files[i] = new FileInputStream(file);
-                        lengths[i] = file.length();
+                        try (RandomAccessFile source = new RandomAccessFile(file, "r")) {
+                            lengths[i] = completeEnd(source);
+                        }
                     }
                 }
             }
@@ -162,33 +192,46 @@ final class TraceLog {
         }
     }
 
+    private static String tail(File f) throws IOException {
+        if (!f.exists()) return "";
+        try (RandomAccessFile input = new RandomAccessFile(f, "r")) {
+            long end = completeEnd(input);
+            byte[] bytes = new byte[(int) Math.min(end, 24000)];
+            input.seek(end - bytes.length);
+            input.readFully(bytes);
+            String text = new String(bytes, StandardCharsets.UTF_8);
+            return end == bytes.length ? text : text.substring(text.indexOf('\n') + 1);
+        }
+    }
+
     static String recent(Context context) {
         ArrayDeque<String> last = new ArrayDeque<>();
-        File f = file(context, false);
-        if (!f.exists()) return "Încă nu sunt evenimente.";
-        try (FileInputStream input = new FileInputStream(f);
-             BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
-            if (f.length() > 24000) {
-                input.getChannel().position(f.length() - 24000);
-                reader.readLine();
-            }
-            for (String line; (line = reader.readLine()) != null;) {
-                try {
-                    JSONObject row = new JSONObject(line);
-                    long ms = row.getLong("ms");
-                    String ref = row.getString("ref");
-                    last.addFirst("R" + row.getInt("node") + "   +" + row.getLong("t") + " ms   ·   "
-                        + row.getString("side") + " / " + row.getString("event") + "  " + row.getString("code")
-                        + (ms < 0 ? "" : "   ·   " + ms + " ms")
-                        + (ref.isEmpty() ? "" : "   #" + ref.substring(0, 6)));
-                    if (last.size() > 40) last.removeLast();
-                } catch (JSONException | RuntimeException invalid) { /* skip an interrupted line */ }
+        String text;
+        try {
+            synchronized (FILES) {
+                text = tail(file(context, true)) + tail(file(context, false));
             }
         } catch (IOException unavailable) { return "Citirea jurnalului a eșuat."; }
+        if (text.isEmpty()) return "Încă nu sunt evenimente.";
+        for (String line : text.split("\n")) {
+            try {
+                JSONObject row = new JSONObject(line);
+                long ms = row.getLong("ms");
+                String ref = row.getString("ref");
+                last.addFirst("R" + row.getInt("node") + "   +" + row.getLong("t") + " ms   ·   "
+                    + row.getString("side") + " / " + row.getString("event") + "  " + row.getString("code")
+                    + (ms < 0 ? "" : "   ·   " + ms + " ms")
+                    + (ref.isEmpty() ? "" : "   #" + ref.substring(0, 6)));
+                if (last.size() > 40) last.removeLast();
+            } catch (JSONException | RuntimeException invalid) { /* skip an interrupted line */ }
+        }
         return android.text.TextUtils.join("\n\n", last);
     }
-    static void clear(Context context) {
-        WRITER.execute(() -> {
+    static synchronized void clear(Context context) {
+        // Confirmed deletion includes pending rows. Leave the in-flight write
+        // alone and serialize deletion before the next session can enqueue.
+        WRITER.getQueue().removeIf(action -> action instanceof Pending);
+        enqueue(() -> {
             synchronized (FILES) {
                 missed.set(0);
                 for (boolean old : new boolean[] { true, false }) {

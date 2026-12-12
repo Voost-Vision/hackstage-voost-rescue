@@ -1,12 +1,14 @@
 # Jurnalul Sunmi pe Linux
 
-Din rădăcina proiectului, cu Node.js cu Web Crypto global și JDK 17, rulează toate cele șase probe.
+Din rădăcina proiectului, cu Node.js cu Web Crypto global și JDK 17, rulează cele șapte probe.
 
 ```sh
 node --test chain/tests/log/log.test.cjs chain/tests/log/incidents.cjs
 ```
 
-La versiunea `7387a543d14de3d246f296a9c7d44240c75b07f8`, trei probe trec și trei reproduc defecte. Comanda completă iese cu codul 1. Pentru verificări separate, rulează fiecare fișier cu `node --test`. Pentru o singură reproducere, de exemplu coada plină, folosește `node --test --test-name-pattern='Șterge' chain/tests/log/incidents.cjs`. Incidentele verifică rezultatul dorit și vor trece când acesta este respectat.
+Am reprodus trei eșecuri în varianta de test `c63ea8d`, cu jurnalul de la `7387a54`. La versiunea 0.3 a APK-ului separat trec toate cele șapte probe în JVM. Pentru o singură reproducere, de exemplu coada plină, folosește `node --test --test-name-pattern='Șterge' chain/tests/log/incidents.cjs`.
+
+Ștergerea confirmată elimină și scrierile încă în coadă. La citire, exportul omite orice final fără LF. La următoarea scriere se elimină doar acel final incomplet înainte de a adăuga rândul nou. Am verificat inclusiv prima scriere întreruptă și un fragment care depășește două blocuri de citire. Dialogul reunește ultimele evenimente din ambele generații. APK-ul folosit inițial pe tablete, versiunea 0.2, nu conține aceste corecții.
 
 Runnerul caută Java în `JAVA_HOME/bin`, iar dacă variabila lipsește încearcă `~/.local/opt/jdk-17.0.21+9/bin`. Folosește `PATH` dacă executabilul lipsește. Compilează sursele din copia de lucru cu `--release 8`. Clasele, jurnalele și exporturile stau temporar sub acest director, în `.log-*`. Se șterg la sfârșitul rulării. Fiecare proces Java și compilarea au maximum 45 s. Sincronizările interne au limite de 5–20 s.
 

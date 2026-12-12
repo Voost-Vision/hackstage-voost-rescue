@@ -3,7 +3,7 @@
 // Independent failure reproductions. Each test expects recovery and fails
 // visibly while the associated product defect is present.
 const assert = require("node:assert/strict");
-const { truncateSync } = require("node:fs");
+const { appendFileSync, truncateSync } = require("node:fs");
 const { join } = require("node:path");
 const { test } = require("node:test");
 const { tablet, rows } = require("./probe.cjs");
@@ -20,10 +20,29 @@ test("După o ultimă scriere întreruptă, prima linie nouă rămâne lizibilă
   const count = rows(first.data).length;
   truncateSync(join(device.dir, "files/events.jsonl"), first.data.length - 4);
   const restart = device.start("read");
+  assert.equal(rows(restart.data).length, count - 1, "Exportul USB trebuie să conțină doar linii întregi");
   assert.match(restart.recent, /^R1 .*disconnect  gatt_133/);
   const next = rows(device.start("relay", ...packets).data);
   assert.equal(next[count - 1].event, "start", "Prima linie nouă s-a lipit de finalul întrerupt");
   assert.equal(next.length, 2 * count - 1);
+});
+
+test("Exportul omite ultimul fragment, inclusiv după întreruperea primei scrieri", () => {
+  const device = tablet();
+  device.start("read");
+  const path = join(device.dir, "files/events.jsonl");
+  appendFileSync(path, '{"v":1');
+  const first = device.start("read");
+  assert.equal(first.data.length, 0);
+  assert.equal(first.recent, "Încă nu sunt evenimente.");
+  assert.equal(device.read("files/events.jsonl").toString(), '{"v":1', "Citirea nu modifică fișierele");
+  const packets = [1, 2, 3, 4].map(byte => Buffer.alloc(46, byte).toString("base64"));
+  const good = device.start("relay", ...packets);
+  assert.equal(rows(good.data)[0].event, "start");
+  appendFileSync(path, Buffer.alloc(8204, 97));
+  assert.deepEqual(device.start("read").data, good.data);
+  const restored = device.start("relay", ...packets);
+  assert.equal(rows(restored.data).length, 2 * rows(good.data).length);
 });
 
 test("După rotație, ultimele 40 de evenimente sunt vizibile pe tabletă", () => {
