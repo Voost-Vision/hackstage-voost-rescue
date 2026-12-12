@@ -1,9 +1,53 @@
+#include "DeskWire.h"
+#include "DeskRecovery.h"
+#ifdef __OBJC__
 #import "DeskRadio.h"
-#import "DeskWire.h"
-#import "DeskRecovery.h"
 #import <CoreBluetooth/CoreBluetooth.h>
 #import <dispatch/dispatch.h>
+#endif
 
+// Each successful write returns to ready or starts the next fragment.
+// Only an uninterrupted idle interval can arm a new registration check.
+static unsigned VSTTimerSeconds(VSTPhase phase) {
+    if (phase == VSTPower) return 8;
+    if (phase == VSTReady) return 10;
+    return VSTPhases[phase].seconds;
+}
+
+typedef enum {
+    VSTNoAction, VSTRecheck, VSTPowerChanged, VSTPowerTimeout, VSTLinkLost, VSTProbePort
+} VSTInspection;
+
+static VSTInspection VSTInspect(const VSTRecovery *state, uint64_t ticket,
+                                CBManagerState previous, CBManagerState power, bool linked) {
+    if (ticket != state->ticket || (state->phase != VSTPower && state->phase != VSTReady))
+        return VSTNoAction;
+    if (power != previous) return VSTPowerChanged;
+    if (state->phase == VSTPower) {
+        if (power == CBManagerStateUnknown || power == CBManagerStateResetting)
+            return VSTPowerTimeout;
+        return VSTRecheck; // Explicitly off, denied or unsupported.
+    }
+    // Both properties can stay stale. Confirm the subscription with F0 02.
+    return linked ? VSTProbePort : VSTLinkLost;
+}
+
+static bool VSTCompleteWrite(VSTPhase phase, VSTChannel *channel, VSTWriteResult result) {
+    // An idle check, unlike the check after ATT rejection, owns no queue head.
+    if (phase == VSTCheckingPort && !channel->checkingPort) return result == VSTWriteOK;
+    return VSTCompleteReplyWrite(channel, result);
+}
+
+typedef enum { VSTNotQueued, VSTQueued, VSTWriteNow } VSTSubmission;
+
+static VSTSubmission VSTSubmit(VSTPhase phase, VSTChannel *channel, intptr_t slot,
+                               const uint8_t *body, size_t length) {
+    if (!VSTOnline(phase) || !VSTEnqueue(channel, slot, body, length)) return VSTNotQueued;
+    // Even an empty queue can have a port check in flight.
+    return phase == VSTReady ? VSTWriteNow : VSTQueued;
+}
+
+#ifdef __OBJC__
 @interface VSTDeskRadio () <CBCentralManagerDelegate, CBPeripheralDelegate>
 @end
 
@@ -12,6 +56,7 @@
     void (^_packet)(NSInteger, NSString *);
     CBUUID *_serviceID, *_writeID, *_notifyID;
     CBCentralManager *_central;
+    CBManagerState _observedPower;
     CBPeripheral *_peer;
     CBService *_service;
     CBCharacteristic *_write, *_notify;
@@ -36,6 +81,7 @@
 }
 
 - (void)open {
+    _observedPower = CBManagerStateUnknown;
     [self enter:VSTPower reason:_recovery.phase == VSTRetry ? "restart" : "start"];
     _central = [[CBCentralManager alloc] initWithDelegate:self queue:dispatch_get_main_queue()];
     _status(@"Pornire Bluetooth");
@@ -79,34 +125,60 @@
     clock_gettime(CLOCK_MONOTONIC, &now);
     uint64_t ms = (uint64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
     VSTEnter(&_recovery, phase, ms, reason);
-    unsigned seconds = VSTPhases[phase].seconds;
+    [self armTimer];
+}
+
+- (void)armTimer {
+    unsigned seconds = VSTTimerSeconds(_recovery.phase);
     if (!seconds) return;
     uint64_t ticket = _recovery.ticket;
     __weak VSTDeskRadio *weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, seconds * (int64_t)NSEC_PER_SEC),
                    dispatch_get_main_queue(), ^{
         VSTDeskRadio *radio = weakSelf;
-        if (!radio) return;
+        if (!radio || ticket != radio->_recovery.ticket) return;
         switch (VSTExpire(&radio->_recovery, ticket)) {
-            case VSTIgnore: return;
+            case VSTIgnore: [radio inspect:ticket]; return;
             case VSTRestart: [radio open]; return;
             case VSTTimedOut: [radio retry:VSTTimeoutReason(&radio->_recovery)]; return;
         }
     });
 }
 
+- (void)inspect:(uint64_t)ticket {
+    CBManagerState power = _central.state;
+    BOOL linked = power == CBManagerStatePoweredOn && _peer.state == CBPeripheralStateConnected &&
+                  _notify.isNotifying;
+    switch (VSTInspect(&_recovery, ticket, _observedPower, power, linked)) {
+        case VSTNoAction: return;
+        case VSTRecheck: [self armTimer]; return;
+        case VSTPowerChanged: [self updatePower:power]; return;
+        case VSTPowerTimeout: [self retry:"power_timeout"]; return;
+        case VSTLinkLost: [self retry:"link_lost"]; return;
+        case VSTProbePort:
+            [self enter:VSTCheckingPort reason:"idle_check"];
+            [self writeRegistration];
+            return;
+    }
+}
+
 - (void)centralManagerDidUpdateState:(CBCentralManager *)central {
-    if (central != _central) return;
-    if (central.state == CBManagerStatePoweredOn) {
+    if (central == _central) [self updatePower:central.state];
+}
+
+- (void)updatePower:(CBManagerState)power {
+    if (power == _observedPower) return;
+    _observedPower = power;
+    if (power == CBManagerStatePoweredOn) {
         if (_recovery.phase != VSTPower) return;
         [self enter:VSTScanning reason:"powered_on"];
-        [central scanForPeripheralsWithServices:@[_serviceID]
-                                       options:@{ CBCentralManagerScanOptionAllowDuplicatesKey: @YES }];
+        [_central scanForPeripheralsWithServices:@[_serviceID]
+                                        options:@{ CBCentralManagerScanOptionAllowDuplicatesKey: @YES }];
         _status(@"Caut capătul de traseu");
         return;
     }
     [self clearLink];
-    switch (central.state) {
+    switch (power) {
         case CBManagerStatePoweredOff:
             [self enter:VSTPower reason:"powered_off"];
             _status(@"Bluetooth oprit");
@@ -222,19 +294,19 @@
     _status(@"Înregistrare");
 }
 
-- (void)writeFragment {
+- (void)writeFragment:(const char *)reason {
     uint8_t value[VSTPart + 2];
     VSTFragment(&_channel, value);
-    [self enter:VSTWriting reason:NULL];
+    [self enter:VSTWriting reason:reason];
     [self writeBytes:value length:sizeof value];
 }
 
 - (BOOL)sendSlot:(NSInteger)slot packet:(NSString *)packet {
-    if (!VSTOnline(_recovery.phase) || packet.length != VSTLength) return NO;
+    if (packet.length != VSTLength) return NO;
     NSData *body = [packet dataUsingEncoding:NSASCIIStringEncoding];
-    if (!VSTEnqueue(&_channel, slot, body.bytes, body.length)) return NO;
-    if (_channel.count == 1) [self writeFragment];
-    return YES;
+    VSTSubmission result = VSTSubmit(_recovery.phase, &_channel, slot, body.bytes, body.length);
+    if (result == VSTWriteNow) [self writeFragment:NULL];
+    return result != VSTNotQueued;
 }
 
 - (void)peripheral:(CBPeripheral *)peer didWriteValueForCharacteristic:(CBCharacteristic *)item
@@ -254,17 +326,18 @@
                         peer.state == CBPeripheralStateConnected && _notify.isNotifying;
         result = rejected ? VSTWriteRejected : VSTWriteFailed;
     }
-    if (!VSTCompleteReplyWrite(&_channel, result)) {
-        [self retry:_channel.checkingPort ? "port_check_failed" : "write_failed"];
+    if (!VSTCompleteWrite(_recovery.phase, &_channel, result)) {
+        [self retry:_recovery.phase == VSTCheckingPort ? "port_check_failed" : "write_failed"];
         return;
     }
+    const char *reason = _recovery.phase == VSTCheckingPort ? "port_ok" : NULL;
     if (_channel.checkingPort) {
         [self enter:VSTCheckingPort reason:NULL];
         [self writeRegistration];
     } else if (_channel.count) {
-        [self writeFragment];
+        [self writeFragment:reason];
     } else {
-        [self enter:VSTReady reason:NULL];
+        [self enter:VSTReady reason:reason];
     }
 }
 
@@ -280,3 +353,4 @@
 }
 
 @end
+#endif
