@@ -5,7 +5,7 @@ import * as T from 'three'
 const W = 2048, H = 1536
 export const finish = {
   wood: 0, plaster: 1, flute: 2, tile: 3, window: 4, linen: 5, brick: 6, mural: 7,
-  white: 8, amber: 9, ice: 10, rose: 11, lilac: 12, honey: 13
+  perforated: 32, white: 8, amber: 9, ice: 10, rose: 11, lilac: 12, honey: 13
 }
 const extra = 55
 export const sign = i => i < 18 ? 14 + i : extra + i - 18
@@ -53,6 +53,11 @@ function texture(bytes, w, h, repeat = false) {
   map.anisotropy = 4
   map.needsUpdate = true
   return map
+}
+
+// Păstrăm numele inventate numai drept identificatori în editor.
+export function caption({name,food,kind}) {
+  return food || (kind ? kind.toUpperCase() : name)
 }
 
 export function storefronts(shops, rng) {
@@ -104,18 +109,20 @@ export function storefronts(shops, rng) {
       pen+=sx*9
     }
   }
-  shops.forEach(({name,food,neon},i)=>{
+  shops.forEach((shop,i)=>{
+    const {food,neon}=shop
+    const label=caption(shop)
     const glow = rgb(ink[neon-9])
     const panel = rgb(['#142631','#112338','#411f2a','#202039','#1d3438'][neon-9])
     const cream = rgb('#fff0cb')
     const [x,y]=rect(sign(i))
     fill(sign(i),panel,.18)
     if(i>=18) {
-      write(name,x+128,y+17,226,21,glow,1)
+      write(label,x+128,y+17,226,21,glow,1)
       for(const row of [6,49]) stroke(x+12,y+row,x+244,y+row,1,glow,.54)
       return
     }
-    write(name,x+256,y+28,428,39,glow,1)
+    write(label,x+256,y+28,428,39,glow,1)
     for(const u of [25,487]){
       stroke(x+u-7,y+48,x+u+7,y+48,1.8,glow,.9)
       stroke(x+u,y+41,x+u,y+55,1.8,glow,.9)
@@ -131,6 +138,13 @@ export function storefronts(shops, rng) {
     }
     stroke(mx+13,my+43,mx+99,my+43,.7,glow,.7)
   })
+  // Zona 32 dintre ultimele firme mari și meniuri. Simulăm perforațiile
+  // fără a decupa mii de orificii în geometria panourilor.
+  const [left,top]=rect(finish.perforated)
+  for(let y=0;y<96;y++) for(let x=0;x<512;x++){
+    const hole=(x%16-8)**2+(y%16-8)**2<12
+    pixel(left+x,top+y,hole?[46,47,51]:[236,233,221],.06)
+  }
   fill(finish.white,[255,255,255],0)
   ink.forEach((c,i)=>fill(9+i,rgb(c),1))
   const white=[255,255,255]
