@@ -1,6 +1,7 @@
 import * as T from '../../festival/node_modules/three/build/three.module.js'
 import {OrbitControls} from '../../festival/node_modules/three/examples/jsm/controls/OrbitControls.js'
 import {studies,names,info,views,attachSources,paint} from './reference.mjs'
+import {createGround} from './ground.mjs'
 import {makeMesh} from './geometry.mjs'
 
 const $=id=>document.getElementById(id)
@@ -19,11 +20,11 @@ const pressed=(id,b)=>$(id).setAttribute('aria-pressed',String(b))
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 const compact=matchMedia('(max-width:820px)')
 const status=$('status'), canvas=$('canvas'), view=$('view')
-const ctx=canvas.getContext('webgl2',{alpha:false,antialias:true,preserveDrawingBuffer:false})
+const ctx=canvas.getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:false})
 const fallback=!ctx
 const scene = new T.Scene(), plan = fallback ? canvas.getContext('2d') : null
 const camera = new T.OrthographicCamera(-1,1,1,-1,.1,18000)
-const renderer = fallback ? null : new T.WebGLRenderer({canvas,context:ctx,antialias:true})
+const renderer = fallback ? null : new T.WebGLRenderer({canvas,context:ctx,antialias:true,alpha:true})
 const controls=new OrbitControls(camera,canvas)
 const projector=new T.Raycaster(), ground=new T.Plane(new T.Vector3(0,1,0),0)
 const world=new T.Group(), marks=new T.Group()
@@ -38,7 +39,10 @@ const showSat=()=>map()&&topView&&!isolated&&$('sat').checked
 let hasShadows=true
 const shade=new T.DirectionalLight(0xfff3d9,2.1)
 const px=()=>w*camera.zoom/(camera.right-camera.left)
-const visible=g=>active(g)&&!disabled.has(g.sector)&&(!isolated||g===selected)
+const background=()=>map()&&!isolated?$('groundSource').value:'none'
+const geoLayer=()=>background()!=='none'
+const substitute=g=>geoLayer()&&(g.sector==='coast'||g.id.endsWith('dtac-contur'))
+const visible=g=>!substitute(g)&&active(g)&&!disabled.has(g.sector)&&(!isolated||g===selected)
 const active=g=>(g.edition==='both'&&!study())||g.edition===edition
 const tag=g=>['nbmap','bpmap','markers','fronturi','activitati'].includes(g.sector)?'Hartă ilustrată':['plaza','garden'].includes(g.sector)?'Studiu optic':g.sector==='zoning'?'Interpretare PUZ':g.sector==='project'?'Plan DTAC':g.sector==='mapping'?'Surse cartografice':g.sector==='catalog'?'Volum echivalent':g.sector==='retail'?'Studiu de formă':g.confidence==='photo'?'Suport vizual':'Estimare'
 const theme=g=>g.sector==='coast'||g.bounds[5]<.1?'#ced6d2':g.confidence==='photo'?'#19a58f':'#e0ae6a'
@@ -57,12 +61,78 @@ function pointer(e){
   projector.setFromCamera(new T.Vector2((e.clientX-r.left)/w*2-1,1-(e.clientY-r.top)/h*2),camera)
   return projector.ray.intersectPlane(ground,v(0,0,0))
 }
+const online=location.protocol==='https:'
+const groundCanvas=$('ground')
+const drawGround=createGround(groundCanvas,data,state=>{
+  $('mapStamp').dataset.state=state
+  $('mapState').textContent=state==='loading'?'Se încarcă…':state==='error'?'Imagine indisponibilă · schimbă fundalul':''
+})
+const isPark=()=>['park','nbmap'].includes(edition)
+function mapOptions(open){
+  $('mapOptions').hidden=!open
+  $('groundButton').setAttribute('aria-expanded',String(open))
+}
+function syncGround(){
+  const mode=background(),active=geoLayer()
+  const card=data.registration[['festival','bpmap'].includes(edition)?'bpmap':'nbmap'].image
+  const label={osm:['© OpenStreetMap contributors',data.osm.license],official:['© '+card.title+' · hartă ilustrată',card.url],
+    satellite:['Copernicus Sentinel-2B · 10.07.2026 · 10 m/px',data.satellite.catalog]}[mode]
+  $('groundButton').hidden=!map()||isolated
+  if($('groundButton').hidden)mapOptions(false)
+  $('studio').hidden=!online
+  $('studio').href=isPark()?'/parc':'/'
+  $('groundSource').querySelector('[value=official]').textContent='Harta '+card.title+' · 2026'
+  $('layoutRow').hidden=!['festival','park','bpmap','nbmap'].includes(edition)
+  $('layout').value=study()?'placed':'complete'
+  $('fadeRow').hidden=!active
+  $('backgroundNote').textContent=active?'Poziții estimate. Fundalul înlocuiește relieful convențional.':
+    online?'Alege o hartă pentru a o afișa sub construcții.':'În fișierul local este disponibilă imaginea Sentinel.'
+  if(active){
+    $('attribution').textContent=label[0]
+    $('attribution').href=label[1]
+  }
+  $('mapStamp').hidden=groundCanvas.hidden=!active
+  document.body.toggleAttribute('data-ground',active)
+  pressed('groundButton',active)
+  scene.background=active?null:new T.Color('#e3ebe7')
+  $('fadeValue').textContent=$('fade').value+'%'
+  canvas.style.opacity=active?String(Number($('fade').value)/100):'1'
+}
+function selectBackground(){
+  $('sat').checked=false
+  if(selected&&substitute(selected)){selected=null;details()}
+  updateWorld();list()
+  if(geoLayer()&&!topView)home()
+}
+function setupMap(){
+  const source=$('groundSource')
+  for(const opt of source.options)if(['osm','official'].includes(opt.value))opt.disabled=!online
+  const value=new URLSearchParams(location.search).get('fundal')
+  if([...source.options].some(o=>o.value===value&&!o.disabled))source.value=value
+  $('groundButton').onclick=()=>mapOptions($('mapOptions').hidden)
+  $('dismissMap').onclick=()=>mapOptions(false)
+  $('layout').onchange=()=>{
+    const full=$('layout').value==='complete',flat=topView
+    season(isPark()?(full?'park':'nbmap'):(full?'festival':'bpmap'))
+    changeView(flat);home()
+  }
+  source.onchange=selectBackground
+  $('fade').oninput=()=>{syncGround();frame()}
+  document.addEventListener('pointerdown',e=>{
+    if(!e.target.closest('#mapOptions,#groundButton'))mapOptions(false)
+  })
+}
 function frame(){
   if(queued)return
   queued=true
   requestAnimationFrame(()=>{
     queued=false
     camera.updateMatrixWorld()
+    if(!groundCanvas.hidden||groundCanvas.dataset.shown){
+      drawGround({mode:background(),edition,width:w,height:h,dpi,project:square})
+      if(geoLayer())groundCanvas.dataset.shown='1'
+      else delete groundCanvas.dataset.shown
+    }
     if(fallback) drawFlat()
     else renderer.render(scene,camera)
     $('mixToggle').hidden=!showSat()
@@ -82,7 +152,7 @@ function resize(){
   w=Math.max(2,view.clientWidth)
   h=Math.max(2,view.clientHeight)
   dpi=Math.min(devicePixelRatio,2)
-  $('annot').width=w*dpi;$('annot').height=h*dpi
+  for(const overlay of [$('annot'),groundCanvas]){overlay.width=w*dpi;overlay.height=h*dpi}
   if(renderer){
     renderer.setPixelRatio(dpi)
     renderer.setSize(w,h,false)
@@ -95,7 +165,7 @@ function resize(){
   frame()
 }
 function fly(x,z,size,alt=0,all=false){
-  const pos=topView?v(0,1,.000001):edition==='plaza'?v(1,.78,.55):edition==='garden'?v(.16,1,-.86):v(-.43,1,-.82)
+  const pos=topView?v(0,1,.000001):geoLayer()?v(.38,1.58,.91):edition==='plaza'?v(1,.78,.55):edition==='garden'?v(.16,1,-.86):v(-.43,1,-.82)
   const target=v(x,alt,z)
   const zoom=all ? (topView?Math.min(w/605,h/545):Math.min(w/730,h/590))
     :Math.min(w,h)*.79/Math.max(14,size)
@@ -110,7 +180,8 @@ function fly(x,z,size,alt=0,all=false){
   frame()
 }
 function home(){
-  if(['site','zoning','bpmap','nbmap'].includes(edition))fly(-15,30,685,0)
+  if(geoLayer())fly(-30,-18,610,0,true)
+  else if(['site','zoning','bpmap','nbmap'].includes(edition))fly(-15,30,685,0)
   else if(edition==='catalog')fly(0,0,455,0)
   else if(edition==='garden')fly(12,-132,topView?335:272,5)
   else if(edition==='plaza')fly(136,11,48,3)
@@ -140,6 +211,7 @@ function changeView(flat){
 }
 
 function updateWorld(){
+  syncGround()
   let n=0,count=0
   for(const g of groups){
     if(visible(g)){n++;count+=g.parts.length}
@@ -217,7 +289,7 @@ function list(){
   target.replaceChildren()
   const query=norm($('query').value.trim())
   for(const [key,title] of Object.entries(sectors)){
-    const entries=groups.filter(g=>g.sector===key&&active(g)&&norm(g.name+' '+title+' '+g.id).includes(query))
+    const entries=groups.filter(g=>!substitute(g)&&g.sector===key&&active(g)&&norm(g.name+' '+title+' '+g.id).includes(query))
     if(!entries.length)continue
     const row=document.createElement('div'),toggle=document.createElement('button')
     const n=document.createElement('i'),box=document.createElement('input')
@@ -388,7 +460,8 @@ function zoom(f){
 // Plan 2D local când aparatul nu oferă WebGL 2.
 function drawFlat(){
   plan.setTransform(dpi,0,0,dpi,0,0)
-  plan.fillStyle='#e3ece7';plan.fillRect(0,0,w,h)
+  if(geoLayer())plan.clearRect(0,0,w,h)
+  else{plan.fillStyle='#e3ece7';plan.fillRect(0,0,w,h)}
   labels=[]
   for(const g of groups){
     if(!visible(g))continue
@@ -440,7 +513,7 @@ function drawFlat(){
 function xyzFlat([x,z,h]){return v(x,h,z)}
 
 function start(){
-  scene.background=new T.Color('#e3ebe7')
+  setupMap()
   scene.add(world,marks)
   if(!fallback){
     renderer.shadowMap.enabled=hasShadows
@@ -483,6 +556,7 @@ function start(){
   $('more').onclick=()=>$('help').showModal()
   $('docs').onclick=()=>season('site')
   $('sat').onchange=()=>{
+    if($('sat').checked&&geoLayer()){$('groundSource').value='none';updateWorld();list()}
     if($('sat').checked&&!topView)changeView(true)
     frame()
   }
@@ -518,7 +592,8 @@ function start(){
   window.addEventListener('keydown',e=>{
     if($('help').open||document.activeElement===$('query'))return
     if(e.key==='Escape'){
-      if(measuring)tool(false)
+      if(!$('mapOptions').hidden)mapOptions(false)
+      else if(measuring)tool(false)
       else if(compact.matches&&!$('sidebar').hidden)sidebar(false)
       else select(null)
     }
@@ -546,7 +621,7 @@ function start(){
   canvas.addEventListener('pointerleave',()=>{$('coord').textContent='Grilă locală  /  metri'})
   sidebar(!compact.matches)
   compact.addEventListener('change',()=>sidebar(!compact.matches))
-  resize();season(edition);changeView(fallback||['site','catalog','zoning','bpmap','nbmap'].includes(edition));home()
+  resize();season(edition);changeView(fallback||(!geoLayer()&&['site','catalog','zoning','bpmap','nbmap'].includes(edition)));home()
   new ResizeObserver(resize).observe(view)
   status.hidden=true
   document.body.dataset.ready=fallback?'plan':'webgl'

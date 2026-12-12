@@ -19,7 +19,7 @@
 <header>
   <div class="brand"><svg viewBox="0 0 32 30" aria-hidden="true"><path fill="#62e9c3" d="M0 2h7l9 15 9-15h7L16 29z"/><path fill="#fff" d="M11 2h10l-5 8z"/></svg>VOOST<span>Atlas CAD</span></div>
   <div class="switch" aria-label="Ediție"><button id="festival" aria-pressed="true">Beach, Please!</button><button id="park" aria-pressed="false">NIBIRU</button><button id="docs" aria-pressed="false">Proiect</button></div>
-  <div class="right"><span class="year">COSTINEȘTI &nbsp; / &nbsp; 2026</span><button class="icon" id="about" aria-label="Despre model"><svg><use href="#info"/></svg></button></div>
+  <div class="right"><a href="/" id="studio" hidden>Studio 3D</a><span class="year">COSTINEȘTI &nbsp; / &nbsp; 2026</span><button class="icon" id="about" aria-label="Despre model"><svg><use href="#info"/></svg></button></div>
 </header>
 <main>
 <aside id="sidebar">
@@ -41,6 +41,7 @@
   </div>
 </aside>
 <section id="view" aria-label="Vizualizare interactivă">
+  <canvas id="ground" aria-hidden="true" hidden></canvas>
   <canvas id="canvas" tabindex="0" aria-label="Ansamblu CAD interactiv"></canvas>
   <canvas id="annot" aria-hidden="true"></canvas>
   <div class="top">
@@ -48,11 +49,28 @@
     <div class="toolbar paper">
       <button id="iso" aria-pressed="true"><svg><use href="#cube"/></svg>3D</button>
       <button id="top" aria-pressed="false"><svg><use href="#plan"/></svg>Plan</button>
+      <button id="groundButton" aria-label="Fundal hartă" aria-controls="mapOptions" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3z M9 2v17 M15 5v17"/></svg><span>Hartă</span></button>
       <button id="ruler" aria-pressed="false"><svg><use href="#rule"/></svg>Măsoară</button>
     </div>
   </div>
   <div class="study paper" hidden id="study"><button id="site">Teren</button><button id="bpmap">Amplasare BP</button><button id="nbmap">Amplasare parc</button><button id="zoning">PUZ</button><button id="catalog">67 corpuri</button><button id="retail">Hală</button><button id="garden">Grădină</button><button id="plaza">Piațetă</button></div>
   <div id="brief" class="paper" hidden><small id="refTag"></small><b id="refMain"></b><span id="refText"></span><button id="more">Vezi documentele ↗</button></div>
+  <section id="mapOptions" class="paper" aria-label="Suprapunere CAD" hidden>
+    <div class="row"><strong>Suprapunere CAD</strong><button class="icon" id="dismissMap" aria-label="Închide fundalul"><svg><use href="#cross"/></svg></button></div>
+    <label>Fundal<select id="groundSource">
+      <option value="none">Fără hartă</option>
+      <option value="osm">Străzi · OpenStreetMap</option>
+      <option value="official">Harta organizatorului</option>
+      <option value="satellite">Satelit · 10 iulie 2026</option>
+    </select></label>
+    <label id="layoutRow">Geometrie<select id="layout">
+      <option value="placed">Poziții după harta ilustrată</option>
+      <option value="complete">Ansamblul CAD complet</option>
+    </select></label>
+    <label id="fadeRow"><span class="row">Opacitate CAD <output id="fadeValue">80%</output></span><input id="fade" type="range" min="0" max="100" step="5" value="80"></label>
+    <p id="backgroundNote"></p>
+  </section>
+  <div id="mapStamp" hidden><span id="mapState" role="status"></span><a id="attribution" href="#" target="_blank" rel="noopener"></a></div>
   <div id="north" class="north" title="Nord geografic aproximativ"><div id="needle"><b>N</b><svg viewBox="0 0 22 32"><path d="M11 1 1 28l10-5Z" fill="#16292c"/><path d="M11 1v22l10 5Z" fill="#94a7a5"/></svg></div></div>
   <div id="status" role="status">Se pregătește geometria…</div>
   <div id="measurement" class="paper" hidden aria-live="polite"></div>
@@ -74,6 +92,9 @@
 <h2>Cum citești modelul</h2>
 <p>În iulie, scena principală ocupă peluza din vest. Comută pe NIBIRU pentru a vedea în același loc expoziția de vară. Selectează un grup în listă sau direct în desen și apasă „Încadrează”.</p>
 <p>În 3D rotești cu un deget și deplasezi cu două. În plan, două apăsări pe hartă măsoară distanța orizontală. Punctele apropiate se fixează pe repere când sunt disponibile. Esc închide unealta sau selecția.</p>
+<h3>Hartă și poziții</h3>
+<p>În „Hartă”, alege străzile din OpenStreetMap, desenul organizatorului sau imaginea Sentinel. Străzile și desenul se încarcă online de la furnizor, când le alegi. Satelitul funcționează și offline la 10 m/pixel. În timpul suprapunerii, fundalul înlocuiește relieful convențional. Opacitatea schimbă vizibilitatea modelului.</p>
+<p>„Poziții după harta ilustrată” arată corpurile și amprentele reperate pe desen. „Ansamblul CAD complet” păstrează amplasarea de studio, inclusiv diferențele față de hărți. Revino la „Fără hartă” pentru a vedea tot litoralul. <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Semnalează o problemă pe OpenStreetMap</a>.</p>
 <h3>Ce înseamnă cotele</h3>
 <p>Un metru în model corespunde unui metru convențional. Dimensiunile grupului sunt cele ale cutiei de încadrare pe axele locale. Cotele provin din model și din interpretarea filmărilor. Scara survolului presupune terenuri de padel de 10 × 20 m.</p>
 <p>Poligonul roșu arată imobilul 114172 înainte de alipire. Poziția decorului față de parcelă este aproximativă. Verificarea în pixeli privește numai proiecția reperelor. Harta este nepotrivită pentru intervenții, orientare sau construcții.</p>

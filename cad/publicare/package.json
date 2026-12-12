@@ -1,0 +1,7 @@
+{
+  "name":"voost-rescue-cad",
+  "private":true,
+  "scripts":{
+    "deploy":"node verifica.mjs && npx --offline --yes wrangler@4.173.1 deploy --config wrangler.jsonc"
+  }
+}

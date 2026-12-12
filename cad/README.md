@@ -4,6 +4,8 @@
 
 Pe această ramură, după generare, fișierele utilizatorului sunt în `cad/build/Atlas/`. Deschide `Atlas.html` fără server. În pachetul extras, ghidul `CITESTE.md` se află lângă atlas și are legături către fișiere. Exporturile mari rămân locale.
 
+În [studioul CAD public](https://voost-rescue-cad.ioan-cristian427.workers.dev/) poți explora decorul în perspectivă, cu animație și lumini. În [atlasul online](https://voost-rescue-cad.ioan-cristian427.workers.dev/atlas?fundal=osm#bpmap), apasă **Hartă** ca să alegi fundalul, geometria și opacitatea. **Poziții după harta ilustrată** include doar reperele interpretate și amprentele disponibile. **Ansamblul CAD complet** păstrează configurația studioului. Cu un fundal activ, harta înlocuiește relieful convențional. Pentru a vedea tot litoralul, alege **Fără hartă**.
+
 ## Cum se citește atlasul
 
 **Proiect → Teren** suprapune conturul GRIDPOLIS peste suprafețele OpenStreetMap. Selectează „Pavaj pietonal” și apoi **Izolează**. În plan poți activa decupajul Sentinel-2 din 10 iulie. Un pixel acoperă 10 m. **PUZ** arată cele trei zone propuse în februarie. **67 corpuri** ordonează volumele după numărul din memoriu. **Hală**, **Grădină** și **Piațetă** sunt studii de detaliu.
