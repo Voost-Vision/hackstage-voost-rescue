@@ -1,0 +1,133 @@
+:root {
+  color-scheme: light;
+  --ink: #122e30;
+  --muted: #506666;
+  --line: #d6e0db;
+  --teal: #006755;
+  --mint: #dcf6e8;
+  --sun: #f9d16f;
+  --sand: #fff3d4;
+  --paper: #f3f6f1;
+  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-text-size-adjust: 100%;
+}
+* { box-sizing: border-box }
+body,h1,h2,h3,p { margin: 0 }
+[hidden] { display: none !important }
+.wrap { width: min(1190px, 93%); margin: auto }
+header {
+  background: var(--ink); color: white; position: sticky; top: 0; z-index: 3;
+  padding-top: env(safe-area-inset-top);
+}
+.mast,.brand,.labels,.row,.headline,.transport,.actions { display: flex; align-items: center; gap: 12px }
+.mast,.headline,.row,.transport { justify-content: space-between }
+.mast { min-height: 74px }
+.brand { font-size: 28px; font-weight: 820; letter-spacing: -1.5px; gap: 7px }
+.brand svg { color: #7eedbb }
+.brand small { font-size: 16px; font-weight: 550; letter-spacing: 0; border-left: 1px solid #718a87; margin-left: 10px; padding-left: 17px }
+.labels { font-size: 13px; font-weight: 750; text-transform: uppercase; letter-spacing: .06em }
+.labels b { background: var(--sun); color: var(--ink); padding: 5px 10px; border-radius: 6px }
+.labels span { color: #a4f6d5 }
+.headline { margin: 32px 0 21px }
+h1 { font-size: clamp(1.65rem,3.8vw,2.7rem); line-height: 1.1; letter-spacing: -.05em }
+h2 { font-size: 1.28rem; letter-spacing: -.035em; line-height: 1.2 }
+h3 { font-size: 1.04rem; letter-spacing: -.012em }
+p { color: var(--muted) }
+small,.fine,footer,.link { font-size: .88rem; color: var(--muted) }
+footer { margin: 25px auto; text-align: center; padding-bottom: env(safe-area-inset-bottom) }
+button,select,input { font: inherit; color: var(--ink); min-height: 47px; border: 1px solid var(--line); background: white; border-radius: 11px; padding: 11px 14px; cursor: pointer; max-width: 100% }
+button { font-weight: 680; line-height: 1.3; touch-action: manipulation }
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible { outline: 3px solid #279fbc; outline-offset: 3px }
+button:disabled { opacity: .48; cursor: default }
+button:not(:disabled):active { transform: translateY(1px) }
+button:not(:disabled):hover { filter: brightness(.95) }
+button.main { background: var(--teal); border-color: var(--teal); color: white; width: 100% }
+button.link { background: transparent; padding: 6px 1px; min-height: 44px; border: 0; text-decoration: underline; text-underline-offset: 4px }
+label { display: grid; gap: 6px; font-weight: 650; font-size: .91rem }
+select,input { font-size: 1rem; font-weight: 480; width: 100%; background-color: #fafbf9 }
+input { font-variant-numeric: tabular-nums; letter-spacing: .07em }
+.card,.transport,details { border: 1px solid var(--line); border-radius: 20px; background: white; padding: 22px; min-width: 0 }
+.card,.transport { box-shadow: 0 2px 3px #162c2806 }
+.stack { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)) minmax(0,1.15fr); gap: 18px; align-items: start; margin-top: 20px }
+.transport { background: #e2ebe6; padding: 18px 22px; gap: 18px; flex-wrap: wrap }
+.transport.live { background: var(--mint); border-color: #a8dcca }
+.transport .radio { display: flex; align-items: center; gap: 15px; flex: 1; min-width: 180px }
+.transport .symbol { background: white; color: var(--ink); border-radius: 50%; display: grid; place-items: center; width: 54px; height: 54px; flex: none }
+.transport .radio button { white-space: nowrap }
+.transport button { background: var(--ink); color: white; border-color: var(--ink); padding-inline: 23px }
+.transport.live button { background: white; color: var(--ink); border-color: var(--line) }
+.transport .fine { margin-top: 3px }
+.route { display: flex; align-items: center; gap: 10px; font-size: .9rem; font-weight: 680; margin-right: 12px }
+.route i { width: 38px; border-top: 2px dashed #7e908a }
+.live .route i { border-top: 3px solid var(--teal) }
+.route span { background: #fff; padding: 6px 10px; border-radius: 9px }
+.cardhead { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 16px }
+.mark { display: grid; place-items: center; width: 42px; height: 42px; flex: none; font-size: 1.2rem; font-weight: 760; border-radius: 13px; color: #18476a; background: #e2effd }
+.b { background: #f1e7fc; color: #653e8d }
+.desk .mark { color: var(--teal); background: var(--mint) }
+.desk { border-top: 4px solid var(--teal); padding-top: 19px }
+.form { gap: 19px }
+.hint,.good,.wait,.neutral,#error { background: var(--sand); padding: 14px 16px; border-radius: 13px; color: #704707 }
+.neutral { background: var(--paper); color: var(--ink) }
+.good { background: var(--mint); color: #005344 }
+.hint p,.good p,.wait p { color: inherit; margin-top: 5px }
+#error { margin-top: 15px; background: #ffe2dc; color: #8c241b }
+.timeline { list-style: none; margin: 0; padding: 0 }
+.timeline li { display: flex; gap: 12px; position: relative; align-items: flex-start; padding-bottom: 17px }
+.timeline li:last-child { padding-bottom: 0 }
+.timeline li:not(:last-child)::after { content: ""; position: absolute; width: 2px; left: 12px; top: 27px; height: calc(100% - 28px); background: var(--line) }
+.tick { display: grid; place-items: center; font-size: .85rem; font-weight: 800; border: 1px solid #b5c5bd; color: var(--muted); width: 26px; height: 26px; border-radius: 50%; flex: none }
+.done .tick { color: white; background: var(--teal); border-color: var(--teal) }
+.timeline small,.stamp { display: block; font-variant-numeric: tabular-nums; margin-top: 2px }
+.done small { color: var(--teal) }
+.case { border: 1px solid var(--line); border-radius: 14px; padding: 16px; gap: 10px }
+.case button { min-height: 44px }
+.empty { padding: 30px 12px; border: 2px dashed #dce5df; border-radius: 12px; text-align: center }
+.empty svg { display: block; margin: 0 auto 12px; color: #65827b }
+.empty p { margin-top: 6px }
+details { margin-top: 17px; padding: 15px 20px; border-radius: 15px }
+summary { font-weight: 680; cursor: pointer; padding: 5px 0 }
+details .stack,details .actions { margin-top: 12px }
+details ol { padding-left: 22px }
+details li { margin-bottom: 8px }
+.actions { flex-wrap: wrap }
+.actions button { font-size: .91rem }
+.single { max-width: 540px }
+.single .card,.single .transport { width: 100% }
+.single .transport button { width: 100% }
+.single .cardhead { padding-bottom: 14px }
+.roles button { text-align: left; padding: 18px }
+.roles button small { display: block; font-weight: 450; margin-top: 6px }
+.codes { font-family: ui-monospace, monospace; font-size: 1.1rem; white-space: pre-wrap; overflow-wrap: anywhere }
+#link { margin: 0 0 18px }
+#link:empty { display: none }
+#feedback { font-weight: 600; color: var(--teal) }
+@media (max-width: 1000px) {
+  .grid { grid-template-columns: repeat(2, minmax(0,1fr)) }
+  .desk { grid-column: 1 / -1 }
+  .route { display: none }
+}
+@media (max-width: 695px) {
+  .wrap { width: calc(100% - 28px) }
+  .mast { min-height: 59px; gap: 6px }
+  .brand { font-size: 23px; gap: 4px }
+  .brand svg { width: 29px }
+  .brand small { display: none }
+  .labels { font-size: 11px; gap: 7px; letter-spacing: .03em }
+  .labels b { padding: 4px 7px }
+  .headline { margin: 19px 0 16px; gap: 8px }
+  .grid { grid-template-columns: 1fr; gap: 14px; margin-top: 14px }
+  .card,.transport { padding: 17px; border-radius: 16px }
+  .transport { gap: 13px }
+  .transport .radio { gap: 11px }
+  .transport .symbol { width: 43px; height: 43px }
+  .transport button,.actions button { width: 100% }
+  .transport h2 { font-size: 1.11rem }
+  .stack { gap: 14px }
+  .cardhead { padding-bottom: 12px }
+  .case { padding: 12px }
+  details { padding: 12px 15px }
+}

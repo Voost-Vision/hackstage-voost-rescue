@@ -1,0 +1,417 @@
+"use strict";
+
+(() => {
+  const $ = id => document.getElementById(id);
+  const native = window.Voost;
+  const storageKey = native ? "voost.local.1" : "voost.simulation.1";
+  const name = slot => slot === 0 ? "A" : "B";
+  const seconds = ms => (Math.max(0, ms) / 1000).toFixed(1).replace(".", ",") + " s";
+  const time = ms => new Date(ms).toLocaleTimeString("ro-RO", { hour12: false });
+  const symbol = path => '<svg width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 32 32" aria-hidden="true">' + path + '</svg>';
+  const waves = symbol('<circle cx="16" cy="16" r="2"/><path d="M11 10a8 8 0 0 0 0 12m10-12a8 8 0 0 1 0 12M7 6a13 13 0 0 0 0 20M25 6a13 13 0 0 1 0 20"/>');
+  const display = symbol('<rect x="3" y="5" width="26" height="18" rx="3"/><path d="M16 23v4m-6 0h12M9 15h4l2-4 3 8 2-4h3"/>');
+  let session;
+  let desk;
+  let phones = [];
+  let generation = 0;
+  let linkEpoch = 0;
+  let mask = 0;
+  let count = 0;
+  let status = "dial";
+  let relay = false;
+  let hold = false;
+  let first = null;
+  let simulation = false;
+  let grouped = false;
+  let busy = [false, false];
+
+  function error(message) {
+    $("error").hidden = !message;
+    $("error").textContent = message || "";
+  }
+
+  function failure() {
+    error("Nu am putut salva sau procesa mesajul. Verifică spațiul local și suportul Web Crypto. Nicio confirmare nouă.");
+  }
+
+  function persist(next) {
+    localStorage.setItem(storageKey, JSON.stringify(next));
+    session = next;
+  }
+
+  function save(key, g) {
+    return value => {
+      if (generation !== g) throw new Error("Sesiune închisă");
+      persist({ ...session, [key]: value });
+    };
+  }
+
+  function choose(role, code) {
+    const next = { role };
+    if (role === "phone") next.code = code;
+    if (["desk", "combined", "sim"].includes(role)) next.codes = [Mesh.newCode(0), Mesh.newCode(1)];
+    persist(next);
+    start();
+  }
+
+  function configure() {
+    if (!native) return;
+    let role = -1;
+    if (session.role === "desk") role = 2;
+    if (session.role === "relay" && relay) role = 3;
+    if (session.role === "combined") role = 4;
+    if (session.role === "phone") role = Mesh.slotOf(session.code);
+    native.configure(role);
+  }
+
+  function start() {
+    generation++;
+    linkEpoch++;
+    mask = count = 0;
+    relay = hold = false;
+    first = desk = null;
+    phones = [];
+    busy = [false, false];
+    status = "dial";
+    simulation = session.role === "sim";
+    grouped = simulation || session.role === "combined";
+    $("mode").textContent = simulation ? "Simulare" : "Bluetooth";
+    $("reset").hidden = !session.role;
+    document.querySelector("main").classList.toggle("single", !grouped);
+    error();
+    if (!session.role) {
+      $("title").textContent = "Alege rolul";
+      $("app").innerHTML = `<div class="stack roles">
+        <p>Folosește câte un dispozitiv pentru fiecare rol. Ține aplicația deschisă.</p>
+        <button data-role="phone">Participant<small>Trimit o alertă de exercițiu.</small></button>
+        ${native.ios ? "" : '<button data-role="relay">Releu<small>Transmit mesaje criptate între telefoane și dispecerat.</small></button>'}
+        <button data-role="desk">Dispecerat<small>Văd alertele și aleg ce caz preiau.</small></button>
+        ${native.ios ? "" : '<button data-role="combined">Probă cu două dispozitive<small>Participanți și dispecerat aici. Releu Bluetooth pe alt dispozitiv.</small></button>'}
+        <button data-role="sim">Simulare locală<small>Toate rolurile pe ecran, fără radio.</small></button>
+      </div>`;
+      configure();
+      return;
+    }
+    const g = generation;
+    if (session.codes) desk = new Mesh.Desk(session.codes, session.cases || [], save("cases", g));
+    const codes = grouped ? session.codes : session.code ? [session.code] : [];
+    for (const code of codes) {
+      const slot = Mesh.slotOf(code);
+      phones[slot] = new Mesh.Phone(code, session["phone" + slot] || null, save("phone" + slot, g));
+    }
+    $("title").textContent = ({
+      sim: "A ajuns alerta mea?", desk: "Dispecerat", phone: "Alerta mea",
+      relay: "Releu Bluetooth", combined: "Probă cu două dispozitive"
+    })[session.role];
+    $("app").innerHTML = `
+      ${session.role === "combined" ? '<p class="neutral">Roluri grupate pe acest ecran. Alerta și răspunsul trec prin celălalt dispozitiv, prin Bluetooth.</p>' : ""}
+      <div id="link" aria-live="polite"></div>
+      ${simulation || session.role === "relay" ? '<section id="relay" class="transport"></section>' : ""}
+      <div class="${grouped ? "grid" : "stack"}">
+        ${phones.map(p => '<section id="phone' + p.slot + '" class="card stack"></section>').join("")}
+        ${desk ? '<section class="card stack desk"><div class="cardhead"><span class="mark">' + display +
+          '</span><div><h2>Dispecerat</h2><p class="fine" id="total"></p></div></div><div id="cases" class="stack" aria-live="polite"></div><div id="codes"></div></section>' : ""}
+      </div>
+      ${simulation ? controls() : ""}`;
+    if (session.role === "desk") {
+      $("codes").innerHTML = `<details open><summary>Coduri de participant</summary>
+        <p class="fine">Arată fiecărui participant doar codul său. Releul nu are nevoie de coduri.</p>
+        ${session.codes.map((code, i) => '<p class="codes">' + name(i) + ' · ' + code.match(/.{4}/g).join(" ") + '</p>').join("")}
+      </details>`;
+    }
+    if (simulation || session.role === "relay") renderRelay();
+    phones.forEach(drawPhone);
+    if (desk) drawDesk();
+    if (!simulation) drawLink();
+    configure();
+    tick();
+  }
+
+  function setup() {
+    $("title").textContent = "Telefon participant";
+    $("app").innerHTML = `<div class="card stack">
+      <label>Codul de la dispecerat<input id="code" inputmode="numeric" autocomplete="off" placeholder="0000 0000 0000 0000" maxlength="19"></label>
+      <p class="fine">Folosește doar codul de exercițiu de 16 cifre. Nu îl arăta voluntarului.</p>
+      <button class="main" id="join">Continuă</button><button id="back">Înapoi</button></div>`;
+    $("code").focus();
+  }
+
+  function controls() {
+    return `<details id="experiments"><summary>Testează o întârziere sau o copie</summary>
+      <div class="actions">
+        <button id="hold">Blochează răspunsurile</button>
+        <button id="repeat" disabled>Retrimite alerta A</button>
+        <button id="replay" disabled>Redă prima confirmare A</button>
+        <button id="wrong" disabled>Trimite copia A spre B</button>
+      </div><p id="feedback" aria-live="polite"></p></details>
+      <details><summary>Demonstrație într-un minut</summary><ol>
+        <li>Cu releul oprit, trimite A. Oprește încercarea și observă durata fără răspuns. Reia aceeași alertă.</li>
+        <li>Pornește releul. Când vezi primirea pe A, oprește releul și preia cazul A la dispecerat.</li>
+        <li>Verifică telefonul A. Pornește releul din nou. Preluarea se confirmă, rămâne un singur caz.</li>
+        <li>Trimite B din același loc. Repetă alerta A și redă prima confirmare. B rămâne doar cu primirea confirmată.</li>
+      </ol></details>`;
+  }
+
+  function drawLink() {
+    if (!$("link") || simulation) return;
+    const isRelay = session.role === "relay";
+    if (isRelay && !relay) {
+      $("link").innerHTML = '<p>Pe acest dispozitiv nu se afișează repere, motive sau coduri. Mesajele sunt criptate.</p>';
+      return;
+    }
+    const bits = [0, 1, 2].filter(i => mask & (1 << i)).map(i => ["A", "B", "dispecerat"][i]);
+    const setupHint = native.ios ? "Apropie-te de releul BLE pornit." : "Asociază în setările Bluetooth un singur releu numit Voost sau V2.";
+    const hints = {
+      disabled: "Pornește Bluetooth în setările dispozitivului.",
+      pair: setupHint, dial: "Se caută releul…", listen: "Releul așteaptă conexiuni.",
+      retry: "Legătură întreruptă. Încercăm din nou.",
+      permission: "Este necesar accesul la dispozitivele din apropiere.",
+      unsupported: "Acest dispozitiv nu oferă conexiunea necesară.",
+      ready: "Conectat la releu."
+    };
+    const text = isRelay || grouped
+      ? (bits.length ? "Conectate prin releu · " + bits.join(", ") : hints[status])
+      : mask ? hints.ready : hints[status];
+    $("link").innerHTML = '<div class="' + (mask ? 'good' : 'hint') + '">' + (text || hints.dial) +
+      (status === "permission" ? ' <button id="permission">Acordă acces</button>' : '') + '</div>';
+  }
+
+  function renderRelay() {
+    const root = $("relay");
+    root.classList.toggle("live", relay);
+    root.innerHTML = `<div class="radio"><span class="symbol">${waves}</span><div>
+      <h2>Releu ${relay ? "pornit" : "oprit"}</h2><p class="fine" id="relayInfo"></p>
+      </div></div>${simulation ? '<div class="route" aria-hidden="true"><span>A + B</span><i></i><span>Releu</span><i></i><span>Dispecerat</span></div>' : ""}
+      <button id="switch">${relay ? "Oprește" : "Pornește"} releul</button>`;
+    updateCount();
+  }
+
+  function updateCount() {
+    if ($("relayInfo")) $("relayInfo").textContent = relay ? count + " pachete criptate transmise" :
+      (simulation ? "Nu există traseu direct către dispecerat." : "Transmiterea este oprită.");
+    if (simulation) {
+      $("repeat").disabled = !relay || !phones[0].state;
+      $("replay").disabled = $("wrong").disabled = !relay || !first || hold;
+    }
+  }
+
+  const choices = values => values.map((value, i) => '<option value="' + i + '">' + value + '</option>').join("");
+  function step(label, at, s, index) {
+    const confirmed = at !== null;
+    const detail = confirmed ? time(at) + (index ? " · după " + seconds(at - s.sent) : "") : "Fără confirmare";
+    return `<li class="${confirmed ? 'done' : ''}"><span class="tick">${confirmed ? "✓" : index + 1}</span>
+      <div><strong>${label}</strong><small>${detail}</small></div></li>`;
+  }
+
+  function drawPhone(phone) {
+    const i = phone.slot;
+    const s = phone.state;
+    const root = $("phone" + i);
+    let html = `<div class="cardhead"><span class="mark ${i ? 'b' : ''}">${name(i)}</span>
+      <div><h2>Telefon ${name(i)}</h2><p class="fine">Participant · fără semnal mobil</p></div></div>`;
+    if (!s) {
+      html += `<div class="stack form">
+        <label>Reper fictiv<select id="place${i}">${choices(Mesh.places)}</select></label>
+        <label>Ce se întâmplă?<select id="reason${i}">${choices(Mesh.reasons)}</select></label>
+        <button class="main" data-send="${i}">Trimite alerta ${name(i)}</button>
+        <p class="fine">Mesajul este criptat. Voluntarul nu îi poate citi conținutul.</p></div>`;
+    } else {
+      const received = s.received !== null;
+      const taken = s.taken !== null;
+      const active = s.until !== null;
+      const label = taken ? "Preluare confirmată" : received ? "Primire confirmată" : "Livrare neconfirmată";
+      const note = taken ? "Un operator a preluat cazul. Sosirea ajutorului nu este confirmată." :
+        received ? "Alerta a ajuns la dispecerat. Încă nu ai confirmarea preluării." :
+        active ? "Apropie-te de un releu. Telefonul reîncearcă automat." : "Poți relua aceeași alertă când ai un releu în apropiere.";
+      html += `<div><strong>${Mesh.places[s.place]}</strong><p>${Mesh.reasons[s.reason]}</p></div>
+        <div class="${received ? "good" : "wait"}" role="status"><strong>${label}</strong><p>${note}</p></div>
+        <ol class="timeline">
+          ${step("Trimitere inițiată", s.sent, s, 0)}
+          ${step("Primire la dispecerat", s.received, s, 1)}
+          ${step("Preluare de către operator", s.taken, s, 2)}
+        </ol>`;
+      if (!taken) {
+        html += active ? `<p class="fine" id="timer${i}"></p><button data-stop="${i}">Oprește încercarea</button>` :
+          `<p class="fine">Încercare oprită. Cazul deja primit rămâne la dispecerat.</p><button class="main" data-resume="${i}">Reia aceeași alertă</button>`;
+      }
+      if (s.stops.length) {
+        html += s.stops.map(stop => '<small>' + (stop.received ? "Fără preluare confirmată" : "Fără răspuns") +
+          " după " + seconds(stop.at - s.sent) + " de la trimitere.</small>").join("");
+      }
+    }
+    root.innerHTML = html;
+    timer(phone);
+    updateCount();
+  }
+
+  function timer(phone) {
+    const element = $("timer" + phone.slot);
+    if (element && phone.state) element.textContent = "Verificăm răspunsul încă " +
+      Math.max(0, Math.ceil((phone.state.until - Date.now()) / 1000)) + " s. Ține aplicația deschisă.";
+  }
+
+  function drawDesk() {
+    const cases = desk.state;
+    const taken = cases.filter(c => c.taken !== null).length;
+    $("total").textContent = (cases.length === 1 ? "1 caz" : cases.length + " cazuri") +
+      " · " + (taken === 1 ? "1 preluat" : taken + " preluate");
+    $("cases").innerHTML = cases.length ? cases.map((c, i) => `<article class="case stack">
+      <div class="row"><h3>Caz ${name(c.slot)}</h3><span class="fine">Primit la ${time(c.received)}</span></div>
+      <div><strong>${Mesh.places[c.place]}</strong><p>${Mesh.reasons[c.reason]}</p></div>
+      ${c.taken === null ? '<button class="main" data-take="' + i + '">Preiau cazul ' + name(c.slot) + '</button>' :
+        '<div class="good"><strong>Preluat la ' + time(c.taken) + '</strong><small class="stamp">Reacție operator · ' +
+        seconds(c.taken - c.received) + '</small></div>'}
+      </article>`).join("") : `<div class="empty">${display}<h3>Nicio alertă primită</h3>
+        <p class="fine">Cazurile apar aici după ce trec prin releu.</p></div>`;
+  }
+
+  // Every transfer crosses a transport boundary, including the return path.
+  function transmit(port, slot, packet) {
+    if (!simulation) {
+      if (mask & (1 << port)) native.send(port, slot, packet);
+      return;
+    }
+    if (!relay || (port === 2 && hold)) return;
+    const epoch = linkEpoch;
+    const destination = port === 2 ? slot : 2;
+    setTimeout(() => {
+      if (!relay || epoch !== linkEpoch || (port === 2 && hold)) return;
+      count++;
+      updateCount();
+      window.meshFrame(destination, slot, packet);
+    }, 140);
+  }
+
+  window.meshFrame = async (port, slot, packet) => {
+    const g = generation;
+    const epoch = linkEpoch;
+    try {
+      if (port === 2 && desk) {
+        const before = desk.state.length;
+        const reply = await desk.receive(slot, packet);
+        if (!reply || g !== generation) return;
+        if (desk.state.length !== before) drawDesk();
+        if (simulation && slot === 0 && !first) first = reply;
+        if (epoch === linkEpoch) transmit(2, slot, reply);
+      } else if (port === slot && phones[slot]) {
+        const phone = phones[slot];
+        if (await phone.confirm(packet) && g === generation) drawPhone(phone);
+      }
+    } catch { if (g === generation) failure(); }
+  };
+
+  window.meshLink = (bits, forwarded, state) => {
+    if (simulation) return;
+    const changed = mask !== bits;
+    mask = bits;
+    status = state;
+    count = forwarded;
+    drawLink();
+    updateCount();
+    if (changed) tick();
+  };
+
+  function attempt(phone) {
+    const active = phone.state && phone.state.until !== null;
+    const packet = phone.outgoing();
+    if (packet) transmit(phone.slot, phone.slot, packet);
+    else if (active) drawPhone(phone);
+    timer(phone);
+  }
+
+  function tick() {
+    try { phones.forEach(attempt); } catch { failure(); }
+  }
+
+  async function handle(button) {
+    const data = button.dataset;
+    const id = button.id;
+    if (data.role) return data.role === "phone" ? setup() : choose(data.role);
+    if (id === "back") return start();
+    if (id === "join") {
+      const code = $("code").value.replace(/\s/g, "");
+      try { Mesh.slotOf(code); } catch (e) { error(e.message); return; }
+      return choose("phone", code);
+    }
+    if (id === "permission") return configure();
+    if (id === "reset") {
+      if (!confirm("Ștergi datele acestei runde de pe acest dispozitiv?")) return;
+      localStorage.removeItem(storageKey);
+      session = {};
+      return native ? start() : choose("sim");
+    }
+    if (id === "switch") {
+      relay = !relay;
+      linkEpoch++;
+      if (native && !simulation) {
+        mask = count = 0;
+        status = "listen";
+        configure();
+        drawLink();
+      }
+      renderRelay();
+      tick();
+      return;
+    }
+    if (id === "hold") {
+      hold = !hold;
+      button.textContent = hold ? "Permite răspunsurile" : "Blochează răspunsurile";
+      $("feedback").textContent = hold ? "Răspunsurile se opresc la releu." : "Răspunsurile circulă din nou.";
+      updateCount();
+      tick();
+      return;
+    }
+    if (id === "repeat") {
+      transmit(0, 0, phones[0].state.packet);
+      $("feedback").textContent = "Aceeași alertă A a fost retrimisă. Verifică numărul de cazuri.";
+      return;
+    }
+    if (id === "replay" || id === "wrong") {
+      const destination = id === "wrong" ? 1 : 0;
+      const accepted = await phones[destination].confirm(first);
+      if (accepted) drawPhone(phones[destination]);
+      $("feedback").textContent = "Telefon " + name(destination) + (accepted ? " · confirmare primită." : " · copie ignorată.");
+      return;
+    }
+    if (data.take !== undefined) {
+      const c = desk.state[Number(data.take)];
+      if (c && desk.take(c.id, c.slot)) drawDesk();
+      return;
+    }
+    if (data.send !== undefined) {
+      const slot = Number(data.send);
+      const phone = phones[slot];
+      if (busy[slot]) return;
+      busy[slot] = button.disabled = true;
+      try {
+        await phone.send(Number($("place" + slot).value), Number($("reason" + slot).value));
+        if (phones[slot] === phone) { drawPhone(phone); attempt(phone); }
+      } finally {
+        busy[slot] = button.disabled = false;
+      }
+    }
+    if (data.stop !== undefined || data.resume !== undefined) {
+      const phone = phones[Number(data.stop ?? data.resume)];
+      if (data.stop !== undefined) phone.stop();
+      else phone.resume();
+      drawPhone(phone);
+      attempt(phone);
+    }
+  }
+
+  document.addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (button && !button.disabled) handle(button).catch(failure);
+  });
+  setInterval(tick, 1500);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+  try {
+    if (!crypto.subtle) throw new Error("Web Crypto");
+    session = JSON.parse(localStorage.getItem(storageKey) || "{}");
+    if (!native && !session.role) choose("sim");
+    else start();
+  } catch {
+    $("reset").hidden = false;
+    failure();
+  }
+})();

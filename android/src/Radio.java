@@ -86,7 +86,7 @@ final class Radio implements Closeable {
     private BluetoothDevice relay() {
         BluetoothDevice result = null;
         for (BluetoothDevice peer : adapter.getBondedDevices()) {
-            if ("Voost".equalsIgnoreCase(peer.getName()) || (android.os.Build.VERSION.SDK_INT >= 31 && "Voost".equalsIgnoreCase(peer.getAlias()))) {
+            if ("V2".equalsIgnoreCase(peer.getName()) || "Voost".equalsIgnoreCase(peer.getName()) || (android.os.Build.VERSION.SDK_INT >= 31 && "Voost".equalsIgnoreCase(peer.getAlias()))) {
                 if (result != null) return null;
                 result = peer;
             }
