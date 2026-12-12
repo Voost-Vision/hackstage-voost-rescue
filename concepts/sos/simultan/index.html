@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Alerte simultane · Voost Rescue Mesh · Exercițiu</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="../../../web/mesh.js"></script>
+  <script defer src="exercise.js"></script>
+  <script defer src="map.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6m-5 0v7L4 19a1.5 1.5 0 0 0 1.4 2h13.2a1.5 1.5 0 0 0 1.4-2l-6-9V3M8 14h8"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M8 8a6 6 0 0 0 0 8m8-8a6 6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-sort" viewBox="0 0 24 24"><path d="M8 20V4L4 8m4-4 4 4m4-2h5m-5 6h4m-4 6h2"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 13 4 4 10-10"/></symbol>
+    <symbol id="i-take" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15m6-12v15"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10q0 5-8 12-8-7-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+    <symbol id="i-frame" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+    <symbol id="i-delay" viewBox="0 0 24 24"><path d="M3 9a9 9 0 1 1 0 6M3 4v5h5m4-2v5l-3 2"/></symbol>
+    <symbol id="i-future" viewBox="0 0 24 24"><path d="M21 9a9 9 0 1 0 0 6m0-11v5h-5m-4-2v5l3 2"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 10a8.5 8.5 0 1 1 1 7M4 4v6h6"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8m-8 4h8m-8 4h5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-group" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><path d="M2 20v-1a6 6 0 0 1 12 0v1M15 5a3 3 0 1 1 0 6m1 3a6 6 0 0 1 6 6"/></symbol>
+  </svg>
+
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 42 36" width="37" height="34" aria-hidden="true">
+        <path d="M1 3h10l10 18 5 10-2 3h-7Z" fill="#6fe7cc"/>
+        <path d="M17 3h10l-5 9ZM31 3h10L24 34H17Z" fill="#36c8bc"/>
+      </svg>Voost
+    </div>
+    <span class="division">Dispecerat</span>
+    <span class="badge"><svg class="icon"><use href="#i-flask"/></svg>Exercițiu <b>·</b> Simulare</span>
+    <button id="relay" role="switch" aria-checked="true" title="Oprește releul simulat">
+      <svg class="icon"><use href="#i-link"/></svg><span>Releu activ</span><i></i>
+    </button>
+    <div class="clock" title="Ceas de exercițiu. Timpul avansează la comenzi.">
+      <svg class="icon"><use href="#i-clock"/></svg><time id="clock" aria-label="Ora simulată">21:14:32</time>
+    </div>
+  </header>
+
+  <main>
+    <aside aria-label="Lista alertelor și telefoanele simulate">
+      <div class="list-title"><h1>Alerte simultane</h1><span id="count"></span></div>
+      <div id="queue">
+        <div class="group"><h2>De preluat <span id="waiting"></span></h2>
+          <button id="sort"><span>Ora primirii</span><svg class="icon"><use href="#i-sort"/></svg></button>
+        </div>
+        <div id="openCases"></div>
+        <div class="group"><h2>Preluate <span id="taken"></span></h2><span>Ora preluării</span></div>
+        <div id="takenCases"></div>
+      </div>
+      <section id="phones" aria-label="Stare pe fiecare telefon">
+        <div class="phone-title"><h2>Telefoane simulate</h2><button id="pair">Probă A/B</button></div>
+        <div id="phoneA" class="phone"></div>
+        <div id="phoneB" class="phone"></div>
+      </section>
+    </aside>
+    <section id="board" aria-label="Hartă și caz selectat">
+      <div id="map">
+        <img id="park" src="parc.svg" alt="" draggable="false">
+        <div id="labels" aria-hidden="true"></div>
+        <svg id="lines" aria-hidden="true"></svg>
+        <div id="markers" role="group" aria-label="Selectează un SOS pe hartă"></div>
+        <div class="map-title"><svg class="icon"><use href="#i-map"/></svg>Parcul Aurora<span>Hartă fictivă</span></div>
+        <div class="north" aria-label="Nord">N<svg width="20" height="22" viewBox="0 0 20 22"><path d="M10 1 1 21l9-5 9 5Z" fill="#26394a"/><path d="M10 1v15l9 5Z" fill="#9cadb8"/></svg></div>
+        <div id="scale"></div>
+        <div class="zoom">
+          <button id="plus" aria-label="Mărește harta" title="Mărește harta"><svg class="icon"><use href="#i-plus"/></svg></button>
+          <button id="minus" aria-label="Micșorează harta" title="Micșorează harta"><svg class="icon"><use href="#i-minus"/></svg></button>
+          <button id="fit" aria-label="Arată toate alertele" title="Arată toate alertele"><svg class="icon"><use href="#i-frame"/></svg></button>
+        </div>
+      </div>
+      <section id="detail" aria-label="Detaliile cazului" aria-live="polite">
+        <div class="position" id="origin"></div>
+        <div class="position" id="last"></div>
+        <div id="action"></div>
+      </section>
+      <div id="feedback" role="status"></div>
+    </section>
+  </main>
+  <footer>
+    <div class="simulation"><svg class="icon"><use href="#i-flask"/></svg>Simulare</div>
+    <button id="add"><svg class="icon"><use href="#i-plus"/></svg>SOS nou</button>
+    <button id="update"><svg class="icon"><use href="#i-target"/></svg>Poziție nouă</button>
+    <button id="late"><svg class="icon"><use href="#i-delay"/></svg>Mesaj întârziat</button>
+    <button id="advance"><svg class="icon"><use href="#i-future"/></svg>+5 min</button>
+    <button id="history"><svg class="icon"><use href="#i-list"/></svg>Jurnal</button>
+    <button id="reset"><svg class="icon"><use href="#i-reset"/></svg>Resetare</button>
+  </footer>
+  <dialog id="modal">
+    <div class="dialog-top">Exercițiu · Simulare<button id="close" aria-label="Închide"><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <div id="content"></div>
+  </dialog>
+  <noscript>Activează JavaScript pentru a porni exercițiul local.</noscript>
+</body>
+</html>
