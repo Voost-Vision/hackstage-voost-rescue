@@ -104,6 +104,7 @@
     for (const [action, show] of Object.entries(visible)) {
       $('[data-action="' + action + '"]').hidden = !show;
     }
+    $(".receipt").hidden = !visible.take;
     $("#pending").hidden = !paused;
     $("#pending").textContent = taken
       ? "La stație, cazul este preluat. Confirmarea așteaptă reconectarea."

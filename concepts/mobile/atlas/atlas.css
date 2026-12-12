@@ -312,6 +312,16 @@ footer {
 .notice { font-size: 12px }
 .bar button[data-action] { font-size: 13px; gap: 6px; margin-left: auto; color: #19534b }
 .manual { gap: 9px }
+/* Același punct de atingere nu trebuie să confirme ambele etape. */
+[data-state="received"] .manual::before {
+  content: "✓  Primită";
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+  color: #146958;
+  text-align: center;
+  margin-bottom: 10px;
+}
 .manual button {
   font-size: 13px;
   color: #184d47;

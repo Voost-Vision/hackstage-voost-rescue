@@ -222,7 +222,9 @@ body:not([data-state="ready"]) .position h2 { font-size: 1rem; margin-block: 2px
 .simhead h2 { font-size: .85rem; font-weight: 630 }
 .simhead button { gap: 6px; padding-inline: 6px; margin-right: -6px }
 .simhead svg { width: 16px; height: 16px }
-.buttons { display: flex; gap: 8px; flex-wrap: wrap }
+.buttons { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px }
+.receipt { align-self: center; text-align: center; color: var(--signal); font-size: .83rem }
+.simhead [data-action="pause"],.simhead [data-action="resume"] { margin: 0; text-decoration: underline; text-underline-offset: 3px }
 .buttons button, #change button {
   color: #f0f4fc;
   background: #232b39;
@@ -268,6 +270,7 @@ dialog::backdrop { background: #030712b8 }
   .position p { font-size: .77rem }
   .position svg { width: 40% }
   #route div { font-size: .79rem; gap: 6px; min-height: 32px }
+  .simhead, .simhead h2 { font-size: .77rem }
   .buttons button { font-size: .81rem; padding: 9px 6px }
 }
 @media (max-height: 600px) {

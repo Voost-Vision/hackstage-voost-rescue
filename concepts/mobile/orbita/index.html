@@ -110,14 +110,15 @@
       <section id="sim" hidden aria-label="Comenzi de simulare">
         <div class="simhead">
           <h2>Simulare <span id="case"></span></h2>
+          <button data-action="pause">Întrerupe returul</button>
+          <button data-action="resume">Reconectează</button>
           <button data-action="reset"><svg aria-hidden="true"><use href="#reset"/></svg>Reset</button>
         </div>
         <div class="buttons">
           <button data-action="receive">Confirmă primirea</button>
           <button data-action="expire">Fără răspuns</button>
+          <span class="receipt">Primire confirmată</span>
           <button data-action="take">Operatorul preia cazul</button>
-          <button data-action="pause">Întrerupe returul</button>
-          <button data-action="resume">Reconectează</button>
         </div>
         <p id="pending" hidden></p>
       </section>
