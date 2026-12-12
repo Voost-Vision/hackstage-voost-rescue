@@ -34,7 +34,10 @@ module.exports = dir => {
     public PackageManager getPackageManager() { return new PackageManager(); }
     public <T> T getSystemService(Class<T> type) { return type.cast(manager); }`);
   source("os", "Build", "public static class VERSION { public static int SDK_INT = 33; }");
-  source("os", "ParcelUuid", "public ParcelUuid(UUID value) {}");
+  source("os", "ParcelUuid", `
+    private final UUID value;
+    public ParcelUuid(UUID value) { this.value = value; }
+    public UUID getUuid() { return value; }`);
   source("os", "SystemClock", `
     static long now;
     public static long uptimeMillis() { return now; }
@@ -86,9 +89,22 @@ module.exports = dir => {
     public static final int SCAN_FAILED_FEATURE_UNSUPPORTED = 4, SCAN_FAILED_SCANNING_TOO_FREQUENTLY = 6;
     public void onScanResult(int type, ScanResult result) {}
     public void onScanFailed(int code) {}`);
+  le("ScanRecord", `
+    private final List<ParcelUuid> ids;
+    public ScanRecord(List<ParcelUuid> ids) { this.ids = ids; }
+    public List<ParcelUuid> getServiceUuids() { return ids; }`);
   le("ScanResult", `
     private final BluetoothDevice device;
-    public ScanResult(BluetoothDevice device) { this.device = device; }
+    private final ScanRecord record;
+    private final int rssi;
+    public ScanResult(BluetoothDevice device) { this(device, null, -65); }
+    public ScanResult(BluetoothDevice device, ScanRecord record, int rssi) {
+      this.device = device;
+      this.record = record;
+      this.rssi = rssi;
+    }
+    public ScanRecord getScanRecord() { return record; }
+    public int getRssi() { return rssi; }
     public boolean isConnectable() { return device != null; }
     public BluetoothDevice getDevice() { return device; }`);
   le("BluetoothLeScanner", `
