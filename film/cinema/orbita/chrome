@@ -1,0 +1,2 @@
+#!/bin/bash
+exec /usr/bin/google-chrome --use-angle=gl --ozone-platform=x11 "$@"

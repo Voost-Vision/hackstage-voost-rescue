@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ro">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' file:">
+<title>Voost Rescue Mesh · Exercițiu · Simulare 3D</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;font:16px/1.45 system-ui,sans-serif;background:#080e1a;color:#edf4ff}
+body{margin:0 auto;width:min(1440px,94%);padding:22px 0}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(20px,2.1vw,36px);margin:0;letter-spacing:-.05em}
+header b,small{font-size:13px;font-weight:650;letter-spacing:.055em;color:#ffbd83}
+video{display:block;width:100%;aspect-ratio:16/9;background:#080e1a;max-height:73vh;margin:16px auto;border-radius:12px}
+section{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:0 0 16px}
+button{color:inherit;background:#101b30;border:1px solid #293852;border-radius:12px;padding:12px;text-align:left;cursor:pointer;font:inherit;font-weight:600}
+button[aria-current=true],button:hover{border-color:#6bf3d0;background:#112c34}
+button:focus-visible{outline:2px solid #ffbd83}
+small{display:block;color:#86e9d1;font-variant-numeric:tabular-nums;margin-bottom:3px}
+footer{color:#b4c5d9;font-size:14px}
+a{color:#99ceff}
+@media(max-width:980px){section{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:540px){section{grid-template-columns:repeat(2,1fr)}button{padding:9px;font-size:14px}}
+</style>
+<header><h1>Voost Rescue Mesh</h1><b>EXERCIȚIU · SIMULARE 3D</b></header>
+<video controls playsinline preload="metadata" poster="poster.jpg" src="../build/voost-beach-please.mp4" aria-label="Voost Rescue Mesh în decorul 3D Beach, Please!"></video>
+<section aria-label="Salt la un moment din film">
+<button data-start="0"><small>00:00</small>Festivalul</button>
+<button data-start="6"><small>00:06</small>Trimiterea SOS</button>
+<button data-start="14"><small>00:14</small>Releul voluntar</button>
+<button data-start="23"><small>00:23</small>Dispeceratul</button>
+<button data-start="28"><small>00:28</small>Primirea și pauza</button>
+<button data-start="32"><small>00:32</small>Preluarea lui A</button>
+</section>
+<footer><span>Reconstrucție estimativă Beach, Please! · Poziții fictive · Fără transmisii radio reale</span>
+<a href="../build/voost-beach-please.mp4">Deschide fișierul MP4</a></footer>
+<script>
+const film=document.querySelector('video'), buttons=[...document.querySelectorAll('button')];
+function current(){
+  const active=buttons.filter(b=>Number(b.dataset.start)<=film.currentTime).at(-1);
+  buttons.forEach(b=>b.setAttribute('aria-current',String(b===active)));
+}
+buttons.forEach(b=>b.onclick=()=>{film.currentTime=Number(b.dataset.start);film.play().catch(()=>film.focus());current()});
+film.ontimeupdate=current;current();
+</script>
+</html>
