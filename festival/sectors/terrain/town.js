@@ -3,7 +3,7 @@ import {Surface, texture, patches} from './mesh.js'
 import {blocks, avenues, boulevard} from './roads.js'
 
 // Eight storeys by eight bays. The two maps agree on shutters and dark rooms.
-function facade(rng) {
+export function facade(rng) {
   const rooms = Array.from({length: 64}, () => rng())
   function pane(i, j, lit) {
     const room = rooms[(i >> 5) + 8 * (j >> 5)]
@@ -80,8 +80,12 @@ export function town(parent, rng) {
       walls.wall(b, c, h, color, 0, uv, Math.round(d / 3.45) / 8, floors / 8)
     }
     if (hotel || rng() > .78) {
-      roofs.box(x, h, z, w + .8, .48, d + .8, 0xd9cdbf)
-      roofs.box(x - w * .17, h + .48, z, w * .36, 1.8, d * .45, 0xa59f99)
+      if (hotel || z < 545) {
+        roofs.box(x, h, z, w + .8, .48, d + .8, 0xd9cdbf)
+        roofs.box(x - w * .17, h + .48, z, w * .36, 1.8, d * .45, 0xa59f99)
+      } else {
+        roofs.grid([z-d/2, z+d/2], 2, (pz, i) => [x + w*(i-.5), h, pz, 0xd9cdbf])
+      }
       if (hotel && z < 775) {
         for (let k = 1; k < floors; k++) {
           balconies.box(x, k * 3.13, z - d / 2 - .48, w, .29, 1.64, 0xfff9f0)
@@ -122,10 +126,10 @@ export function town(parent, rng) {
     }
   }
   // Volume joase în loturi discontinue, între drumul de coastă și faleză.
-  for (let z = -243; z <= 189; z+=36) {
+  for (let z = -171; z <= 189; z+=36) {
     for(let i=0;i<3;i++){
       const x=313+36*i
-      if(rng()<.41 || i===2 && z>100) continue
+      if((z < -110 && !i) || rng()<.41 || i===2 && z>100) continue
       yard(x,z,34,32,rng()>.57?0xb5b378:0xc9bb9a)
       if(rng()>.22)house(x,z+3,14+rng()*9,12+rng()*7,1+Math.floor(rng()*3),false)
     }
