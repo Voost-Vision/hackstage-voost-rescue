@@ -5,9 +5,12 @@
 #include <stdint.h>
 #include <string.h>
 
+enum { VSTRootLength = 5, VSTRouteProofLength = 2 + VSTRootLength };
+
 // One observation only. A second VRM UUID makes the advertisement ambiguous.
 typedef struct {
     bool service, route, rejected;
+    uint8_t root[VSTRootLength];
 } VSTAdvertisement;
 
 static inline void VSTObserve(VSTAdvertisement *ad, bool service, const uint8_t *uuid, size_t length) {
@@ -17,6 +20,8 @@ static inline void VSTObserve(VSTAdvertisement *ad, bool service, const uint8_t 
     static const uint8_t zero[8] = {0};
     if (ad->route || uuid[3] != 0x72 || !memcmp(uuid + 4, zero, 4) || memcmp(uuid + 8, zero, 8))
         ad->rejected = true;
+    else
+        memcpy(ad->root, uuid + 3, sizeof ad->root);
     ad->route = true;
 }
 
@@ -26,6 +31,13 @@ static inline bool VSTIsRoot(VSTAdvertisement ad) {
 
 enum { VSTPart = 16, VSTParts = 4, VSTLength = VSTParts * VSTPart, VSTCapacity = 8 };
 static const uint8_t VSTDeskRegistration[] = {0xf0, 2};
+
+// Extended registration (F0 04) checks all five route bytes on the relay.
+static inline void VSTRouteProof(const VSTAdvertisement *ad, uint8_t proof[VSTRouteProofLength]) {
+    proof[0] = 0xf0;
+    proof[1] = 4;
+    memcpy(proof + 2, ad->root, sizeof ad->root);
+}
 
 typedef struct {
     uint8_t slot, body[VSTLength];
