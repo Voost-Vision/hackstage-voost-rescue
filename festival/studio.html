@@ -10,6 +10,8 @@
 <body>
 <main id="stage">
   <canvas id="view" aria-label="Decor 3D de exercițiu" tabindex="0"></canvas>
+  <canvas class="chrome" id="control" aria-hidden="true" hidden></canvas>
+  <output class="chrome" id="deviation" hidden></output>
   <div id="brand"><i></i> Exercițiu · Reconstrucție 3D <span>Fără date radio</span></div>
   <div class="chrome" id="markers" hidden></div>
   <div class="chrome" id="explore"><span id="currentEdition"></span>
@@ -64,9 +66,12 @@
     </section>
     <section id="camera" hidden>
       <div id="optics"></div>
+      <div class="row"><button id="checkFrame">Cadru martor</button><button id="resetRoll">Orizont drept</button></div>
+      <label id="ctrlTools"><input id="showControl" type="checkbox" checked> Repere în cadrul martor</label>
+      <p>Cercuri aurii pentru citirile din filmare, puncte verzi pentru model. Abaterile sunt în pixeli la 1.080 × 1.080. Mută terenurile din Decor pentru comparație.</p>
       <div class="row"><button id="eye">Ochi · 1,70 m</button><button id="fly">Ridică la 90 m</button></div>
       <h2>Traseul de filmare</h2>
-      <select id="sequence" aria-label="Traseu"><option value="detailsTour">Fântână · jocuri · Arena</option><option value="coast">Litoral · din Schitu la festival</option><option value="circuit">Ansamblu · tur extins</option><option value="tour" selected>Survol · dinspre mare</option><option value="walk">Promenadă · la pas</option><option value="mine">Cadrele mele</option></select>
+      <select id="sequence" aria-label="Traseu"><option value="flight">Survol · 48 de perspective din filmare</option><option value="detailsTour">Fântână · jocuri · Arena</option><option value="coast">Litoral · din Schitu la festival</option><option value="circuit">Ansamblu · tur extins</option><option value="tour" selected>Survol · dinspre mare</option><option value="walk">Promenadă · la pas</option><option value="mine">Cadrele mele</option></select>
       <div id="seconds"></div>
       <button id="saveShot">＋ Memorează cadrul</button>
       <div id="shots"></div>

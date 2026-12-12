@@ -2,7 +2,7 @@ import * as T from 'three'
 import { Batch, Pools, group, TAU, sides, ink, teal, ivory, steel, coral, amber, warm } from './geometry.js'
 
 const white = 0xf3f5f6, pearl = 0xe0e5ff, rose = 0xff385e
-// Păstrăm punctul superior la 39,55 m și locul peronului.
+// Cote de atelier. index.js scalează întregul grup la cota butucului din survol.
 const count = 20, radius = 17.85, height = 21.7
 const point = (r, a, z) => [r * Math.sin(a), -r * Math.cos(a), z]
 

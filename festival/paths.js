@@ -1,3 +1,4 @@
+import {reference} from './perspectiva.js';
 import {shots as coastShots} from './sectors/terrain/shots.js';
 import {bearing} from './geo.js';
 import {Vector3,CatmullRomCurve3,MathUtils} from 'three';
@@ -5,9 +6,9 @@ export const views={
   'Survol':[-341,172,-301,-15,2,7,49],
   'Scenă':[-190,17,-6,-137,14,140,48],
   'Arenă':[29,8,66,56,11,152,50],
-  'Roată':[-68,14,-47,-149,18,-77,46],
+  'Roată':[-123,8,-84,-153,12,-47,42],
   'Alee':[95,1.7,-28,78,2.47,-37.4,53],
-  'Sport':[-31,18,-48,-51,0,-72,54],
+  'Sport':[-12,23,-104,-33,1,-73,58],
   'Portal':[-60.5,2.1,-102,-50,5,-83,54],
   'Litoral':[-422,282,260,5,0,-12,48],
   'Nord':[Math.sin(bearing*Math.PI/180),740,Math.cos(bearing*Math.PI/180),0,0,0,50]
@@ -34,7 +35,8 @@ export function pathAt(steps,t) {
   const i=Math.min(steps.length-2,Math.floor(q*(steps.length-1)));
   const p=part(0);
   p[1]=Math.max(.5,p[1]);
-  return [...p,...part(3),MathUtils.lerp(steps[i][6],steps[i+1][6],q*(steps.length-1)-i)];
+  const blend=k=>MathUtils.lerp(steps[i][k]??0,steps[i+1][k]??0,q*(steps.length-1)-i);
+  return [...p,...part(3),blend(6),...(steps[i].length>7||steps[i+1].length>7?[blend(7)]:[])];
 }
 
 // Selecția unei scene sezoniere deschide configurația în care ea există.
@@ -60,7 +62,7 @@ export const places=[
     ['mitroi','Domeniile Mitroi',[-89,3.2,-139,-92,2.7,-152,47]],
     ['bus','The Bus',[-103,4.2,-20,-111,3.67,-33,45]],
     ['piateta','Piațeta Nibiru',[151,4.7,10.5,131.35,2.375,6,51]],
-    ['pizzerie','Punct muzical · nr. 17',[90,2.1,-130,85,2,-124,51],'park'],
+    ['pizzerie','Punct muzical · nr. 17',[90,2.1,-137,85,2,-129.2,51],'park'],
     ['food','Food Corner',[67,2.1,-145,78,3.535,-163.048,54]],
     ['moda','Fashion Street',[122,2,-72.6,113.5,3.535,-57.552,52]],
     ['terase','Terasele de pe arc',[180,42,5,222,2,-24,61]],
@@ -69,10 +71,10 @@ export const places=[
   ['Atracții și sport',[
     ['roata','Roata panoramică',views['Roată']],
     ['tren','Trenulețul promenadei',[212,2.15,61,201,1.04,53,35],'park'],
-    ['vele','Pavilionul cu vele',[-42,4,43,-57,5.4,24,44],'park'],
+    ['vele','Pavilionul cu vele',[-108,3.8,-7,-92,3.9,-26,40],'park'],
     ['arcada','Arcada dinspre atracții',[-235,3.5,-224,-221,5.5,-194,42]],
     ['carusel','Leagăne și pendul',[-142,21,-88,-138,16,-147,52]],
-    ['planete','Muzeul Planetelor',[-101,23,110,-145,9,38,53],'park'],
+    ['planete','Muzeul Planetelor',[-24,14,-21,-81,1.8,28,44],'park'],
     ['jocuri','Hype Play · jocuri și cupolă',[253,47,181,190,2,109,57]],
     ['tobogane','Piste și rampe colorate',[192,10,109,166,6.6,81,48]],
     ['gonflabile','Parcurs gonflabil',[221,15,155,178,3,136,42]],
@@ -82,9 +84,10 @@ export const places=[
     ['cupola','Sub cupola de jocuri',[233,2.1,87,232,1.1,80,74]],
     ['cinema','Space Theater · ecran de 33 m',[148,6,24,121,5.1,13,44]],
     ['ateliere','Jocuri, terarii și ateliere',[-197,6,-9,-175,2.6,-33,51]],
-    ['tiroliana','Tiroliana de pe peluză',[-38,26,-67,-57,8,-9,55]],
+    ['tiroliana','Tiroliana de pe peluză',[-38,26,-67,-57,8,-9,55],'festival'],
+    ['martor','Survol · control optic',reference,'park'],
     ['sport','Padel și baschet',views.Sport],
-    ['terenuri','Terenurile de vară',[-36,16,-53,-52,1,-80,57],'park'],
+    ['terenuri','Terenurile de vară',[-5.3,9,-91,-26,1,-73,53],'park'],
     ['role','Pista cu role',[-205,12,4,-224,0,-18,52],'park'],
     ['fotbal','Minifotbal',[-108,17,150,-90,0,127,53],'park']
   ]],

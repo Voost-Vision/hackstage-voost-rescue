@@ -7,13 +7,13 @@ const sites=[
   ['arena-0',28,'arena','Arena'],
   ['arena-4',18,'essence','Essence','central','Scena Centrală'],
   ['street-22',9,'comedie','The Fool'],
-  ['rides-7',19,'planete','Planete'],
+  ['rides-7',8,'planete','Planete','planete','Planete',57,5],
   ['edge-1',10,'berarie','Berăria'],
   ['commons-8',8,'bus','The Bus'],
   ['commons-9',9,'eclipse','Eclipse'],
   ['commons-10',7,'mitroi','Mitroi'],
   ['street-23',7,'piateta','Piațeta'],
-  ['rides-0',35,'roata','Roată'],
+  ['rides-0',23,'roata','Roată'],
   ['rides-6',8,'jocuri','Hype Play'],
   ['commons-2',4,'camping','Camping'],
   ['edge-2',4,'parcare','Parcare']
@@ -21,12 +21,12 @@ const sites=[
 
 export function markers(canvas,entries,visit) {
   const panel=document.getElementById('markers'),toggle=document.getElementById('names');
-  const points=sites.map(([key,height,festival,title,park=festival,alternate=title])=>{
+  const points=sites.map(([key,height,festival,title,park=festival,alternate=title,dx=0,dz=0])=>{
     const item=entries.find(e=>e.key===key);
     const button=document.createElement('button');
     button.onclick=()=>visit(button.value);
     panel.append(button);
-    return {item,button,height,festival,title,park,alternate};
+    return {item,button,height,festival,title,park,alternate,dx,dz};
   });
   const point=new Vector3();
   let active=false;
@@ -39,11 +39,11 @@ export function markers(canvas,entries,visit) {
   function paint({camera,edition}){
     if(!active||document.body.classList.contains('clean'))return;
     const w=canvas.clientWidth,h=canvas.clientHeight,placed=[];
-    for(const {item,button,height,festival,title,park,alternate} of points){
+    for(const {item,button,height,festival,title,park,alternate,dx,dz} of points){
       let visible=!!item;
       for(let node=item?.node;node;node=node.parent)if(!node.visible)visible=false;
       if(visible){
-        item.node.getWorldPosition(point);
+        item.node.localToWorld(point.set(dx,0,dz));
         point.y+=height;
         point.project(camera);
         const x=(1+point.x)*w/2,y=(1-point.y)*h/2;

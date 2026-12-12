@@ -95,8 +95,14 @@ function vault(parent,m,radius,skin){
 }
 
 export function pavilions(root,m,edit){
-  for(const [name,x,z] of [['Cupola de nord',-15,-63],['Cupola de sud',-11,13]]){
-    vault(group(root,edit,name,x,z),m,7.6,false);
+  for(const [name,x,z] of [['Cupola de nord',2.4,-83.9],['Cupola de sud',-11,13]]){
+    const unit=group(root,edit,name,x,z);
+    if(z<0){
+      for(const k of [-1,1]){
+        const cap=new T.Group();unit.add(cap);cap.position.x=k*3.13;
+        vault(cap,m,4.91,true);
+      }
+    }else vault(unit,m,7.6,false);
   }
   const room=group(root,edit,'Tobogane și cupolă albă',233,83);
   vault(room,m,9.1,true);

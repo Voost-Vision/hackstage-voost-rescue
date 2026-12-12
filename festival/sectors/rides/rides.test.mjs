@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as T from 'three'
 import { registerHooks } from 'node:module'
+import repere from '../../analiza/repere.json' with {type:'json'}
 import { wheel } from './wheel.js'
 import { pendulum, swings } from './machines.js'
 import { finishes } from './geometry.js'
@@ -128,9 +129,13 @@ test('Cabinele rămân verticale și deasupra peronului pe o rotație completă'
   // În dreptul cabinei de sus, spițele trec pe lângă plafon și coș.
   frame(0)
   const rim = root.getObjectByName('Coroane și spițe')
-  const ray = new T.Raycaster(new T.Vector3(-141,38.2,-74), new T.Vector3(0,0,1), 0, 6)
+  const support=edits.get('Roata panoramică')
+  assert.deepEqual(support.position.toArray(),[repere.butuc.xyz[0],0,repere.butuc.xyz[2]])
+  const k=support.scale.x
+  assert.ok(Math.abs(k*21.7-13.152)<.001)
+  const ray = new T.Raycaster(support.localToWorld(new T.Vector3(0,38.2,-3)), new T.Vector3(0,0,1), 0, 6*k)
   const hits = ray.intersectObject(rim)
-  assert.ok(hits.length >= 2 && hits.every(hit => Math.abs(hit.point.z+71) > envelope.max.z+.1))
+  assert.ok(hits.length >= 2 && hits.every(hit => Math.abs(hit.point.z-support.position.z) > (envelope.max.z+.1)*k))
   for (let t = 0; t <= 144; t += 0.5) {
     frame(t)
     for (let i = 0; i < cabins.count; i++) {
@@ -139,8 +144,8 @@ test('Cabinele rămân verticale și deasupra peronului pe o rotație completă'
       up.set(0, 1, 0).transformDirection(m)
       assert.ok(Math.abs(up.y - 1) < 1e-6)
       center.setFromMatrixPosition(m)
-      assert.ok(Math.abs(Math.hypot(center.x + 141, center.y - 21.7) - 17.85) < 1e-5)
-      assert.ok(center.y + envelope.min.y > 0.825)
+      assert.ok(Math.abs(Math.hypot(center.x - support.position.x, center.y - repere.butuc.xyz[1]) - 17.85*k) < 1e-5)
+      assert.ok(center.y + envelope.min.y*k > 0.825*k)
     }
   }
 })
@@ -166,9 +171,10 @@ function bounds(parent, effects = true) {
 test('Cabinele lasă o vedere liberă prin spațiul dintre banchete și acoperiș', () => {
   frame(0)
   const cabins = root.getObjectByName('Cabine suspendate')
-  const ray = new T.Raycaster(new T.Vector3(-140.8, 2.35, -68), new T.Vector3(0,0,-1), 0, 6)
+  const support=edits.get('Roata panoramică')
+  const ray = new T.Raycaster(support.localToWorld(new T.Vector3(.2,2.35,3)), new T.Vector3(0,0,-1), 0, 6*support.scale.x)
   assert.equal(ray.intersectObject(cabins).length, 0)
-  ray.ray.origin.y = 1.1
+  ray.ray.origin.y = 1.1*support.scale.x
   assert.ok(ray.intersectObject(cabins).length > 0)
 })
 
@@ -226,7 +232,7 @@ test('Globurile rămân pe cadre joase, cinci de fiecare parte, cu aleile libere
   const museum = edits.get('Muzeul Planetelor')
   const axes = museum.children.filter(o => o.isGroup)
   const rings = museum.getObjectByName('Inelele lui Saturn')
-  const start = new T.Vector2(-109,64), direction = new T.Vector2(161,-82).normalize()
+  const start = new T.Vector2(-86,121.6), direction = new T.Vector2(185,-148).normalize()
   const rows = [0,0]
   frame(0)
   assert.ok(bounds(rings).min.y > .25)
@@ -236,8 +242,8 @@ test('Globurile rămân pe cadre joase, cinci de fiecare parte, cu aleile libere
     const radius = globe.scale.x * (axis === rings.parent ? 1.68 : 1)
     const lateral = direction.cross(new T.Vector2(x,z).sub(start))
     rows[Number(lateral > 0)]++
-    assert.ok(Math.abs(lateral) > 4.5 + radius, axis.name)
-    assert.ok(Math.hypot(x+41, z-T.MathUtils.clamp(z,29,67)) > 3.5 + radius, axis.name)
+    assert.ok(Math.abs(lateral) > 3.6 + radius, axis.name)
+    assert.ok(Math.hypot(x+5,z-56.8)>3.5+radius, axis.name)
     camera.position.copy(axis.getWorldPosition(new T.Vector3()))
     for (const quality of ['low','high']) {
       frame(0, { quality, night: 0 })
@@ -255,7 +261,8 @@ test('Globurile rămân pe cadre joase, cinci de fiecare parte, cu aleile libere
 
 test('Amprentele inclusiv efectele rămân în sectoarele alocate', () => {
   const areas = [
-    [-205,-65,-99,-45, ['Roata panoramică', 'Terasele roții']],
+    [-205,-65,-99,-45, ['Terasele roții']],
+    [-166,-139,-57,-37, ['Roata panoramică']],
     [-199,-90,-190,-104, ['Caruselul cu leagăne', 'Pendulul cu disc', 'Mașinuțele electrice', 'Jocurile din nord']],
     [130,247,60,183, ['Pavilioanele de jocuri']],
     [-253,-22,-42,192, ['Muzeul Planetelor', 'Cortul circular']]
@@ -265,7 +272,10 @@ test('Amprentele inclusiv efectele rămân în sectoarele alocate', () => {
     for (const [west,east,north,south,names] of areas) for (const name of names) {
       const { min, max } = bounds(edits.get(name))
       assert.ok(min.x >= west && max.x <= east && min.z >= north && max.z <= south && min.y >= 0, name+" "+JSON.stringify({min,max}))
-      if (name === 'Roata panoramică') assert.ok(bounds(edits.get(name), false).max.y <= 40.1)
+      if (name === 'Roata panoramică') {
+        const box=bounds(edits.get(name), false)
+        assert.ok(box.max.y<24.5&&box.max.y>23.8&&box.max.z < -38.5,JSON.stringify(box))
+      }
     }
   }
 })

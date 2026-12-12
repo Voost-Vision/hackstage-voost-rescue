@@ -1,4 +1,5 @@
 import * as T from 'three'
+import survey from '../../analiza/masuratori.json' with {type:'json'}
 import { Batch, Pools, group, radial, texture, TAU, sides, ink, teal, ivory, coral, steel, warm, ice, amber } from './geometry.js'
 
 // Two staggered rows along the existing diagonal. Names identify the
@@ -18,11 +19,18 @@ const worlds = [
 ]
 
 // Latitude of the bottom seam, where the skin meets the tubular hoop.
-const drop = .82
-const seat = Math.sqrt(1-drop*drop)
+// Față de pivotul tradițional al editorului. Frontul acoperit între cyan și
+// pastel e o estimare, ca și corpul mic dintre albastru și portocaliu.
+const observed=['portocaliu',null,null,'indigo','rosu','pastel','inel','cyan','albastru','roz']
+for (const [i,row] of worlds.entries()) {
+  const globe=survey.globes[observed[i]]
+  if(globe)row.splice(1,3,globe.radius,140+survey.offset[0]-globe.xyz[0],survey.offset[2]-globe.xyz[2]-23)
+  else if(i===1)row.splice(1,3,1.96,32.2,12.7)
+  else row.splice(1,3,2.26,48.5,26.8)
+}
 const rimHeight = .36
 
-function atmosphere(index, dark, light, tilt) {
+function atmosphere(index, dark, light, tilt, drop) {
   const a = new T.Color(dark), b = new T.Color(light), c = new T.Color()
   const w = 256, h = 128, ca = Math.cos(tilt), sa = Math.sin(tilt)
   return texture(w, h, (u, v) => {
@@ -54,8 +62,7 @@ function atmosphere(index, dark, light, tilt) {
 
 export function planets(parent, mat) {
   const stands = new Batch(), bulbs = new Batch(), shadow = new Pools(), bounce = new Pools()
-  const skin = (n, rows) => new T.SphereGeometry(1, n, rows, 0, TAU, 0, Math.acos(-drop))
-  const near = skin(32, 18), far = skin(18, 12)
+  const skin = (n, rows, drop) => new T.SphereGeometry(1, n, rows, 0, TAU, 0, Math.acos(-drop))
   // Peluza observată din aer, cu globuri pe ambele laturi ale diagonalei.
   function path(a, b, width, y=.036) {
     const dx = b[0]-a[0], dz = b[1]-a[1]
@@ -67,17 +74,23 @@ export function planets(parent, mat) {
       stands.panel(0xd0c8b9, strip(a,1), strip(b,1), strip(b,.964), strip(a,.964))
     }
   }
-  path([-109,64],[52,-18],9)
-  path([52,-18],[90,-36],8,.038)
-  path([52,-18],[110,17],7,.04)
-  path([52,-18],[95,165],6,.042)
-  path([-41,29],[-41,67],7,.043)
-  stands.ring(0xaca59d,52,.055,-18,8,15,64)
-  stands.ring(0x46562f,52,.054,-18,.01,8,64)
+  // Liniile pleacă din bifurcația de lângă primul glob, în grila globală
+  // (−41, −3). Nivelul mesei de iarbă rămâne plan.
+  path([-86,121.6],[99,-26.4],7.2)
+  path([99,-26],[108,-57],8,.038)
+  path([99,-26],[110,17],7,.04)
+  path([99,-26],[95,165],6,.042)
+  path([-5,56.8],[-41,67],7,.043)
+  stands.ring(0xaca59d,99,.055,-26,5,10,64)
+  stands.ring(0x46562f,99,.054,-26,.01,5,64)
   const planets = worlds.map(([name, r, x, z, tilt, dark, light], i) => {
+    const globe=survey.globes[observed[i]]
+    const drop=globe ? T.MathUtils.clamp((globe.xyz[1]+survey.offset[1]-rimHeight)/r,.55,.92):.79
+    const seat = Math.sqrt(1-drop*drop)
+    const near=skin(32,18,drop),far=skin(18,12,drop)
     const y = r*drop + rimHeight
     const axis = group(parent, name, x, y, z)
-    const map = atmosphere(i,dark,light,tilt)
+    const map = atmosphere(i,dark,light,tilt,drop)
     const paint = new T.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, roughness: 0.86 })
     const sphere = new T.Mesh(far, paint)
     sphere.name = 'Glob · ' + name
@@ -100,15 +113,15 @@ export function planets(parent, mat) {
     for (let j = 0; j < 16; j++) {
       const a = TAU*j/16
       for (const sign of sides) {
-        stands.pipe(steel, leg(a,.026), leg(a+sign*TAU/32,.31), .029, 4)
+        stands.pipe(steel, leg(a,.06), leg(a+sign*TAU/32,.31), .029, 4)
       }
     }
     shadow.add(0, x, z, 3*r, 3*r, .053)
     bounce.add(light, x, z, 4*r, 4*r, .064)
-    return { sphere, paint }
+    return { sphere, paint, near, far }
   })
   // Loose seats on the grass beyond the two large globes.
-  for (const [x,z] of [[-60,21],[-55,20],[-55,53],[-50,50]]) {
+  for (const [x,z] of [[3,20],[9,17],[25,44],[22,49]]) {
     for (const [i,tone] of [0xe94432,0x1b8abb,0xf5c52a].entries()) {
       const px = x+i*1.25, pz = z+(i%2)*.75
       stands.ball(tone, px,.27,pz, .54,.24,.64, 8)
@@ -122,7 +135,7 @@ export function planets(parent, mat) {
   bounce.finish(parent, mat.reflected)
   const world = new T.Vector3()
   return (_time, state, eye) => {
-    planets.forEach(({ sphere, paint }, i) => {
+    planets.forEach(({ sphere, paint, near, far }, i) => {
       const close = state.quality === 'high' && sphere.getWorldPosition(world).distanceToSquared(eye) < (sphere.scale.x*5 + 13)**2
       sphere.geometry = close ? near : far
       paint.emissiveIntensity = i === 0 ? 0.33+1.03*state.night : 0.04+0.76*state.night

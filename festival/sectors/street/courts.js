@@ -35,7 +35,7 @@ function canopy(block,x,z,variant) {
 }
 
 function row(block,xs,z,rng) {
-  for(const [i,x] of xs.entries()) grove(block,x,z,rng,i%3===0)
+  for(const [i,x] of xs.entries()) grove(block,x,z,rng,z!==-94&&i%3===0)
 }
 
 function tables(block,xs,z) {
@@ -44,7 +44,7 @@ function tables(block,xs,z) {
 
 export function northCourt(block,rng) {
   row(block,[-77,-48,-32,-11,11,30,56,78,100,124,148],-155,rng)
-  row(block,[-69,-37,-16,9,29,55,72,93,123,150],-132,rng)
+  row(block,[-69,-37,-16,9,29,55,72,93,123,150],-133.6,rng)
   tables(block,[-72,-57,-38,-26,-4,20,58,74,89,113,139],-151)
   tables(block,[-65,-49,-32,-9,16,65,84,108,119],-135.5)
   for(const x of [-63,-13,82,135]) canopy(block,x,-143,Math.abs(x)%5)
