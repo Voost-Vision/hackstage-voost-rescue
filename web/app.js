@@ -152,7 +152,7 @@
         ${canRelay ? '<button data-role="relay">Releu<small>Verific legătura și pachetele criptate.</small></button>' : ""}
         <button data-role="desk">Dispecerat<small>Văd alertele și aleg ce caz preiau.</small></button>
         ${native.ios ? "" : '<button data-role="combined">Probă cu două dispozitive<small>Participanți și dispecerat aici. Releu Bluetooth pe alt dispozitiv.</small></button>'}
-        ${native.ios ? "" : '<button data-role="range">Măsoară distanța BLE<small>Aleg distanța și verific returul printr-un singur releu. Fără IP.</small></button>'}
+        ${native.ios ? "" : '<button data-role="range">Măsoară distanța BLE<small>Verific răspunsul prin 1–3 relee, fără IP. Introduc distanța manual.</small></button>'}
         <button data-role="sim">Simulare locală<small>Toate rolurile pe ecran, fără radio.</small></button>
       </div>${options()}`;
       populateOptions();
