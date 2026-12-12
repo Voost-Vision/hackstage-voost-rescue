@@ -208,7 +208,7 @@ test('Ecranele sunt vizibile din cele trei poziții ale studioului, inclusiv pri
     const ray = new T.Raycaster(origin, point.clone().sub(origin).normalize())
     const hit = ray.intersectObjects(group.children.filter(o => o.visible && !o.userData.noExport))[0]
     assert.equal(hit?.object.name, name, String(target))
-    assert.ok(hit.point.distanceTo(point) < 0.01)
+    assert.ok(hit.point.distanceTo(point) < 0.01, String(target))
   }
   const arena = editable.get('Arena · Eclipsă')
   const central = editable.get('Scena Centrală · Maree')
@@ -219,12 +219,52 @@ test('Ecranele sunt vizibile din cele trei poziții ale studioului, inclusiv pri
   ]) {
     camera.position.copy(lens.position)
     show(2, {edition})
-    for (const target of [[0,7,-7.08], [0,16,-2], [-11,20,-1.45], [11,20,-1.45], [-17,4,-2.05], [17,4,-2.05]]) {
+    for (const target of [[0,7,-7.08], [0,16,-4.45], [-11,20,-1.45], [11,20,-1.45], [-17,4,-4], [17,4,-4]]) {
       visible(central, lens, target, 'Fâșii de apus')
     }
-    visible(arena, arenaView, [0,19,-2.96], 'Ecran circular')
+    visible(arena, arenaView, [0,14.8,-16.2], 'Ecran circular')
     for (const side of [-1, 1]) {
-      for (let i = 0; i < 3; i++) visible(arena, arenaView, [side * 31, 4.7 + i * 5.85, -0.44 - i * 0.62], 'Aripi în cascadă')
+      for (const [y,z] of [[4.1,-0.5], [8.8,-3.36], [12.525,-4.75]]) {
+        visible(arena, arenaView, [side * 31, y, z], 'Aripi în cascadă')
+      }
+      visible(central, lens, [side * 20.8, 12, -6.4], 'Fâșii de apus')
+      // Boxele pot acoperi centrul semicercului. Marginea exterioară rămâne vizibilă.
+      visible(central, lens, [side * 17.25, 8, -8], 'Semicercuri laterale')
     }
   }
+})
+
+test('Ordinea, numele și pivoții proiectelor existente se păstrează', () => {
+  const turn = Math.PI / 2
+  assert.deepEqual([...editable].map(([name, group]) =>
+    [name, group.position.x, group.position.z, group.rotation.y]), [
+    ['Arena · Eclipsă', 54, 155, Math.PI],
+    ['Arena · Galeria de vest', 1.5, 108, turn],
+    ['Arena · Galeria de est', 106.5, 108, -turn],
+    ['Arena · Porticul de nord', 54, 64.6, 0],
+    ['Scena Centrală · Maree', 221, -142, -turn / 2],
+    ['Scena Centrală · Terasa de vest', 177, -157.5, turn],
+    ['Scena Centrală · Terasa de sud', 234, -111.6, Math.PI]
+  ])
+})
+
+test('Coroana rămâne metalică, iar grafica aripilor trece de la albastru la chihlimbar și alb', () => {
+  const metal = root.getObjectByName('Coroană metalică').material
+  const body = root.getObjectByName('Construcție').material
+  assert.ok(metal.metalness > body.metalness && metal.roughness < body.roughness)
+  const map = root.getObjectByName('Aripi în cascadă').material.map
+  function average(time) {
+    show(time)
+    const {width, height, data} = map.image
+    const row = Math.floor((map.offset.y + 8.8 / 88) * height) % height
+    const sums = [0,0,0]
+    for (let x = 0; x < width; x++) {
+      for (let c = 0; c < 3; c++) sums[c] += data[4 * (row * width + x) + c] / width
+    }
+    return sums
+  }
+  const blue = average(0), gold = average(15), white = average(20)
+  assert.ok(blue[2] > blue[0] + 90)
+  assert.ok(gold[0] > gold[1] && gold[1] > gold[2])
+  assert.ok(white.every(c => c >= 235))
 })
