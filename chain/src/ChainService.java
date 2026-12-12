@@ -66,6 +66,7 @@ public final class ChainService extends Service {
     // operator or a delayed inspection alone is never permission to cycle.
     private final class DeskWatch {
         static final long SILENT_MS = 30000L, BETWEEN_MS = 10000L;
+        private final boolean dedicated = position == 1 && T1Recovery.available(ChainService.this);
         private long registration = -1, contact = -1, checkedAt = -1, inspectedTraffic;
         private int intervals, checks;
         private boolean registered, periodic, stale, used, failed;
@@ -123,8 +124,9 @@ public final class ChainService extends Service {
             boolean counted = checks > 0;
             if (last != inspectedTraffic || (checkedAt >= 0 && now - checkedAt > 15000)) clearChecks();
             inspectedTraffic = last;
-            if (!periodic || !presentAndIdle || now - last < SILENT_MS || used
-                    || permission == null || SystemClock.elapsedRealtime() - now > 2500) {
+            boolean restart = periodic && !used && permission != null;
+            if ((!dedicated && !restart) || !presentAndIdle || now - last < SILENT_MS
+                    || SystemClock.elapsedRealtime() - now > 2500) {
                 clearChecks();
                 if (counted) report();
                 return;
@@ -137,6 +139,15 @@ public final class ChainService extends Service {
             }
             if (traffic.get() != last || !active(generation) || route != ROOT_BLE || position != 1) {
                 clearChecks();
+                return;
+            }
+            if (!restart) {
+                // A short-lived registration can disappear before the first
+                // heartbeat. Silence warrants discovery, never a disconnect.
+                checks = 0; // Keep checkedAt so the next series takes at least 30 s.
+                final int ticket = entrance;
+                if (local != null) local.renewDeskDiscovery(() -> ticket == entrance
+                        && traffic.get() == last && SystemClock.elapsedRealtime() - now <= 2500);
                 return;
             }
             Restart action = permission;

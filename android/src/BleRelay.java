@@ -116,6 +116,23 @@ final class BleRelay implements Closeable {
         return server.post(server::pump);
     }
 
+    interface Quiet { boolean stillQuiet(); }
+
+    // T1 may still see every role in a frozen Android snapshot. Replace
+    // only the connectable advertisement. Keep the server and its queues.
+    synchronized void renewDeskDiscovery(Quiet guard) {
+        Server server = active;
+        if (!deskHere || server == null || closed) return;
+        server.post(() -> {
+            if (!server.deskInSnapshot || server.inFlight != null || server.advertising == null
+                    || !server.advertising.started || server.links.waitingForRole()
+                    || !guard.stillQuiet()) return;
+            events.trace("status", "desk_readvertise", null);
+            server.stopAdvertising();
+            server.advertise();
+        });
+    }
+
     @Override public synchronized void close() {
         if (closed) return;
         closed = true;
@@ -243,6 +260,7 @@ final class BleRelay implements Closeable {
         // A late start or failure belongs only to its own advertising attempt.
         final class Advertisement extends AdvertiseCallback {
             final BluetoothLeAdvertiser advertiser;
+            boolean started;
 
             Advertisement(BluetoothLeAdvertiser advertiser) {
                 this.advertiser = advertiser;
@@ -261,6 +279,7 @@ final class BleRelay implements Closeable {
                         return;
                     }
                     worker.removeCallbacks(startTimeout);
+                    started = true;
                     advertisedBefore = true;
                     if (!accepting) worker.postDelayed(checkAdapter, CHECK_MS);
                     accepting = true;
