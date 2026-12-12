@@ -2,7 +2,8 @@ package ro.voost.mesh;
 
 import android.Manifest;
 import android.app.Activity;
-import android.bluetooth.BluetoothManager;
+import android.webkit.WebChromeClient;
+import java.util.ArrayList;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Build;
@@ -18,11 +19,16 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-public final class MainActivity extends Activity {
+public final class MainActivity extends Activity implements RelayService.Observer {
     // Serve only the packaged files under a secure Web Crypto origin.
     private static final String ORIGIN = "https://mesh.invalid/";
     private WebView page;
-    private Radio session;
+    private Central session;
+    private NetworkRoute network;
+    private String origin = "";
+    private boolean configured;
+    private boolean requestedRelay;
+    private boolean askedForNotifications;
     private int role = -1;
     private boolean foreground;
     private boolean requesting;
@@ -38,6 +44,7 @@ public final class MainActivity extends Activity {
         page.getSettings().setAllowFileAccess(false);
         page.getSettings().setAllowContentAccess(false);
         page.getSettings().setBlockNetworkLoads(true);
+        page.setWebChromeClient(new WebChromeClient());
         page.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 return !url.equals(ORIGIN + "index.html");
@@ -72,47 +79,147 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> {
                 stopRadio();
                 role = requested;
-                startRadio();
+                configured = true;
+                requestedRelay = RelayService.enabled(MainActivity.this);
+                startRadio(true);
+            });
+        }
+
+        @JavascriptInterface public void setRelay(boolean value) {
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                requestedRelay = value;
+                if (!value) RelayService.configure(MainActivity.this, false, "");
+                else startRadio(true);
+            });
+        }
+
+        @JavascriptInterface public void setRoute(String value) {
+            runOnUiThread(() -> {
+                if (value == null || value.length() > 255 || (!value.isEmpty() && !NetworkRoute.valid(value))) {
+                    route("invalid");
+                    return;
+                }
+                if (!origin.equals(value)) {
+                    origin = value;
+                    closeNetwork();
+                    if (configured && foreground) {
+                        startNetwork();
+                        if (RelayService.enabled(MainActivity.this))
+                            RelayService.configure(MainActivity.this, true, origin);
+                    }
+                }
+                route(value.isEmpty() ? "off" : "configured");
             });
         }
 
         @JavascriptInterface public void send(int port, int slot, String packet) {
             runOnUiThread(() -> {
+                if (!foreground || (role != Frame.COMBINED && role != port)) return;
+                if (network != null && port == slot && port == role) network.send(slot, packet);
                 if (session != null) session.send(port, slot, packet);
             });
         }
+    }
+
+    private void script(String js) {
+        if (foreground && !isDestroyed()) page.evaluateJavascript("window." + js, null);
+    }
+
+    @Override public void relay(boolean enabled, int mask, int count, String state) {
+        requestedRelay = enabled;
+        script("meshRelay?.(" + enabled + "," + mask + "," + count + ",'" + state + "')");
+    }
+
+    @Override public void route(String state) {
+        script("meshNetwork?.('" + state + "')");
+    }
+
+    private int networkGeneration;
+    private void closeNetwork() {
+        networkGeneration++;
+        if (network != null) network.close();
+        network = null;
+    }
+
+    private void startNetwork() {
+        if (network != null || role < 0 || role >= Frame.DESK || origin.isEmpty()) return;
+        int current = ++networkGeneration;
+        network = new NetworkRoute(origin, new NetworkRoute.Listener() {
+            @Override public void reply(int slot, String packet) {
+                runOnUiThread(() -> {
+                    if (current == networkGeneration && slot == role)
+                        script("meshFrame?.(" + slot + "," + slot + ",'" + packet + "')");
+                });
+            }
+
+            @Override public void status(String state) {
+                runOnUiThread(() -> { if (current == networkGeneration) route(state); });
+            }
+        });
     }
 
     private void stopRadio() {
         generation++;
         if (session != null) session.close();
         session = null;
+        closeNetwork();
     }
 
-    private void startRadio() {
-        if (role < 0 || !foreground || session != null || requesting) return;
-        if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
-                != PackageManager.PERMISSION_GRANTED) {
+    private boolean granted(String permission) {
+        return checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void startRadio(boolean ask) {
+        if (!configured || !foreground || requesting) return;
+        startNetwork(); // An IP route can work with Bluetooth off or denied.
+        boolean central = role >= 0 && role != Frame.RELAY;
+        boolean modern = Build.VERSION.SDK_INT >= 31;
+        ArrayList<String> missing = new ArrayList<>();
+        if (modern && (central || requestedRelay)) {
+            if (!granted(Manifest.permission.BLUETOOTH_CONNECT)) missing.add(Manifest.permission.BLUETOOTH_CONNECT);
+            if (central && !granted(Manifest.permission.BLUETOOTH_SCAN)) missing.add(Manifest.permission.BLUETOOTH_SCAN);
+            if (requestedRelay && !granted(Manifest.permission.BLUETOOTH_ADVERTISE))
+                missing.add(Manifest.permission.BLUETOOTH_ADVERTISE);
+        }
+        if (ask && requestedRelay && Build.VERSION.SDK_INT >= 33 && !askedForNotifications
+                && !granted(Manifest.permission.POST_NOTIFICATIONS)) {
+            askedForNotifications = true;
+            missing.add(Manifest.permission.POST_NOTIFICATIONS);
+        }
+        if (ask && !missing.isEmpty()) {
             requesting = true;
-            requestPermissions(new String[] { Manifest.permission.BLUETOOTH_CONNECT }, 10);
+            requestPermissions(missing.toArray(new String[0]), 10);
+            return;
+        }
+        boolean canConnect = !modern || granted(Manifest.permission.BLUETOOTH_CONNECT);
+        if (requestedRelay) {
+            if (canConnect && (!modern || granted(Manifest.permission.BLUETOOTH_ADVERTISE))) {
+                RelayService.configure(this, true, origin);
+            } else {
+                RelayService.configure(this, false, "");
+                relay(false, 0, 0, "permission");
+            }
+        } else relay(false, 0, 0, "disabled");
+        if (!central || session != null) return;
+        if (!canConnect || (modern && !granted(Manifest.permission.BLUETOOTH_SCAN))) {
+            script("meshLink?.(0,0,'permission')");
             return;
         }
         int current = ++generation;
-        BluetoothManager manager = getSystemService(BluetoothManager.class);
-        session = new Radio(manager == null ? null : manager.getAdapter(), role, new Radio.Events() {
-            private void deliver(String script) {
+        session = new Central(this, role, new Radio.Events() {
+            private void deliver(String js) {
                 runOnUiThread(() -> {
-                    if (generation == current) page.evaluateJavascript(script, null);
+                    if (generation == current) script(js);
                 });
             }
 
             @Override public void status(int mask, int count, String status) {
-                deliver("meshLink(" + mask + "," + count + ",'" + status + "')");
+                deliver("meshLink?.(" + mask + "," + count + ",'" + status + "')");
             }
 
             @Override public void packet(int port, int slot, String packet) {
-                // Frame.data restricts packet to the Base64 alphabet.
-                deliver("meshFrame(" + port + "," + slot + ",'" + packet + "')");
+                deliver("meshFrame?.(" + port + "," + slot + ",'" + packet + "')");
             }
         });
         session.start();
@@ -122,23 +229,26 @@ public final class MainActivity extends Activity {
         super.onRequestPermissionsResult(code, permissions, results);
         if (code != 10) return;
         requesting = false;
-        if (results.length == 1 && results[0] == PackageManager.PERMISSION_GRANTED) startRadio();
-        else page.evaluateJavascript("meshLink(0,0,'permission')", null);
+        startRadio(false);
     }
 
     @Override protected void onStart() {
         super.onStart();
         foreground = true;
-        startRadio();
+        if (!requesting) requestedRelay = RelayService.enabled(this);
+        RelayService.listen(this);
+        startRadio(false);
     }
 
     @Override protected void onStop() {
         foreground = false;
+        RelayService.detach(this);
         stopRadio();
         super.onStop();
     }
 
     @Override protected void onDestroy() {
+        RelayService.detach(this);
         stopRadio();
         page.destroy();
         super.onDestroy();

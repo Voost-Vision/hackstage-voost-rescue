@@ -19,6 +19,12 @@
   let count = 0;
   let status = "dial";
   let relay = false;
+  let relayState = "disabled";
+  let relayCount = 0;
+  let relayBits = 0;
+  let pendingOrigin = null;
+  const canRelay = typeof native?.setRelay === "function";
+  const canRoute = typeof native?.setRoute === "function";
   let hold = false;
   let first = null;
   let simulation = false;
@@ -48,6 +54,8 @@
 
   function choose(role, code) {
     const next = { role };
+    if (session.origin && ["phone", "relay"].includes(role)) next.origin = session.origin;
+    if (canRelay && ["combined", "desk", "sim"].includes(role)) native.setRelay(false);
     if (role === "phone") next.code = code;
     if (["desk", "combined", "sim"].includes(role)) next.codes = [Mesh.newCode(0), Mesh.newCode(1)];
     persist(next);
@@ -58,9 +66,10 @@
     if (!native) return;
     let role = -1;
     if (session.role === "desk") role = 2;
-    if (session.role === "relay" && relay) role = 3;
+    if (session.role === "relay") role = 3;
     if (session.role === "combined") role = 4;
     if (session.role === "phone") role = Mesh.slotOf(session.code);
+    if (canRoute) native.setRoute(session.origin || "");
     native.configure(role);
   }
 
@@ -68,27 +77,30 @@
     generation++;
     linkEpoch++;
     mask = count = 0;
-    relay = hold = false;
+    hold = false;
+    relay = false;
+    pendingOrigin = null;
     first = desk = null;
     phones = [];
     busy = [false, false];
     status = "dial";
     simulation = session.role === "sim";
     grouped = simulation || session.role === "combined";
-    $("mode").textContent = simulation ? "Simulare" : "Bluetooth";
-    $("reset").hidden = !session.role;
+    $("mode").textContent = simulation ? "Simulare" : session.origin ? "BLE + IP" : "Bluetooth";
+    $("reset").hidden = !session.role && !session.origin;
     document.querySelector("main").classList.toggle("single", !grouped);
     error();
     if (!session.role) {
       $("title").textContent = "Alege rolul";
       $("app").innerHTML = `<div class="stack roles">
-        <p>Folosește câte un dispozitiv pentru fiecare rol. Ține aplicația deschisă.</p>
+        <p>Bluetooth fără asociere. Pentru trimitere și dispecerat ține aplicația deschisă.</p>
         <button data-role="phone">Participant<small>Trimit o alertă de exercițiu.</small></button>
-        ${native.ios ? "" : '<button data-role="relay">Releu<small>Transmit mesaje criptate între telefoane și dispecerat.</small></button>'}
+        ${canRelay ? '<button data-role="relay">Releu<small>Verific legătura și pachetele criptate.</small></button>' : ""}
         <button data-role="desk">Dispecerat<small>Văd alertele și aleg ce caz preiau.</small></button>
         ${native.ios ? "" : '<button data-role="combined">Probă cu două dispozitive<small>Participanți și dispecerat aici. Releu Bluetooth pe alt dispozitiv.</small></button>'}
         <button data-role="sim">Simulare locală<small>Toate rolurile pe ecran, fără radio.</small></button>
-      </div>`;
+      </div>${options()}`;
+      populateOptions();
       configure();
       return;
     }
@@ -112,7 +124,8 @@
         ${desk ? '<section class="card stack desk"><div class="cardhead"><span class="mark">' + display +
           '</span><div><h2>Dispecerat</h2><p class="fine" id="total"></p></div></div><div id="cases" class="stack" aria-live="polite"></div><div id="codes"></div></section>' : ""}
       </div>
-      ${simulation ? controls() : ""}`;
+      ${simulation ? controls() : ["phone", "relay"].includes(session.role) ? options() : ""}`;
+    populateOptions();
     if (session.role === "desk") {
       $("codes").innerHTML = `<details open><summary>Coduri de participant</summary>
         <p class="fine">Arată fiecărui participant doar codul său. Releul nu are nevoie de coduri.</p>
@@ -125,6 +138,17 @@
     if (!simulation) drawLink();
     configure();
     tick();
+  }
+
+  function options() {
+    const allow = canRelay && session.role !== "relay";
+    return `${allow ? '<section class="card stack consent"><h2>Ajută prin Bluetooth</h2><p class="fine">Cu acordul tău, aplicația poate retransmite automat mesaje criptate, inclusiv în fundal. Consumă baterie. Poți opri oricând.</p><button id="optIn">Permite retransmiterea</button><p class="fine" id="background" role="status"></p></section>' : ""}
+      ${canRoute ? '<details id="routes"><summary>Stație prin Wi-Fi sau internet</summary><div class="stack"><p class="fine">Opțional, încearcă și stația organizatorului, în paralel cu Bluetooth. Adresa se aplică și mesajelor retransmise. Lasă gol pentru proba exclusiv prin Bluetooth.</p><label>Adresă de exercițiu<input type="url" id="origin" maxlength="255" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="http://192.168.10.8:8787"></label><button id="saveRoute">Salvează adresa</button><button id="removeRoute">Doar Bluetooth</button><p class="fine" id="network" role="status"></p></div></details>' : ""}`;
+  }
+
+  function populateOptions() {
+    if ($("origin")) $("origin").value = session.origin || "";
+    if ($("routes") && session.origin) $("routes").open = true;
   }
 
   function setup() {
@@ -156,38 +180,40 @@
     if (!$("link") || simulation) return;
     const isRelay = session.role === "relay";
     if (isRelay && !relay) {
-      $("link").innerHTML = '<p>Pe acest dispozitiv nu se afișează repere, motive sau coduri. Mesajele sunt criptate.</p>';
+      $("link").innerHTML = '<p>Cu acordul tău, mesajele criptate pot fi retransmise automat și în fundal. Consumă baterie. Nu vezi repere, motive sau coduri.</p>' +
+        (relayState === "permission" ? '<p class="hint">Acordă acces la Bluetooth pentru a porni.</p>' : "");
       return;
     }
     const bits = [0, 1, 2].filter(i => mask & (1 << i)).map(i => ["A", "B", "dispecerat"][i]);
-    const setupHint = native.ios ? "Apropie-te de releul BLE pornit." : "Asociază în setările Bluetooth un singur releu numit Voost sau V2.";
+
     const hints = {
       disabled: "Pornește Bluetooth în setările dispozitivului.",
-      pair: setupHint, dial: "Se caută releul…", listen: "Releul așteaptă conexiuni.",
+      dial: isRelay ? "Releul pornește…" : "Se caută releul Bluetooth…", listen: "Releul așteaptă conexiuni.",
       retry: "Legătură întreruptă. Încercăm din nou.",
       permission: "Este necesar accesul la dispozitivele din apropiere.",
-      unsupported: "Acest dispozitiv nu oferă conexiunea necesară.",
+      unsupported: isRelay ? "Acest dispozitiv nu poate anunța releul BLE." : "Clientul BLE necesită Android 12+ sau un iPhone compatibil.",
       ready: "Conectat la releu."
     };
     const text = isRelay || grouped
       ? (bits.length ? "Conectate prin releu · " + bits.join(", ") : hints[status])
       : mask ? hints.ready : hints[status];
     $("link").innerHTML = '<div class="' + (mask ? 'good' : 'hint') + '">' + (text || hints.dial) +
-      (status === "permission" ? ' <button id="permission">Acordă acces</button>' : '') + '</div>';
+      (status === "permission" ? ' <button id="permission">Acordă acces</button>' : '') + '</div>' +
+      (session.origin ? '<p class="fine">Rută IP configurată în paralel.</p>' : "");
   }
 
   function renderRelay() {
     const root = $("relay");
     root.classList.toggle("live", relay);
     root.innerHTML = `<div class="radio"><span class="symbol">${waves}</span><div>
-      <h2>Releu ${relay ? "pornit" : "oprit"}</h2><p class="fine" id="relayInfo"></p>
+      <h2>Releu ${!relay ? "oprit" : simulation || ["listen", "ready"].includes(relayState) ? "pornit" : "în așteptare"}</h2><p class="fine" id="relayInfo"></p>
       </div></div>${simulation ? '<div class="route" aria-hidden="true"><span>A + B</span><i></i><span>Releu</span><i></i><span>Dispecerat</span></div>' : ""}
       <button id="switch">${relay ? "Oprește" : "Pornește"} releul</button>`;
     updateCount();
   }
 
   function updateCount() {
-    if ($("relayInfo")) $("relayInfo").textContent = relay ? count + " pachete criptate transmise" :
+    if ($("relayInfo")) $("relayInfo").textContent = relay ? count + (simulation ? " pachete criptate transmise" : " pachete criptate procesate") :
       (simulation ? "Nu există traseu direct către dispecerat." : "Transmiterea este oprită.");
     if (simulation) {
       $("repeat").disabled = !relay || !phones[0].state;
@@ -208,7 +234,7 @@
     const s = phone.state;
     const root = $("phone" + i);
     let html = `<div class="cardhead"><span class="mark ${i ? 'b' : ''}">${name(i)}</span>
-      <div><h2>Telefon ${name(i)}</h2><p class="fine">Participant · fără semnal mobil</p></div></div>`;
+      <div><h2>Telefon ${name(i)}</h2><p class="fine">${grouped ? "Participant · fără semnal mobil" : "Participant · exercițiu"}</p></div></div>`;
     if (!s) {
       html += `<div class="stack form">
         <label>Reper fictiv<select id="place${i}">${choices(Mesh.places)}</select></label>
@@ -222,7 +248,7 @@
       const label = taken ? "Preluare confirmată" : received ? "Primire confirmată" : "Livrare neconfirmată";
       const note = taken ? "Un operator a preluat cazul. Sosirea ajutorului nu este confirmată." :
         received ? "Alerta a ajuns la dispecerat. Încă nu ai confirmarea preluării." :
-        active ? "Apropie-te de un releu. Telefonul reîncearcă automat." : "Poți relua aceeași alertă când ai un releu în apropiere.";
+        active ? "Telefonul reîncearcă automat. Caută un releu în apropiere." : "Poți relua aceeași alertă când ai un releu în apropiere.";
       html += `<div><strong>${Mesh.places[s.place]}</strong><p>${Mesh.reasons[s.reason]}</p></div>
         <div class="${received ? "good" : "wait"}" role="status"><strong>${label}</strong><p>${note}</p></div>
         <ol class="timeline">
@@ -268,7 +294,7 @@
   // Every transfer crosses a transport boundary, including the return path.
   function transmit(port, slot, packet) {
     if (!simulation) {
-      if (mask & (1 << port)) native.send(port, slot, packet);
+      if ((mask & (1 << port)) || (session.origin && port === slot)) native.send(port, slot, packet);
       return;
     }
     if (!relay || (port === 2 && hold)) return;
@@ -298,6 +324,51 @@
         if (await phone.confirm(packet) && g === generation) drawPhone(phone);
       }
     } catch { if (g === generation) failure(); }
+  };
+
+  window.meshRelay = (enabled, bits, packets, state) => {
+    if (simulation || !canRelay) return;
+    relay = enabled;
+    relayState = state;
+    relayBits = bits;
+    relayCount = packets;
+    if ($("optIn")) {
+      $("optIn").textContent = enabled ? "Oprește retransmiterea" : "Permite retransmiterea";
+      $("background").textContent = !enabled && state !== "permission" ? "" :
+        (state === "permission" ? "Acordă acces la Bluetooth pentru a porni." :
+        ["listen", "ready"].includes(state) ? "Releu activ · " + relayCount + " pachete procesate." :
+        state === "unsupported" ? "Telefonul nu poate anunța un releu BLE." : "Releul așteaptă Bluetooth.");
+    }
+    if (session.role === "relay" && $("relay")) {
+      mask = relayBits;
+      count = relayCount;
+      status = relayState;
+      renderRelay();
+      drawLink();
+    }
+  };
+
+  window.meshNetwork = state => {
+    if (simulation || !canRoute) return;
+    if (state === "invalid") {
+      pendingOrigin = null;
+      error("Folosește o adresă HTTPS sau un IP privat cu HTTP, fără cale, cont sau parametri.");
+      return;
+    }
+    if ((state === "configured" || state === "off") && pendingOrigin !== null) {
+      persist({ ...session, origin: pendingOrigin });
+      pendingOrigin = null;
+      error();
+      $("mode").textContent = session.origin ? "BLE + IP" : "Bluetooth";
+      $("reset").hidden = !session.role && !session.origin;
+      if ($("origin")) $("origin").value = session.origin;
+      drawLink();
+      tick();
+    }
+    if ($("network")) $("network").textContent = ({
+      off: "Ruta IP este oprită.", configured: "Adresă salvată. Conexiunea se verifică la trimitere.",
+      ready: "Răspuns IP primit. Telefonul verifică mesajul.", retry: "Încă nu avem un răspuns IP valid."
+    })[state] || "";
   };
 
   window.meshLink = (bits, forwarded, state) => {
@@ -334,21 +405,24 @@
       return choose("phone", code);
     }
     if (id === "permission") return configure();
+    if (id === "optIn") return native.setRelay(!relay);
+    if (id === "saveRoute" || id === "removeRoute") {
+      pendingOrigin = id === "removeRoute" ? "" : $("origin").value.trim();
+      native.setRoute(pendingOrigin);
+      return;
+    }
     if (id === "reset") {
       if (!confirm("Ștergi datele acestei runde de pe acest dispozitiv?")) return;
+      if (canRelay) native.setRelay(false);
+      if (canRoute) native.setRoute("");
       localStorage.removeItem(storageKey);
       session = {};
       return native ? start() : choose("sim");
     }
     if (id === "switch") {
+      if (native && !simulation) return native.setRelay(!relay);
       relay = !relay;
       linkEpoch++;
-      if (native && !simulation) {
-        mask = count = 0;
-        status = "listen";
-        configure();
-        drawLink();
-      }
       renderRelay();
       tick();
       return;

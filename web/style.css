@@ -26,7 +26,7 @@ header {
 .mast { min-height: 74px }
 .brand { font-size: 28px; font-weight: 820; letter-spacing: -1.5px; gap: 7px }
 .brand svg { color: #7eedbb }
-.brand small { font-size: 16px; font-weight: 550; letter-spacing: 0; border-left: 1px solid #718a87; margin-left: 10px; padding-left: 17px }
+.brand small { color: #d3eee3; font-size: 16px; font-weight: 550; letter-spacing: 0; border-left: 1px solid #718a87; margin-left: 10px; padding-left: 17px }
 .labels { font-size: 13px; font-weight: 750; text-transform: uppercase; letter-spacing: .06em }
 .labels b { background: var(--sun); color: var(--ink); padding: 5px 10px; border-radius: 6px }
 .labels span { color: #a4f6d5 }
@@ -131,3 +131,7 @@ details li { margin-bottom: 8px }
   .case { padding: 12px }
   details { padding: 12px 15px }
 }
+
+.consent { margin-top: 18px }
+#background:empty { display: none }
+#origin { letter-spacing: normal }
