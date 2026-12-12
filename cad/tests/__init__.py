@@ -1,0 +1,1 @@
+"""Teste ale ansamblului parametric."""

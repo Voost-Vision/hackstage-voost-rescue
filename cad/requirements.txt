@@ -1,0 +1,11 @@
+cadquery-ocp-novtk==8.0.1.1.0
+cadquery-ocp-proxy==8.0.1.1.0
+charset-normalizer==3.5.3
+ezdxf==1.4.5
+fonttools==4.69.1
+numpy==2.5.5
+pillow==13.0.0
+pyparsing==3.3.3
+reportlab==4.5.1
+shapely==2.2.0
+typing-extensions==4.16.0

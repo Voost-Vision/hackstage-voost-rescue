@@ -1,0 +1,140 @@
+"""Expresii analitice Open CASCADE. Unitatea STEP este milimetrul."""
+
+from math import asin, dist
+from pathlib import Path
+
+from OCP.Bnd import Bnd_Box
+from OCP.BRepBndLib import BRepBndLib
+from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakePolygon
+from OCP.BRepCheck import BRepCheck_Analyzer
+from OCP.BRepPrimAPI import (
+    BRepPrimAPI_MakeBox,
+    BRepPrimAPI_MakeCylinder,
+    BRepPrimAPI_MakePrism,
+    BRepPrimAPI_MakeSphere,
+    BRepPrimAPI_MakeTorus,
+)
+from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt, gp_Vec
+from OCP.IFSelect import IFSelect_RetDone
+from OCP.Quantity import Quantity_Color, Quantity_TOC_sRGB
+from OCP.STEPCAFControl import STEPCAFControl_Writer
+from OCP.STEPControl import STEPControl_Reader
+from OCP.TCollection import TCollection_ExtendedString
+from OCP.TDataStd import TDataStd_Name
+from OCP.TDocStd import TDocStd_Document
+from OCP.TopAbs import TopAbs_SOLID
+from OCP.TopExp import TopExp_Explorer
+from OCP.TopLoc import TopLoc_Location
+from OCP.XCAFDoc import XCAFDoc_ColorType, XCAFDoc_DocumentTool
+
+from .model import box_corners
+
+MM = 1000
+
+
+def point(x, z, h):
+    return gp_Pnt(x * MM, -z * MM, h * MM)
+
+
+def slab(points, height):
+    wire = BRepBuilderAPI_MakePolygon()
+    for xyz in points:
+        wire.Add(point(*xyz))
+    wire.Close()
+    face = BRepBuilderAPI_MakeFace(wire.Wire()).Face()
+    return BRepPrimAPI_MakePrism(face, gp_Vec(0, 0, height * MM)).Shape()
+
+
+def prism(points, h, height):
+    return slab([(x, z, h) for x, z in points], height)
+
+
+def solid(p):
+    match p.kind:
+        case "box":
+            x, z, h, w, d, height, yaw = p.args
+            if yaw == 0:
+                return BRepPrimAPI_MakeBox(
+                    point(x - w / 2, z + d / 2, h), w * MM, d * MM, height * MM
+                ).Shape()
+            return prism(box_corners(x, z, w, d, yaw), h, height)
+        case "cylinder":
+            x, z, h, r, height = p.args
+            return BRepPrimAPI_MakeCylinder(
+                gp_Ax2(point(x, z, h), gp_Dir(0, 0, 1)), r * MM, height * MM
+            ).Shape()
+        case "beam":
+            a, b, r = p.args
+            axis = gp_Ax2(point(*a), gp_Dir(gp_Vec(point(*a), point(*b))))
+            return BRepPrimAPI_MakeCylinder(axis, r * MM, dist(a, b) * MM).Shape()
+        case "panel":
+            return slab(*p.args)
+        case "prism":
+            return prism(*p.args)
+        case "sphere":
+            x, z, h, r, low, high = p.args
+            return BRepPrimAPI_MakeSphere(point(x, z, h), r * MM, asin(low), asin(high)).Shape()
+        case "hoop":
+            c, r, t, (nx, nz, nh) = p.args
+            return BRepPrimAPI_MakeTorus(gp_Ax2(point(*c), gp_Dir(nx, -nz, nh)), r * MM, t * MM).Shape()
+        case _:
+            raise ValueError(p.kind)
+
+
+def label(node, text):
+    TDataStd_Name.Set_s(node, TCollection_ExtendedString(text, True))
+
+
+def bounds(shape):
+    box = Bnd_Box()
+    BRepBndLib.AddOptimal_s(shape, box, False, False)
+    return [*box.CornerMin().Coord(), *box.CornerMax().Coord()]
+
+
+def save_step(groups, path):
+    doc = TDocStd_Document(TCollection_ExtendedString("XmlXCAF"))
+    shapes = XCAFDoc_DocumentTool.ShapeTool_s(doc.Main())
+    colors = XCAFDoc_DocumentTool.ColorTool_s(doc.Main())
+    root = shapes.NewShape()
+    label(root, "VOOST / " + Path(path).stem + " / STUDY MODEL")
+    count = 0
+    for g in groups:
+        node = shapes.NewShape()
+        label(node, g.id)
+        for i, p in enumerate(g.parts, 1):
+            shape = solid(p)
+            if shape.IsNull() or shape.ShapeType() != TopAbs_SOLID or not BRepCheck_Analyzer(shape).IsValid():
+                raise ValueError((g.id, i, p))
+            tag = shapes.AddShape(shape, False)
+            label(tag, f"{g.id}.{i:03d}")
+            rgb = [int(p.color[j : j + 2], 16) / 255 for j in (1, 3, 5)]
+            colors.SetColor(tag, Quantity_Color(*rgb, Quantity_TOC_sRGB), XCAFDoc_ColorType.XCAFDoc_ColorGen)
+            component = shapes.AddComponent(node, tag, TopLoc_Location())
+            label(component, f"{g.id}.{i:03d}")
+            count += 1
+        label(shapes.AddComponent(root, node, TopLoc_Location()), g.id)
+    shapes.UpdateAssemblies()
+    writer = STEPCAFControl_Writer()
+    writer.SetColorMode(True)
+    writer.SetNameMode(True)
+    if not writer.Transfer(doc) or writer.Write(str(path)) != IFSelect_RetDone:
+        raise OSError(path)
+    return {"solids": count, "groups": len(groups), "bounds_mm": bounds(shapes.GetShape_s(root))}
+
+
+def inspect_step(path, expected):
+    reader = STEPControl_Reader()
+    if reader.ReadFile(str(path)) != IFSelect_RetDone or not reader.TransferRoots():
+        raise ValueError(path)
+    shape = reader.OneShape()
+    actual = bounds(shape)
+    delta = max(abs(a - b) for a, b in zip(actual, expected["bounds_mm"], strict=True))
+    it, count = TopExp_Explorer(shape, TopAbs_SOLID), 0
+    while it.More():
+        if not BRepCheck_Analyzer(it.Current()).IsValid():
+            raise ValueError(f"Solid invalid după import {path} la {count + 1}")
+        count += 1
+        it.Next()
+    if count != expected["solids"] or delta > 0.01:
+        raise ValueError((path, count, actual, expected))
+    return {"solids": count, "bounds_mm": actual, "max_bounds_error_mm": delta}
