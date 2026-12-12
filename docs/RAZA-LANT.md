@@ -29,7 +29,7 @@ Dacă nu cunoști o distanță, lasă câmpul gol. Poți lăsa ambele câmpuri g
 - **Timp expirat** înseamnă că după trimitere a lipsit confirmarea validă la termen. Detaliile indică dacă stația a pregătit răspunsul și dacă s-a întrerupt legătura.
 - **Oprită** marchează o încercare întreruptă înainte de termen. Oprirea între probe nu adaugă o încercare.
 
-**Istoric local** grupează încercările după numărul de relee, cele două distanțe și opțiunea **Pe masă**. Procentul de primiri include expirările și exclude încercările oprite. Timpii p50 și p95 folosesc doar primirile confirmate. Deschide o serie pentru rezultatele ei, chiar dacă ai repetat aceeași configurație. În fiecare grupă, seria cea mai recentă este prima. Pozițiile releelor intermediare nu sunt înregistrate.
+**Istoric local** grupează încercările după numărul de relee, cele două distanțe, opțiunea **Pe masă** și modul de căutare. Cu [căutarea la pornirea seriei](RAZA.md#ce-înseamnă-cifrele) se păstrează suplimentar `cold: true` și `foundMs`, intervalul în milisecunde până la prima legătură, încă necunoscut (`null`) pentru orice probă terminată înaintea conectării. Procentul de primiri include expirările și exclude încercările oprite. Timpii p50 și p95 folosesc doar primirile confirmate. Deschide o serie pentru rezultatele ei, chiar dacă ai repetat aceeași configurație. În fiecare grupă, seria cea mai recentă este prima. Pozițiile releelor intermediare nu sunt înregistrate.
 
 ## Ce rămâne după redeschidere?
 

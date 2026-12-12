@@ -35,6 +35,7 @@ public final class MainActivity extends Activity implements RelayService.Observe
     private boolean foreground;
     private boolean requesting;
     private int generation;
+    private String probeStamp = "";
     private long activeUntil;
 
     @Override public void onCreate(Bundle saved) {
@@ -94,9 +95,21 @@ public final class MainActivity extends Activity implements RelayService.Observe
 
     private final class Bridge {
         @JavascriptInterface public void configure(int requested) {
+            configureRole(requested, "");
+        }
+
+        // Include the measurement session in queued WebView callbacks. A ready
+        // signal already enqueued for the previous walk cannot start a send.
+        @JavascriptInterface public void configureProbe(boolean enabled, int stamp) {
+            if (stamp > 0) configureRole(enabled ? Frame.COMBINED : -1, "," + stamp);
+        }
+
+        private void configureRole(int requested, String stamp) {
             if (requested < -1 || requested > Frame.COMBINED) return;
             runOnUiThread(() -> {
+                if (isDestroyed()) return;
                 stopRadio();
+                probeStamp = stamp;
                 role = requested;
                 activeUntil = 0;
                 configured = true;
@@ -242,10 +255,11 @@ public final class MainActivity extends Activity implements RelayService.Observe
         } else relay(false, 0, 0, "disabled");
         if (!central || session != null) return;
         if (!canConnect || (modern && !granted(Manifest.permission.BLUETOOTH_SCAN))) {
-            script("meshLink?.(0,0,'permission')");
+            script("meshLink?.(0,0,'permission'" + probeStamp + ")");
             return;
         }
         int current = ++generation;
+        String suffix = probeStamp;
         session = new Central(this, role, new Radio.Events() {
             private void deliver(String js) {
                 runOnUiThread(() -> {
@@ -254,15 +268,15 @@ public final class MainActivity extends Activity implements RelayService.Observe
             }
 
             @Override public void status(int mask, int count, String status) {
-                deliver("meshLink?.(" + mask + "," + count + ",'" + status + "')");
+                deliver("meshLink?.(" + mask + "," + count + ",'" + status + "'" + suffix + ")");
             }
 
             @Override public void signal(int dbm) {
-                if (dbm < 0 && dbm >= -127) deliver("meshSignal?.(" + dbm + ")");
+                if (dbm < 0 && dbm >= -127) deliver("meshSignal?.(" + dbm + suffix + ")");
             }
 
             @Override public void packet(int port, int slot, String packet) {
-                deliver("meshFrame?.(" + port + "," + slot + ",'" + packet + "','ble')");
+                deliver("meshFrame?.(" + port + "," + slot + ",'" + packet + "','ble'" + suffix + ")");
             }
         });
         session.start();

@@ -18,8 +18,8 @@ globalThis.RangeProbe = (() => {
   const validDistance = m => typeof m === "number" && Number.isInteger(m * 10) && m > 0 && m < 1000;
   const validSignal = dbm => Number.isInteger(dbm) && dbm >= -127 && dbm < 0;
 
-  function configuration({ relays, firstM, m, table, size }) {
-    const label = relayLabel(relays);
+  function configuration({ relays, firstM, m, table, size, cold }) {
+    const label = relayLabel(relays) + (cold ? " · Căutare la pornire" : "");
     if (table) return label + " · Pe masă";
     // În vechea interfață, aceeași opțiune acoperea orice distanță nemăsurată.
     const legacy = !size && m === null ? " (format vechi)" : "";
@@ -76,7 +76,11 @@ globalThis.RangeProbe = (() => {
         (sentMs !== null && !elapsed(sentMs)) ||
         (replyMs !== null && (sentMs === null || !elapsed(replyMs) || replyMs < sentMs)) ||
         typeof lost !== "boolean" || !validReadings(rssi)) return null;
-    return { ...base, firstM, table, size, attempt, sentMs, replyMs, lost, rssi };
+    const { cold, foundMs } = sample;
+    if (cold !== undefined && (cold !== true || (foundMs !== null &&
+        (!Number.isSafeInteger(foundMs) || foundMs < 0)))) return null;
+    return { ...base, firstM, table, size, attempt, sentMs, replyMs, lost, rssi,
+      ...(cold ? { cold, foundMs } : {}) };
   }
 
   function readHistory(warn) {
@@ -124,6 +128,10 @@ globalThis.RangeProbe = (() => {
     }).join("");
   }
 
+  function discovery(foundMs) {
+    return foundMs == null ? "Nicio legătură înregistrată" : "Prima legătură după " + foundMs + " ms";
+  }
+
   function historyDetails(samples) {
     const runs = [], legacy = [];
     for (const sample of samples) {
@@ -147,6 +155,7 @@ globalThis.RangeProbe = (() => {
       const partial = attempt > 1 ? " · început șters" : "";
       return `<details><summary>${label} · ${run.length} din ${size} probe${partial}
           <small>RSSI · ${signalDetail(readings)}</small></summary>
+        ${run[0].cold ? '<p class="fine">' + discovery(run[run.length - 1].foundMs) + '</p>' : ""}
         ${metrics(run)}
         <ol class="rp-results" start="${attempt}">${attempts(run)}</ol></details>`;
     });
@@ -155,7 +164,7 @@ globalThis.RangeProbe = (() => {
     return rows.join("");
   }
 
-  function mount({ root, send }) {
+  function mount({ root, send, radio, deferred = false }) {
     root.innerHTML = `<section class="rp" aria-label="Exercițiu de distanță BLE">
       <div class="rp-link">
         <div><span id="rp-link" role="status"></span><small>RSSI · prima Sunmi</small></div>
@@ -168,6 +177,7 @@ globalThis.RangeProbe = (() => {
         <div class="rp-heading"><strong id="rp-distance"></strong><b id="rp-progress"></b></div>
         <progress aria-label="Probe terminate" id="rp-bar"></progress>
         <div class="rp-heading"><span role="status" id="rp-phase"></span><b id="rp-time"></b></div>
+        <p id="rp-discovery" class="fine" hidden></p>
         <div id="rp-stats"></div>
         <div id="rp-series-signal">
           <div class="rp-heading">RSSI în serie (dBm)<b id="rp-count"></b></div>
@@ -211,6 +221,7 @@ globalThis.RangeProbe = (() => {
           <button class="main" id="rp-five">Pornește <span>5 probe</span></button>
           <button class="main" id="rp-ten">Pornește <span>10 probe</span></button>
         </div>
+        <button id="rp-cold" aria-pressed="false" hidden>Caută doar când pornesc seria</button>
       </div>
       <p class="fine" id="rp-hint">Distanțe aproximative de la telefon. Lasă gol ce nu știi. Butoanele în metri aleg distanța până la prima Sunmi.</p>
       <p class="rp-rule">10 s pe probă · 1 s pauză</p>
@@ -220,6 +231,7 @@ globalThis.RangeProbe = (() => {
         <p>Exercițiu BLE fără IP. Participantul și stația de probă sunt pe Motorola. Cronometrăm primirea confirmată, fără preluare de către operator.</p>
         <p>Pregătește un releu Sunmi sau configurează separat lanțul, cu „Măsoară” pe ultima tabletă. Alege aici câte relee ai pregătit. Selecția doar etichetează probele.</p>
         <p>La un releu, prima și ultima Sunmi sunt aceeași tabletă. Pentru un lanț, estimează separat distanțele în linie dreaptă de la telefon la prima și la ultima tabletă. Alege „Pe masă” doar pentru acest montaj. Ține aplicația deschisă.</p>
+        <p>„Caută doar când pornesc seria” închide legătura de probă. Mergi la reper și apasă „Pornește 5 probe”. Prima încercare include căutarea. Următoarele folosesc legătura găsită. La final legătura se închide.</p>
         <p>RSSI arată puterea semnalului pe care Motorola îl primește de la primul releu. Cu cât valoarea e mai aproape de zero, cu atât semnalul e mai puternic. Nu indică distanța, traseul sau primirea alertei.</p>
         <p>Sus vezi ultima citire și vechimea ei. În istoric intră doar citirile din timpul încercărilor pe legătura folosită. O probă scurtă poate avea zero citiri.</p>
         <p>Cele 10 s includ așteptarea legăturii. Procentul include expirările și exclude probele oprite. p50 și p95 arată timpii pentru 50% și 95% dintre primirile confirmate.</p>
@@ -240,6 +252,16 @@ globalThis.RangeProbe = (() => {
     let readable = true;
     let series = null, active = null, timer, pause = false, nextAt;
     let signalTimer;
+    let cold = typeof radio === "function" && deferred;
+    let standby = cold;
+    el("cold").hidden = typeof radio !== "function";
+    el("cold").setAttribute("aria-pressed", String(cold));
+
+    function setRadio(enabled) {
+      standby = !enabled;
+      link(0, enabled ? "dial" : "idle");
+      radio(enabled, cold);
+    }
 
     function storageError(message) {
       el("storage").hidden = false;
@@ -324,11 +346,12 @@ globalThis.RangeProbe = (() => {
     }
 
     function link(mask, status) {
-      if (closed) return;
+      if (closed || (standby && status !== "idle")) return;
       const required = (1 << participant) | (1 << station);
       connected = status === "ready" && (mask & required) === required;
       blocked = ["unsupported", "disabled", "permission"].includes(status);
       const hint = {
+        idle: "Căutare la pornirea seriei",
         disabled: "Pornește Bluetooth pe telefon.",
         permission: "Permite accesul la Bluetooth.",
         retry: "Legătură pierdută. Căutăm releul…",
@@ -340,6 +363,14 @@ globalThis.RangeProbe = (() => {
       el("signal").hidden = status === "permission";
       panel.querySelector("#permission").hidden = status !== "permission";
       settings();
+      if (series?.cold && blocked) {
+        stop("Serie oprită. " + hint[status]);
+        return;
+      }
+      if (connected && series?.cold && series.foundMs === null && series.searchStart !== undefined) {
+        series.foundMs = Math.floor(now() - series.searchStart);
+        el("discovery").textContent = discovery(series.foundMs);
+      }
       if (active?.sent && !connected) {
         active.lost = true;
         el("phase").textContent = "Traseu întrerupt";
@@ -350,6 +381,8 @@ globalThis.RangeProbe = (() => {
     function renderSeries() {
       const { samples, size } = series;
       el("distance").textContent = configuration(series);
+      el("discovery").hidden = !series.cold;
+      el("discovery").textContent = series.cold ? discovery(series.foundMs) : "";
       el("progress").textContent = active
         ? `Proba ${samples.length + 1} din ${size}` : `${samples.length} din ${size}`;
       el("bar").max = size;
@@ -365,7 +398,8 @@ globalThis.RangeProbe = (() => {
       const sample = {
         relays, firstM, m, table, size, attempt: series.samples.length + 1,
         result, ms: Math.floor(ms), sentMs: active.sentMs, replyMs: active.replyMs,
-        lost: !!active.lost, rssi: active.readings
+        lost: !!active.lost, rssi: active.readings,
+        ...(series.cold ? { cold: true, foundMs: series.foundMs } : {})
       };
       series.samples.push(sample);
       active = null;
@@ -389,6 +423,7 @@ globalThis.RangeProbe = (() => {
       }
       const size = series.size;
       series = null;
+      if (cold && !closed && !standby) setRadio(false);
       el("time").textContent = "";
       el("phase").textContent = message;
       el("actions").hidden = true;
@@ -468,6 +503,10 @@ globalThis.RangeProbe = (() => {
         probe.start = now();
         el("phase").textContent = "Așteptăm releul";
         countdown(probe);
+        if (series?.cold && series.searchStart === undefined) {
+          series.searchStart = probe.start;
+          setRadio(true);
+        }
         transmit(probe);
       } catch {
         if (active === probe) stop("Serie oprită. Nu am putut cripta alerta.");
@@ -503,7 +542,7 @@ globalThis.RangeProbe = (() => {
     function start(size) {
       const config = settings();
       if (closed || series || blocked || !config) return;
-      series = { ...config, size, samples: [], readings: {} };
+      series = { ...config, size, samples: [], readings: {}, cold, foundMs: null };
       renderSignalStats(series.readings);
       pause = false;
       el("attempts").open = false;
@@ -540,6 +579,13 @@ globalThis.RangeProbe = (() => {
         editDistances();
       };
     });
+    el("cold").onclick = () => {
+      if (closed || series || typeof radio !== "function") return;
+      cold = !cold;
+      el("next").hidden = true;
+      el("cold").setAttribute("aria-pressed", String(cold));
+      setRadio(!cold);
+    };
     el("change").onclick = () => el("setup").scrollIntoView({ block: "start" });
     el("five").onclick = () => start(5);
     el("ten").onclick = () => start(10);
@@ -566,7 +612,11 @@ globalThis.RangeProbe = (() => {
     };
 
     function visibility() {
-      if (document.hidden) stop("Serie oprită la ieșirea din prim-plan.");
+      if (document.hidden) {
+        stop("Serie oprită la ieșirea din prim-plan.");
+        // The native host closes its GATT when leaving the foreground.
+        if (!standby && typeof radio === "function") link(0, "dial");
+      }
     }
 
     function close() {
@@ -591,7 +641,7 @@ globalThis.RangeProbe = (() => {
       if (relays > 1) lastInput.value = String(previous.m ?? "").replace(".", ",");
     }
     showHistory();
-    link(0, "dial");
+    link(0, standby ? "idle" : "dial");
     document.addEventListener("visibilitychange", visibility);
     return { link, frame, signal, close };
   }

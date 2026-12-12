@@ -36,6 +36,12 @@
   let activeUntil = null;
   let radioEpoch = 0;
   let probe;
+  let probeRadio = false;
+  let probeEpoch = 0;
+  function acceptsProbeEvent(epoch) {
+    if (!probe) return epoch === undefined;
+    return probeRadio && (typeof native.configureProbe === "function" ? epoch === probeEpoch : epoch === undefined);
+  }
 
   function layout() {
     const visible = orbitSlot !== null;
@@ -107,10 +113,12 @@
     let role = -1;
     if (session.role === "desk") role = 2;
     if (session.role === "relay") role = 3;
-    if (session.role === "combined" || session.role === "range") role = 4;
+    if (session.role === "combined" || (session.role === "range" && probeRadio)) role = 4;
     if (session.role === "phone") role = Mesh.slotOf(session.code);
     if (canRoute) native.setRoute(session.origin || "");
-    native.configure(role);
+    if (session.role === "range" && typeof native.configureProbe === "function") {
+      native.configureProbe(probeRadio, ++probeEpoch);
+    } else native.configure(role);
     activeUntil = null;
     if (session.role === "phone") {
       const phone = phones[role];
@@ -162,10 +170,22 @@
     const g = generation;
     if (session.role === "range" && native && !native.ios) {
       $("title").textContent = "Probă de distanță";
+      probeRadio = !session.waitForProbe;
       probe = RangeProbe.mount({
         root: $("app"),
+        deferred: !probeRadio,
+        radio(enabled, waitForProbe) {
+          if (generation !== g || session.role !== "range") return;
+          radioEpoch++;
+          mask = 0;
+          probeRadio = enabled;
+          if (!!session.waitForProbe !== waitForProbe) {
+            try { persist({ ...session, waitForProbe }); } catch { failure(); }
+          }
+          configure();
+        },
         send(port, slot, packet) {
-          if (generation === g && (mask & (1 << port))) native.send(port, slot, packet);
+          if (generation === g && probeRadio && (mask & (1 << port))) native.send(port, slot, packet);
         }
       });
       configure();
@@ -465,7 +485,8 @@
     }, 140);
   }
 
-  window.meshFrame = async (port, slot, packet, via) => {
+  window.meshFrame = async (port, slot, packet, via, stamp) => {
+    if (!acceptsProbeEvent(stamp)) return;
     if (probe) {
       if (via === "ble") await probe.frame(port, slot, packet);
       return;
@@ -542,12 +563,13 @@
     })[state] || "";
   };
 
-  window.meshSignal = dbm => {
+  window.meshSignal = (dbm, stamp) => {
+    if (!acceptsProbeEvent(stamp)) return;
     if (mask && probe && Number.isInteger(dbm) && dbm >= -127 && dbm < 0) probe.signal?.(dbm);
   };
 
-  window.meshLink = (bits, forwarded, state) => {
-    if (simulation) return;
+  window.meshLink = (bits, forwarded, state, stamp) => {
+    if (simulation || !acceptsProbeEvent(stamp)) return;
     if (session.role === "phone" && native?.setActive && activeUntil === null) return;
     const changed = mask !== bits;
     if (changed) radioEpoch++;
