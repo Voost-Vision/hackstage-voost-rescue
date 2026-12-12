@@ -10,6 +10,7 @@ import {studio} from './light.js';
 import {observation} from './observations.js';
 import {views,tour,walk,pathAt,places,circuit,coast,detailsTour} from './paths.js';
 import {download,makeGLB,printFrame} from './exports.js';
+import {exercise} from './exercitiu/index.js';
 
 const $=id=>document.getElementById(id);
 const $$=s=>[...document.querySelectorAll(s)];
@@ -62,6 +63,7 @@ export function start(modules,openings) {
   let roll=0,onFlight=false;
   let timer=2,progress=0,playing=false,paused=false,duration=16,shots=[],recorder=null;
   const keys=new Set();
+  let crowdSnapshot=()=>[];
   for(const [id,create] of Object.entries(modules)){
     const root=new T.Group();
     root.name=labels[id];scene.add(root);roots[id]=root;
@@ -73,7 +75,8 @@ export function start(modules,openings) {
       entries.push(e);
       $('object').add(new Option(labels[id]+' · '+label,key));
     };
-    const update=create({root,edit,rng:random(id.split('').reduce((n,c)=>n*31+c.charCodeAt(0),11))});
+    const update=create({root,edit,rng:random(id.split('').reduce((n,c)=>n*31+c.charCodeAt(0),11)),
+      participantSource:fn=>{crowdSnapshot=fn}});
     ticks.push(t=>{root.visible=enabled[id] && (id!=='main'||state.edition==='festival') && (id!=='crowd'||state.crowd>0);
       if(root.visible)update?.(t,state)});
     const label=document.createElement('label'),box=document.createElement('input');
@@ -304,6 +307,7 @@ export function start(modules,openings) {
   };
   $('close').onclick=()=>$('manual').close();
   canvas.ondblclick=ev=>{
+    if(sos.live)return;
     if(document.body.classList.contains('clean')){clean(false);return}
     const rect=canvas.getBoundingClientRect(),ray=new T.Raycaster();
     ray.setFromCamera(new T.Vector2(2*(ev.clientX-rect.left)/rect.width-1,1-2*(ev.clientY-rect.top)/rect.height),camera);
@@ -327,6 +331,10 @@ export function start(modules,openings) {
   window.addEventListener('blur',()=>keys.clear());
   window.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey||$('manual').open)return;
+    if(sos.live){
+      if(e.code==='Escape'){sos.escape();return}
+      if(e.code==='Space'||e.code==='KeyF'||e.target.matches('button,input,select,summary'))return;
+    }
     if(e.code==='Escape'){clean(false);return}
     if(e.code==='KeyF'){
       e.preventDefault();
@@ -409,7 +417,7 @@ export function start(modules,openings) {
     if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix()}
     cameraMatrix(camera,controls.target,roll);
     state.prop=enabled.gate&&roots.gate?.children[0]?.visible;
-    ticks.forEach(fn=>fn(timer,state));draw(timer,state);
+    ticks.forEach(fn=>fn(timer,state));sos.paint();draw(timer,state);
     paintControl(camera,$('places').value==='martor'&&$('showControl').checked);
     if(recorder)printFrame(video,canvas,state.edition);
   }
@@ -482,6 +490,8 @@ export function start(modules,openings) {
     }
     return result;
   }
+  const sos=exercise({canvas,scene,camera,pose,current,resize,redraw,stop,names,notify,sync,state,enabled,
+    people:()=>crowdSnapshot(timer,state),recording:()=>!!recorder});
   if(capture)window.film={frame:setFrame,inspect,serialize,restore};
   canvas.addEventListener('webglcontextlost',()=>{$('loading').hidden=false;$('loading').textContent='Contextul grafic s-a oprit. Reîncarcă pagina.'});
   canvas.addEventListener('webglcontextrestored',()=>{
@@ -505,6 +515,8 @@ export function start(modules,openings) {
     }
   }else{resize();place('Survol');transform()}
   const jump=()=>{
+    if(location.hash==='#sos')return sos.open();
+    if(sos.live)sos.close();
     if(location.hash==='#survol'){
       stop();names.show(false);state.night=.45;state.haze=.42;state.azimuth=0;
       state.crowd=.91;state.exposure=1;enabled.commons=true;

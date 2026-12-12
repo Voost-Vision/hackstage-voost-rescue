@@ -10,6 +10,6 @@ const result=await build({stdin:{contents:source,resolveDir:process.cwd()},bundl
   charset:'utf8',minify:true,legalComments:'inline',write:false});
 const license=read('node_modules/three/LICENSE','utf8');
 write(draft?'build/work.html':'index.html',read('studio.html','utf8')
-  .replace('/* STYLE */',()=>read('studio.css','utf8'))
+  .replace('/* STYLE */',()=>read('studio.css','utf8')+'\n'+read('exercitiu/panou.css','utf8'))
   .replace('/* LOGIC */',()=>'/*\n'+license+'\n*/\n'+result.outputFiles[0].text.replace(/[ \t]+$/gm,"").replaceAll('</script','<\\/script')));
 console.log('Sectoare incluse',modules.join(', '));

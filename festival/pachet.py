@@ -14,6 +14,9 @@ ARTIFACTS = """
     mobil-panou.jpg festival.jpg vedere.jpg parc.jpg scena.jpg roata.jpg arena-noapte.jpg standuri.jpg
     test.webm test-cadru.png test-regie.json probe.json extins-sheet.jpg
     optica/ui-fileu.jpg optica/ui-martor.jpg optica/ui-mobil.jpg
+    exercitiu/primire.jpg exercitiu/selectiv.jpg exercitiu/medical.jpg exercitiu/securitate.jpg
+    exercitiu/mobil-parc.jpg exercitiu/fara-relee.jpg exercitiu/festival.jpg
+    exercitiu/primire.json exercitiu/selectiv.json exercitiu/manual.json
 """.split()
 CLIPS = ('survol','parc','survol-mic','parc-mic')
 

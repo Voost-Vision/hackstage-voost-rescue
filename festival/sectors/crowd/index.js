@@ -190,7 +190,7 @@ function silhouette(batch, camera, p, phase, r, g, b) {
   batch.size += 4
 }
 
-export function create({root, edit, rng}) {
+export function create({root, edit, rng, participantSource}) {
   const models = figures()
   const maxVertices = Math.max(...models.map(frames => frames[0].positions.length / 3))
   const farMaterial = new T.MeshBasicMaterial({map: atlas(models), alphaTest: 0.23, vertexColors: true})
@@ -241,6 +241,25 @@ export function create({root, edit, rng}) {
   const frustum = new T.Frustum(), projection = new T.Matrix4(), matrix = new T.Matrix4()
   const sphere = new T.Sphere(new T.Vector3(), 1.4)
   const candidates = []
+
+  // Instantaneu local la apăsare. Folosim același prefix și aceleași
+  // transformări ca la desenare, inclusiv în afara cadrului camerei.
+  participantSource?.((time,{crowd,edition})=>{
+    const points=[],p=new T.Vector3()
+    for (const [zone,area] of areas.entries()){
+      if(!area.group.visible || (area.temporary && edition!=='festival') ||
+        (area.owner && (edition!=='park'||!area.owner.group.visible)))continue
+      area.group.updateWorldMatrix(true,false)
+      const count=Math.round(crowd*area.people.length)
+      for(let i=0;i<count;i++){
+        const person=area.people[i]
+        if(person.track)walk(person,time)
+        p.set(person.x,0,person.z).applyMatrix4(area.group.matrixWorld)
+        points.push({x:p.x,z:p.z,zone})
+      }
+    }
+    return points
+  })
 
   return (time, {camera, night, crowd, edition, quality, azimuth=0}) => {
     const sun=sunPosition(night,azimuth)

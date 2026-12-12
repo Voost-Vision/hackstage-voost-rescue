@@ -4,6 +4,22 @@
 
 Propunere vizuală pentru Radu. Cele două variante reprezintă festivalul Beach, Please! din iulie 2026 și parcul de vară NIBIRU după festival. Toată figurația este simulată. Acest decor estimativ nu servește la orientare sau intervenții și nu constituie o hartă oficială.
 
+## Simulare SOS în 3D
+
+**[Festival · SOS în mulțime](https://voost-rescue-studio.ioan-cristian427.workers.dev/festival#sos)** · **[Parc · SOS în Arenă](https://voost-rescue-studio.ioan-cristian427.workers.dev/#sos)** · [Studioul offline](https://voost-rescue-studio.ioan-cristian427.workers.dev/descarca)
+
+În studioul obișnuit apasă **Simulare SOS** sau **SOS** pe telefon. Poți și să deschizi [pagina locală](index.html#sos) în Chrome cu WebGL 2. Corturile, echipajele și incidentele sunt fictive. Exercițiul rulează în fila ta. Nu cere GPS, nu transmite date și nu contactează servicii de urgență.
+
+1. Apasă **SOS în mulțime** pentru un incident la un figurant. Sau apasă **Plan → Alege locul**, apoi un punct de pe platou. Mesajul trece prin relee până la un cort activ. Cronometrul de pe hartă se oprește la primire. Telefonul așteaptă confirmarea pe drumul de întoarcere.
+2. Apasă din nou **SOS în mulțime**. După ce ambele telefoane afișează **Alertă primită**, selectează **SOS A**, oprește **Releu** și apasă **Preiau cazul A**. Ambele telefoane păstrează starea. Pornește releul. Doar A trece la **Alertă preluată**.
+3. Alege echipajul și apasă **Alocă**. Harta de ansamblu asociază punctul ales cu incidentul. Alocarea simulată și preluarea nu confirmă sosirea unei echipe. **Traseu** reîncadrează transmiterea mesajului.
+4. Apasă pe un marcaj sau intră în fila **Corturi**. **M1** și **M2** sunt medicale, **S1** și **S2** sunt de securitate. Poți muta, apropia sau opri un cort și îl poți desemna ca dispecerat pentru următorul SOS. Apasă din nou **Dispecerat** la același cort pentru selecție automată. Oprirea întrerupe transmisia la acel punct. Filtrele de vizibilitate și butonul cu ochi de pe hartă schimbă doar imaginea.
+5. În **Parametrii simulării** reglează figurația și durata unei legături. Pentru o probă fără răspuns, oprește releele de sprijin, redu figurația la zero și folosește **Alege locul**. În **Raport JSON** poți păstra local rezultatul, inclusiv încercările fără confirmare. **Reia proba** șterge cazurile și pornește releul. **Studio 3D** te întoarce la regie.
+
+La proba de pe linkul festivalului, primul SOS a trecut prin doi figuranți până la M1. Cele trei legături a câte 0,65 s au dat **1,95 s până la dispecerat** și **3,90 s până la confirmarea primirii pe telefon**. Sunt rezultate ale parametrilor de exercițiu. Acoperirea, timpii Bluetooth și comportamentul unei mulțimi reale rămân necunoscute.
+
+[Modelul și limitele exercițiului](exercitiu/README.md) · [Primire la M1](build/exercitiu/primire.jpg) · [Două alerte](build/exercitiu/selectiv.jpg) · [Cort medical](build/exercitiu/medical.jpg) · [Cort de securitate](build/exercitiu/securitate.jpg) · [Vedere îngustă](build/exercitiu/mobil-parc.jpg)
+
 ## Studioul public
 
 **[Survolează parcul pe traseul recuperat din filmare](https://voost-rescue-studio.ioan-cristian427.workers.dev/ansamblu#survol)**. Apasă ▶ pentru cele 32 de secunde. Pentru umbrele lungi de pe promenadă alege **Lumină → Randare → Detaliu înalt**. În **Cameră** poți opri la una dintre cele 48 de perspective și trece la vecine cu ‹ și ›. Secundele din selector corespund clipului de referință. Mișcarea din studio parcurge distanțe egale în timp, inclusiv în porțiunile accelerate din montajul original.
@@ -96,7 +112,8 @@ Comenzile pornesc din directorul `festival/`. Instalarea inițială pentru dezvo
 npm ci --no-audit --no-fund
 npm run build
 npm test
-node --test --test-concurrency=1 *.test.mjs sectors/*/*test.js sectors/*/*test.mjs
+node --test --test-concurrency=1 *.test.mjs sectors/*/*test.js sectors/*/*test.mjs exercitiu/*.test.mjs exercitiu/corturi/*.test.mjs
+node exercitiu/verifica.mjs
 node sectors/terrain/verify.mjs
 python3 -B sectors/frames/test_frames.py -v
 python3 -B sectors/tonuri/test_tonuri.py -v
@@ -121,6 +138,7 @@ Cu sursele comise, artefactele de mai sus, imaginea de control, [planșa fotomet
 
 ## Probe efectuate
 
+- 15 din 15 teste noi pentru corturi și simulare, 120 din 120 împreună cu decorul. [Proba integrată](exercitiu/verifica.mjs) în Chrome cu SwiftShader, fără acces la rețea, a verificat inclusiv selectarea punctului pe hartă, ascunderea și activarea independentă, realocarea către un cort pornit, confirmarea selectivă și lipsa releelor.
 - 105 din 105 teste ale decorului, patru rulări ale topografiei cu generator standard și valori fixe 0, 0,5 și 0,999, cinci teste sintetice ale instrumentului video și opt teste pentru luminanțe. Am verificat [toți cei 1.536 de timpi de redare](build/probe.json) și am inspectat cadre reprezentative din ambele filme.
 - Chrome 158.0.8127.107 pe HP Forge cu ANGLE, Intel UHD 630 prin Vulkan pentru imagini, filme și verificarea locală a interfeței, SwiftShader pentru fotometria nocturnă și verificarea publicării. Fereastra de 390 × 844 simulează un telefon. Am probat și 1.440 × 900, încărcare fără rețea, marcajul, comutarea edițiilor, mișcarea, editarea, restabilirea, importul inventarelor de 69, 91, 96 și 99 de obiecte, exporturile PNG, WebM și GLB. MacBook și telefoanele fizice rămân neverificate. [Probele pachetului public](publicare/README.md) includ redeschiderea offline.
 - [Cinci încadrări](build/geometry.json) cu matrice și coordonate finite. La 1.024 × 576, în survolul de test, am înregistrat 439 de apeluri de desenare și 742.943 de triunghiuri, inclusiv trecerile suplimentare. Viteza variază în funcție de dispozitiv și setări.
@@ -129,6 +147,8 @@ Cu sursele comise, artefactele de mai sus, imaginea de control, [planșa fotomet
 - Separat, cele cinci teste simulate din `tests/mesh.test.cjs` au trecut. În cazul cu două alerte, operatorul preia doar A și numai A acceptă confirmarea de preluare. Nu am folosit telefoane fizice, date de localizare a oamenilor sau trafic radio în studio.
 
 ## Origine, licențe și AI
+
+OpenAI Codex a implementat la cererea lui Radu [corturile procedurale](exercitiu/corturi/NOTES.md), grafica, logica simulată, interfața, verificările și documentația exercițiului. Amplasamentele și parametrii sunt inventați aici. Pentru simulare am folosit exclusiv figuranți ai decorului, o grilă sintetică opțională, componentele deja enumerate și API-urile locale ale browserului.
 
 Radu a stabilit cerințele și direcția creativă. OpenAI Codex a realizat aici codul, geometria, texturile procedurale, grafica originală a ecranelor, personajele fictive, animațiile, regia, integrarea, probele și documentația. Nouă contribuții inițiale acoperă cele șapte sectoare, documentarea video și analiza locală. Extinderea include contribuții separate pentru promenadă și litoral. Alte patru contribuții Codex acoperă revizuirea scenei principale, a Arenei și a scenei estice, a fronturilor comerciale și a atracțiilor. Alte unsprezece contribuții Codex vizează măsurătorile și finisajele pentru perimetru, litoral, atracții, promenadă, Arena și scena estică, figurație, scena mare, luminanță, Hype Play, fântână și cinema. Integrarea include estimarea camerelor, triangularea, profilele de vegetație, înălțimile, proiecția umbrelor, reglajul de culoare și comparațiile. Am verificat sursele publice fără a solicita autentificare. Integrarea a adăugat punctele muzicale, spațiile de activități, corecțiile după filmări, comparația satelitară, editorul și noile trasee. Imaginile și filmele livrate sunt randări ale acestui model sau ale versiunilor lui arhivate. [Fișierul de verificare](probe.py) folosește Pillow și instrumentele ffprobe și FFmpeg pentru a verifica timpii și a alcătui planșele.
 

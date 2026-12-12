@@ -21,6 +21,17 @@ try {
    console.log(url.split('/').pop(),actual);
  }
  await check(root+'/','park',12,6);
+ await p.evaluate(()=>location.hash='sos');
+ await p.waitForFunction(()=>document.querySelector('#sosActive')?.textContent==='4/4');
+ assert.match(await p.locator('#sosHead small').innerText(),/PARC/);
+ await p.locator('#sosMode').click();
+ await check(root+'/festival#sos','festival',16,6);
+ assert.match(await p.locator('#sosHead small').innerText(),/FESTIVAL/);
+ await p.locator('#sosQuick').click();
+ await p.waitForFunction(()=>document.querySelector('#sosPhones span')?.textContent==='Alertă primită');
+ assert.match(await p.locator('#sosTitle').innerText(),/M1/);
+ console.log('SOS de exercițiu · stație și telefon',await p.locator('#sosReceived').innerText(),await p.locator('#sosReceiptTime').innerText());
+ await p.locator('#sosMode').click();
  await check(root+'/festival','festival',16,6);
  await check(root+'/statiune','festival',78,6);
  assert.equal(await p.locator('#sequence').inputValue(),'coast');
