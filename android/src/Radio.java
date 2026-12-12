@@ -5,5 +5,6 @@ interface Radio {
     interface Events {
         void status(int mask, int forwarded, String status);
         void packet(int port, int slot, String packet);
+        default void trace(String event, String code, Frame frame) {}
     }
 }

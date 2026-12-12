@@ -31,6 +31,7 @@ final class BleRelay implements Closeable {
     interface Events {
         void incoming(int fromPort, Frame frame);
         void status(int connectedMask, String state);
+        default void trace(String event, String code, Frame frame) {}
     }
 
     private static final UUID SERVICE = UUID.fromString("63c31e00-0b15-4f20-99e9-2b473c4e6300");
@@ -97,6 +98,7 @@ final class BleRelay implements Closeable {
         BluetoothGattServer gatt;
         BluetoothLeAdvertiser advertiser;
         boolean advertisingStarted;
+        BleRelayProtocol.Notification<BluetoothDevice> inFlight;
         int lastMask = -1;
 
         void run(Runnable task) {
@@ -172,7 +174,10 @@ final class BleRelay implements Closeable {
             }
 
             @Override public void onStartFailure(int errorCode) {
-                post(() -> fail(errorCode == ADVERTISE_FAILED_FEATURE_UNSUPPORTED ? "unsupported" : "retry"));
+                post(() -> {
+                    events.trace("error", "advertise_" + errorCode, null);
+                    fail(errorCode == ADVERTISE_FAILED_FEATURE_UNSUPPORTED ? "unsupported" : "retry");
+                });
             }
         };
 
@@ -184,8 +189,14 @@ final class BleRelay implements Closeable {
                 });
             }
         };
-        final Runnable startTimeout = () -> run(() -> fail("retry"));
-        final Runnable notificationTimeout = () -> run(() -> fail("retry"));
+        final Runnable startTimeout = () -> run(() -> {
+            events.trace("error", "advertise_timeout", null);
+            fail("retry");
+        });
+        final Runnable notificationTimeout = () -> run(() -> {
+            events.trace("error", "notify_timeout", inFlight == null ? null : inFlight.frame);
+            fail("retry");
+        });
 
         void report() {
             if (closed || active != this || !advertisingStarted) return;
@@ -224,8 +235,13 @@ final class BleRelay implements Closeable {
 
         @Override public void onConnectionStateChange(BluetoothDevice device, int status, int newState) {
             post(() -> {
-                if (status == SUCCESS && newState == BluetoothProfile.STATE_CONNECTED) links.connect(device);
-                else if (status != SUCCESS || newState == BluetoothProfile.STATE_DISCONNECTED) links.disconnect(device);
+                if (status == SUCCESS && newState == BluetoothProfile.STATE_CONNECTED) {
+                    links.connect(device);
+                    events.trace("connect", "ok", null);
+                } else if (status != SUCCESS || newState == BluetoothProfile.STATE_DISCONNECTED) {
+                    links.disconnect(device);
+                    events.trace("disconnect", "gatt_" + status, null);
+                }
                 report();
             });
         }
@@ -287,6 +303,7 @@ final class BleRelay implements Closeable {
                 try {
                     frame = links.write(device, copy);
                 } catch (IOException invalid) {
+                    events.trace("error", "fragment_rejected", null);
                     respond(device, id, REJECT, 0, null);
                     return;
                 }
@@ -312,9 +329,11 @@ final class BleRelay implements Closeable {
             BleRelayProtocol.Notification<BluetoothDevice> part;
             while ((part = links.next()) != null) {
                 if (notifyClient(part)) {
+                    inFlight = part;
                     worker.postDelayed(notificationTimeout, 5000);
                     return;
                 }
+                events.trace("drop", "notify_rejected", part.frame);
                 links.sent(part.device, false);
             }
         }
@@ -322,6 +341,10 @@ final class BleRelay implements Closeable {
         @Override public void onNotificationSent(BluetoothDevice device, int status) {
             post(() -> {
                 if (links.sent(device, status == SUCCESS)) {
+                    if (inFlight != null && (status != SUCCESS || inFlight.value[1] == 3)) {
+                        events.trace(status == SUCCESS ? "notify" : "error", "notify_" + status, inFlight.frame);
+                    }
+                    inFlight = null;
                     worker.removeCallbacks(notificationTimeout);
                     pump();
                 }

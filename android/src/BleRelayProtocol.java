@@ -160,10 +160,12 @@ final class BleRelayProtocol<D> {
 
     static final class Notification<D> {
         final D device;
+        final Frame frame;
         final byte[] value = new byte[PART + 2];
 
         Notification(Transfer<D> t) {
             device = t.device;
+            frame = t.frame;
             value[0] = (byte) t.header;
             value[1] = (byte) t.index;
             int start = t.index * PART;

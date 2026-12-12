@@ -36,6 +36,7 @@ public final class ChainService extends Service {
     private BleRelay local;
     private Central next;
     private NetworkRoute network;
+    private TraceLog journal;
 
     static SharedPreferences settings(Context context) {
         return context.getSharedPreferences(CHANNEL, MODE_PRIVATE);
@@ -113,15 +114,25 @@ public final class ChainService extends Service {
             return START_NOT_STICKY;
         }
         final int run = generation;
+        TraceLog log = journal = new TraceLog(this, position, size, position < size ? "hop" :
+            origin.isEmpty() ? "loop" : USB.equals(origin) ? "usb" : "ip");
         local = new BleRelay(this, new BleRelay.Events() {
+            @Override public void trace(String event, String code, Frame frame) {
+                log.record("in", event, code, -1, frame);
+            }
             @Override public void incoming(int port, Frame frame) {
                 main.post(() -> {
                     if (!active(run)) return;
                     received++;
+                    log.record("in", "receive", "ok", port, frame);
                     if (next != null) {
+                        log.record("out", "send", "offer", port, frame);
                         next.send(port, frame.slot, frame.packet);
                     } else if (network != null) {
-                        if (port == frame.slot) network.send(frame.slot, frame.packet);
+                        if (port == frame.slot) {
+                            log.record("net", "send", "offer", port, frame);
+                            network.send(frame.slot, frame.packet);
+                        } else log.record("net", "drop", "wrong_port", port, frame);
                     } else {
                         // Only the very last node can loop the data back to the measuring phone.
                         try { deliver(frame.destination(port), frame); } catch (IOException ignored) {}
@@ -130,12 +141,17 @@ public final class ChainService extends Service {
                 });
             }
             @Override public void status(int mask, String value) {
+                log.record("in", "status", value, -1, null);
                 main.post(() -> { if (active(run)) { lower = value; report(); } });
             }
         }, LEVELS[position - 1]);
         if (position < size) {
             next = new Central(this, LEVELS[position], new Radio.Events() {
+                @Override public void trace(String event, String code, Frame frame) {
+                    log.record("out", event, code, -1, frame);
+                }
                 @Override public void status(int mask, int count, String value) {
+                    log.record("out", "status", value, -1, null);
                     main.post(() -> { if (active(run)) { upper = value; report(); } });
                 }
                 @Override public void packet(int port, int slot, String packet) {
@@ -144,13 +160,18 @@ public final class ChainService extends Service {
             });
         } else if (!origin.isEmpty()) {
             upper = "wait";
+            log.record("net", "status", upper, -1, null);
             network = new NetworkRoute(origin, new NetworkRoute.Listener() {
                 @Override public void reply(int slot, String packet) { receive(run, slot, slot, packet); }
                 @Override public void status(String value) {
+                    log.record("net", "status", value, -1, null);
                     main.post(() -> { if (active(run)) { upper = value; report(); } });
                 }
             });
-        } else upper = "loop";
+        } else {
+            upper = "loop";
+            log.record("app", "status", upper, -1, null);
+        }
         local.start();
         if (next != null) next.start();
         report();
@@ -165,7 +186,9 @@ public final class ChainService extends Service {
         main.post(() -> {
             if (!active(run)) return;
             try {
-                deliver(port, Frame.data(slot, packet));
+                Frame frame = Frame.data(slot, packet);
+                journal.record(network == null ? "out" : "net", "reply", "ok", port, frame);
+                deliver(port, frame);
                 report();
             } catch (IOException ignored) {}
         });
@@ -173,7 +196,10 @@ public final class ChainService extends Service {
 
     private void deliver(int destination, Frame frame) {
         // Queue acceptance is not evidence that the peer received a frame.
-        if (local.send(destination, frame)) returned++;
+        if (local.send(destination, frame)) {
+            returned++;
+            journal.record("in", "return", "queued", destination, frame);
+        } else journal.record("in", "drop", "no_peer_or_full", destination, frame);
     }
 
     private void report() {
@@ -183,6 +209,8 @@ public final class ChainService extends Service {
 
     private void closeLinks() {
         generation++;
+        if (journal != null) journal.record("app", "stop", "service", -1, null);
+        journal = null;
         if (next != null) next.close();
         if (network != null) network.close();
         if (local != null) local.close();

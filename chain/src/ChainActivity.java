@@ -2,6 +2,7 @@ package ro.voost.mesh;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -130,6 +131,9 @@ public final class ChainActivity extends Activity implements ChainService.Observ
         counts = label(live, "", 16, INK, true);
         label(live, "Contorul arată pachete criptate. Doar telefonul poate confirma primirea.", 15, SOFT, false);
         hint = label(body, "", 15, SOFT, false);
+        Button logs = button(body, "Jurnal pe tabletă", false);
+        style(logs, Color.WHITE, INK);
+        logs.setOnClickListener(v -> showLog());
         action = button(outer, "", false);
         action.setOnClickListener(v -> {
             if (running) { ChainService.stop(this); running = false; update(); }
@@ -137,6 +141,26 @@ public final class ChainActivity extends Activity implements ChainService.Observ
         });
         setContentView(outer);
         update();
+    }
+
+    private void showLog() {
+        new Thread(() -> {
+            String lines = TraceLog.recent(getApplicationContext());
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                int lost = TraceLog.missed.get();
+                AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle("EXERCIȚIU · Jurnal local")
+                    .setMessage("Ultimele 40 de evenimente, de la cel mai recent. Timp față de pornire."
+                        + (lost == 0 ? "" : " Evenimente nesalvate pe disc · " + lost)
+                        + "\n\n" + lines).setPositiveButton("Închide", null);
+                if (!running) dialog.setNeutralButton("Șterge…", (d, w) -> new AlertDialog.Builder(this)
+                    .setTitle("EXERCIȚIU · Ștergi jurnalul?")
+                    .setMessage("Se pierd toate seriile de pe această tabletă.")
+                    .setNegativeButton("Renunță", null)
+                    .setPositiveButton("Șterge", (dd, ww) -> TraceLog.clear(getApplicationContext())).show());
+                dialog.show();
+            });
+        }, "voost-jurnal").start();
     }
 
     private void select(Button[] group, int n) {

@@ -54,7 +54,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private BluetoothGattCharacteristic rx;
     private BluetoothGattDescriptor subscription;
     private CentralChannel channel;
-    private final Runnable timeout = () -> reset("retry");
+    private final Runnable timeout = this::expired;
     private final Runnable retry = () -> scan(false);
 
     Central(Context context, int role, Radio.Events events) {
@@ -91,8 +91,21 @@ final class Central extends BluetoothGattCallback implements Closeable {
     synchronized void send(int port, int slot, String packet) {
         if (closed || worker == null || (port != role && role != Frame.COMBINED)) return;
         worker.post(() -> {
-            if (!closed && channel != null) write(channel.offer(port, slot, packet));
+            if (closed) return;
+            if (tablet && (channel == null || !channel.ready() || channel.full())) {
+                try {
+                    events.trace("drop", channel == null || !channel.ready() ? "offline" : "queue_full",
+                        Frame.data(slot, packet));
+                } catch (java.io.IOException ignored) {}
+                return;
+            }
+            if (channel != null) write(channel.offer(port, slot, packet));
         });
+    }
+
+    private void expired() {
+        events.trace("error", "gatt_timeout", channel == null ? null : channel.current());
+        reset("retry");
     }
 
     synchronized void confirmed(int slot, String packet) {
@@ -146,6 +159,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
             ScanFilter filter = new ScanFilter.Builder().setServiceUuid(new ParcelUuid(serviceId)).build();
             ScanSettings settings = new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build();
             search = new Search(scanner, probe);
+            if (tablet) events.trace("scan", "start", null);
             scanner.startScan(Collections.singletonList(filter), settings, search);
             worker.postDelayed(search.deadline, probe ? RelayChoice.SEARCH_MS : TIMEOUT_MS);
         } catch (SecurityException denied) {
@@ -171,6 +185,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
             worker.post(() -> {
                 if (closed || search != this || (Build.VERSION.SDK_INT >= 26 && !result.isConnectable())) return;
                 BluetoothDevice device = result.getDevice();
+                if (tablet) events.trace("found", "service", null);
                 boolean fresh = choice == null || choice.seen(device, SystemClock.uptimeMillis());
                 if (probe) {
                     if (fresh) stopScan();
@@ -192,6 +207,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
                 return;
             }
             BluetoothDevice fallback = choice == null ? null : choice.candidate(SystemClock.uptimeMillis());
+            if (tablet) events.trace("error", "scan_timeout", null);
             if (fallback == null) reset("retry");
             else connect(fallback);
         }
@@ -199,6 +215,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
         @Override public void onScanFailed(int code) {
             worker.post(() -> {
                 if (!closed && search == this) {
+                    if (tablet) events.trace("error", "scan_" + code, null);
                     if (code == SCAN_FAILED_SCANNING_TOO_FREQUENTLY) SCANS.throttled(SystemClock.uptimeMillis());
                     if (probe) {
                         stopScan();
@@ -251,10 +268,12 @@ final class Central extends BluetoothGattCallback implements Closeable {
         if (defer(() -> onConnectionStateChange(gatt, status, state))) return;
         if (closed || link != gatt) return;
         if (status != BluetoothGatt.GATT_SUCCESS || state != BluetoothProfile.STATE_CONNECTED) {
+            if (tablet) events.trace("disconnect", "gatt_" + status, channel == null ? null : channel.current());
             reset("retry");
             return;
         }
         if (!discoveryStarted) {
+            if (tablet) events.trace("connect", "ok", null);
             discoveryStarted = true;
             request(gatt::discoverServices);
         }
@@ -267,10 +286,14 @@ final class Central extends BluetoothGattCallback implements Closeable {
     @Override public void onServicesDiscovered(BluetoothGatt gatt, int status) {
         if (defer(() -> onServicesDiscovered(gatt, status))) return;
         if (closed || link != gatt || !discoveryStarted || tx != null) return;
+        if (tablet) events.trace(status == 0 ? "discover" : "error", "discover_" + status, null);
         request(() -> {
             if (status != BluetoothGatt.GATT_SUCCESS) return false;
             BluetoothGattService service = gatt.getService(serviceId);
-            if (service == null) return false;
+            if (service == null) {
+                if (tablet) events.trace("error", "service_missing", null);
+                return false;
+            }
             tx = service.getCharacteristic(WRITE);
             rx = service.getCharacteristic(NOTIFY);
             if (tx == null || (tx.getProperties() & BluetoothGattCharacteristic.PROPERTY_WRITE) == 0
@@ -292,6 +315,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
     @Override public void onDescriptorWrite(BluetoothGatt gatt, BluetoothGattDescriptor descriptor, int status) {
         if (defer(() -> onDescriptorWrite(gatt, descriptor, status))) return;
         if (closed || link != gatt || descriptor != subscription || channel != null) return;
+        if (tablet) events.trace(status == 0 ? "subscribe" : "error", "subscribe_" + status, null);
         if (status != BluetoothGatt.GATT_SUCCESS) {
             reset("retry");
             return;
@@ -335,11 +359,14 @@ final class Central extends BluetoothGattCallback implements Closeable {
         if (defer(() -> onCharacteristicWrite(gatt, target, status))) return;
         if (closed || link != gatt || target != tx || channel == null) return;
         if (status != BluetoothGatt.GATT_SUCCESS) {
+            if (tablet) events.trace("error", "write_" + status, channel.current());
             reset("retry");
             return;
         }
         worker.removeCallbacks(timeout);
         boolean registering = !channel.ready();
+        if (tablet && registering) events.trace("register", "ok", null);
+        if (tablet && channel.lastPart()) events.trace("write", "ok", channel.current());
         byte[] next = channel.written();
         if (registering) events.status(role == Frame.COMBINED ? 7 : 1 << role, 0, "ready");
         write(next);

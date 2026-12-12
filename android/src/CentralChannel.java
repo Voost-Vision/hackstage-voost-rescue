@@ -39,6 +39,10 @@ final class CentralChannel {
         return ready;
     }
 
+    boolean full() { return outgoing.size() >= CAPACITY; }
+    Frame current() { return outgoing.isEmpty() ? null : outgoing.getFirst().frame; }
+    boolean lastPart() { return sending == PARTS - 1; }
+
     // Both offer() and written() can return the first fragment of a packet.
     String startingPacket() {
         return sending == 0 && !outgoing.isEmpty() ? outgoing.getFirst().frame.packet : null;
