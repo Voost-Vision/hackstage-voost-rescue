@@ -11,8 +11,10 @@ const bridge = `
   window.framesOut = [];
   window.activations = [];
   window.observations = [];
+  window.depths = [];
   window.Voost = {
     configure(role) { window.port = role; },
+    setTrialDepth(depth) { depths.push(depth); },
     setRoute(origin) { window.meshNetwork(origin ? "configured" : "off"); },
     setRelay() {},
     setActive(slot, enabled) { activations.push([slot, enabled]); },
@@ -46,7 +48,7 @@ async function check(page, phase, confirmed) {
   assert.deepEqual(ui, [phase, confirmed, true, true, true, true]);
 }
 async function phone(t, code, width) {
-  const page = await openSimulator(t, {width, height:width===320 ? 640 : 852, mobile:true}, undefined, bridge);
+  const page = await openSimulator(t, {width, height:width===320 ? 640 : 852, mobile:true}, undefined, bridge, true);
   await page.click('[data-role="phone"]');
   await page.evaluate(value => {document.getElementById("code").value = value;}, code);
   await page.click("#join");
@@ -58,6 +60,56 @@ const sendReply = (page, reply, via="ble") => page.evaluate((packet, transport) 
   window.meshFrame(port, port, packet, transport), reply, via);
 const seen = page => page.evaluate(() => window.observations.length);
 const activity = page => page.evaluate(() => window.activations);
+
+test("Orbită · proba cu trei POS-uri e opțională, iar revenirea la auto păstrează alerta", async t => {
+  const codes = [Mesh.newCode(0),Mesh.newCode(1)];
+  const desk = new Mesh.Desk(codes);
+  const p = await phone(t, codes[0], 320);
+  const mode = () => p.evaluate(() => {
+    const b = document.querySelector("#trialPath");
+    return [b.hidden, b.getAttribute("aria-pressed"), depths.at(-1)];
+  });
+  assert.deepEqual(await mode(), [false, "false", 0]);
+  assert.equal(await p.evaluate(() => document.getElementById("trialOptions").open), false);
+  await p.click("#trialSummary");
+  await p.click("#trialPath");
+  assert.deepEqual(await mode(), [false, "true", 3]);
+  await p.reload();
+  await check(p, "ready", 0);
+  assert.deepEqual(await mode(), [false, "true", 3]);
+  assert.deepEqual(await activity(p), []);
+  await p.click("#alternative");
+  await p.click("#orbitSubmit");
+  await until(p, () => document.querySelector(".orbit-view").dataset.phase === "waiting");
+  assert.deepEqual(await mode(), [true, "true", 3]);
+  await p.evaluate(() => {document.querySelector("#trialPath").click();meshLink(1,0,"ready");});
+  const packet = await p.evaluate(() => framesOut[0][2]);
+  await sendReply(p, await desk.receive(0, packet));
+  await check(p, "received", 1);
+  assert.deepEqual(await mode(), [true, "true", 3]);
+  await p.click("[data-stop]");
+  assert.deepEqual(await mode(), [false, "true", 3]);
+  await p.click("#trialPath");
+  assert.deepEqual(await mode(), [false, "false", 0]);
+  await p.click("[data-resume]");
+  await p.evaluate(() => meshLink(1,0,"ready"));
+  const again = await p.evaluate(() => framesOut.at(-1)[2]);
+  assert.equal(again, packet);
+  assert.equal(desk.take(desk.state[0].id,0),true);
+  await sendReply(p, await desk.receive(0,again));
+  await check(p,"taken",2);
+  assert.deepEqual(await mode(), [true, "false", 0]);
+  assert.equal(desk.state.length, 1);
+  await p.click("#nextTrial");
+  await p.click("#trialSummary");
+  await p.click("#trialPath");
+  await p.click("#routes > summary");
+  await p.evaluate(() => {document.querySelector("#origin").value="http://192.168.10.8:8787";});
+  await p.click("#saveRoute");
+  assert.deepEqual(await mode(), [true, "false", 0]);
+  await p.click("#removeRoute");
+  assert.deepEqual(await mode(), [false, "false", 0]);
+});
 
 test("Orbită · două telefoane, releu controlat, un singur caz preluat", async t => {
   const codes = [Mesh.newCode(0),Mesh.newCode(1)];

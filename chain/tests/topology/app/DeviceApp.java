@@ -28,6 +28,7 @@ public final class DeviceApp implements PhoneOrTablet {
                 host.log("packet " + port + " " + slot + " " + packet);
             }
         });
+        if (!echo) phone.requireDeskPath(0);
         phone.start();
     }
 

@@ -95,11 +95,12 @@ async function withRadio(name, run) {
                     break;
                 case "start":`);
     copyFileSync(join(__dirname, "Mobility.java"), radio("Mobility.java"));
-    // A cached advertisement can outlive an edge. Refuse that attempt as
-    // connectGatt returning null. Other invalid connections still fail loudly.
+    // A cached advertisement can outlive an edge or L's withdrawn entrance.
+    // Model connectGatt returning null only for these two races.
     const check = "if (!neighbors.containsKey(client) || server == null || !connectable || data == null)";
     adapt("BluetoothDevice.java", check, `
-        if (!neighbors.containsKey(client)) {
+        if (!neighbors.containsKey(client) || (name.equals("L") && data == null
+                && (client.name.equals("A") || client.name.equals("B")))) {
             client.log("miss " + name);
             return null;
         }

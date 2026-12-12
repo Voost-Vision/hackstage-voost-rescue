@@ -96,11 +96,13 @@ public final class ServerProbe implements BleRelay.Events, AutoCloseable {
         Client() { connect(); }
 
         void connect() {
+            gatt.clients.add(device);
             gatt.callback.onConnectionStateChange(device, 0, BluetoothProfile.STATE_CONNECTED);
             Handler.advance(0);
         }
 
         void disconnect() {
+            gatt.clients.remove(device);
             gatt.callback.onConnectionStateChange(device, 0, BluetoothProfile.STATE_DISCONNECTED);
             Handler.advance(0);
         }

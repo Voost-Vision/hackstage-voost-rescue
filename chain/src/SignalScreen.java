@@ -161,7 +161,8 @@ final class SignalScreen extends View {
         canvas.drawLine(cx - direction * r, y, tip, y, paint);
         canvas.drawLine(tip, y, tip - direction * r * .34f, y - r * .34f, paint);
         canvas.drawLine(tip, y, tip - direction * r * .34f, y + r * .34f, paint);
-        line(canvas, reply ? "RĂSPUNS" : "MESAJ", h * .81f, h * .135f, w * .90f);
-        line(canvas, "Atinge pentru comenzi", h * .94f, h * .049f, w * .92f);
+        line(canvas, reply ? "RĂSPUNS" : "MESAJ", h * .79f, h * .13f, w * .90f);
+        // The V2 navigation bar still covers the last 96 px of the first frame.
+        line(canvas, "Atinge pentru comenzi", h * .90f, h * .044f, w * .92f);
     }
 }

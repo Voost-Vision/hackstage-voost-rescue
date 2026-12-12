@@ -35,6 +35,15 @@ Cu un singur dispozitiv de test autorizat prin USB și cu Platform Tools în `PA
 - Pentru roluri grupate, alege **Probă cu două dispozitive** pe primul telefon. Codurile se generează automat.
 - Pentru roluri separate, alege **Dispecerat** la stație. Pe fiecare telefon alege **Participant**, introdu doar codul propriu de 16 cifre din **Coduri de participant** și apasă **Continuă**.
 
+## Mai multe demonstrații la aceeași stație
+
+Cu un participant înscris, aplicația deschide direct SOS. Lasă **Traseu Bluetooth · Automat** la baza ecranului. Pe Android 0.6, cu IP dezactivat, [telefonul](CENTRAL.md) compară semnalul și numărul de POS-uri anunțate. Pentru [stația Mac](../network/mac/README.md), lasă o singură Sunmi în rolul **Capăt → Mac BLE**. Dacă folosești modul avion, verifică separat Bluetooth după activare. Nu este necesară pornirea Wi-Fi.
+
+- După **Alertă preluată**, apasă **Altă probă**. Revii direct la SOS. Numai un nou gest deliberat trimite alerta următoare.
+- La **Alertă primită**, **Înapoi la SOS** oprește încercările pentru acea alertă pe telefon. Cazul rămâne pe Mac. Pentru a afla dacă a fost preluat, alege **Vezi alerta anterioară**, apoi **Reia aceeași alertă**. Revenirea la ecranul SOS nu retrage mesajul.
+- Deschide opțiunile de traseu și alege **Test cu exact 3 POS-uri** numai pentru o probă controlată. Poți alege **Revino la automat** înainte de prima încercare sau după o oprire. Pentru o alertă nouă pregătită prin butoanele de mai sus revine selecția automată.
+- **Schimbă stația sau rolul** cere confirmare, șterge înscrierea și impune o nouă configurare. Păstrează stația în timpul demonstrației.
+
 ## Probă de un minut după configurare
 
 La **Participant** se deschide direct [Orbită](../web/orbit.js). Din panoul comun folosește **Deschide Orbită · A** sau **Deschide Orbită · B** și revino prin **Înapoi la probă**. Este aceeași alertă ca în panou.
@@ -46,7 +55,7 @@ La **Participant** se deschide direct [Orbită](../web/orbit.js). Din panoul com
 
 **Fără răspuns.** Cu releul oprit, apasă **Oprește încercarea** sau lasă să treacă 120 s. Dacă lipsește primirea, Orbită arată **Fără confirmare**. Notează durata. **Reia aceeași alertă** păstrează identificatorul și ora inițială. Oprirea nu retrage un caz deja primit. Notează separat timpii până la cele două confirmări și reacția operatorului. Pentru comparații între aparate folosește un singur observator sau un ceas comun verificat.
 
-**Rundă nouă.** Dacă ai deschis Orbită din panou, revino prin **Înapoi la probă**. Apasă **Resetare** și **Șterge** pe fiecare aparat. Se oprește retransmiterea și se șterg local runda și adresa IP. Redistribuie codurile noi pentru rolurile separate. Istoricul măsurătorilor se șterge separat, prin **Șterge istoricul**.
+**Rundă nouă.** Dacă ai deschis Orbită din panou, revino prin **Înapoi la probă**. Apasă **Resetare** sau **Schimbă stația sau rolul** și confirmă ștergerea pe fiecare aparat. Se oprește retransmiterea și se șterg local runda și adresa IP. Redistribuie codurile noi pentru rolurile separate. Istoricul măsurătorilor se șterge separat, prin **Șterge istoricul**.
 
 ## Limitele probelor
 

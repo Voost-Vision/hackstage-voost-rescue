@@ -3,8 +3,11 @@
 (() => {
   const $ = id => document.getElementById(id);
   const key = "voost.network.1";
+  const native = window.webkit?.messageHandlers?.voostRadio;
+  // This route deliberately has no IP fallback, even if the native radio is unavailable.
+  const onlyBLE = location.hash === "#bluetooth";
   const time = ms => new Date(ms).toLocaleTimeString("ro-RO", { hour12: false });
-  let station, displayed, relay;
+  let station, displayed, relay, fast;
   let busy = false;
   let resetRequested = false;
 
@@ -39,8 +42,12 @@
       " · " + (taken === 1 ? "1 preluat" : taken + " preluate");
     if (!cases.length) return;
     $("cases").replaceChildren();
-    cases.forEach((c, i) => {
+    const order = cases.map((c, i) => ({c, i}));
+    // Keep case numbers stable while a new exercise reaches the top of the desk.
+    if (onlyBLE) order.sort((a, b) => Number(a.c.taken !== null) - Number(b.c.taken !== null) || b.i - a.i);
+    order.forEach(({c, i}) => {
       const card = $("case").content.firstElementChild.cloneNode(true);
+      if (i === cases.length - 1) card.dataset.latest = "true";
       const label = (c.slot ? "B" : "A") + " · #" + (i + 1);
       card.querySelector("h3").textContent = "Caz " + label;
       card.querySelector(".fine").textContent = "Primit la " + time(c.received);
@@ -53,6 +60,7 @@
         button.onclick = () => {
           try {
             if (resetRequested || !station.take(c)) return;
+            void fast?.afterTake(c);
             draw();
             sync();
           } catch {
@@ -74,7 +82,7 @@
   async function receiveRadio(slot, packet) {
     if (resetRequested) return null;
     try {
-      const reply = await station.desk.receive(slot, packet);
+      const reply = await (fast || station.desk).receive(slot, packet);
       draw();
       return reply;
     } catch {
@@ -84,8 +92,9 @@
   }
 
   function radioStatus(state, delay) {
+    if (state !== "connected") fast?.clear();
     const messages = {
-      idle: "Bluetooth opțional · Deconectat",
+      idle: onlyBLE ? "Bluetooth · Deconectat" : "Bluetooth opțional · Deconectat",
       selecting: "Alege releul Bluetooth în fereastra browserului.",
       cancelled: "Nu ai selectat un releu Bluetooth.",
       denied: "Acces refuzat. Verifică permisiunile Bluetooth.",
@@ -111,7 +120,53 @@
     button.onclick = stop ? () => relay.stop() : () => relay.choose();
   }
 
+  function setupNative() {
+    let running = false, generation = -1, connected = false;
+    relay = {
+      choose() {
+        if (running || resetRequested) return;
+        running = true;
+        radioStatus("connecting");
+        native.postMessage({ action: "start" });
+      },
+      send(slot, packet) {
+        if (!running || !connected || resetRequested) return false;
+        native.postMessage({ action: "send", generation, slot, packet });
+        return true;
+      },
+      stop(reason = "idle") {
+        if (running) native.postMessage({ action: "stop" });
+        running = connected = false;
+        generation = -1;
+        radioStatus(reason);
+      }
+    };
+    window.voostRadio = async data => {
+      if (!data || !running || resetRequested || !Number.isSafeInteger(data.generation)) return;
+      if (typeof data.state === "string") {
+        if (data.generation <= generation) return;
+        fast?.clear();
+        generation = data.generation;
+        connected = data.state === "Conectat";
+        radioStatus(connected ? "connected" : "connecting");
+        if (!connected) {
+          $("bluetooth").textContent = "Bluetooth · " + data.state;
+          $("bluetooth").className = "hint";
+        }
+        return;
+      }
+      const { slot, packet } = data;
+      if (!connected || generation !== data.generation || (slot !== 0 && slot !== 1) ||
+          typeof packet !== "string" || !/^[A-Za-z0-9+/]{62}==$/.test(packet)) return;
+      const reply = await receiveRadio(slot, packet);
+      if (reply && generation === data.generation) relay.send(slot, reply);
+    };
+    radioStatus("idle");
+    window.addEventListener("pagehide", () => relay.stop());
+  }
+
   function setupRadio() {
+    if (native?.postMessage) return setupNative();
     try {
       if (!navigator.bluetooth?.requestDevice || !globalThis.DesktopBLE?.Relay) {
         return radioStatus("unsupported");
@@ -130,7 +185,7 @@
     try {
       if (resetRequested) {
         try {
-          await station.reset();
+          if (!onlyBLE) await station.reset();
           localStorage.removeItem(key);
           location.reload();
         } catch {
@@ -139,6 +194,11 @@
           if (relay) radioStatus("idle");
           error("Resetarea a eșuat. Verifică serviciul și stocarea locală, apoi reîncearcă.");
         }
+        return;
+      }
+      if (onlyBLE) {
+        $("status").className = "good";
+        $("status").textContent = "Doar Bluetooth · traseul IP este oprit";
         return;
       }
       await station.sync();
@@ -160,6 +220,7 @@
     if (!crypto.subtle || !AbortSignal.timeout) throw new Error();
     const previous = JSON.parse(localStorage.getItem(key) || "null");
     station = new Station(previous, save, post);
+    if (globalThis.FastBLE) fast = new FastBLE(station.desk, (slot, packet) => relay?.send?.(slot, packet) ?? false);
     await Promise.all(station.desk.keys);
     station.codes.forEach((code, slot) => {
       $("code" + slot).textContent = code.match(/.{4}/g).join(" ");
@@ -168,12 +229,18 @@
     $("reset").onclick = () => {
       if (!confirm("Ștergi cazurile, codurile și pachetele acestei runde? Resetează și telefoanele.")) return;
       $("reset").disabled = resetRequested = true;
+      fast?.clear();
       relay?.stop();
       sync();
     };
     draw();
     sync();
-    setInterval(sync, 500);
+    if (!onlyBLE) setInterval(sync, 500);
+    if (onlyBLE) {
+      document.querySelector(".labels span").textContent = native ? "Mac · BLE" : "BLE";
+      $("pair-help").textContent =
+        "Arată fiecărui participant doar codul său de 16 cifre.";
+    }
     setupRadio();
     return new Promise(() => {}); // Păstrăm exclusivitatea până la închiderea filei.
   }

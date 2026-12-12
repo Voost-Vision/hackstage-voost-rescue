@@ -37,6 +37,7 @@ public final class MainActivity extends Activity implements RelayService.Observe
     private int generation;
     private String probeStamp = "";
     private long activeUntil;
+    private int trialDepth;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -115,6 +116,13 @@ public final class MainActivity extends Activity implements RelayService.Observe
                 configured = true;
                 requestedRelay = RelayService.enabled(MainActivity.this);
                 startRadio(true);
+            });
+        }
+
+        @JavascriptInterface public void setTrialDepth(int depth) {
+            if (depth != 0 && depth != 3) return;
+            runOnUiThread(() -> {
+                if (!isDestroyed()) trialDepth = depth;
             });
         }
 
@@ -279,6 +287,7 @@ public final class MainActivity extends Activity implements RelayService.Observe
                 deliver("meshFrame?.(" + port + "," + slot + ",'" + packet + "','ble'" + suffix + ")");
             }
         });
+        if (role >= 0 && role < Frame.DESK && origin.isEmpty()) session.requireDeskPath(trialDepth);
         session.start();
     }
 

@@ -36,13 +36,14 @@ function setup(session) {
     configure(role) { log.role = role; },
     setRoute(route) { log.route = route; },
     setRelay() {},
+    setTrialDepth(depth) { log.depth = depth; },
     setActive(slot, enabled) { if (enabled) log.starts.push(slot); },
     send(port, slot, packet) { log.packets.push({ port, slot, packet }); }
   };
 }
 
 function open(t, session, screen = screens[0]) {
-  return openSimulator(t, { ...screen, mobile: true }, index, `(${setup})(${JSON.stringify(session)})`);
+  return openSimulator(t, { ...screen, mobile: true }, index, `(${setup})(${JSON.stringify(session)})`, true);
 }
 
 const phone = (t, slot) => open(t, { role: "phone", code: codes[slot], origin: routes[slot] }, screens[slot]);
@@ -209,6 +210,47 @@ for (const slot of [0, 1]) {
       await cases(desk, expected);
       await check(other, 1 - slot, "received");
     }
+  });
+}
+
+for (const stopped of [false, true]) {
+  test("Înapoi la SOS fără reînscriere · " + (stopped ? "după oprire" : "în timp ce așteaptă"), async t => {
+    const desk = await open(t, { role: "desk", codes });
+    await connect(desk);
+    const slot = 1;
+    const p = await open(t, {role: "phone", code: codes[slot], three: true}, {width: 320, height: 640});
+    assert.equal(await p.evaluate(() => log.depth), 0);
+    await p.click("#trialSummary");
+    await p.click("#trialPath");
+    assert.equal(await p.evaluate(() => log.depth), 3);
+    await p.evaluate(() => scrollTo(0,0));
+    const first = await send(p, slot);
+    const receipt = await response(desk, slot, first);
+    await deliver(p, receipt);
+    await check(p, slot, "received");
+    if (stopped) await p.click("[data-stop]");
+    await p.evaluate(() => { scrollTo(0, 0); log.starts.length = log.packets.length = 0; });
+    await p.touch("touchStart", await pointOnScreen(p, "#backSOS"));
+    await p.touch("touchEnd");
+    await waitFor(p, () => !!document.getElementById("sos"));
+    assert.equal(await p.evaluate(() => log.depth), 0);
+    await ready(p, slot);
+    await p.reload();
+    await ready(p, slot);
+    await deliver(p, receipt);
+    await ready(p, slot);
+    await p.click("#previousReceipt");
+    await check(p, slot, "received");
+    assert.deepEqual(await p.evaluate(() => [log.starts, log.packets]), [[], []]);
+    assert.ok(await p.evaluate(() => !!document.querySelector("[data-resume]")));
+    await p.click("#backSOS");
+    const next = await send(p, slot);
+    assert.notEqual(first, next);
+    await deliver(p, receipt);
+    await check(p, slot, "waiting");
+    await deliver(p, await response(desk, slot, next));
+    await check(p, slot, "received");
+    await cases(desk, [{slot,taken:false}, {slot,taken:false}]);
   });
 }
 

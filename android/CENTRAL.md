@@ -4,12 +4,14 @@ Telefoanele A și B folosesc rolurile 0 și 1. Dispeceratul folosește 2. Pentru
 
 ## Cum încearcă participantul alt releu
 
-1. Clientul se conectează la primul rezultat conectabil. Abonarea, înregistrarea și scrierile GATT reușite dovedesc doar comunicarea cu releul.
+1. În **Participant → Bluetooth → Automat**, începând cu 0.6, telefonul caută o cale de dispecerat prin una până la trei tablete. Compară ofertele timp de cel mult 180 ms de la prima alternativă nouă. Un capăt direct la cel puțin −65 dBm poate declanșa alegerea imediat. Pentru același istoric de încercări, compară RSSI după o penalizare de 12 dB pentru fiecare tabletă în plus. Preferă drumul scurt la egalitate. Păstrează ca rezervă și relee mai vechi fără anunț de traseu. Elimină ecourile, traseele ambigue și buclele explicite. Abonarea, înregistrarea și scrierile GATT reușite dovedesc doar comunicarea cu releul.
 2. La o retransmitere a aceleiași cereri după cel puțin 7 secunde de la primul pachet, dacă lipsește un răspuns autentificat, clientul caută până la 3 secunde un alt releu. Păstrează legătura și continuă să scrie în acest timp. Dacă nu găsește alt releu, caută din nou după cel puțin 15 secunde, doar la o retransmitere.
 3. Clientul ignoră anunțurile releului curent. Preferă un releu nou. Dacă apar numai alternative încercate fără răspuns, o alege pe cea încercată cel mai demult. Folosește un rezultat cel mult 6 secunde de la observare. Schimbă legătura la începutul unui pachet repetat, inclusiv din coadă. La noul `ready`, pagina retransmite aceeași cerere dacă mai este activă.
-4. O confirmare autentică pe legătura curentă anulează căutarea și păstrează ruta pentru acea cerere până la deconectare. Telefonul continuă retransmiterea pentru a afla dacă operatorul a preluat cazul. Dacă legătura GATT rămâne deschisă, dar drumul de la releu spre stație se întrerupe **după** confirmare, clientul păstrează ultima rută confirmată.
+4. O confirmare autentică pe legătura curentă anulează schimbarea. Telefonul continuă retransmiterea pentru a afla dacă operatorul a preluat cazul. În modul automat, fiecare răspuns autentic, inclusiv o primire repetată, amână următoarea căutare cu 12 s. Dacă răspunsurile dispar, o retransmitere după aceste 12 s poate declanșa căutarea chiar și cu legătura inițială încă deschisă. La preluare sau oprire, încercarea se încheie.
 
-Dispeceratul și rolul grupat păstrează comportamentul cu un singur releu. Clientul nu cere asociere sau poziție și nu citește nume, adrese ori intensitatea semnalului. Pe durata sesiunii compară obiectele Bluetooth furnizate de Android. Păstrează în memorie cel mult opt relee încercate fără răspuns, pe cel curent și un candidat. La închidere le uită. Nu le afișează, nu le scrie în jurnal sau pe disc.
+Gazda activează alegerea automată prin `requireDeskPath(0)` înainte de pornire pentru un participant fără adresă IP. Cu `requireDeskPath(3)`, testul supravegheat acceptă numai o rută anunțată prin trei POS-uri. Pe o tabletă, **Prin releu** cere un vecin care anunță două POS-uri până la stație. Aceste restricții pot exclude singura cale disponibilă. Dispeceratul, rolul grupat și participantul cu rută IP păstrează selecția anterioară. După o confirmare aceasta nu caută o altă cale pentru aceeași cerere cât timp legătura rămâne deschisă.
+
+Nu se cere asociere sau poziția participantului. Clientul compară obiectele Bluetooth furnizate de Android. Pentru o sesiune automată reține în memorie cel mult opt alternative recente, opt încercări fără răspuns, legătura curentă și candidatul ales. Le uită la închidere. [Semnalul legăturii active](RSSI.md) și RSSI-ul de la descoperire sunt observații separate. Scorul este o alegere de prototip. Nu măsoară latența până la stație și nu garantează drumul cel mai rapid.
 
 ## Contractul cu gazda
 
@@ -28,6 +30,8 @@ Fiecare operație GATT și scanarea inițială au câte 12 secunde la dispoziți
 ```sh
 android/build.sh --java-only
 node --test tests/RelayChoice.test.cjs tests/Central.test.cjs tests/BleRelay.test.cjs tests/mesh.test.cjs
+node --test chain/tests/auto-central/auto.test.cjs
+RECOVERY_STRICT=1 bash chain/tests/recovery/run.sh
 ```
 
 Prima comandă compilează clientul cu SDK 33 și Java 8 și rulează probele de cadre și roluri grupate. [Proba cu mai multe relee](../tests/RelayChoice.test.cjs) rulează [clientul Java](src/Central.java) cu [ceas și radio simulate](../tests/RelayChoiceAndroid.cjs). [Scenariile Java](../tests/RelayChoiceTest.java) conduc apelurile GATT pentru variantele API 31 și 33, folosind protocolul releului din proiect. Gazda este simulată. Telefoanele și dispeceratul folosesc terminalele din proiect.

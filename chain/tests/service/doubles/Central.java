@@ -29,6 +29,10 @@ final class Central {
         route.accept(p.array());
         java.util.Arrays.fill(p.array(), (byte) 0);
     }
+    void requireDeskPath(int depth) {
+        if (depth != 2 || echo) throw new AssertionError();
+        System.out.println("depth " + depth);
+    }
     void start() { System.out.println("central start"); }
     void send(int port, int slot, String packet) {
         if (closed) throw new AssertionError("Trimitere după oprire");

@@ -115,12 +115,16 @@ public ${kind} ${type} ${body}
     }}`);
 
   const ble = (name, body) => source("bluetooth." + name, body);
-  ble("BluetoothProfile", "{ public static final int STATE_CONNECTED = 2, STATE_DISCONNECTED = 0; }");
+  ble("BluetoothProfile", "{ public static final int STATE_CONNECTED = 2, STATE_DISCONNECTED = 0, GATT_SERVER = 8; }");
   ble("BluetoothStatusCodes", "{ public static final int SUCCESS = 0, ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION = 6; }");
   ble("BluetoothManager", `{
     private final BluetoothDevice host;
     public BluetoothManager(BluetoothDevice host) { this.host = host; }
     public BluetoothAdapter getAdapter() { return new BluetoothAdapter(host); }
+    public List<BluetoothDevice> getConnectedDevices(int profile) {
+      if (profile != BluetoothProfile.GATT_SERVER) throw new IllegalArgumentException("Profile");
+      return host.server == null ? new ArrayList<>() : new ArrayList<>(host.server.clients.keySet());
+    }
     public BluetoothGattServer openGattServer(Context c, BluetoothGattServerCallback cb) {
       return new BluetoothGattServer(host, cb);
     }

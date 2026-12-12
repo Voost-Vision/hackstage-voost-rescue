@@ -9,6 +9,7 @@ final class RelayChoice<D> {
     private static final int CANDIDATE_MS = 6000;
     private static final int GRACE_MS = 7000;
     private static final int PROBE_INTERVAL_MS = 15000;
+    private static final int SILENCE_MS = 12000;
     private static final int HISTORY = 8;
 
     // Shared across short-lived Central instances. Never retain a peer here.
@@ -34,13 +35,70 @@ final class RelayChoice<D> {
     private String request;
     private long probeAt;
     private boolean confirmed;
+    private boolean automatic;
+
+    // Keep only the alternatives heard in one scan, on this worker. Signal
+    // strength and hop count help select a first attempt, never a receipt.
+    private static final class Peer<D> {
+        final D device;
+        final int missed, depth, quality;
+        final long expires;
+
+        Peer(D device, int missed, int depth, int rssi, long expires) {
+            this.device = device;
+            this.missed = missed;
+            this.depth = depth;
+            this.expires = expires;
+            int dbm = rssi < 0 && rssi >= -127 ? rssi : -128;
+            quality = depth == 0 ? dbm - 200 : dbm - 12 * (depth - 1);
+        }
+
+        boolean before(Peer<D> other) {
+            if (missed != other.missed) return missed < other.missed;
+            return quality > other.quality || (quality == other.quality && depth < other.depth);
+        }
+    }
+
+    private final ArrayList<Peer<D>> options = new ArrayList<>();
+
+    void automatic(boolean enabled) { automatic = enabled; }
+    boolean automatic() { return automatic; }
+    void newScan() { options.clear(); }
+
+    // Depth 0 means an older relay with no advertised path. A negative
+    // depth explicitly withdraws an echo, malformed or ambiguous path.
+    int offer(D device, int depth, int rssi, long now) {
+        if (device == null || device.equals(current)) return -1;
+        options.removeIf(p -> device.equals(p.device) || p.expires <= now);
+        if (depth < 0) return -1;
+        Peer<D> peer = new Peer<>(device, missed.indexOf(device), depth, rssi, now + CANDIDATE_MS);
+        int index = 0;
+        while (index < options.size() && !peer.before(options.get(index))) index++;
+        if (index >= HISTORY) return -1;
+        options.add(index, peer);
+        if (options.size() > HISTORY) options.remove(HISTORY);
+        if (peer.missed >= 0) return 2000;
+        if (depth == 1 && peer.quality >= -65) return 0;
+        return 180;
+    }
+
+    D next(long now) {
+        while (!options.isEmpty()) {
+            Peer<D> peer = options.remove(0);
+            if (peer.expires > now && !peer.device.equals(current)) return peer.device;
+        }
+        return null;
+    }
 
     void connecting(D device) {
         current = device;
     }
 
     void disconnected(boolean closed) {
-        if (closed) missed.clear();
+        if (closed) {
+            missed.clear();
+            options.clear();
+        }
         else if (current != null) {
             missed.remove(current);
             if (!confirmed) {
@@ -86,24 +144,27 @@ final class RelayChoice<D> {
     // Called only between packets, on a retry. The timer alone cannot move
     // an idle participant to another relay.
     boolean needsSearch(long now) {
-        if (confirmed || now < probeAt) return false;
+        if (now < probeAt || (confirmed && !automatic)) return false;
+        confirmed = false;
         probeAt = now + PROBE_INTERVAL_MS;
         candidate = null;
         return true;
     }
 
     void received(String packet) {
-        if (request == null || confirmed) return;
+        if (request == null || (confirmed && !automatic)) return;
         if (replies.size() == HISTORY) replies.removeFirst();
         replies.addLast(packet);
     }
 
     // Only the endpoint can authenticate a reply. Match its asynchronous
     // verdict to a notification from this connection, not another path.
-    boolean confirmed(String packet) {
+    boolean confirmed(String packet, long now) {
         if (!replies.contains(packet)) return false;
         replies.clear();
         confirmed = true;
+        probeAt = now + SILENCE_MS;
+        options.clear();
         candidate = null;
         return true;
     }

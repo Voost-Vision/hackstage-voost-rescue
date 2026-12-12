@@ -205,3 +205,53 @@ Am ales **3 relee**, am lăsat ambele distanțe necunoscute și am activat **Cau
 Doar prima încercare include descoperirea releului de pe Motorola. Celelalte patru au folosit legătura deja deschisă. Stația de exercițiu de pe telefon a confirmat primirea. Nu am măsurat preluarea de către un operator în această serie. Am regăsit pe 1 la secvențele 1636–1705 zece cadre distincte, fiecare cu recepție, ofertă, scriere, răspuns, punere în coadă și notificare. Cele cinci răspunsuri arată că legătura s-a refăcut la întoarcere. Ele nu explică cele două serii fără confirmare și nu validează o distanță, angajarea unui anumit număr de tablete sau modul automat.
 
 OpenAI Codex a operat ecranul prin ADB autorizat, a verificat și a decupat capturile din aplicație și a transcris timpii. Aceleași instrumente și licențe ca la [probele de distanță](RAZA.md). Date de exercițiu, fără identificatori ai aparatelor în imagini.
+
+## Dispecerat Mac prin Bluetooth
+
+Pe 12 decembrie 2026, în exercițiul [cu stație nativă și hartă în Chrome](../network/mac/README.md), Motorola edge 50 ultra a fost participantul. O Sunmi V2 a oferit ultimul segment Bluetooth către MacBook, iar celelalte două puteau prelungi traseul. Telefonul și POS-urile au rămas în prim-plan în timpul citirilor. Cablurile USB au servit la configurare, control și citirea jurnalelor. Preluarea pe Mac și confirmarea ei pe telefon sunt observații separate.
+
+### Traseu impus și retur demonstrat
+
+La cazul **#3**, am impus trecerea prin trei POS-uri. Pe traseul Motorola → T3 → T2 → T1 → Mac am corelat 89 de repetări ale cererii și răspunsurile. Telefonul a confirmat primirea după **3,4 s** și preluarea după **294,1 s de la trimiterea inițială**, cu pauza inclusă. Ultimul timp include așteptarea operatorului și reluarea. Nu măsoară latența de transmisie.
+
+Pe T3, [mesajul verde](probe-ble/mac-03-t3-verde.png) și [răspunsul albastru](probe-ble/mac-03-t3-albastru.png) provin din două capturi fizice de 720 × 1440 px. [Validatorul](../tests/devices/signal/README.md) a măsurat 80,97% verde și 81,05% albastru, cu toate marginile și colțurile trecute. Bara Android acoperă o parte din indicația de jos în primul cadru. Versiunea 0.10 mută indicația. Nu am măsurat luminozitatea sau distanța de citire. Culoarea arată traficul local, iar confirmarea participantului a fost verificată separat.
+
+La **#4**, prima confirmare pe telefon a venit după **37,0 s**. În două intervale din sală am regăsit câte 43 și 74 de transmisii ale aceleiași cereri pe cele trei POS-uri, cu răspunsurile corespunzătoare. Între ele, T1 a consemnat o pauză de 3 356 ms a legăturii cu stația. Reluarea pe masă păstrează cazul. Nu am măsurat suficient de precis pozițiile pentru o comparație de rază.
+
+### Modul avion pe participant și la capăt
+
+La **#6**, telefonul s-a oprit fără răspuns. După revenirea Bluetooth pe T1 și reluarea aceleiași alerte, primirea a fost confirmată la 18:18:11, după **442,1 s cu pauze**. La **#7** am verificat explicit pe Motorola 0.5 și T1 modul avion activ, Wi-Fi oprit și Bluetooth reactivat. T1 folosea **Mac BLE**, fără tunel USB către stație. La 18:24:58 am trimis SOS, la 18:25:00 Motorola a afișat primirea după **2,1 s**. Operatorul nu a preluat cazul în fereastra de 120 s. Preluarea ulterioară la stație nu dovedește afișarea pe participant. Acest control nu stabilește prezența tuturor celor trei POS-uri pe traseu.
+
+Separat, pe T3 0.10, la pierderea vecinului la 245 268 ms de la pornire, ruta cu două POS-uri a fost înlocuită cu una cu trei la 250 152 ms. Am măsurat **4 884 ms** pe ceasul propriu al T3. În acel interval nu a existat SOS.
+
+### Alegerea automată și proba fără răspuns
+
+Motorola 0.6 a folosit alegerea automată. T1 0.10 era capătul Mac BLE. T2 0.9 și T3 0.10 aveau rol de releu automat către dispecerat. Între 18:52:59 și 19:01:06, Mac a înregistrat șapte cazuri noi, **#8–#14**, și câte o preluare. În aceeași ordine, T1 a observat șapte cereri criptate distincte și 75 de transmisii ale lor. Am corelat exporturile POS prin referința cadrului, inclusiv 37 de răspunsuri distincte comune pe T1 și T2. Asocierea cu numerele Mac se bazează pe ordine și ore aproximative. Ceasurile aparatelor nu au fost sincronizate pentru măsurarea duratelor între ele.
+
+| Caz pe Mac | Primire pe Mac | Reacția operatorului | Ce arată T1 în intervalul corespunzător |
+| --- | --- | ---: | --- |
+| #8 | 18:52:59 | 39,5 s | 29 cereri și 30 răspunsuri, toate regăsite și pe T2 |
+| #9 | 18:54:48 | 11,1 s | 7 cereri și 8 răspunsuri |
+| #10 | 18:56:04 | 8,7 s | 7 cereri și 8 răspunsuri |
+| #11 | 18:56:48 | 15,3 s | 9 cereri și 9 răspunsuri. Fragment refuzat după eliberarea ramurii. Nicio cerere ulterioară cu aceeași referință. |
+| #12 | 18:58:02 | 24,8 s | Primele 7 cereri și răspunsuri apar și pe T2. După eliberare și un fragment refuzat, încă 2 cereri și răspunsuri pe T1. Pauză de 24 652 ms între cereri. |
+| #13 | 18:59:12 | 2,9 s | 3 cereri și 4 răspunsuri |
+| #14 | 19:00:48 | 17,6 s | 8 cereri, eliberare, fragment refuzat. Alte 3 cereri după un interval de 63 317 ms între cereri. 11 răspunsuri în total. |
+
+Un răspuns suplimentar este compatibil cu trimiterea de la stație la preluare. Evenimentul `fragment_rejected` nu conține tipul sau conținutul mesajului. La #11, #12 și #14 a apărut la 21, 13 716 și respectiv 5 428 ms după `release`, în apropierea orei preluării. Nu știm ce a afișat Motorola în fiecare din aceste șapte probe. Nu calculăm o rată de succes din cazurile care au ajuns pe Mac.
+
+În jurul orei **19:02** am observat o întrerupere prelungită. La T1, secvența 1504 a eliberat ramura la 19:02:05,899. Nu a urmat un eveniment de pierdere a stației. La 19:02:13 Mac căuta capătul. La 19:02:31,424 T2 a pierdut legătura, a retras intrarea și a acumulat 42 de căutări expirate la rând până la 19:12. La citire, T1 încă afișa **Mac BLE · conectat**. T1 și T2 aveau Bluetooth pornit, Wi-Fi oprit și modul avion activ. T1 raporta Bluetooth pornit continuu din jurul orei 18:55:29.
+
+Pe Motorola am găsit o **alertă distinctă inițiată la 19:03:14, fără confirmare de primire sau preluare**. Ecranul arăta două opriri, la 69,9 și 193,2 s de la trimiterea inițială. Sunt momente cumulative. Nu a apărut un caz nou în dispecerat în intervalul respectiv. La citirea ulterioară telefonul avea Bluetooth pornit, Wi-Fi oprit și modul avion oprit. Nu cunoaștem starea exactă a comutatoarelor telefonului la trimitere.
+
+La 19:21:17, repornirea exclusivă a releului din aplicația T1 a produs trei evenimente de conectare în primele 26 ms. Niciunul nu a înregistrat dispeceratul. Am oprit și repornit Bluetooth doar pe T1, păstrând modul avion și Wi-Fi oprit. La 19:23:51,687 T1 asculta din nou și la **19:24:07,351** a înregistrat stația. Harta din Chrome a confirmat conexiunea, cu cele 14 cazuri păstrate. Următoarea întrerupere, la 19:24:50, s-a încheiat automat în **9 374 ms** pe T1. Am observat un dezacord între stările celor două aparate. Nu putem atribui defectul unei comenzi, unei distanțe sau unei componente precise din Android.
+
+### Proveniență și reproducere
+
+Radu a inițiat probele din sală și a operat dispeceratul. OpenAI Codex (GPT-6.3 Astra) a configurat echipamentele, a operat controale autorizate de exercițiu, a extras evenimentele Voost și a verificat capturile. Jurnalele brute rămân locale. Vezi [colectarea](../chain/README.md#raport-cu-un-singur-cablu), [compararea evenimentelor](../chain/timing/README.md), [instalarea și inventarul Mac](../network/mac/README.md#verificare-și-surse) și [proba de revenire simulată](../chain/tests/recovery/README.md).
+
+| APK de pe bancul de probă | SHA-256 |
+| --- | --- |
+| Motorola 0.5 | `f77c76544feb726710655b5ad1a2213e54dd03cb91ffa7ced7dd89cfd60a3971` |
+| Motorola 0.6 | `8ac74033434b560a7f7b3c72b7f6a830c87aa2d86141d405ff70229eb9beeadf` |
+| Sunmi 0.10 | `7816611484cc9ee874dd2aacea0d41235a158e4b79eceb87c03886806d39b7e4` |

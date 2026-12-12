@@ -239,6 +239,59 @@ public final class AutoCentralTest implements Radio.Events {
         return new UUID(data.getLong(0), data.getLong(8));
     }
 
+    private static void trial() {
+        BluetoothDevice root = new BluetoothDevice(), middle = new BluetoothDevice(), entry = new BluetoothDevice();
+        UUID two = UUID.fromString("56524d72-8123-fedc-0a0b-0c0d00000000");
+        UUID three = UUID.fromString("56524d72-8123-fedc-0a0b-0c0d0a0b0c0e");
+        assert Central.deskPathDepth(new ScanResult(root), SERVICE) == 0;
+        assert Central.deskPathDepth(result(root, -30, SERVICE, NETWORK), SERVICE) == 1;
+        assert Central.deskPathDepth(result(middle, -40, two, SERVICE), SERVICE) == 2;
+        assert Central.deskPathDepth(result(entry, -50, SERVICE, three), SERVICE) == 3;
+        assert Central.deskPathDepth(result(root, -30, SERVICE, DIRECT), SERVICE) == 0;
+        assert Central.deskPathDepth(result(middle, -40, BRANCH, SERVICE), SERVICE) == 0;
+        assert Central.deskPathDepth(result(entry, -50, three), SERVICE) == 0;
+        assert Central.deskPathDepth(result(entry, -50, SERVICE, two, three), SERVICE) == 0;
+        for (String id : new String[] {
+                "56524d72-0000-0000-0a0b-0c0d0a0b0c0e",
+                "56524d72-8123-fedc-0000-00000a0b0c0e",
+                "56524d72-8123-fedc-8123-fedc0a0b0c0e",
+                "56524d72-8123-fedc-0a0b-0c0d8123fedc",
+                "56524d72-8123-fedc-0a0b-0c0d0a0b0c0d"
+        }) assert Central.deskPathDepth(result(entry, -40, SERVICE, UUID.fromString(id)), SERVICE) == 0;
+
+        SystemClock.advance(30000);
+        Context context = new Context();
+        BluetoothLeScanner scanner = context.manager.getAdapter().getBluetoothLeScanner();
+        Radio.Events events = new Radio.Events() {
+            public void status(int mask, int count, String state) {}
+            public void packet(int port, int slot, String packet) { throw new AssertionError(); }
+        };
+        boolean phone = Build.VERSION.SDK_INT >= 31;
+        Central client = phone ? new Central(context, 0, events)
+                : new Central(context, SERVICE, events, SELF, false, path -> {});
+        client.requireDeskPath(phone ? 3 : 2);
+        client.start();
+        UUID service = ScanFilter.service;
+        ScanCallback scan = scanner.active;
+        assert scan != null;
+        try {
+            client.requireDeskPath(0);
+            throw new AssertionError("running trial changed");
+        } catch (IllegalStateException expected) {}
+        scan.onScanResult(1, result(root, -12, service, NETWORK));
+        scan.onScanResult(1, result(root, -12, service, DIRECT));
+        scan.onScanResult(1, result(entry, -15, service, two, three));
+        if (phone) scan.onScanResult(1, result(middle, -18, service, two));
+        else scan.onScanResult(1, result(entry, -18, service, three));
+        SystemClock.advance(1500);
+        assert scanner.active == scan && root.link == null && middle.link == null && entry.link == null;
+        BluetoothDevice chosen = phone ? entry : middle;
+        scan.onScanResult(1, result(chosen, -81, service, phone ? three : two));
+        SystemClock.advance(1350);
+        assert chosen.link != null && root.link == null && (phone ? middle : entry).link == null;
+        client.close();
+    }
+
     private static void swap() throws Exception {
         int other = 0x0a0b0c0d;
         for (int first : new int[] {SELF, other}) {
@@ -438,6 +491,7 @@ public final class AutoCentralTest implements Radio.Events {
         if (!AutoCentralTest.class.desiredAssertionStatus()) throw new AssertionError("Use -ea");
         Build.VERSION.SDK_INT = Integer.parseInt(args[0]);
         switch (args[1]) {
+            case "trial": trial(); break;
             case "absent": new AutoCentralTest(true).absent(); break;
             case "swap": swap(); break;
             case "order":

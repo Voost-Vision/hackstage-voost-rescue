@@ -23,7 +23,7 @@ public final class ChainService extends Service {
     private static final String CHANNEL = "voost-chain";
     private static final String STOP = "ro.voost.chain.stop";
     static final String USB = "http://127.0.0.1:18787";
-    static final int FIXED = 0, FIND_ECHO = 1, FIND_DESK = 2, ROOT = 3, ROOT_BLE = 4;
+    static final int FIXED = 0, FIND_ECHO = 1, FIND_DESK = 2, ROOT = 3, ROOT_BLE = 4, VIA_RELAY = 5;
     private static final UUID[] LEVELS = {
         UUID.fromString("63c31e00-0b15-4f20-99e9-2b473c4e6300"),
         UUID.fromString("63c31e12-0b15-4f20-99e9-2b473c4e6300"),
@@ -62,7 +62,8 @@ public final class ChainService extends Service {
     }
 
     private boolean validPath(byte[] candidate) {
-        if (candidate == null || (candidate.length != 9 && candidate.length != 13)
+        if (candidate == null || (route == VIA_RELAY && candidate.length != 13)
+                || (candidate.length != 9 && candidate.length != 13)
                 || candidate[0] != (echo() ? 0x71 : 0x72)) return false;
         ByteBuffer view = ByteBuffer.wrap(candidate);
         int root = view.getInt(1);
@@ -138,7 +139,7 @@ public final class ChainService extends Service {
     }
 
     static boolean configureAuto(Context context, int label, int route, String origin) {
-        if (label < 1 || label > 3 || route < FIND_ECHO || route > ROOT_BLE || origin == null
+        if (label < 1 || label > 3 || route < FIND_ECHO || route > VIA_RELAY || origin == null
                 || (!origin.isEmpty() && (route != ROOT || !NetworkRoute.valid(origin)))) return false;
         return launch(context, label, LEVELS.length, origin, route);
     }
@@ -288,6 +289,7 @@ public final class ChainService extends Service {
             upper = "loop";
             log.record("app", "status", upper, -1, null);
         }
+        if (route == VIA_RELAY) next.requireDeskPath(2);
         if (next != null) next.start();
         else startEntrance(run, log);
         report();

@@ -27,7 +27,16 @@
 .orbital .headline { margin: 4px 0 6px; justify-content: space-between }
 .orbital #title { font-size: 1rem; letter-spacing: -.015em }
 .orbital .link { background: none; color: var(--muted); font-size: .91rem }
-.orbital #nextTrial { background: #83eed2; color: #0e2426; padding: 8px 16px; font-size: .98rem; border: 0 }
+.orbital #trialOptions { margin: 14px 0 }
+.orbital #trialOptions summary { padding: 8px 0 }
+.orbital #trialOptions p { margin: 8px 0 12px }
+.orbital #trialPath { width: 100% }
+.orbital #trialPath[aria-pressed="true"] { color: #83eed2 }
+.orbital #nextTrial, .orbital #backSOS { background: #83eed2; color: #0e2426; padding: 8px 16px; font-size: .98rem; border: 0 }
+.orbital #previousReceipt:not([hidden]) { display: block; margin: 8px auto; color: #83eed2 }
+.orbital .headline:has(#backSOS:not([hidden])) { flex-wrap: wrap; gap: 4px }
+.orbital #backSOS { order: 1; margin-left: auto }
+.orbital #backSOS:not([hidden]) ~ #reset { order: 3 }
 .orbital main > #reset { display: block; margin: 14px auto 0 }
 .orbital .card, .orbital details { background: #191f2c }
 .orbital #app { display: flex; flex-direction: column }

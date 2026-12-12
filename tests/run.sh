@@ -27,7 +27,7 @@ if [[ -n ${JAVA_HOME:-} ]]; then
     [[ -x "$JAVA_HOME/bin/java" && -x "$JAVA_HOME/bin/javac" ]] || fail "Verifică JAVA_HOME (JDK 17)."
     export PATH="$JAVA_HOME/bin:$PATH"
 fi
-for tool in node python3 java javac; do
+for tool in node python3 java javac cc keytool; do
     command -v "$tool" >/dev/null || fail "Lipsește $tool. Vezi tests/OFFLINE.md."
 done
 
@@ -47,7 +47,7 @@ export PATH="$work:$PATH" PYTHONDONTWRITEBYTECODE=1
 for tool in adb ssh; do
     [[ $(command -v "$tool") == "$work/$tool" ]] || fail "Protecția pentru $tool nu este activă. Verifică TMPDIR."
 done
-unset CAPTURE ORBIT_SHOTS PYTHON NODE_USE_ENV_PROXY
+unset CAPTURE ORBIT_SHOTS PYTHON NODE_USE_ENV_PROXY STABILITY_FAULT
 export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
 
 section "Voost · $mode · alerte fictive, legături simulate și HTTP pe 127.0.0.1"
@@ -80,8 +80,11 @@ else
 fi
 
 section 'Mesh A/B, BLE, dispecerat, laborator, sală, protocolul și jurnalul lanțului'
-node --test tests/mesh.test.cjs tests/{BleRelay,Central,RelayChoice}.test.cjs \
+node --test --test-concurrency=3 tests/mesh.test.cjs tests/{BleRelay,Central,RelayChoice}.test.cjs \
     desktop/tests/receiver.test.cjs lab/*.test.mjs hall/formulas.test.mjs \
+    hall/auto/model.test.mjs presentation/replay/trace.test.cjs tests/latency/lab.test.mjs \
+    network/fast/fast.test.cjs network/mac/radio/tests/radio.test.cjs \
+    chain/tests/{auto-central,auto-server,topology,burst,fairness,path-quality}/*.test.cjs \
     chain/tests/protocol/chain.test.cjs chain/tests/service/service.test.cjs chain/tests/log/{log.test,incidents}.cjs
 
 section 'Java · cadre, roluri grupate și ruta HTTP pe loopback'
@@ -92,6 +95,9 @@ javac -encoding UTF-8 -cp "$work" -d "$work" tests/{Frames,Combined}.java
 for probe in Frames Combined NetworkRouteTest; do
     java -ea -cp "$work" "ro.voost.mesh.$probe"
 done
+section 'Semnal pe tot ecranul și recuperarea lanțului cu stație BLE simulată'
+bash chain/tests/signal/run.sh
+RECOVERY_STRICT=1 bash chain/tests/recovery/run.sh
 
 # Din verificarea hubului alegem doar simularea JVM, fără DEX sau APK.
 hub=chain/wireless/hub
@@ -107,11 +113,14 @@ fi
 
 section 'Stație HTTP · Python, Node și două telefoane simulate'
 python3 -B network/test_network.py
+python3 -B -m unittest network.tests.backend.test_backend -v
 node ios/Network/Tests/exercise.cjs --server-only
+section 'Diagnostic local · trei tablete simulate și legătură TLS pe loopback'
+bash chain/wireless/tests/run.sh
 
 # Procese separate pentru modulele cu importuri locale, inclusiv subdirectoare
 # fără __init__.py. Nu executăm comenzile de colectare pe aparate.
-for dir in chain/collect chain/report tests/devices/chain chain/wireless chain/wired; do
+for dir in chain/collect chain/report chain/timing tests/devices/{chain,auto,readiness,signal} chain/wireless chain/wired; do
     found=false
     for suite in "$dir"/**/test*.py; do
         [[ -f "$suite" ]] || continue
@@ -130,7 +139,9 @@ done
 if [[ $mode == browser ]]; then
     section 'Chrome local · simulator A/B, poziție, Orbită, rază, dispecerat și sală'
     node --test --test-concurrency=1 tests/ui/{simulator,location,orbit}.test.mjs \
-        tests/ui/range*.test.mjs desktop/tests/browser.test.cjs hall/browser.test.mjs
+        tests/ui/range*.test.mjs tests/field-alert/field.test.mjs tests/next-trial/next-trial.test.mjs \
+        desktop/tests/browser.test.cjs hall/browser.test.mjs hall/auto/browser.test.mjs \
+        network/mentor/test.cjs presentation/replay/browser.test.mjs
 fi
 [[ ! -e "$work/blocked" ]] || fail "O probă a încercat să invoce adb sau ssh prin PATH."
 section "OK · $mode · două cazuri simulate, doar telefonul ales confirmă preluarea"

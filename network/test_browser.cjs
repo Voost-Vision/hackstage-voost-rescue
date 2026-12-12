@@ -13,14 +13,32 @@ require("../web/mesh.js");
 const local = port => "http://127.0.0.1:" + Number(port);
 const phonesURL = local(process.argv[2]);
 const deskURL = local(process.argv[3]);
+const bleURL = local(process.argv[4]);
+const displayURL = local(process.argv[5]);
 
 // Injectat exclusiv în proba automată. Niciun apel către Bluetooth fizic.
 function simulation(withRadio) {
   window.byId = id => document.getElementById(id);
   window.confirm = () => true;
   document.addEventListener("DOMContentLoaded", () => {
-    document.querySelector(".labels span").textContent = withRadio ? "SIMULARE BLE" : "SIMULARE IP";
+    const label = document.querySelector(".labels span, .exercise");
+    if (label) label.textContent = withRadio === "map" ? "Exercițiu · Simulare" : withRadio ? "SIMULARE BLE" : "SIMULARE IP";
   });
+  if (["mac", "publisher", "display", "map"].includes(withRadio)) {
+    const real = window.fetch;
+    window.radio = { logs: [], calls: 0, pause: false };
+    window.fetch = (url, options) => {
+      if (withRadio !== "mac" && url === "/screen") {
+        if (radio.pause) throw new Error("Pauză în simulare");
+        return real(url, options);
+      }
+      radio.calls++;
+      throw new Error("IP în proba BLE");
+    };
+    if (withRadio === "mac" || withRadio === "publisher")
+      window.webkit = { messageHandlers: { voostRadio: { postMessage: value => radio.logs.push(value) } } };
+    return;
+  }
   const reader = new EventTarget();
   const device = new EventTarget();
   const replies = [];
@@ -61,7 +79,7 @@ function simulation(withRadio) {
   Object.defineProperty(navigator, "bluetooth", { value: withRadio ? window.radio : undefined });
 }
 
-async function browser(t, withRadio) {
+async function browser(t, withRadio, pathBLE = "/#bluetooth") {
   const build = path.join(__dirname, "build");
   fs.mkdirSync(build, { recursive: true });
   const profile = fs.mkdtempSync(path.join(build, "chrome-"));
@@ -111,15 +129,29 @@ async function browser(t, withRadio) {
     const loaded = once(events, "Page.loadEventFired");
     await action();
     await loaded;
-    await until('byId("status").className === "good" && !byId("reset").disabled');
+    await until(withRadio === "map" ? 'byId("openCount").textContent !== "–"' :
+      withRadio === "display" ? 'byId("status").className === "good" && byId("reset").hidden' :
+      'byId("status").className === "good" && !byId("reset").disabled');
   }
   const { targetId } = await send("Target.createTarget", { url: "about:blank" });
   ({ sessionId } = await send("Target.attachToTarget", { targetId, flatten: true }));
   await send("Page.enable");
   await send("Runtime.enable");
-  await send("Page.addScriptToEvaluateOnNewDocument", { source: `(${simulation})(${withRadio})` });
-  await load(() => send("Page.navigate", { url: deskURL }));
-  return { evaluate, until, load };
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: `(${simulation})(${JSON.stringify(withRadio)})` });
+  const url = ["publisher", "display", "map"].includes(withRadio) ? displayURL + pathBLE
+    : withRadio === "mac" ? bleURL + pathBLE : deskURL;
+  await load(() => send("Page.navigate", { url }));
+  async function size(width, height, shot) {
+    await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+    await wait(100);
+    assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth"), "depășire la " + width);
+    if (process.env.BOARD_SHOTS && shot) {
+      const screenshot = await send("Page.captureScreenshot", {format: "png"});
+      fs.mkdirSync(process.env.BOARD_SHOTS, {recursive: true});
+      fs.writeFileSync(path.join(process.env.BOARD_SHOTS, shot + "-" + width + ".png"), Buffer.from(screenshot.data, "base64"));
+    }
+  }
+  return { evaluate, until, load, size };
 }
 
 // Verificăm separat fiecare cale pe copii ale stării de la trimitere. O confirmare
@@ -217,3 +249,198 @@ for (const withRadio of [false, true]) {
     assert.equal(await evaluate('document.querySelectorAll(".case").length'), 0);
   });
 }
+
+for (const chosen of [0, 1]) test("Consola Mac BLE · preluare " + "AB"[chosen] + " fără canal IP", async t => {
+  const { evaluate, until, load } = await browser(t, "mac");
+  const codes = await evaluate('[0,1].map(i=>byId("code"+i).textContent.replaceAll(" ",""))');
+  const phones = codes.map(c => new Mesh.Phone(c));
+  await Promise.all(phones.map(p => p.send(1, 0)));
+  const emit = data => evaluate("void voostRadio(" + JSON.stringify(data) + ")");
+  const action = () => evaluate("radio.logs.splice(0)");
+  await evaluate('byId("relay").click()');
+  assert.deepEqual(await action(), [{ action: "start" }]);
+  await emit({ state: "Conectat", generation: 1 });
+  await until('byId("bluetooth").className === "good"');
+  async function exchange(generation, taken) {
+    for (const slot of [1, 0]) {
+      await emit({ generation, slot, packet: phones[slot].outgoing() });
+      await until("radio.logs.length===1");
+      const [reply] = await action();
+      assert.equal(reply.action, "send");
+      assert.equal(reply.slot, slot);
+      assert.equal(reply.generation, generation);
+      assert.equal(await phones[1 - slot].confirm(reply.packet), false);
+      await phones[slot].confirm(reply.packet);
+      assert.notEqual(phones[slot].state.received, null);
+      assert.equal(phones[slot].state.taken !== null, taken === slot);
+    }
+    assert.equal(await evaluate('document.querySelectorAll(".case").length'), 2);
+    assert.equal(await evaluate("radio.calls"), 0);
+  }
+  await exchange(1, null);
+  await emit({ generation: 2, state: "Reîncerc conectarea" });
+  await evaluate('[...document.querySelectorAll(".case button")].find(b => b.textContent.includes("cazul ' + "AB"[chosen] + '")).click()');
+  await emit({ generation: 3, state: "Conectat" });
+  await emit({ generation: 1, slot: 0, packet: phones[0].outgoing() });
+  await emit({ generation: 3, slot: 0, packet: phones[1].outgoing() });
+  await wait(60);
+  assert.deepEqual(await action(), []);
+  await exchange(3, chosen);
+  await evaluate('byId("relay").click()');
+  assert.deepEqual(await action(), [{ action: "stop" }]);
+  await load(() => evaluate("location.reload()"));
+  assert.equal(await evaluate('byId("totals").textContent'), "2 cazuri · 1 preluat");
+  assert.equal(await evaluate("radio.calls"), 0);
+  await load(() => evaluate('byId("reset").click()'));
+  assert.equal(await evaluate('document.querySelectorAll(".case").length'), 0);
+  assert.equal(await evaluate("radio.calls"), 0);
+});
+
+for (const chosen of [0, 1]) test("Proiecția Mac BLE · preluare imediată " + "AB"[chosen] +
+    " și recuperare după răspuns pierdut", { timeout: 15000 }, async t => {
+  const { evaluate, until, load } = await browser(t, "mac", "/mentor#bluetooth");
+  const codes = await evaluate('[0,1].map(i=>byId("code"+i).textContent.replaceAll(" ",""))');
+  const phones = codes.map(c => new Mesh.Phone(c));
+  const other = 1 - chosen;
+  const generation = 1;
+  const emit = data => evaluate("void voostRadio(" + JSON.stringify({ generation, ...data }) + ")");
+  const action = () => evaluate("radio.logs.splice(0)");
+  const checkPublic = async () => {
+    assert.equal(await evaluate('!!document.querySelector("link[href=\'/mentor.css\']").sheet'), true);
+    assert.equal(await evaluate('!!document.querySelector(".notice")'), true);
+    assert.equal(await evaluate('[...document.querySelectorAll(".codes, details")].every(e=>!e.getClientRects().length)'), true);
+    assert.equal(await evaluate('document.body.innerText.includes("16 cifre")'), false);
+    assert.equal(await evaluate('byId("status").textContent.includes("Doar Bluetooth")'), true);
+    assert.equal(await evaluate("radio.calls"), 0);
+  };
+  await checkPublic();
+  await evaluate('byId("relay").click()');
+  assert.deepEqual(await action(), [{ action: "start" }]);
+  await emit({ state: "Conectat" });
+  await until('byId("bluetooth").className === "good"');
+  async function response(slot) {
+    await until("radio.logs.length===1");
+    const [frame] = await action();
+    assert.equal(frame.action, "send");
+    assert.equal(frame.generation, generation);
+    assert.equal(frame.slot, slot);
+    assert.equal(await phones[1 - slot].confirm(frame.packet), false);
+    return frame.packet;
+  }
+  await Promise.all(phones.map(p => p.send(1, 0)));
+  for (const slot of [other, chosen]) {
+    await emit({ slot, packet: phones[slot].outgoing() });
+    assert.equal(await phones[slot].confirm(await response(slot)), true);
+    assert.notEqual(phones[slot].state.received, null);
+    assert.equal(phones[slot].state.taken, null);
+    if (slot === other) await evaluate("scrollTo(0, document.body.scrollHeight)");
+  }
+  const first = 'document.querySelector(".case h3").textContent';
+  assert.equal(await evaluate(first), "Caz " + "AB"[chosen] + " · #2");
+  assert.equal(await evaluate("scrollY"), 0);
+  assert.equal(await evaluate('byId("totals").textContent'), "2 cazuri · 0 preluate");
+  assert.deepEqual(await action(), []);
+  const copy = new Mesh.Phone(codes[chosen], phones[chosen].state);
+  await evaluate('document.querySelector(".case button").click()');
+  // No retransmission yet. Only the copy gets the first answer.
+  assert.equal(await copy.confirm(await response(chosen)), true);
+  assert.notEqual(copy.state.taken, null);
+  assert.equal(phones[chosen].state.taken, null);
+  assert.equal(await evaluate(first), "Caz " + "AB"[other] + " · #1");
+  assert.equal(await evaluate('document.querySelector(".latest").closest(".case").querySelector("h3").textContent'),
+    "Caz " + "AB"[chosen] + " · #2");
+  for (const slot of [chosen, other]) {
+    await emit({ slot, packet: phones[slot].outgoing() });
+    await phones[slot].confirm(await response(slot));
+    assert.equal(phones[slot].state.taken !== null, slot === chosen);
+  }
+  assert.equal(await evaluate('byId("totals").textContent'), "2 cazuri · 1 preluat");
+  await checkPublic();
+  await load(() => evaluate("location.reload()"));
+  assert.equal(await evaluate('byId("totals").textContent'), "2 cazuri · 1 preluat");
+  assert.equal(await evaluate(first), "Caz " + "AB"[other] + " · #1");
+  await checkPublic();
+});
+
+for (const chosen of [0, 1]) test("Chrome separat · hartă, listă, reconectare și preluare exclusivă " +
+    "AB"[chosen], {timeout: 26000}, async t => {
+  const app = await browser(t, "publisher", "/mentor#bluetooth");
+  const codes = await app.evaluate('[0,1].map(i=>byId("code"+i).textContent.replaceAll(" ",""))');
+  const phones = codes.map(c => new Mesh.Phone(c));
+  const emit = data => app.evaluate("void voostRadio(" + JSON.stringify({ generation: 1, ...data }) + ")");
+  const action = () => app.evaluate("radio.logs.splice(0)");
+  await app.evaluate('byId("relay").click()');
+  assert.deepEqual(await action(), [{action: "start"}]);
+  await emit({state: "Conectat"});
+  const map = await browser(t, "map", "/harta#bluetooth");
+  const list = await browser(t, "display", "/chrome#bluetooth");
+  await map.until('byId("radio").className === "ok" && byId("openCount").textContent === "0"');
+  for (const display of [list, map]) {
+    assert.equal(await display.evaluate('localStorage.length'), 0);
+    assert.equal(await display.evaluate('document.body.innerText.includes("16 cifre")'), false);
+    assert.equal(await display.evaluate('typeof window.voostRadio'), "undefined");
+  }
+  assert.ok(await map.evaluate('byId("take").hidden'));
+  async function response(slot) {
+    await app.until("radio.logs.length===1");
+    const [frame] = await action();
+    assert.equal(frame.action, "send");
+    assert.equal(frame.slot, slot);
+    assert.equal(await phones[1 - slot].confirm(frame.packet), false);
+    return frame.packet;
+  }
+  for (const slot of [0, 1]) {
+    const point = chosen === 0 || slot === 1 ? {x: 21, y: 10, quality: 1} : null;
+    await phones[slot].send(0, slot, point);
+    await emit({slot, packet: phones[slot].outgoing()});
+    assert.ok(await phones[slot].confirm(await response(slot)));
+    await map.until('byId("caseName").textContent === "Caz ' + "AB"[slot] + ' · #' + (slot + 1) + '"');
+    assert.equal(await map.evaluate('byId("flagText").textContent'), point ? "SOS #" + (slot+1) : "REPER");
+    assert.equal(await map.evaluate('byId("landmark").textContent'), Mesh.places[0]);
+    if (point) {
+      assert.equal(await map.evaluate('byId("focus").getAttribute("transform")'), "translate(306 320.2)");
+      assert.equal(await map.evaluate('byId("accuracy").getAttribute("r")'), "9.6");
+    } else assert.equal(await map.evaluate('byId("focus").getAttribute("class")'), "landmark");
+    if (slot === 0) await map.evaluate('window.oldButton=byId("take")');
+  }
+  await map.evaluate("oldButton.click()");
+  assert.deepEqual(await action(), []);
+  await list.until('document.querySelectorAll(".case button").length===2');
+  await map.until('byId("openCount").textContent==="2"');
+  if (chosen === 0) {
+    assert.ok(await map.evaluate('byId("mapKey").textContent.includes("+1 aici")'));
+    for (const [w,h] of [[320,640],[390,844],[1024,680],[1280,720],[1440,860]]) {
+      await map.size(w,h,"sos");
+      if (w >= 1024) assert.ok(await map.evaluate('byId("take").getBoundingClientRect().bottom<=innerHeight'));
+    }
+    await map.evaluate('byId("zoom").click()');
+    assert.equal(await map.evaluate('byId("map").viewBox.baseVal.width'), 480);
+    await map.size(1440,860,"zoom");
+    await map.evaluate('byId("zoom").click()');
+    await map.evaluate('document.querySelectorAll(".item")[1].click()');
+    assert.equal(await map.evaluate('byId("caseName").textContent'), "Caz A · #1");
+  }
+  await emit({slot: 0, packet: phones[0].outgoing()});
+  assert.equal(await phones[0].confirm(await response(0)), false);
+  assert.deepEqual(await action(), []);
+  // No operator action and no new case on a repeated alert or stale snapshot.
+  await app.evaluate('radio.pause = true');
+  await map.until('byId("take").disabled && byId("radio").textContent.includes("indisponibilă")');
+  await list.until('[...document.querySelectorAll(".case button")].every(b=>b.disabled)');
+  await app.evaluate('radio.pause = false');
+  await map.until('!byId("take").disabled');
+  await list.until('!document.querySelector(".case button").disabled');
+  assert.deepEqual(await action(), []);
+  if (chosen === 0) await map.evaluate('byId("take").click()');
+  else await list.evaluate('document.querySelector(".case button").click()');
+  assert.ok(await phones[chosen].confirm(await response(chosen)));
+  await map.until('byId("total").textContent === "2 cazuri · 1 preluat"');
+  await list.until('byId("totals").textContent === "2 cazuri · 1 preluat"');
+  await map.until('!byId("taken").hidden && byId("take").hidden');
+  if (chosen === 0) await map.size(1440,860,"taken");
+  for (const slot of [0, 1]) assert.equal(phones[slot].state.taken !== null, slot === chosen);
+  await map.load(() => map.evaluate("location.reload()"));
+  assert.equal(await map.evaluate('byId("openCount").textContent'), "1");
+  assert.deepEqual(await action(), []);
+  for (const part of [app,list,map]) assert.equal(await part.evaluate("radio.calls"), 0);
+});

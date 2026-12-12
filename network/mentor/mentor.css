@@ -207,3 +207,5 @@ main > .fine { display: inline-block; max-width: calc(100% - 115px); margin-bloc
   #reset { float: none }
   :root { scroll-padding-top: 125px }
 }
+
+.board-link { font-size: 1.05rem; font-weight: 720; color: var(--mint); padding: 10px 0; white-space: nowrap }

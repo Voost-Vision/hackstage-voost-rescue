@@ -20,6 +20,12 @@ Pe API 24–25 clientul oprește scanarea și lasă 750 ms înainte de conectare
 
 După înregistrare clientul oprește căutarea, chiar dacă ulterior apare un vecin cu semnal mai puternic. Pierderea accesului IP dincolo de un vecin care încă acceptă toate scrierile poate rămâne nedetectată. Scorul și temporizările sunt alegeri de prototip. Nu există măsurători de rază sau latență pe aparate pentru acest mod.
 
+## Participant automat și traseu dirijat
+
+[PhonePathTest](PhonePathTest.java) pornește clientul de participant cu selecția din aplicația Android 0.6. Scenariile pentru API 31 și 33 includ toate ordinele celor trei adâncimi, semnal variabil, capăt direct, refuzul înregistrării, alternative recente și expirate, anunț retras, ecou și compatibilitatea cu releul fără rută. Verifică și revenirea când Bluetooth este activat după SOS, schimbarea dintre pachete când răspunsurile dispar și păstrarea căii la primiri repetate.
+
+[Selecția telefonului](../../../android/CENTRAL.md) are propria fereastră de maximum 180 ms pentru vecini noi. Fereastra de 600 ms de mai sus rămâne pe tablete. În testul **Prin releu** tableta cere un vecin care anunță două POS-uri până la stație. Pe telefon, proba **Test cu exact 3 POS-uri** filtrează intrările corespunzătoare. În restul exercițiului se lasă ambele alegeri automate. [Jurnalul fizic](../../../docs/PROBE.md#dispecerat-mac-prin-bluetooth) consemnează separat încercările din sală.
+
 ## Probe locale
 
 Din rădăcina proiectului, cu Node.js, JDK și SDK Android locale, rulează

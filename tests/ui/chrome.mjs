@@ -1,11 +1,11 @@
 import { spawn } from "node:child_process";
 import { EventEmitter, once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
 // Chrome DevTools Protocol over the child's pipes. No listening socket.
-export async function openSimulator(t, viewport, startURL, initScript) {
+export async function openSimulator(t, viewport, startURL, initScript, packaged = false) {
   const profile = await mkdtemp(join(fileURLToPath(new URL(".", import.meta.url)), ".chrome-"));
   const chrome = spawn(process.env.CHROME || "google-chrome", [
     "--headless", "--no-first-run", "--no-default-browser-check",
@@ -67,7 +67,34 @@ export async function openSimulator(t, viewport, startURL, initScript) {
   await send("Emulation.setDeviceMetricsOverride", { ...viewport, deviceScaleFactor: 1 });
   if (viewport.mobile) await send("Emulation.setTouchEmulationEnabled", { enabled: true });
 
-  const url = startURL || new URL("../../web/index.html", import.meta.url).href;
+  const index = startURL || new URL("../../web/index.html", import.meta.url).href;
+  let url = index;
+  if (packaged) {
+    // Match MainActivity's stable WebView origin without a web server. The
+    // browser can discard file: storage across a reload even in one profile.
+    const origin = "https://mesh.invalid/";
+    const assets = new Map();
+    for (const [mime, names] of [
+      ["text/html", ["index.html"]],
+      ["text/css", ["style.css","orbit.css","range.css"]],
+      ["application/javascript", ["app.js","mesh.js","orbit.js","range.js"]]
+    ]) {
+      for (const name of names) assets.set(origin + name, {
+        responseCode: 200, responseHeaders: [
+          {name:"Content-Type",value:mime + "; charset=utf-8"},
+          {name:"Cache-Control",value:"no-store"}
+        ],
+        body: (await readFile(new URL(name, index))).toString("base64")
+      });
+    }
+    events.on("Fetch.requestPaused", ({params: {requestId, request}}) => {
+      const response = assets.get(request.url);
+      send("Fetch.fulfillRequest", {requestId, ...(response || {responseCode: 404})})
+        .catch(error => controller.abort(error));
+    });
+    await send("Fetch.enable", {patterns: [{urlPattern:"*"}]});
+    url = origin + "index.html";
+  }
   async function load(method, params) {
     await Promise.all([waitFor("Page.loadEventFired"), send(method, params)]);
   }

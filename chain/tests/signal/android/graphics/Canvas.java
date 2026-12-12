@@ -25,6 +25,7 @@ public class Canvas {
         assert start + box.getMinX() >= 0 && start + box.getMaxX() <= width : text;
         assert y + box.getMinY() > bottom && y + box.getMaxY() <= height : text;
         bottom = y + box.getMaxY();
+        if (width == 720 && height == 1440) assert bottom < height - 96 : text;
         if (words.size() == 1) labelWidth = length;
         words.add(text);
         ink = paint.color;

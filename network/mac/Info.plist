@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>Voost Dispecerat</string>
+  <key>CFBundleIdentifier</key><string>ro.voost.exercitiu.dispecerat</string>
+  <key>CFBundleExecutable</key><string>Operator</string>
+  <key>CFBundleVersion</key><string>3</string>
+  <key>CFBundleShortVersionString</key><string>0.3</string>
+  <key>NSBluetoothAlwaysUsageDescription</key><string>Dispeceratul primește alertele de exercițiu de la releul Voost din apropiere și trimite răspunsul prin Bluetooth.</string>
+  <key>NSBluetoothPeripheralUsageDescription</key><string>Legătură cu releul Bluetooth de exercițiu.</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+</dict>
+</plist>

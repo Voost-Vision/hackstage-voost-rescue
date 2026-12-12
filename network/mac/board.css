@@ -1,0 +1,117 @@
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+:root {
+  color-scheme: dark;
+  --ground: #0c151d;
+  --panel: #111f2a;
+  --line: #2b3c47;
+  --muted: #aec0c8;
+  --ink: #f3f7f5;
+  --green: #64e7b5;
+  --sos: #ff7453;
+  font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  background: var(--ground);
+  color: var(--ink);
+}
+body { margin: 0; height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto }
+h1,h2,p { margin: 0 }
+header,footer,.brand,.counter,.meta,.legend,.itemTop { display: flex; align-items: center }
+header { padding: 14px 26px; border-bottom: 1px solid var(--line); gap: 20px; min-height: 73px }
+.brand { font-size: 1.65rem; font-weight: 780; letter-spacing: -.06em; gap: 10px }
+.brand svg { width: 32px; color: var(--green) }
+h1 { font-size: 1.05rem; font-weight: 540; padding-left: 20px; border-left: 1px solid #48606d }
+.exercise, .caption span, .meta, .counter h2, #historyLabel { font-size: .79rem; letter-spacing: .1em; text-transform: uppercase; font-weight: 750 }
+.exercise { border: 1px solid #886d40; background: #362d20; color: #ffcf82; padding: 6px 10px; border-radius: 6px }
+#radio { margin-left: auto; font-size: .98rem; color: #ffcf82; font-weight: 600 }
+#radio::before { content: ""; display: inline-block; vertical-align: .1em; width: 8px; height: 8px; margin-right: 10px; border-radius: 50%; background: currentColor }
+#radio.ok, #taken { color: var(--green) }
+button, summary, a { color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation }
+button { border: none; background: none; text-align: left; padding: 0 }
+a, #zoom { background: #172a35; text-decoration: none; font-weight: 620; border: 1px solid #47606c; border-radius: 9px; padding: 9px 16px; font-size: .93rem }
+a:hover, #zoom:hover, .item:hover { background: #243945 }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid #ffe7b0; outline-offset: 3px }
+main { display: grid; grid-template-columns: clamp(278px, 23vw, 394px) minmax(0,1fr); min-height: 0 }
+aside { min-height: 0; overflow-y: auto; scrollbar-color: #3a5662 transparent; padding: 28px 18px 22px; border-right: 1px solid var(--line) }
+.counter { justify-content: space-between; padding-inline: 5px }
+.counter h2 { font-size: .87rem }
+#openCount { background: #3c231e; color: #ff9a7f; border-radius: 6px; min-width: 34px; padding: 4px 8px; text-align: center; font-size: 1.2rem }
+#total, .item time, .item small, .meta time, #location, #historyLabel, footer { color: var(--muted) }
+#total { margin: 4px 5px 20px; font-size: .94rem }
+#queue, #past { display: grid; gap: 10px }
+.item { width: 100%; padding: 15px; border: 1px solid #324452; border-radius: 13px; background: var(--panel); display: grid; gap: 5px; overflow-wrap: anywhere }
+.itemTop { justify-content: space-between; font-size: .95rem; font-weight: 730; color: #ffa78f; flex-wrap: wrap }
+.item strong { font-size: clamp(1.05rem, 1.33vw, 1.37rem); letter-spacing: -.03em }
+.item time, .item small { font-size: .92rem; font-weight: 460 }
+.item[aria-pressed=true] { border-color: var(--sos); box-shadow: inset 4px 0 var(--sos); background: #2e2324 }
+#history { border-top: 1px solid var(--line); margin-top: 20px; padding: 16px 0 }
+#historyLabel { padding: 8px 4px 12px }
+#past .itemTop { color: var(--green) }
+#past .item[aria-pressed=true] { border-color: var(--green); box-shadow: inset 4px 0 var(--green); background: #173530 }
+.scene { display: grid; grid-template-rows: minmax(0,1fr) auto; min-height: 0; min-width: 0 }
+.plan { position: relative; overflow: hidden; background: #142b30; isolation: isolate }
+#map { position: absolute; width: 100%; height: 100%; display: block; inset: 0; overflow: visible; z-index: -2 }
+.plan::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 70px #091a20a1; z-index: -1; pointer-events: none }
+.landmarks text, .areas text { text-anchor: middle; font-weight: 680; font-size: 22px; paint-order: stroke; stroke: #11292b; stroke-linejoin: round; stroke-width: 6px }
+.areas text { font-weight: 630; font-size: 14px; fill: #a4c4b8; letter-spacing: .15em; stroke-width: 4px }
+.caption, .compass, .legend, #zoom { position: absolute }
+.caption { top: 19px; left: 23px; display: grid; gap: 3px; text-shadow: 0 2px 6px #000 }
+.caption span { color: #b7d1c7 }
+.caption strong { font-size: 1.08rem; letter-spacing: -.025em }
+.compass { right: 24px; top: 18px; width: 30px; text-align: center; font-weight: 740 }
+.compass svg { width: 21px; display: block; margin: auto }
+.legend { bottom: 17px; left: 20px; gap: 18px; font-size: .85rem; font-weight: 600; color: #ebf3ee; text-shadow: 0 1px 5px #000 }
+#scale { width: var(--scale); text-align: center; border: solid currentColor; border-width: 0 1px 2px; padding-bottom: 2px; white-space: nowrap; font-size: .75rem }
+#zoom { bottom: 15px; right: 18px; background: #112731ed }
+#pulse { animation: locate 2.4s ease-out infinite; transform-box: fill-box; transform-origin: center }
+@keyframes locate { from { transform: scale(.58); opacity: .97 } to { transform: scale(1.44); opacity: 0 } }
+#focus.landmark .pin { fill: #102a2f; stroke-width: 3px; stroke-dasharray: 6 4 }
+#focus.landmark circle:not(.pin), #focus.closed #pulse { display: none }
+#focus.closed .pin, #focus.closed #flag rect { fill: var(--green) }
+#focus.closed #flag path { stroke: var(--green) }
+#focus.closed #accuracy { fill: #64e7b51a; stroke: var(--green) }
+#detail { padding: clamp(18px, 2vw, 36px); border-top: 1px solid var(--line); background: var(--panel); display: flex; align-items: center; justify-content: space-between; gap: 20px }
+.info, .decision { display: grid; gap: 7px; min-width: 0 }
+.meta { gap: 8px 17px; flex-wrap: wrap; color: #ffa58d }
+.meta time { letter-spacing: .025em; font-weight: 550; text-transform: none; font-size: .94rem }
+#landmark { font-size: clamp(1.9rem, 3.2vw, 3.6rem); line-height: 1.08; letter-spacing: -.045em }
+#location { font-size: clamp(.94rem, 1.2vw, 1.22rem); line-height: 1.47; max-width: 48ch; text-wrap: pretty }
+.decision { flex: 0 0 clamp(232px, 24vw, 420px) }
+#reason { font-size: clamp(1.05rem, 1.45vw, 1.6rem); font-weight: 610; margin-bottom: 3px }
+#take { background: var(--sos); padding: 15px 14px; min-height: 56px; width: 100%; font-size: clamp(1.03rem, 1.48vw, 1.62rem); font-weight: 760; border-radius: 11px; color: #24120d; text-align: center; letter-spacing: -.02em }
+#take:hover { background: #ff947b }
+#take:disabled { background: #41525d; color: var(--ink); cursor: wait }
+#notice { color: #ffd48a; font-size: .96rem }
+footer { justify-content: space-between; padding: 10px 24px; gap: 8px 20px; font-size: .83rem; border-top: 1px solid var(--line) }
+@media (min-width: 841px) and (max-height: 640px) {
+  body { min-height: 555px }
+  header { min-height: 52px; padding-block: 8px }
+  #detail { padding: 14px 20px }
+  #landmark { font-size: 2rem }
+  .caption, .compass { top: 10px }
+}
+@media (max-width: 840px) {
+  body { height: auto; min-height: 100dvh; grid-template-rows: auto auto auto }
+  header { padding: 11px 16px; gap: 8px 14px; flex-wrap: wrap; min-height: 58px }
+  .brand { font-size: 1.38rem }
+  .brand svg { width: 24px }
+  header h1 { font-size: .96rem; padding-left: 11px }
+  .exercise { margin-left: auto; font-size: .68rem }
+  #radio { margin-left: 0; margin-right: auto; font-size: .87rem }
+  main { display: flex; flex-direction: column-reverse; justify-content: flex-end }
+  .scene { display: block }
+  .plan { height: clamp(275px, 62vw, 500px) }
+  #detail { display: grid; gap: 14px; padding: 16px }
+  .caption { top: 10px; left: 12px }
+  .caption span, .caption strong, .legend { font-size: .73rem }
+  .caption strong { display: none }
+  .legend { bottom: 10px; left: 12px; gap: 10px }
+  #zoom { padding: 7px 10px; font-size: .83rem; bottom: 7px; right: 12px }
+  .compass { right: 10px; top: 6px; font-size: .8rem }
+  .compass svg { width: 12px }
+  aside { padding: 18px 16px; border: 0; overflow: visible }
+  footer { padding: 12px 16px; flex-wrap: wrap }
+}
+@media (max-width: 490px) { #radio { order: 4; flex-basis: 68% } header a { order: 5 } #scale { display: none } }
+@media (max-width: 370px) { header h1 { display: none } }
+@media (prefers-reduced-motion: reduce) { #pulse { animation: none } }

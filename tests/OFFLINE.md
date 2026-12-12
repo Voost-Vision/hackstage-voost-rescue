@@ -22,7 +22,7 @@ Caută în ieșire `preluare doar A` și `preluare doar B`. [Proba de protocol](
 
 ## Cerințe
 
-- Linux cu Bash 4 sau mai nou (`globstar`), utilitarele uzuale de shell, Node.js cu Web Crypto global, `fetch` și `node --test`, Python 3 cu `unittest` și un JDK 17 cu `java` și `javac`. JDK-ul se caută în `JAVA_HOME`, apoi în `~/.local/opt/jdk-17.0.21+9`, apoi în `PATH`. Un `JAVA_HOME` explicit trebuie să indice un JDK valid.
+- Linux cu Bash 4 sau mai nou (`globstar`), utilitarele uzuale de shell, Node.js cu Web Crypto global, `fetch` și `node --test`, Python 3 cu `unittest` și un compilator C11 (`cc`) și un JDK 17 cu `java`, `javac`, `keytool` și antetele JNI. JDK-ul se caută în `JAVA_HOME`, apoi în `~/.local/opt/jdk-17.0.21+9`, apoi în `PATH`. Un `JAVA_HOME` explicit trebuie să indice un JDK valid.
 - Permite porturi temporare pe `127.0.0.1`, scriere în copia de lucru și execuție în directorul temporar (`TMPDIR` sau `/tmp`). Probele își creează și șterg propriile clase, profiluri și jurnale. Pot rămâne directoare `build/` goale.
 - Pentru `--browser`, folosește un executabil local Chrome sau Chromium cu mod headless. Poți indica o cale absolută prin `CHROME`. Implicit sunt căutate, în ordine, `google-chrome`, `chromium` și `chromium-browser`. Dacă lipsește browserul cerut, comanda eșuează.
 
@@ -31,14 +31,16 @@ Caută în ieșire `preluare doar A` și `preluare doar B`. [Proba de protocol](
 | Grup | Probe incluse |
 | --- | --- |
 | Node și Java | `tests/mesh.test.cjs`, `BleRelay`, `Central`, `RelayChoice`, [receptorul desktop](../desktop/tests/receiver.test.cjs), `lab/*.test.mjs`, `hall/formulas.test.mjs`, [lanțul](../chain/tests/protocol/chain.test.cjs), [recuperarea serviciului](../chain/tests/service/README.md) și [jurnalul](../chain/tests/log/README.md), inclusiv `incidents.cjs`. |
+| Alegerea traseului și cozile | [Selecția de pe telefon și tablete](../chain/tests/auto-central/README.md), [ramurile](../chain/tests/auto-server/README.md), [ordinea tabletelor](../chain/tests/topology/README.md), rafale, echitate, semnal variabil, [latență](latency/README.md), [răspuns imediat](../network/fast/README.md), [Mac BLE](../network/mac/radio/README.md) și modelele pentru sală și reluare. |
 | JVM cu aserțiuni active | `Frames`, `Combined`, `NetworkRouteTest`. Dacă există `chain/wireless/hub/tests/HotspotTest.java`, se compilează și simularea hotspotului cu dublurile Android și serverul fictiv. |
+| Ecran și revenire | [Semnal luminos](../chain/tests/signal/README.md), [recuperare A/B](../chain/tests/recovery/README.md) în modul strict, cu JNI și coada C a stației. |
 | HTTP pe același calculator | [Testele stației](../network/test_network.py) pornesc și `test_e2e.cjs`. `ios/Network/Tests/exercise.cjs --server-only` exercită stația prin Node, fără clientul Swift. |
-| Python | Fișierele `test*.py` din `chain/collect`, `chain/report`, `tests/devices/chain`, `chain/wireless` și `chain/wired`, inclusiv subdirectoare. Ultimele două grupuri sunt opționale. [Cititorul wireless](../chain/wireless/reader/test_read.py) folosește jurnale fictive. |
-| Numai cu `--browser` | `network/test_browser.cjs` prin suita Python, apoi `tests/ui/{simulator,location,orbit}.test.mjs`, toate `tests/ui/range*.test.mjs`, `desktop/tests/browser.test.cjs` și `hall/browser.test.mjs`. |
+| Python | Fișierele `test*.py` din `chain/collect`, `chain/report`, `chain/timing`, `tests/devices/{chain,auto,readiness,signal}`, `chain/wireless` și `chain/wired`, inclusiv subdirectoare. Ultimele două grupuri sunt opționale. [Cititorul wireless](../chain/wireless/reader/test_read.py) folosește jurnale fictive. |
+| Numai cu `--browser` | `network/test_browser.cjs` prin suita Python, apoi `tests/ui/{simulator,location,orbit}.test.mjs`, toate `tests/ui/range*.test.mjs`, probele SOS, [revenirea directă la SOS](next-trial/README.md), desktop, sală, traseu automat, fereastra pentru mentori și [reluarea](../presentation/replay/README.md). |
 
 Probele folosesc fișiere locale și HTTP pe loopback. Chrome pornește cu profiluri temporare, rezoluția numelor externe blocată și un proxy inactiv în afara loopback. Testele pentru dispozitive folosesc dubluri pentru ADB. Scriptul pune în fața `PATH` comenzi care blochează `adb` și `ssh` și semnalează o tentativă chiar dacă testul a tratat eroarea. Aceste măsuri acoperă probele cunoscute. Verifică orice test adăugat în directoarele descoperite automat, în special apelurile prin căi absolute sau conexiunile directe.
 
-Nu se instalează pachete, nu se construiesc sau semnează aplicații și nu sunt necesare exporturi generate. Rămân în afara comenzii Swift/Xcode, aparatele, rețelele externe, materialele de prezentare, filmele și evaluarea separată. Timpii din simulare și de pe loopback nu măsoară latența sau acoperirea radio.
+Nu se instalează pachete, nu se construiesc sau semnează aplicații și nu sunt necesare exporturi generate. Rămân în afara comenzii Swift/Xcode, aparatele, rețelele externe, filmele și evaluarea separată. Timpii din simulare și de pe loopback nu măsoară latența sau acoperirea radio.
 
 ## Verificare din 12 decembrie 2026
 
@@ -48,8 +50,10 @@ Prima versiune nu conținea `HotspotTest`. Niciuna nu conținea `chain/wired`. P
 
 Pe baza `86cbde2` am repetat `--browser` cu [recuperarea serviciului](../chain/tests/service/README.md) inclusă. Au trecut cele 84 de teste din primul grup Node, cele 24 din ultimul, probele Java, HTTP și toate grupurile Python, inclusiv cele 8 pentru [citirea prin al doilea laptop](../chain/wired/README.md). USB, SSH și Bluetooth au fost simulate.
 
+În integrarea pentru Motorola 0.6 am adăugat probele din tabel. Testele pentru pagina împachetată a telefonului servesc resursele din repo în memoria procesului de test. Testul de ecran complet așteaptă și schimbarea etichetei accesibile înainte de a solicita ieșirea, iar cel al receptorului așteaptă încărcarea integrală a paginii.
+
 ## Surse și contribuții
 
 OpenAI Codex a scris în acest proiect [scriptul](run.sh) și ghidul la cererea lui Radu, pe baza [scenariului](../docs/PROMPT.md), a [deciziei despre confirmări](../docs/adr/0001-primire-si-preluare.md), a probelor din tabel și a documentației lor. Datele fictive provin din aceste suite. Nu s-au adăugat biblioteci sau date externe.
 
-Mediul de verificare a folosit GNU Bash 5.2.21 și GNU coreutils 9.4 (GPLv3 sau ulterior), Node.js 26.14.0 (MIT și licențele componentelor incluse), CPython 3.12.3 (PSF License Version 2), Eclipse Temurin OpenJDK 17.0.21+9 (GPLv2 cu Classpath Exception) și Google Chrome 158.0.8127.107 (licența Google Chrome). Executabilele rămân instalate local.
+Mediul de verificare a folosit GNU Bash 5.2.21 și GNU coreutils 9.4 (GPLv3 sau ulterior), Node.js 26.14.0 (MIT și licențele componentelor incluse), CPython 3.12.3 (PSF License Version 2), Eclipse Temurin OpenJDK 17.0.21+9 (GPLv2 cu Classpath Exception), GCC 13.3.0 (GPLv3 sau ulterior și excepția GCC Runtime Library unde se aplică) și Google Chrome 158.0.8127.107 (licența Google Chrome). Executabilele rămân instalate local.

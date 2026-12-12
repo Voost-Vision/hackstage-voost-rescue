@@ -70,6 +70,44 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private final Runnable sample = this::readSignal;
     private boolean readingSignal;
     private long nextSample;
+    private int requiredDepth;
+
+    // Depth zero selects the participant's automatic BLE route. Positive
+    // depths are reserved for supervised measurements. Set before start().
+    synchronized void requireDeskPath(int depth) {
+        if (worker != null || closed) throw new IllegalStateException();
+        if (depth < 0 || depth > 3) throw new IllegalArgumentException();
+        requiredDepth = depth;
+        if (choice != null) choice.automatic(depth == 0);
+    }
+
+    static int deskPathDepth(ScanResult result, UUID service) {
+        return Math.max(0, advertisedDepth(result, service));
+    }
+
+    private static int advertisedDepth(ScanResult result, UUID service) {
+        ScanRecord record = result.getScanRecord();
+        List<ParcelUuid> ids = record == null ? null : record.getServiceUuids();
+        if (ids == null) return 0;
+        boolean present = false;
+        UUID path = null;
+        for (ParcelUuid parcel : ids) {
+            UUID id = parcel == null ? null : parcel.getUuid();
+            if (service.equals(id)) present = true;
+            if (id == null || id.getMostSignificantBits() >>> 40 != 0x56524dL) continue;
+            if (path != null) return -1;
+            path = id;
+        }
+        if (path == null) return 0;
+        if (!present || path.getMostSignificantBits() >>> 32 != 0x56524d72L) return -1;
+        int root = (int) path.getMostSignificantBits();
+        int second = (int) (path.getLeastSignificantBits() >>> 32);
+        int third = (int) path.getLeastSignificantBits();
+        if (root == 0 || second == root || third == root) return -1;
+        if (second == 0) return third == 0 ? 1 : -1;
+        if (third == second) return -1;
+        return third == 0 ? 2 : 3;
+    }
 
     Central(Context context, int role, Radio.Events events) {
         this(context, role, events, SERVICE, false, null);
@@ -261,7 +299,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
     synchronized void confirmed(int slot, String packet) {
         if (closed || worker == null || choice == null || role != slot) return;
         worker.post(() -> {
-            if (!closed && choice.confirmed(packet)) stopScan();
+            if (!closed && choice.confirmed(packet, SystemClock.uptimeMillis())) stopScan();
         });
     }
 
@@ -309,6 +347,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
             if (!probe) events.status(0, 0, "dial");
             ScanFilter filter = new ScanFilter.Builder().setServiceUuid(new ParcelUuid(serviceId)).build();
             ScanSettings settings = new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build();
+            if (choice != null) choice.newScan();
             search = new Search(scanner, probe);
             if (tablet) events.trace("scan", "start", null);
             scanner.startScan(Collections.singletonList(filter), settings, search);
@@ -325,6 +364,8 @@ final class Central extends BluetoothGattCallback implements Closeable {
         final BluetoothLeScanner scanner;
         final boolean probe;
         final Runnable deadline = this::finish;
+        final Runnable select = this::selectPhone;
+        long selectAt = Long.MAX_VALUE;
         boolean waiting;
 
         Search(BluetoothLeScanner scanner, boolean probe) {
@@ -335,6 +376,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
         @Override public void onScanResult(int type, ScanResult result) {
             worker.post(() -> {
                 if (closed || search != this || (Build.VERSION.SDK_INT >= 26 && !result.isConnectable())) return;
+                if (requiredDepth != 0 && deskPathDepth(result, serviceId) != requiredDepth) return;
                 if (route != null) {
                     if (route.offer(result) && !waiting) {
                         events.trace("found", "service", null);
@@ -344,6 +386,17 @@ final class Central extends BluetoothGattCallback implements Closeable {
                     return;
                 }
                 BluetoothDevice device = result.getDevice();
+                if (choice != null && choice.automatic()) {
+                    long now = SystemClock.uptimeMillis();
+                    int delay = choice.offer(device, advertisedDepth(result, serviceId), result.getRssi(), now);
+                    if (delay >= 0 && now + delay < selectAt) {
+                        worker.removeCallbacks(select);
+                        selectAt = now + delay;
+                        if (delay == 0) selectPhone();
+                        else worker.postDelayed(select, delay);
+                    }
+                    return;
+                }
                 if (tablet) events.trace("found", "service", null);
                 boolean fresh = choice == null || choice.seen(device, SystemClock.uptimeMillis());
                 if (probe) {
@@ -367,8 +420,24 @@ final class Central extends BluetoothGattCallback implements Closeable {
             } else connect(device);
         }
 
+        // A probe never switches mid-packet. A fresh authenticated receipt
+        // can still cancel the switch until the next complete request starts.
+        private boolean selectPhone() {
+            if (closed || search != this) return false;
+            selectAt = Long.MAX_VALUE;
+            long now = SystemClock.uptimeMillis();
+            BluetoothDevice best = choice.next(now);
+            if (best == null) return false;
+            if (probe) {
+                choice.seen(best, now);
+                stopScan();
+            } else found(best);
+            return true;
+        }
+
         private void finish() {
             if (closed || search != this) return;
+            if (choice != null && choice.automatic() && selectPhone()) return;
             if (probe) {
                 stopScan();
                 return;
@@ -611,6 +680,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
         if (active == null) return;
         search = null;
         worker.removeCallbacks(active.deadline);
+        worker.removeCallbacks(active.select);
         try { active.scanner.stopScan(active); } catch (IllegalStateException | SecurityException ignored) {}
     }
 
@@ -638,7 +708,9 @@ final class Central extends BluetoothGattCallback implements Closeable {
         events.status(0, 0, status);
         if ("unsupported".equals(status) || "permission".equals(status)) close();
         else {
-            BluetoothDevice other = route == null ? null : route.lost();
+            BluetoothDevice other = route != null ? route.lost()
+                    : choice != null && choice.automatic() && "retry".equals(status)
+                        ? choice.next(SystemClock.uptimeMillis()) : null;
             if (other == null) worker.postDelayed(retry, 1500);
             else worker.postDelayed(() -> {
                 if (closed) return;

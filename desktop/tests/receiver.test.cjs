@@ -113,6 +113,30 @@ test("centralul cere numai serviciul, se abonează înainte de rol și scrie ser
   assert.deepEqual(rig.writes, [Uint8Array.of(240, 2), ...messages]);
 });
 
+test("preluarea imediată respectă ordinea, inclusiv după întrerupere", async t => {
+  const pending = Promise.withResolvers();
+  const rig = radio(async () => pending.promise);
+  t.after(() => rig.relay.stop());
+  assert.equal(rig.relay.send(0, a), false);
+  await rig.relay.choose();
+  assert.equal(rig.relay.send(2, a), false);
+  assert.equal(rig.relay.send(1, "invalid"), false);
+  rig.send(fragments(0,a));
+  assert.equal(rig.relay.send(1, b), true);
+  pending.resolve(a);
+  await until(() => rig.writes.length === 9);
+  const first = [Uint8Array.of(240,2), ...fragments(0,a), ...fragments(1,b)];
+  assert.deepEqual(rig.writes, first);
+  for (let i=0; i<8; ++i) assert.equal(rig.relay.send(0,a), true);
+  assert.equal(rig.relay.send(0,a), false);
+  rig.device.gatt.disconnect();
+  assert.equal(rig.relay.send(1,b), false);
+  await rig.relay.retry();
+  assert.equal(rig.relay.send(1,b), true);
+  await until(() => rig.writes.length >= 14);
+  assert.deepEqual(rig.writes, [...first, Uint8Array.of(240,2), ...fragments(1,b)]);
+});
+
 test("reconectarea uită fragmentele și răspunsurile rămase pe vechea legătură", async t => {
   const pending = Promise.withResolvers();
   let requests = 0;

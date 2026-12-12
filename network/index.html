@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/console.css">
   <script defer src="/mesh.js"></script>
   <script defer src="/desk.js"></script>
+  <script defer src="/fast.js"></script>
   <script defer src="/desktop/transport.js"></script>
   <script defer src="/console.js"></script>
 </head>
@@ -47,11 +48,11 @@
         </div>
         <h2>Telefoane de probă</h2>
         <div>
-          <p>Arată fiecărui participant doar codul său de 16 cifre. Același cod funcționează pe ambele căi.</p>
+          <p id="pair-help">Arată fiecărui participant doar codul său de 16 cifre. Același cod funcționează pe ambele căi.</p>
           <details name="codes"><summary>Cod pentru A</summary><p class="codes" id="code0"></p></details>
           <details name="codes"><summary>Cod pentru B</summary><p class="codes" id="code1"></p></details>
         </div>
-        <p class="fine">Ține această filă deschisă. Telefonul primește vestea la o nouă încercare de transmitere. Verifică pe telefon ce s-a confirmat.</p>
+        <p class="fine">Ține consola deschisă. Bluetooth încearcă să trimită preluarea imediat. Verifică pe telefon ce s-a confirmat.</p>
       </aside>
     </div>
     <footer>Doar date fictive. Exercițiul nu contactează serviciile de urgență.</footer>

@@ -55,6 +55,11 @@ globalThis.DesktopBLE = (() => {
       this.status = status;
     }
 
+    send(slot, packet) {
+      if (!valid(slot, packet)) return false;
+      return this.#session?.send?.(slot, packet) ?? false;
+    }
+
     async choose() {
       if (this.#session || this.#device) return;
       const selection = this.#session = {};
@@ -107,7 +112,13 @@ globalThis.DesktopBLE = (() => {
 
         // O singură coadă pe conexiune, inclusiv scrierea rolului. O coadă
         // veche nu poate scrie pe o conexiune nouă după o deconectare.
-        let queue;
+        let queue, extra = 0;
+        const writeReply = async (slot, packet) => {
+          for (const part of fragments(slot, packet)) {
+            if (!active()) return;
+            await writer.writeValueWithResponse(part);
+          }
+        };
         session.reader = reader;
         session.onValue = event => {
           if (!active() || !queue) return;
@@ -117,10 +128,7 @@ globalThis.DesktopBLE = (() => {
             if (!active()) return;
             const reply = await this.receive(frame.slot, frame.packet);
             if (!reply || !active()) return;
-            for (const part of fragments(frame.slot, reply)) {
-              if (!active()) return;
-              await writer.writeValueWithResponse(part);
-            }
+            await writeReply(frame.slot, reply);
           }).catch(lost);
         };
         reader.addEventListener("characteristicvaluechanged", session.onValue);
@@ -131,6 +139,15 @@ globalThis.DesktopBLE = (() => {
         });
         await queue;
         if (!active()) return;
+        // A click can fall between any two GATT writes. Append to this
+        // connection's own queue only after role registration.
+        session.send = (slot, packet) => {
+          if (!active() || extra >= 8) return false;
+          ++extra;
+          queue = queue.then(() => writeReply(slot, packet))
+            .catch(lost).finally(() => { --extra; });
+          return true;
+        };
         this.#delay = 1;
         this.status("connected");
       } catch (error) {

@@ -48,10 +48,30 @@
     return session.role === "phone" && s?.taken != null && s.until === null;
   }
 
+  function trialDepth() {
+    return session.role === "phone" && !session.origin && session.trialRoute === 3 ? 3 : 0;
+  }
+
+  function trialControl() {
+    const s = phones[orbitSlot]?.state;
+    $("backSOS").hidden = session.role !== "phone" || s?.received == null || s.taken !== null;
+    $("previousReceipt").hidden = session.role !== "phone" || !!s || !session.previousReceipt;
+    const enabled = trialDepth() === 3;
+    const button = $("trialPath");
+    button.hidden = session.role !== "phone" || typeof native?.setTrialDepth !== "function" ||
+      !!session.origin || (s && (s.taken !== null || s.until !== null));
+    $("trialOptions").hidden = button.hidden;
+    $("trialSummary").textContent = enabled ? "Traseu fix · 3 POS-uri" : "Traseu Bluetooth · Automat";
+    button.textContent = enabled ? "Revino la automat" : "Test cu exact 3 POS-uri";
+    if (enabled && !button.hidden) $("trialOptions").open = true;
+    button.setAttribute("aria-pressed", String(enabled));
+  }
+
   function layout() {
     const visible = orbitSlot !== null;
     document.querySelector("html").classList.toggle("orbital", visible);
     $("overview").hidden = !grouped || !visible;
+    trialControl();
     $("nextTrial").hidden = !canRepeat();
     $("reset").hidden = (grouped && visible) || (!session.role && !session.origin);
     $("reset").textContent = session.role === "phone" ? "Schimbă stația sau rolul" : "Resetare";
@@ -123,6 +143,7 @@
     if (session.role === "combined" || (session.role === "range" && probeRadio)) role = 4;
     if (session.role === "phone") role = Mesh.slotOf(session.code);
     if (canRoute) native.setRoute(session.origin || "");
+    native.setTrialDepth?.(trialDepth());
     if (session.role === "range" && typeof native.configureProbe === "function") {
       native.configureProbe(probeRadio, ++probeEpoch);
     } else native.configure(role);
@@ -408,6 +429,7 @@
       <div><h2>Telefon ${name(i)}</h2><p class="fine">Scenariu · fără semnal mobil</p></div></div>
       <button data-orbit="${i}">Deschide Orbită · ${name(i)}</button>`;
     if (focused) {
+      trialControl();
       $("nextTrial").hidden = !canRepeat();
       Orbit.draw({root, phone, fields, time, seconds,
         send: button => sendAlert(phone, button).catch(failure),
@@ -557,7 +579,8 @@
       return;
     }
     if ((state === "configured" || state === "off") && pendingOrigin !== null) {
-      persist({ ...session, origin: pendingOrigin });
+      persist({ ...session, origin: pendingOrigin, trialRoute: 0 });
+      native.setTrialDepth?.(0);
       pendingOrigin = null;
       error();
       $("mode").textContent = session.origin ? "BLE + IP" : "Bluetooth";
@@ -646,11 +669,40 @@
       native.setRoute(pendingOrigin);
       return;
     }
-    if (id === "nextTrial") {
-      if (!canRepeat()) return;
+    if (id === "trialPath") {
+      if ($("trialPath").hidden || session.role !== "phone" || session.origin || busy[orbitSlot]) return;
+      persist({ ...session, trialRoute: trialDepth() ? 0 : 3 });
+      native.setTrialDepth(trialDepth());
+      trialControl();
+      return;
+    }
+    if (id === "backSOS" || id === "nextTrial" || id === "previousReceipt") {
+      if (session.role !== "phone" || busy[orbitSlot] || button.hidden) return;
+      const phone = phones[orbitSlot];
+      const state = phone.state;
       const next = { ...session };
-      delete next["phone" + orbitSlot];
+      const key = "phone" + orbitSlot;
+      // A supervised depth belongs to one exercise only. A new SOS always
+      // starts on automatic routing, including after an older app install.
+      delete next.trialRoute;
+      delete next.three;
+      $("trialOptions").open = false;
+      if (id === "previousReceipt") {
+        if (state || !session.previousReceipt) return;
+        next[key] = session.previousReceipt;
+        delete next.previousReceipt;
+      } else {
+        if (id === "backSOS") {
+          if (state?.received == null || state.taken !== null) return;
+          next.previousReceipt = { ...state, until: null };
+        } else {
+          if (!canRepeat()) return;
+          delete next.previousReceipt;
+        }
+        delete next[key];
+      }
       persist(next);
+      activate(phone, null);
       start();
       window.scrollTo(0, 0);
       $("orbitTitle")?.focus({preventScroll: true});
@@ -722,6 +774,9 @@
   try {
     if (!crypto.subtle) throw new Error("Web Crypto");
     session = JSON.parse(localStorage.getItem(storageKey) || "{}");
+    // Discard the old persistent switch without changing the paired station
+    // or the active alert. New supervised tests have an explicit control.
+    delete session.three;
     if (!native && !session.role) choose("sim");
     else start();
   } catch {

@@ -23,7 +23,8 @@ class ConcurrentTests(unittest.TestCase):
         self.desk = self.listen(True)
 
     def listen(self, operator):
-        server = self.enterContext(Server(self.box, 0, operator=operator))
+        server = Server(self.box, 0, operator=operator)
+        self.addCleanup(server.server_close)
         self.assertEqual(server.server_address[0], "127.0.0.1")
         thread = threading.Thread(target=server.serve_forever, args=(0.01,))
         thread.start()

@@ -1,6 +1,6 @@
 # Cât așteaptă A și B când releul își alege vecinul?
 
-**Simulare locală cu date fictive.** În cele 44 de runde pentru fiecare variantă, fereastra de 300 ms aduce încă 12 confirmări de primire, dar și 12 reconectări suplimentare ale telefoanelor. În două runde pierde o confirmare de preluare pe care produsul o livra. Niciuna dintre cele cinci alternative încercate nu justifică înlocuirea regulii actuale pe baza acestor probe.
+**Simulare locală cu date fictive.** În cele 44 de runde pentru fiecare variantă, fereastra de 300 ms aduce încă 4 confirmări de primire, dar și 12 reconectări suplimentare ale telefoanelor. În două runde pierde o confirmare de preluare pe care produsul o livra. Niciuna dintre cele cinci alternative încercate nu justifică înlocuirea regulii actuale pe baza acestor probe.
 
 ## Rulare și resetare
 
@@ -17,18 +17,18 @@ Repetă comanda pentru resetare. Fiecare rundă pornește aplicații, alerte și
 
 ### Ce să urmărești în `pauza`
 
-Citește perechile din raport în ordinea A, B. În `produs`, ambele alerte pleacă de la Arcul de Mentă la 0 ms. Dispeceratul le primește la 1 387 și 1 395 ms. Telefoanele află primirea la 1 401 și 1 409 ms. La 2 450 ms dispare legătura spre R. La 5 000 ms apare M. Releul se înregistrează la M la 8 361 ms.
+Citește perechile din raport în ordinea A, B. În `produs`, ambele alerte pleacă de la Arcul de Mentă la 0 ms. Dispeceratul le primește la 1 567 și 1 575 ms. Telefoanele află primirea la 1 581 și 1 589 ms. La 2 450 ms dispare legătura spre R. La 5 000 ms apare M. Releul se înregistrează la M la 8 361 ms.
 
 | Operatorul alege | Acțiune la stație | În pauză pe A și B | A după revenire | B după revenire |
 | --- | ---: | --- | --- | --- |
-| A | 3 387 ms | Doar primire | Preluare la 8 415 ms | Doar primire |
-| B | 3 395 ms | Doar primire | Doar primire | Preluare la 8 423 ms |
+| A | 3 567 ms | Doar primire | Preluare la 8 595 ms | Doar primire |
+| B | 3 575 ms | Doar primire | Doar primire | Preluare la 8 603 ms |
 
 În ambele cazuri au rămas două alerte distincte, una preluată. Cele 2 000 ms până la acțiunea operatorului sunt impuse. Între acțiune și confirmarea preluării au trecut 5 028 ms simulate. Proba verifică separat cele două telefoane deconectate în pauză, apoi identitatea cazului, slotul și confirmarea autentificată. Se repetă pentru toate variantele.
 
 ## Cum se face comparația
 
-A și B au acces doar la L. L alege între R, capătul legat în memorie la dispecerat, și M, deja legat de R. Calea scurtă trece prin L–R, cea lungă prin L–M–R. R și M pornesc cu 2 s înainte de alerte, iar L pornește la trimitere. Astfel comparăm selecția de la L. Nicio comandă nu stabilește părintele.
+A și B au acces doar la L. L alege între R, capătul legat în memorie la dispecerat, și M, deja legat de R. Calea scurtă trece prin L–R, cea lungă prin L–M–R. R și M pornesc cu 2 s înainte de alerte, iar L pornește la trimitere. Astfel comparăm selecția de la L. Ca în aplicația Android 0.6, A și B caută automat un traseu de dispecerat. Dacă L își retrage intrarea în cele 180 ms de selecție, dublura refuză încercarea spre intrarea dispărută. Nicio comandă nu stabilește părintele.
 
 [Variantele](variants.cjs) pornesc separat de la aceeași sursă. `produs` compilează clientul nemodificat. Celelalte schimbă câte o regulă doar într-o copie temporară a lui `Central.java`. O înlocuire care nu are exact un loc în sursă oprește proba.
 
@@ -44,30 +44,30 @@ A și B au acces doar la L. L alege între R, capătul legat în memorie la disp
 
 Fiecare dintre cele 22 de scenarii se repetă cu A ales, apoi cu B ales. Terminalele reîncearcă la 1 500 ms și la reconectare, cu același pachet pentru fiecare caz. Operatorul preia doar cazul ales, la 2 000 ms după ce acesta ajunge la dispecerat, dacă mai există timp. Observăm fiecare rundă până la 12 s inclusiv, chiar dacă preluarea a ajuns deja. Excepțiile sunt `rezerva-veche` la 22 s și `absent` la 120 s. Sfârșitul observației poate preceda expirarea încercării din produs.
 
-## Rezultate pe baza locală `23e99104e383b96db5666b802c1c4e02e837464f`
+## Rezultate cu alegere automată și pe telefoane
 
 În cele 264 de runde simulate nu am observat cazuri dublate sau confirmări pe telefonul greșit. Fiecare linie are 88 de alerte și 44 de posibile preluări. O rundă completă cere ambele primiri pe telefoane și preluarea doar pe cel ales. Numărul de runde complete a fost **32 din 44** pentru fiecare variantă.
 
-Au trecut toate cele 10 teste. La repetarea matricei, timpii, alegerile și reconectările au coincis în fiecare rundă. Separat, am repetat doar `pauza` pe sursele din `e2515907b3786d70313ec95e809ee0db9c61a9ae`. În produs am observat aceleași stări și aceiași timpi A/B din tabelul demonstrației.
+Versiunea inițială a probei, din `9978d63`, folosea clientul fără alegerea automată a telefonului. La `pauza`, primele confirmări ale participantului ajungeau cu 180 ms mai devreme. În ambele versiuni L își alege părintele după aceeași regulă, iar diferența până la preluare de la acțiunea operatorului este de 5 028 ms.
 
 | Variantă | Cazuri la stație | Primiri pe telefoane | Acțiuni | Preluări pe telefon | Încercări L / refuzate | Căderi L | Reconectări L | Reconectări A+B |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| produs | 74 | 72 | 36 | 32 | 64 / 12 | 20 | 14 | 20 |
-| rapid | 84 | 84 | 40 | 32 | 70 / 8 | 30 | 20 | 32 |
-| extins | 72 | 68 | 36 | 32 | 60 / 12 | 18 | 12 | 16 |
-| semnal | 74 | 72 | 36 | 32 | 64 / 12 | 20 | 14 | 20 |
-| pereche | 78 | 76 | 38 | 32 | 66 / 10 | 24 | 16 | 24 |
-| mediana | 74 | 72 | 36 | 32 | 64 / 12 | 20 | 14 | 20 |
+| produs | 72 | 72 | 36 | 32 | 64 / 12 | 20 | 14 | 20 |
+| rapid | 76 | 76 | 36 | 32 | 70 / 8 | 30 | 20 | 32 |
+| extins | 68 | 68 | 34 | 32 | 60 / 12 | 18 | 12 | 16 |
+| semnal | 72 | 72 | 36 | 32 | 64 / 12 | 20 | 14 | 20 |
+| pereche | 72 | 72 | 36 | 32 | 66 / 10 | 24 | 16 | 24 |
+| mediana | 72 | 72 | 36 | 32 | 64 / 12 | 20 | 14 | 20 |
 
 O reconectare este o înregistrare reușită după prima, numărată separat pe L, A și B. O încercare refuzată nu este reconectare. O cădere poate rămâne fără revenire. În `rundeCuCostCrescut` se văd și regresiile compensate în total. De exemplu, `mediana` are tot 14 reconectări pe L, dar în două runde are mai multe decât produsul.
 
 ### Ce ascunde totalul
 
-- La `tarziu-450`, R apare după 450 ms, iar M dispare la 2 200 ms. Cu A ales, `rapid` aduce primirea la 1 115 ms în loc de 1 401 ms. Aflarea preluării după acțiune durează însă 5 007 ms în loc de 1 141 ms. Ambele telefoane se reconectează. Pe toate cele 72 de primiri comune, `rapid` economisește în medie 298 ms. Pe cele 30 de preluări comune, întoarcerea după acțiune este mai lentă în 24 de runde și egală în șase.
+- La `tarziu-450`, R apare după 450 ms, iar M dispare la 2 200 ms. Cu A ales, `rapid` aduce primirea la 1 295 ms în loc de 1 581 ms. Aflarea preluării după acțiune durează însă 5 007 ms în loc de 961 ms. Ambele telefoane se reconectează. Pe toate cele 72 de primiri comune, `rapid` economisește în medie 298 ms. Pe cele 30 de preluări comune, întoarcerea după acțiune este mai lentă în 24 de runde și egală în șase.
 - La `tarziu-750`, `extins` prinde R în prima scanare și evită reconectarea. În ansamblu, toate cele 68 de primiri comune întârzie, iar alte patru lipsesc. Ritmul fix al reîncercărilor poate scurta timpul după acțiune chiar când acțiunea și primirea au loc mai târziu.
 - La `varf-pleaca-R` și `varf-pleaca-M`, R are aceleași valori −68, −48, −66, −70 și −46 dBm, iar M are −45 dBm. Produsul alege R, mediana alege M. Primul vecin dispare la 1 700 ms, celălalt la 6 000 ms. Inversarea ordinii disparițiilor inversează rezultatul. Mediana câștigă două preluări și pierde două. Nici ultimul RSSI, nici mediana nu prezic care dintre vecini va dispărea.
 - La `deplasare`, L trece de la R la M și înapoi la R după întreruperi. La `dupa-alegere`, apariția lui R mai puternic nu mută legătura activă. La `dispare-inainte`, încercarea spre R e refuzată la 1 355 ms, iar L încearcă M la 1 605 ms. La `rezerva-veche`, după pierderea de la 17 s, L scanează din nou.
-- La `apare-la-final`, produsul livrează A la stație la 11 994 ms. Niciun telefon nu are confirmare la 12 s. La `fara-retur`, operatorul preia, dar telefonul nu află până la final. La `absent` nu ajunge niciun caz în 120 s.
+- La `apare-la-final` nu avem niciun caz pe produs la 12 s. La limita scanării, telefoanele pot alege intrarea tocmai anunțată. În proba separată, la 12 031 ms stația a primit A la 12 027 ms și niciun telefon nu are confirmare. Dacă observăm până la 12 180 ms, avem și B la stație la 12 035 ms, plus ambele primiri pe telefoane la 12 048 și 12 056 ms. Varianta `rapid` reușește ambele primiri până la 12 s. La `fara-retur`, operatorul preia, dar telefonul nu află până la final. La `absent` nu ajunge niciun caz în 120 s.
 
 [Raportul](report.cjs) compară același scenariu, operator, telefon și termen. `plus` și `minus` numără confirmările câștigate și pierdute. `lipsa` înseamnă absență în ambele variante, inclusiv când nu s-a putut acționa. `totalMs` însumează doar diferențele dintre timpii disponibili în ambele probe. Un rezultat negativ înseamnă timp economisit. Pentru preluare comparăm doar telefonul ales.
 

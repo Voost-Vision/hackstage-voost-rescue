@@ -123,7 +123,8 @@ module.exports = dir => {
     public BluetoothAdapter getAdapter() { return adapter; }`);
   bt("BluetoothAdapter", `
     private final BluetoothLeScanner scanner = new BluetoothLeScanner();
-    public boolean isEnabled() { return true; }
+    public boolean enabled = true;
+    public boolean isEnabled() { return enabled; }
     public BluetoothLeScanner getBluetoothLeScanner() { return scanner; }`);
   bt("BluetoothProfile", "public static final int STATE_CONNECTED = 2;");
   bt("BluetoothStatusCodes", "public static final int SUCCESS = 0, ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION = 6;");

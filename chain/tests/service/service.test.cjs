@@ -278,6 +278,23 @@ test("Mod automat · capătul poate avea orice etichetă", async t => {
   }
 });
 
+test("Prin releu · cere un intermediar, inclusiv după întrerupere", async t => {
+  const run = tablet(t);
+  const boot = await run("auto 3 5");
+  assert.deepEqual(links(boot), ["central start"]);
+  assert.deepEqual(select(boot, "depth"), ["depth 2"]);
+  for (const round of [1, 2]) {
+    assert.deepEqual(links(await run("path one,status ready")), []);
+    await run("status retry");
+    const branch = await run("path two,status ready");
+    assert.deepEqual(links(branch), ["open " + round]);
+    assert.deepEqual(select(branch, "path"), ["path 114 3"]);
+    assert.deepEqual(select(branch, "log app route"), ["log app route depth_3"]);
+    assert.deepEqual(links(await run("status retry")), ["close " + round]);
+  }
+  await run("stop");
+});
+
 test("Mod automat · nu anunță o cale absentă, circulară sau din alt exercițiu", async t => {
   const run = tablet(t);
   assert.deepEqual(links(await run("auto 3 2")), ["central start"]);

@@ -2,6 +2,8 @@
 
 Folosește numai alerte fictive. Exercițiul nu contactează serviciile de urgență. Poți testa pe un singur PC, fără internet, fără instalare de pachete și fără telefoane fizice.
 
+**Pentru harta SOS în Chrome pe MacBook**, urmează [ghidul stației prin Bluetooth](mac/README.md). Acest montaj are un singur operator, un capăt Sunmi **Mac BLE** și o pagină locală pe portul 8788. Pornește separat montajul de mai jos numai când testezi și IP.
+
 ## Pornire pe PC
 
 Din rădăcina proiectului, cu Python 3 și un browser cu Web Crypto, Web Locks, stocare locală și `AbortSignal.timeout`, rulează

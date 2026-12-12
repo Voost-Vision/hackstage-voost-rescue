@@ -1,4 +1,5 @@
 #include "android_bluetooth_Mac.h"
+#include <stdlib.h>
 #include "../../../network/mac/radio/DeskWire.h"
 
 // Each JVM hosts one simulated Mac. All callbacks share one virtual clock.
@@ -45,8 +46,17 @@ JNIEXPORT jint JNICALL Java_android_bluetooth_Mac_enqueue(JNIEnv *env, jclass ty
     return VSTEnqueue(&channel, slot, body, sizeof body) ? channel.count : 0;
 }
 
-JNIEXPORT jbyteArray JNICALL Java_android_bluetooth_Mac_fragment(JNIEnv *env, jclass type, jboolean written) {
-    if (written && channel.count) VSTWritten(&channel);
+JNIEXPORT jboolean JNICALL Java_android_bluetooth_Mac_complete(JNIEnv *env, jclass type, jint status) {
+    // The simulator receives the relay's ATT status directly, without NSError.
+    VSTWriteResult result = status == 0 ? VSTWriteOK : status == 6 ? VSTWriteRejected : VSTWriteFailed;
+    const char *fault = getenv("STABILITY_FAULT");
+    if (fault && channel.checkingPort && !strcmp(fault, "port")) result = VSTWriteRejected;
+    if (fault && status == 6 && !strcmp(fault, "transport")) result = VSTWriteFailed;
+    return VSTCompleteReplyWrite(&channel, result);
+}
+
+JNIEXPORT jbyteArray JNICALL Java_android_bluetooth_Mac_fragment(JNIEnv *env, jclass type) {
+    if (channel.checkingPort) return bytes(env, VSTDeskRegistration, sizeof VSTDeskRegistration);
     if (!channel.count) return NULL;
     uint8_t part[VSTPart + 2];
     VSTFragment(&channel, part);

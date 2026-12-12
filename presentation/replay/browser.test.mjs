@@ -27,15 +27,31 @@ function inspect() {
   };
 }
 
+async function setFullscreen(page, active) {
+  await page.click("#full");
+  // Wait for the app's fullscreenchange handler before sending another click.
+  // The DOM flag alone can change before the event on the previous transition.
+  const state = await page.evaluate(async expected => {
+    const until = performance.now() + 3000;
+    const label = expected ? "Ieși din ecran complet" : "Ecran complet";
+    const button = document.querySelector("#full");
+    while (performance.now() < until && !document.querySelector("dialog").open &&
+           (!!document.fullscreenElement !== expected || button.getAttribute("aria-label") !== label)) {
+      await new Promise(requestAnimationFrame);
+    }
+    return [!!document.fullscreenElement, button.getAttribute("aria-label")];
+  }, active);
+  assert.deepEqual(state, [active, active ? "Ieși din ecran complet" : "Ecran complet"]);
+}
+
 test("offline default, controls, fullscreen, import, independent return, ledger and reset", async t => {
   const page = await openSimulator(t, viewport, url);
   const state = () => page.evaluate(inspect);
   assert.equal((await state()).mode, "SIMULARE EXERCIȚIU");
   await page.click("#timeline button:nth-child(5)");
   assert.ok((await state()).blue);
-  await page.click("#full");
-  assert.equal(await page.evaluate(() => !!document.fullscreenElement), true);
-  await page.click("#full");
+  await setFullscreen(page, true);
+  await setFullscreen(page, false);
   await page.evaluate(importFiles, fake);
   const loaded = await state();
   assert.equal(loaded.mode, "RELUARE EXERCIȚIU");

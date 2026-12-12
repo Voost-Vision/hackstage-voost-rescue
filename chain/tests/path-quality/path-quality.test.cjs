@@ -3,7 +3,8 @@
 const assert = require("node:assert/strict");
 const { before, test } = require("node:test");
 const { measure, compare, report } = require("./report.cjs");
-const { trials } = require("./trials.cjs");
+const { trials, trial } = require("./trials.cjs");
+const { withRadio } = require("./variants.cjs");
 
 let data;
 before(async () => { data = report(await measure()); });
@@ -32,8 +33,8 @@ test("toate scenariile au cele două alegeri și aceleași limite de timp", () =
 test("scurtă și lungă, pragul de 12 dB și ambele ordini ale anunțurilor", () => {
   assert.equal(path(run("scurta")), "R");
   assert.equal(path(run("lunga")), "M");
-  assert.deepEqual(run("scurta").receipts, [1401, 1409]);
-  assert.deepEqual(run("lunga").receipts, [1415, 1423]);
+  assert.deepEqual(run("scurta").receipts, [1581, 1589]);
+  assert.deepEqual(run("lunga").receipts, [1595, 1603]);
   for (const order of ["RM", "MR"]) {
     const row = run("egal-" + order);
     assert.equal(row.seen.map(e => e[1]).join(""), order);
@@ -70,7 +71,7 @@ test("sosirea târzie, scurtarea condiționată și schimbarea RSSI în fereastr
   assert.equal(path(run("inversare", "pereche")), "MR");
   assert.equal(path(run("inversare")), "R");
   assert.equal(run("tarziu-450", "rapid").returnMs, 5007);
-  assert.equal(run("tarziu-450").returnMs, 1141);
+  assert.equal(run("tarziu-450").returnMs, 961);
 });
 
 test("deplasarea schimbă calea la pierdere, iar un vecin mai puternic singur nu o schimbă", () => {
@@ -108,12 +109,13 @@ for (const chosen of "AB") test("pauză · preluare doar " + chosen + " după î
     assert.equal(row.taken[1 - slot], null);
     assert.equal(row.returnMs, 5028);
   }
-  assert.equal(run("pauza", "produs", chosen).taken[slot], [8415, 8423][slot]);
+  assert.equal(run("pauza", "produs", chosen).taken[slot], [8595, 8603][slot]);
 });
 
 test("limita observației păstrează livrarea fără răspuns și separă lipsa acțiunii", () => {
   const late = run("apare-la-final");
-  assert.deepEqual(late.desk, [11994, null]);
+  assert.deepEqual(late.desk, [null, null]);
+  assert.deepEqual(run("apare-la-final", "rapid").receipts, [11895, 11903]);
   assert.deepEqual(late.receipts, [null, null]);
   assert.equal(late.action, null);
   const missing = run("fara-retur");
@@ -126,16 +128,33 @@ test("limita observației păstrează livrarea fără răspuns și separă lipsa
   assert.deepEqual(run("absent").desk, [null, null]);
 });
 
+test("o intrare descoperită la limita scanării ajunge la stație înaintea confirmărilor", async () => {
+  const spec = trials.find(row => row.id === "apare-la-final");
+  await withRadio("produs", async radio => {
+    for (const chosen of [0, 1]) {
+      const row = await trial(radio, { ...spec, end: 12031 }, chosen);
+      assert.deepEqual(row.desk, [12027, null]);
+      assert.deepEqual(row.receipts, [null, null]);
+      assert.equal(row.action, null);
+      assert.deepEqual(row.taken, [null, null]);
+      const both = await trial(radio, { ...spec, end: 12180 }, chosen);
+      assert.deepEqual(both.desk, [12027, 12035]);
+      assert.deepEqual(both.receipts, [12048, 12056]);
+      assert.deepEqual(both.taken, [null, null]);
+    }
+  });
+});
+
 test("costul și timpii sunt calculați în perechi, cu toate lipsurile vizibile", () => {
   const { produs, rapid, extins } = data.total;
   assert.equal(produs.alerte, 88);
   assert.equal(produs.primiri, 72);
-  assert.equal(rapid.primiri, 84);
+  assert.equal(rapid.primiri, 76);
   assert.equal(extins.primiri, 68);
   assert.equal(produs.reconectariAB, 20);
   assert.equal(rapid.reconectariAB, 32);
   assert.equal(data.rundeCuCostCrescut.rapid.reconectariAB, 6);
-  assert.equal(data.primire.rapid.plus, 12);
+  assert.equal(data.primire.rapid.plus, 4);
   assert.equal(data.primire.rapid.maiRepede, 72);
   assert.equal(data.retur.rapid.maiTarziu, 24);
   for (const [name, row] of Object.entries(data.total)) {

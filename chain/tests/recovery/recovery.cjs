@@ -245,7 +245,15 @@ async function run(t, chosen, cycles, expiry = 0) {
           "Lipsește răspunsul după reînregistrarea stației");
         t.diagnostic(`Mac deconectat după preluare · reînregistrare după ${deskBackAt - deskLostAt} ms`);
       }
-      assert.equal(saw("R error fragment_rejected"), Boolean(result.disconnected));
+      const refused = events.filter(e => e.startsWith("D rejected R 6 ")).length;
+      assert.equal(events.filter(e => e === "R error fragment_rejected").length, refused);
+      const mustRecover = refused > 0 && Boolean(process.env.STABILITY_FAULT);
+      assert.equal(saw("D lost R"), mustRecover);
+      assert.equal(saw("R status desk_wait"), mustRecover);
+      if (!mustRecover) {
+        assert.equal(events.filter(e => e === "D registered R f002").length, refused,
+          "Fiecare refuz cere o singură verificare reușită a portului");
+      }
       assert.ok(connected.has("D") && connected.has(ids[1 - chosen]));
       assert.ok(saw(ids[chosen] + " lost L"), "Telefonul preluat trebuie să se oprească");
       assert.ok(!saw("confirm " + ids[chosen]) && saw("confirm " + ids[1 - chosen]),

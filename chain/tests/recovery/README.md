@@ -19,6 +19,12 @@ După prima confirmare pe ambele telefoane, [proba](recovery.cjs) întrerupe o l
 - La revenire cerem înregistrări GATT, o nouă cerere și un răspuns prin toate cele trei tablete pentru fiecare slot. Fiecare telefon trebuie să autentifice răspunsul propriu. Verificăm la fiecare pas identitatea celor două cazuri, orele inițiale și absența unei preluări greșite.
 - Telefonul preluat închide clientul. Urmărim încă 3,2 s și cerem alt răspuns pe telefonul rămas activ, inclusiv după o eventuală reconectare a stației. Impunem o limită de 30 s simulate pentru prima livrare și fiecare revenire sau reluare. În plus, un pas Java fără răspuns timp de 10 s reale oprește procesul.
 
+## Integrarea Android 0.6 și Mac BLE
+
+Cu `RECOVERY_STRICT=1 bash chain/tests/recovery/run.sh` au trecut 16/16 runde A/B pe clientul automat al participantului. Stația a primit ambele alerte la 3 100 ms simulate și cele două telefoane au primit confirmarea la 3 200 ms. În 22 de întreruperi răspunsurile au revenit automat în 900–7 000 ms. După cele patru expirări, reluarea manuală a adus răspunsurile în 400 ms simulate. În fiecare rundă numai telefonul ales a primit preluarea. Dispeceratul a păstrat două cazuri.
+
+Dublura rulează acum [coada C a stației](../../../network/mac/radio/DeskWire.h) inclusiv când este refuzat un răspuns duplicat. Verifică o singură dată înregistrarea. În această simulare au fost zero deconectări suplimentare ale stației după preluare. [Observațiile pe aparate](../../../docs/PROBE.md#dispecerat-mac-prin-bluetooth) includ reconectări. Simularea nu poate determina ce le-a provocat.
+
 ## Rezultate pe produsul `23e99104e383b96db5666b802c1c4e02e837464f`
 
 **16/16 runde au încheiat proba A/B cu exact două cazuri și o singură preluare pe telefonul ales.** Din 26 de întreruperi, 22 au avut răspunsuri noi fără intervenție. Celelalte patru au atins limita de 120 s. În toate rundele, de la trimitere până la stație au trecut 2 900 ms simulate, iar până la primirea confirmată pe ambele telefoane 3 000 ms.

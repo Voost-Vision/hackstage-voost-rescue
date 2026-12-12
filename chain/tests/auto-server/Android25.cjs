@@ -91,7 +91,7 @@ module.exports = dir => {
 
   const bt = (name, body) => source("bluetooth", name, body);
   bt("BluetoothDevice", "");
-  bt("BluetoothProfile", "public static final int STATE_CONNECTED = 2, STATE_DISCONNECTED = 0;");
+  bt("BluetoothProfile", "public static final int STATE_CONNECTED = 2, STATE_DISCONNECTED = 0, GATT_SERVER = 8;");
   bt("BluetoothGatt", `
     public static final int GATT_SUCCESS = 0, GATT_REQUEST_NOT_SUPPORTED = 6,
       GATT_READ_NOT_PERMITTED = 2, GATT_INVALID_OFFSET = 7;`);
@@ -100,6 +100,10 @@ module.exports = dir => {
     public BluetoothGattServer server;
     private final BluetoothAdapter adapter = new BluetoothAdapter();
     public BluetoothAdapter getAdapter() { return adapter; }
+    public List<BluetoothDevice> getConnectedDevices(int profile) {
+      if (profile != BluetoothProfile.GATT_SERVER) throw new IllegalArgumentException("Profile");
+      return server == null ? new ArrayList<>() : new ArrayList<>(server.clients);
+    }
     public BluetoothGattServer openGattServer(Context context, BluetoothGattServerCallback cb) {
       assert server == null || server.closed;
       return server = new BluetoothGattServer(cb);
@@ -148,6 +152,7 @@ module.exports = dir => {
     public void onNotificationSent(BluetoothDevice d, int status) {}`);
   bt("BluetoothGattServer", `
     public final BluetoothGattServerCallback callback;
+    public final Set<BluetoothDevice> clients = new LinkedHashSet<>();
     public BluetoothGattService service;
     public boolean closed, responseOk = true, lostRequest;
     public int lastId, lastStatus;
@@ -155,8 +160,8 @@ module.exports = dir => {
     public byte[] part;
     public BluetoothGattServer(BluetoothGattServerCallback cb) { callback = cb; }
     public boolean addService(BluetoothGattService s) { service = s; return true; }
-    public void cancelConnection(BluetoothDevice d) { cancelled = d; }
-    public void close() { closed = true; }
+    public void cancelConnection(BluetoothDevice d) { cancelled = d; clients.remove(d); }
+    public void close() { closed = true; clients.clear(); }
     public boolean sendResponse(BluetoothDevice d, int id, int status, int offset, byte[] value) {
       assert !closed && id > lastId;
       if (lostRequest) throw new NullPointerException("Android 7.1.1 sendResponse");

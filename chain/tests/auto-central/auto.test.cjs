@@ -64,7 +64,8 @@ before(() => {
   const source = ["Frame", "Radio", "RelayChoice", "CentralChannel", "Central", "BleRelayProtocol"];
   execFileSync(tool("javac"), ["--release", "8", "-encoding", "UTF-8", "-d", classes, ...files,
     ...source.map(name => join(root, "android/src", name + ".java")),
-    join(root, "tests/RelayChoiceTest.java"), join(__dirname, "AutoCentralTest.java")
+    join(root, "tests/RelayChoiceTest.java"), join(__dirname, "AutoCentralTest.java"),
+    join(__dirname, "PhonePathTest.java")
   ], { stdio: "inherit" });
 });
 after(() => { if (classes) rmSync(classes, { recursive: true, force: true }); });
@@ -77,8 +78,22 @@ test("constructori existenți · roluri fixe, API 25 și selecția participantul
   execFileSync(tool("java"), args("RelayChoiceTest"), { stdio: "inherit" });
 });
 
+for (const api of ["31", "33"]) {
+  for (const [mode, title] of [
+    ["order", "toate ordinele, lungime, semnal și cale directă"],
+    ["failure", "refuz la înregistrare, rezervă recentă și expirare"],
+    ["legacy", "ecou exclus, anunț retras și releu fără traseu"],
+    ["silence", "lipsa returului după primire și schimbare între cereri"],
+    ["steady", "primiri repetate și verdict târziu păstrează traseul"],
+    ["airplane", "Bluetooth oprit la SOS și revenire după reactivare"]
+  ]) test(`Telefon API ${api} simulat · ${title}`, () => {
+    execFileSync(tool("java"), args("PhonePathTest", api, mode), { stdio: "inherit" });
+  });
+}
+
 for (const api of ["25", "33"]) {
   for (const [mode, title] of [
+    ["trial", "probă cu trei POS-uri · ignoră scurtăturile și ecourile"],
     ["absent", "fără părinte, bucle, UUID ambiguu, ritmul scanărilor"],
     ["order", "ordinea anunțurilor, semnal, lungime, ecou și IP/USB"],
     ["swap", "două tablete schimbă locurile, traseul se oprește la trei"],

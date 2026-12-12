@@ -8,9 +8,9 @@ node --test tests/next-trial/next-trial.test.mjs
 
 Dacă Chrome are alt nume, setează `CHROME` la calea executabilului. O verificare eșuată produce cod de ieșire nenul. [Driverul Chrome](../ui/chrome.mjs) comunică prin fluxurile procesului. Îl copiem fără modificări sub `build/` în acest director, unde creează profilurile temporare. La final le ștergem împreună cu copia.
 
-## Ce verifică cele cinci probe
+## Ce verifică cele șapte probe
 
-Deschidem [pagina aplicației](../../web/index.html) prin `file://`. La prima navigare punem în stocarea locală rolul și codurile fictive. A are o adresă de stație fictivă și un ecran de 360 × 720 px CSS. B are doar Bluetooth și 412 × 840 px CSS. La reîncărcare pagina folosește exclusiv ce a păstrat.
+Deschidem [pagina aplicației](../../web/index.html) la aceeași origine ca în WebView, `https://mesh.invalid/`. Driverul Chrome răspunde din cele opt fișiere locale, fără acces la rețea. La prima navigare punem în stocarea locală rolul și codurile fictive. A are o adresă de stație fictivă și un ecran de 360 × 720 px CSS. B are doar Bluetooth și 412 × 840 px CSS. La reîncărcare pagina folosește exclusiv ce a păstrat.
 
 1. **Oprire fără răspuns.** A ține apăsat SOS, apoi oprește încercarea. „Altă probă” rămâne ascuns inclusiv la redeschidere.
 2. **Doar A preluat.** Două telefoane și dispeceratul folosesc profiluri separate. Ambele telefoane intră direct în Orbită și trimit de la același reper. Operatorul preia doar A. B rămâne la „Alertă primită” inclusiv când îi livrăm răspunsul pentru A. Un răspuns deteriorat lasă și A la primire. După răspunsul autentic verificăm dacă „Altă probă” încape integral pe ecran și îi atingem centrul fără derulare.
@@ -18,11 +18,16 @@ Deschidem [pagina aplicației](../../web/index.html) prin `file://`. La prima na
 4. **Simulare locală.** Pornim releul din panou și preluăm A. În Orbită verificăm că lipsește opțiunea „Altă probă” și că putem reveni la panou.
 5. **Probă cu două dispozitive.** În modul Android cu rolurile grupate, preluăm B cu releul simulat. Verificăm că nici aici nu apare „Altă probă”.
 
+6. **Înapoi la SOS în așteptarea preluării.** Pe ecranul de 320 × 640, cu traseu de test de trei POS-uri, B a primit confirmarea primirii. Revine la SOS fără reînscriere și fără retransmitere. Se restabilește modul automat și se poate citi starea anterioară după reîncărcare. Prima primire nu confirmă un SOS nou.
+7. **Înapoi la SOS după oprire.** Repetăm cu încercarea oprită manual înainte de revenire. Atât pe telefon cât și la dispecerat verificăm că noua alertă este distinctă.
+
 ## Rezultate din 12 decembrie 2026
 
 Pe `23e99104e383b96db5666b802c1c4e02e837464f` au trecut trei probe din cinci. Ambele variante cu telefoane separate au ajuns la prima preluare selectivă. Telefonul ales afișa „Alertă preluată”, celălalt „Alertă primită”. Lipsea butonul `#nextTrial`. Pașii de după apăsare au rămas neexecutați pe această versiune.
 
 Pe versiunea de integrare `8fbfafc` trec toate cele cinci probe, inclusiv apăsarea fără derulare, relansarea, câte trei runde pe fiecare slot și ignorarea preluării din prima rundă la cererea următoare.
+
+În integrarea 0.6 trec toate cele șapte probe în Chrome local, inclusiv revenirea de la prima confirmare. Se păstrează diferența între oprirea locală și un caz deja primit.
 
 ## Limite, surse și contribuții
 

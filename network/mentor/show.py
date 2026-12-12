@@ -4,8 +4,11 @@ from pathlib import Path
 import sys
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
-import server
+if __package__ and "." in __package__:
+    from .. import server
+else:
+    sys.path.insert(0, str(HERE.parent))
+    import server
 
 
 class Projection:

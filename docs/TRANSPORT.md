@@ -45,7 +45,7 @@ Un pachet are 64 de caractere ASCII Base64, `^[A-Za-z0-9+/]{62}==$`. Cei 46 de o
 
 Rezultatul boolean din `Phone.confirm` indică o schimbare de stare. Separat, în fereastra activă, funcția apelează `authenticated` și pentru o primire validă repetată. Numai pentru un răspuns BLE al participantului separat, pe aceeași sesiune și legătură, pagina apelează `Voost.confirmed(slot, packet)` cu pachetul exact. Un răspuns IP poate actualiza ecranul fără a valida legătura BLE.
 
-Clientul compară pachetul cu răspunsurile recente ale legăturii curente. Schimbarea releului se face între pachete, la repetarea unei cereri. [Android](../android/CENTRAL.md) reține până la opt răspunsuri și poate căuta o alternativă după 7 s fără confirmare. După validare păstrează ruta pentru acea cerere până la deconectare. [iOS](../ios/Tests/RELEE.md) reține până la trei răspunsuri, poate căuta după 6 s de trimiteri repetate și amână căutarea cu 12 s la validare. Această selecție nu se aplică stației sau rolului grupat.
+Clientul compară pachetul cu răspunsurile recente ale legăturii curente. Schimbarea releului se face între pachete, la repetarea unei cereri. [Android](../android/CENTRAL.md) reține până la opt răspunsuri și poate căuta o alternativă după 7 s fără confirmare. În modul automat al participantului exclusiv BLE din 0.6, fiecare răspuns autentic oprește căutarea și amână o nouă căutare cu 12 s. Dacă răspunsurile dispar dar legătura rămâne deschisă, clientul poate încerca o altă ramură în timpul retransmiterilor. Pentru un participant cu adresă IP sau cu lungimea impusă se păstrează ruta confirmată până la deconectare. [iOS](../ios/Tests/RELEE.md) reține până la trei răspunsuri, poate căuta după 6 s de trimiteri repetate și amână căutarea cu 12 s la validare. Această selecție nu se aplică stației sau rolului grupat.
 
 ## Cadre BLE
 
@@ -68,6 +68,14 @@ Un pachet trece în patru fragmente consecutive de câte 18 octeți. Fiecare con
 
 - **Măsoară** · Ultima tabletă întoarce cadrul către portul destinației. În proba grupată stația de pe telefon generează confirmarea, care parcurge la rândul ei întregul lanț. Cu trei tablete sunt [12 traversări BLE](../chain/tests/protocol/README.md) pentru cerere și răspuns împreună. [Măsurarea automată](../web/range.js) trimite cel mult o dată pe probă, cu termen de 10 s inclusiv așteptarea legăturii. Verifică doar primirea, fără operator.
 - **USB sau Rețea** · Ultima tabletă trimite doar cererile prin IP la o stație separată. Răspunsul stației revine pe lanț la slotul de origine.
+
+## Traseu automat până la Mac
+
+În modul **Automat** fiecare tabletă poate fi capătul, indiferent de eticheta T1–T3. Un singur capăt oferă ieșirea către operator prin **Mac BLE**. Celelalte două caută **Dispecerat**. Un intermediar publică o cale după acceptarea de către vecin și o retrage la pierderea ieșirii. [Alegerea vecinului](../chain/tests/auto-central/README.md) exclude buclele detectabile și limitează traseul la trei tablete. [Returul](../chain/tests/auto-server/README.md) folosește ramura pe care a venit cererea completă a slotului. La mutarea participantului, eliberarea întârziată a ramurii vechi poate întârzia răspunsul.
+
+Numai pentru o probă dirijată, `setTrialDepth(3)` pe Android filtrează intrările anunțate la trei POS-uri. `setTrialDepth(0)` restabilește selecția automată. Aceste valori nu schimbă mesajul participantului și nu certifică traseul parcurs de un anumit mesaj.
+
+[Operatorul pe Mac](../network/mac/README.md) folosește CoreBluetooth pentru alertele de exercițiu. Portul 8788 pe adresa locală servește ferestrele de pe același calculator. În modul `--bluetooth --mentor`, Chrome arată harta sau lista, iar WebKit păstrează singura stație. La preluare, [FastBLE](../network/fast/README.md) încearcă un răspuns imediat pe conexiunea curentă. Retransmiterea telefonului poate recupera un răspuns pierdut. Fără o nouă legătură și o încercare activă, confirmarea se poate opri la stație.
 
 ## Stația pe calculator
 

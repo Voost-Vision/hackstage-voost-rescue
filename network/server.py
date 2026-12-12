@@ -24,6 +24,7 @@ ASSETS = {
     "/": (HERE / "index.html", "text/html"),
     "/console.js": (HERE / "console.js", "text/javascript"),
     "/desk.js": (HERE / "desk.js", "text/javascript"),
+    "/fast.js": (HERE / "fast" / "fast.js", "text/javascript"),
     "/console.css": (HERE / "console.css", "text/css"),
     "/mesh.js": (WEB / "mesh.js", "text/javascript"),
     "/style.css": (WEB / "style.css", "text/css"),
@@ -136,7 +137,7 @@ class Handler(BaseHTTPRequestHandler):
         path, mime = ASSETS[self.path]
         self.respond(200, path.read_bytes(), mime)
 
-    def read_body(self, mime, maximum):
+    def read_body(self, mime, maximum, encoding="ascii"):
         lengths = self.headers.get_all("Content-Length", [])
         if ("Transfer-Encoding" in self.headers or len(lengths) != 1
                 or not re.fullmatch(r"[0-9]{1,5}", lengths[0])
@@ -148,9 +149,11 @@ class Handler(BaseHTTPRequestHandler):
         body = self.rfile.read(size)
         if len(body) != size:
             raise ValueError
-        return body.decode("ascii")
+        return body.decode(encoding)
 
     def do_POST(self):
+        if self.server.static_only:
+            return self.respond(404)
         try:
             if self.server.operator:
                 if not self.console() or self.path != "/v1/desk":
@@ -180,8 +183,11 @@ class Server(socketserver.ThreadingTCPServer):
     daemon_threads = True
     request_queue_size = 16
 
-    def __init__(self, box, port, *, operator=False, lan=None, tls=None):
+    def __init__(self, box, port, *, operator=False, lan=None, tls=None, static_only=False):
+        if static_only and not operator:
+            raise ValueError("Pagina locală de exercițiu necesită portul operatorului.")
         self.operator = operator
+        self.static_only = static_only
         self.box = box
         self.tls = tls
         self.workers = threading.BoundedSemaphore(16)
@@ -217,7 +223,7 @@ class Server(socketserver.ThreadingTCPServer):
             request.settimeout(4)
             if self.tls:
                 request = self.tls.wrap_socket(request, server_side=True)
-            Handler(request, client_address, self)
+            self.finish_request(request, client_address)
         except OSError:
             pass  # Deconectare, expirare sau negociere TLS întreruptă.
         finally:

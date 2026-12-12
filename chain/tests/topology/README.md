@@ -38,6 +38,10 @@ A și B trimit de la același reper. La prima livrare ambele telefoane confirmă
 
 ## Rezultate locale
 
+Cu clientul Android 0.6, am activat alegerea automată în `desk` pentru ambele telefoane. Au trecut **288/288** de probe. În cele 144 cu dispecerat separat, prima primire a venit după 4 800 sau 6 200 ms, după 18 200 ms cu capăt absent și după 18 210 ms cu răspuns de scanare lipsă. La preluarea cu capătul oprit, telefonul ales a aflat după 18 200 ms. În celelalte probe, după 200 ms. Diferența de 200 ms față de clientul anterior include fereastra de 180 ms rotunjită la pasul simulării. Modul `echo` păstrează clientul de măsurare. Legătura finală cu dispeceratul este în memorie. Pentru o stație BLE separată vezi [proba de revenire](../recovery/README.md).
+
+### Referința anterioară
+
 Cu probele din `6b7edc6a2c59e73c6993809e51ff809757adfaa4` am obținut **288/288** pe fiecare dintre cele două versiuni de produs, `ca48247991695214028326fbc73cc98d4d07b9fb` și `412addd5f316e14f3a8bb42627fad0b8f95c021e`. Pe fiecare versiune au fost 96 de runde cu eticheta 1 la capăt. În toate rundele, după formarea căii, A și B au primit confirmarea primirii. Au rămas două cazuri și numai participantul ales a primit confirmarea preluării. Nicio alertă fără răspuns la final.
 
 `TOPOLOGY_TIMES=1` raportează separat timpul de la trimitere până la confirmarea primirii pentru A și B, intervalul de la primirea la dispecerat până la acțiunea operatorului și timpul de la acea acțiune până la confirmarea preluării pe telefonul ales. Toate includ pauzele prevăzute de scenariu și rotunjirea la pasul simulării.

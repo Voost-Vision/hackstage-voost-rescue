@@ -23,16 +23,22 @@
   // Consola reconstruiește lista în ordinea primirii. Ordinea de citire și
   // tabulare trebuie să urmeze aceeași ordine cu cea de pe ecran.
   const observer = new MutationObserver(present);
+  let count;
   function present() {
     observer.disconnect();
     const cards = [...cases.querySelectorAll(".case")];
     if (cards.length) {
-      cases.replaceChildren(...cards.reverse());
+      // In BLE mode the console already places open cases first, newest
+      // first within each group. Keep that order for keyboard navigation.
+      if (location.hash !== "#bluetooth") cases.replaceChildren(...cards.reverse());
       const latest = document.createElement("span");
       latest.className = "latest";
       latest.textContent = "Ultima alertă";
-      cards[0].querySelector(".row").append(latest);
+      const card = cards.find(c => c.dataset.latest === "true") || cards[0];
+      card.querySelector(".row").append(latest);
+      if (count !== undefined && cards.length > count) window.scrollTo(0, 0);
     }
+    count = cards.length;
     observer.observe(cases, { childList: true });
   }
   present();

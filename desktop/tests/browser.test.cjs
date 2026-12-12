@@ -8,6 +8,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { setTimeout: wait } = require("node:timers/promises");
+const { EventEmitter, once } = require("node:events");
 
 const desktop = path.resolve(__dirname, "..");
 const home = pathToFileURL(path.join(desktop, "index.html")).href;
@@ -24,12 +25,14 @@ async function chrome(t) {
   let id = 0;
   let buffer = "";
   const pending = new Map();
+  const events = new EventEmitter();
   const exceptions = [];
   child.stdio[4].setEncoding("utf8").on("data", data => {
     const chunks = (buffer + data).split("\0");
     buffer = chunks.pop();
     for (const chunk of chunks) {
       const msg = JSON.parse(chunk);
+      if (msg.method) events.emit(msg.method);
       if (msg.method === "Runtime.exceptionThrown") {
         exceptions.push(msg.params.exceptionDetails.exception?.description);
       }
@@ -66,11 +69,15 @@ async function chrome(t) {
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description);
     return result.result.value;
   }
-  return { send, evaluate };
+  async function navigate(action) {
+    const loaded = once(events, "Page.loadEventFired", { signal: AbortSignal.timeout(8000) });
+    await Promise.all([loaded, action()]);
+  }
+  return { send, evaluate, navigate };
 }
 
 async function consolePage(t) {
-  const { send, evaluate } = await chrome(t);
+  const { send, evaluate, navigate } = await chrome(t);
   const el = selector => 'document.querySelector(' + JSON.stringify(selector) + ')';
   const content = selector => evaluate(el(selector) + ".textContent.trim()");
   async function until(condition) {
@@ -104,12 +111,12 @@ async function consolePage(t) {
     }
   }
 
-  return { send, evaluate, until, ready, press, activate, capture, content, el };
+  return { send, evaluate, until, ready, press, activate, capture, content, el, navigate };
 }
 
 test("Chrome local, confirmări din tastatură și separarea simulării", { timeout: 30000 }, async t => {
-  const { send, evaluate, until, ready, press, activate, capture, content, el } = await consolePage(t);
-  await send("Page.navigate", { url: home });
+  const { send, evaluate, until, ready, press, activate, capture, content, el, navigate } = await consolePage(t);
+  await navigate(() => send("Page.navigate", { url: home }));
   await ready();
   await capture("start");
   await activate("#setup summary");
@@ -164,13 +171,13 @@ test("Chrome local, confirmări din tastatură și separarea simulării", { time
   await activate("#approve");
   await until('document.querySelector("#taken span").textContent === "1"');
   await evaluate("window.beforeReload = true");
-  await send("Page.reload");
+  await navigate(() => send("Page.reload"));
   await until('!window.beforeReload && document.querySelector("#taken span")?.textContent === "1" && !document.querySelector("#reset").disabled');
   await activate("#reset");
   await press("Escape");
   assert.equal(await content("#taken span"), "1");
   await activate("#reset");
-  await activate("#approve");
+  await navigate(() => activate("#approve"));
   await until('document.querySelector("#all span")?.textContent === "0" && !document.querySelector("#reset").disabled');
   const current = JSON.parse(await evaluate(saved));
   assert.notDeepEqual(current.codes, JSON.parse(original).codes);
@@ -187,7 +194,7 @@ test("Chrome pe 127.0.0.1, releu GATT simulat în pagina consolei", { timeout: 3
   });
   assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/desktop\/$/);
   assert.equal((await fetch(new URL("../README.md", url))).status, 404);
-  const { send, evaluate, until, ready, activate, content } = await consolePage(t);
+  const { send, evaluate, until, ready, activate, content, navigate } = await consolePage(t);
   await send("Page.addScriptToEvaluateOnNewDocument", { source: `
     const reader = new EventTarget();
     reader.startNotifications = async () => {};
@@ -214,7 +221,7 @@ test("Chrome pe 127.0.0.1, releu GATT simulat în pagina consolei", { timeout: 3
       return phone.confirm(last.packet);
     }
   ` });
-  await send("Page.navigate", { url });
+  await navigate(() => send("Page.navigate", { url }));
   await ready();
   await activate("#connect");
   await until("writes.length === 1");

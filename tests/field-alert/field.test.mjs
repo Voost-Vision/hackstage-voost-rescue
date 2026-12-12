@@ -44,7 +44,7 @@ function bridge(controlTime) {
 
 async function open(t, controlTime = false) {
   return openSimulator(t, { width: 390, height: 840, mobile: true }, index,
-    `(${bridge})(${controlTime})`);
+    `(${bridge})(${controlTime})`, true);
 }
 
 async function waitFor(page, condition) {

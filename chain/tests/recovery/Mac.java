@@ -14,7 +14,8 @@ final class Mac extends BluetoothGattCallback {
     private static native void clear();
     private static native byte[] receive(byte[] value);
     private static native int enqueue(int slot, byte[] body);
-    private static native byte[] fragment(boolean written);
+    private static native boolean complete(int status);
+    private static native byte[] fragment();
 
     private static final UUID SERVICE = UUID.fromString("63c31e00-0b15-4f20-99e9-2b473c4e6300");
     private static final UUID WRITE = UUID.fromString("63c31e01-0b15-4f20-99e9-2b473c4e6300");
@@ -78,11 +79,11 @@ final class Mac extends BluetoothGattCallback {
 
     public void onCharacteristicWrite(BluetoothGatt gatt, BluetoothGattCharacteristic target, int status) {
         if (gatt != link) return;
-        if (status != 0) {
+        if (ready ? !complete(status) : status != 0) {
             gatt.disconnect();
             return;
         }
-        if (ready) write(fragment(true));
+        if (ready) write(fragment());
         else ready = true;
     }
 
@@ -97,6 +98,6 @@ final class Mac extends BluetoothGattCallback {
         if (!ready) throw new AssertionError("Mac offline");
         int count = enqueue(slot, packet.getBytes(StandardCharsets.US_ASCII));
         if (count == 0) throw new AssertionError("Mac queue");
-        if (count == 1) write(fragment(false));
+        if (count == 1) write(fragment());
     }
 }

@@ -31,7 +31,7 @@ public final class ChainActivity extends Activity implements ChainService.Observ
     private Button lightSwitch;
     private LinearLayout fixedArea, autoArea, destination;
     private TextView numberLabel;
-    private final Button[] topology = new Button[2], roles = new Button[2], targets = new Button[2];
+    private final Button[] topology = new Button[2], roles = new Button[2], targets = new Button[3];
     private TextView heading, detail, ledIn, ledOut, counts, hint, signal;
     private EditText endpoint;
     private Button action, endDiagnostic;
@@ -50,7 +50,7 @@ public final class ChainActivity extends Activity implements ChainService.Observ
     private LinearLayout config, live, modeArea;
     private final Button[] levels = new Button[3], lengths = new Button[3], modes = new Button[4];
 
-    private boolean desk;
+    private boolean desk, viaRelay;
     private boolean bridge() { return automatic ? !root : position < size; }
     private int px(int dp) { return Math.round(dp * getResources().getDisplayMetrics().density); }
     private LinearLayout box(LinearLayout parent, boolean row) {
@@ -105,7 +105,7 @@ public final class ChainActivity extends Activity implements ChainService.Observ
                     }
                 }
                 if (group == roles) root = index == 1;
-                if (group == targets) desk = index == 1;
+                if (group == targets) { desk = index != 0; viaRelay = index == 2; }
                 if (group == levels) position = index + 1;
                 if (group == lengths) { size = index + 1; position = Math.min(size, position); }
                 if (group == modes) mode = index;
@@ -125,7 +125,8 @@ public final class ChainActivity extends Activity implements ChainService.Observ
         automatic = route != ChainService.FIXED;
         root = route == ChainService.ROOT || route == ChainService.ROOT_BLE;
         illuminated = p.getBoolean("lit", true);
-        desk = route == ChainService.FIND_DESK;
+        viaRelay = route == ChainService.VIA_RELAY;
+        desk = route == ChainService.FIND_DESK || viaRelay;
         String origin = p.getString("origin", "");
         mode = route == ChainService.ROOT_BLE ? 3 : origin.isEmpty() ? 0 : origin.equals(ChainService.USB) ? 1 : 2;
         running = p.getBoolean("active", false);
@@ -152,7 +153,7 @@ public final class ChainActivity extends Activity implements ChainService.Observ
         options(autoArea, roles, "Releu", "Capăt");
         destination = box(autoArea, false);
         label(destination, "Unde trimite?", 16, INK, true);
-        options(destination, targets, "Retur de probă", "Dispecerat");
+        options(destination, targets, "Retur de probă", "Dispecerat", "Prin releu");
         numberLabel = label(config, "", 16, INK, true);
         options(config, levels, "1", "2", "3");
         modeArea = box(config, false);
@@ -239,8 +240,9 @@ public final class ChainActivity extends Activity implements ChainService.Observ
         numberLabel.setText(automatic ? "Etichetă pentru jurnal · orice ordine" : "Poziția acestei tablete");
         select(topology, automatic ? 1 : 0);
         select(roles, root ? 1 : 0);
-        select(targets, desk ? 1 : 0);
-        detail.setText(automatic && !root ? (desk ? "Caută o cale spre dispecerat." :
+        select(targets, viaRelay ? 2 : desk ? 1 : 0);
+        detail.setText(automatic && !root ? (viaRelay ? "Probă cu trei POS-uri. Caută un intermediar spre capăt." :
+              desk ? "Caută o cale spre dispecerat." :
               "Caută o cale spre capătul de probă. Fără IP.")
             : bridge() ? "Caută prin Bluetooth numai releul " + (position + 1) + "."
             : mode == 3 ? "Dispecerat pe Mac prin Bluetooth. Fără USB sau IP."
@@ -290,7 +292,7 @@ public final class ChainActivity extends Activity implements ChainService.Observ
             return;
         }
         int route = root ? (mode == 3 ? ChainService.ROOT_BLE : ChainService.ROOT)
-                : desk ? ChainService.FIND_DESK : ChainService.FIND_ECHO;
+                : viaRelay ? ChainService.VIA_RELAY : desk ? ChainService.FIND_DESK : ChainService.FIND_ECHO;
         if (automatic ? ChainService.configureAuto(this, position, route, origin)
                 : ChainService.configure(this, position, size, origin)) {
             running = true;

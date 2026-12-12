@@ -25,6 +25,7 @@ public final class Unit implements PhoneOrTablet {
                 host.log("packet " + port + " " + slot + " " + packet);
             }
         });
+        phone.requireDeskPath(0);
         phone.start();
     }
 
