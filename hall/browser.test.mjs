@@ -100,36 +100,69 @@ for (const width of [320,390,1366]) {
     await click("#failure");
     assert.equal(await read("#gap"),"1");
     await checkLayout();
-    await click("#openSheet");
+    await click("#fieldLink");
     await click("#add");
-    for (const [name,n] of [["distance",13.5],["success",3],["expired",1],["stopped",1]]) {
-      await change('[name="'+name+'"]',n);
-    }
-    assert.equal(await value('[name="time"]'), "10");
-    assert.match(await read("#rows .info"),/3\/4 confirmate \(75%\)/);
-    assert.equal(await evaluate(()=>document.querySelector(".apply").disabled),true);
-    await change('[name="expired"]',0);
-    assert.equal(await evaluate(()=>document.querySelector(".apply").disabled),true);
-    await change('[name="success"]',0);
-    assert.match(await read("#rows .info"),/indisponibil/);
-    await change('[name="stopped"]',0);
-    await change('[name="success"]',5);
+    const fillSeries=async data=>{
+      for(const [name,n] of Object.entries(data)) await change('.entry:last-child [name="'+name+'"]',n);
+    };
+    const summary=()=>read('.entry:last-child [role=status]');
+    const blanks=()=>evaluate(()=>[...document.querySelectorAll(".entry:last-child input,.entry:last-child select")].every(e=>e.value===""));
+    assert.ok(await blanks());
+    await fillSeries({relays:3,layout:"line",size:5,cut:"1",distance:"13,5",step0:"3.5",step1:4,step2:6,
+      condition0:"Liber",condition1:"Printre oameni",condition2:"Mobilier",success:3,expired:1,offline:1,stopped:1,p50:125,p95:970});
+    assert.match(await summary(),/3\/4 confirmate \(75%\)/);
+    assert.match(await read(".interrupted"),/S1 – S2 · întrerupere/);
+    assert.match(await read(".entry .route"),/13,5 m/);
+    assert.match(await read(".journey"),/12 traversări/);
+    await fillSeries({cut:"off1"});
+    assert.deepEqual(await evaluate(()=>Array.from(document.querySelectorAll(".interrupted b"),e=>e.innerText)),
+      ["S1 – S2 · întrerupere","S2 – S3 · întrerupere"]);
+    await fillSeries({cut:"restart1"});
+    assert.equal(await evaluate(()=>document.querySelectorAll(".interrupted").length),0);
+    await fillSeries({cut:"1"});
     await checkLayout();
-    await click(".apply");
-    assert.equal(await value("#radius"),"13.5");
-    assert.equal(await read("#source"),"Din fișă");
-    await click("#openSheet");
+    await fillSeries({step0:"0.02"});
+    assert.match(await read(".entry .route"),/zecimală/);
+    await fillSeries({step0:"3,4"});
+    assert.match(await read(".entry .route"),/Verifică totalul/);
+    assert.match(await summary(),/incompletă/);
+    await fillSeries({step0:"3,5",offline:2});
+    assert.match(await summary(),/incluse/);
+    await fillSeries({offline:1,p95:124});
+    assert.match(await summary(),/cel puțin p50/);
+    await fillSeries({p95:10000});
+    assert.match(await summary(),/9999/);
+    await fillSeries({p95:970,success:4});
+    assert.match(await summary(),/numărul de probe/);
+    await fillSeries({success:3});
+    assert.equal(await value("#radius"),"1");
+    assert.equal(await read("#source"),"Ipoteză manuală");
     await click("#add");
-    await change(".entry:last-child select", "pair");
-    assert.equal(await value('.entry:last-child [name="distance"]'), "");
-    for (const [name,n] of [["distance",7],["time",9],["success",10],["expired",0],["stopped",0]]) {
-      await change('.entry:last-child [name="'+name+'"]',n);
-    }
-    await click(".entry:last-child .apply");
-    assert.equal(await value("#radius"),"7");
-    assert.match(await read("#scopeInfo"),/teoretic/);
-    await click("#modeA");
-    assert.equal(await value("#radius"),"13.5");
+    assert.ok(await blanks());
+    await fillSeries({relays:2,layout:"table",size:10,cut:"0",condition0:"Liber",condition1:"Perete",
+      success:0,expired:0,offline:0,stopped:1});
+    assert.match(await summary(),/Procent indisponibil/);
+    await fillSeries({expired:9,offline:7,p50:1});
+    assert.match(await summary(),/Lasă timpii goi/);
+    await fillSeries({p50:""});
+    assert.match(await summary(),/0\/9 confirmate \(0%\)/);
+    assert.equal(await evaluate(()=>document.querySelectorAll(".entry:last-child [inputmode=decimal]:enabled").length),0);
+    await checkLayout();
+    await click("#add");
+    await fillSeries({relays:3,layout:"line",cut:"2",step0:3,step1:4,step2:5,distance:12});
+    await fillSeries({relays:1});
+    assert.equal(await value(".entry:last-child [name=cut]"),"");
+    await fillSeries({size:5,cut:"none",distance:"0,1",condition0:"Liber",
+      success:5,expired:0,offline:0,stopped:0,p50:0,p95:9999});
+    assert.match(await summary(),/5\/5 confirmate \(100%\)/);
+    assert.equal(await value("#radius"),"1");
+    assert.equal(await evaluate(()=>document.querySelectorAll(".entry:last-child .segment:not([hidden])").length),1);
+    await fillSeries({layout:"table"});
+    assert.equal(await value(".entry:last-child [name=distance]"),"");
+    await checkLayout();
+    await click("#modeC");
+    assert.equal(await value("#radius"),"20");
+    assert.match(await read("#scopeInfo"),/1–3 Sunmi/);
     await reset(true);
     assert.equal(await read("#need"),"8");
     const printed = await evaluate(() => {
@@ -139,8 +172,26 @@ for (const width of [320,390,1366]) {
       window.dispatchEvent(new Event("afterprint"));
       return {text,meta};
     });
-    assert.match(printed.text,/13,5/);
+    assert.match(printed.text,/13,5 m/);
+    assert.match(printed.text,/Starea traseului · Întrerupere S1 – S2/);
+    assert.match(printed.text,/S1 – S2 · 4 m · Printre oameni/);
+    assert.match(printed.text,/p50 125 ms · p95 970 ms/);
+    assert.match(printed.text,/Pe masă · Total nemăsurat/);
+    assert.match(printed.text,/0\/9 confirmate/);
+    assert.doesNotMatch(printed.text,/S2 – S3 · 5 m/);
+    assert.match(printed.text,/5\/5 confirmate/);
+    assert.match(printed.text,/EXERCIȚIU/);
     assert.match(printed.meta,/ipoteză/);
+    await click("#openSheet");
+    await evaluate(()=>{
+      window.print=()=>{
+        window.dispatchEvent(new Event("beforeprint"));
+        window.sheetOnly=document.body.classList.contains("only-sheet")&&document.querySelectorAll("#printSheet article").length===4;
+        window.dispatchEvent(new Event("afterprint"));
+      };
+    });
+    await click("#printOnly");
+    assert.ok(await evaluate(()=>window.sheetOnly&&!document.body.classList.contains("only-sheet")));
     await reload();
     assert.equal(await evaluate(()=>document.getElementById("rows").childElementCount),0);
     assert.equal(await evaluate(()=>performance.getEntriesByType("resource")
