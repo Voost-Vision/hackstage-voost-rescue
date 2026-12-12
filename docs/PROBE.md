@@ -107,3 +107,20 @@ La 1800866 ms după pornirea serviciului de pe 1, jurnalul a trecut de la conexi
 ### Prima rulare A/B prin trei tablete
 
 În prima rulare a [probei automate](../tests/devices/chain/README.md) cu Motorola și 1 pe USB, aceleași APK-uri, am obținut două cazuri și ambele primiri, la 3,4 s pentru A și 4,5 s pentru B. Citirea interfeței Sunmi în timpul traficului continuu a depășit termenul scriptului la 56,4 s de la pornire. Jurnalul a continuat să înregistreze cadre în ambele sensuri. Proba s-a oprit înainte de întrerupere și preluare. La 120 s de la fiecare trimitere, participantul avea doar primirea și dispeceratul păstra două cazuri fără preluare.
+
+### Preluare selectivă prin trei tablete, în ambele sensuri
+
+Pe 12 decembrie 2026 am păstrat tabletele 2 și 3 cu Lanț 0.2 și am trecut prima tabletă la 0.4 din `3551a4b`, SHA-256 `26bc5b36027c056aa3656815443d12c20f8a8175a5f6eb7ec4cbf37804e8adbc`. Motorola a rulat mai întâi `22f7290`, apoi `cd1b9da`, SHA-256 `7bb47ee7470635fbcfd9cebf2bfaa3c4e7dfbe87cf4713894d284694363a82a6`. Pe același Motorola am folosit două identități de participant și dispeceratul. Ambele alerte au avut reperul fictiv Arcul de Mentă și același motiv. Cele trei Sunmi V2 au transmis prin BLE, cu retur de probă pe 3. MacBook a comandat ecranele prin USB. Am oprit **releul 1** după ambele primiri și am ales un singur caz în pauză.
+
+| Caz ales | Primire A | Primire B | Reacția operatorului | După reconectare, de la trimiterea inițială | Dispecerat |
+| --- | ---: | ---: | ---: | --- | --- |
+| [A în pauză](probe-ble/chain-ab-pause.png) | 3,6 s | 5,9 s | 41,7 s | [A preluare la 68,0 s](probe-ble/chain-ab-a.png), [B doar primire la 120 s](probe-ble/chain-ab-b.png) | [2 cazuri, doar A preluat](probe-ble/chain-ab-desk.png) |
+| [B în pauză](probe-ble/chain-b-pause.png) | 3,5 s | 3,9 s | 34,5 s | [A doar primire la 120 s](probe-ble/chain-b-a.png), [B preluare la 74,4 s](probe-ble/chain-b-phones.png) | [2 cazuri, doar B preluat](probe-ble/chain-b-station.png) |
+
+Duratele afișate sunt măsurate pe Motorola. Reacția se măsoară de la primirea la stație. Confirmarea preluării include pauza și timpul operatorului. Separat, pe ceasul monoton al MacBook, în prima rundă serviciul era absent la 43 s, am apăsat preluarea la 58,7 s, am verificat doar primirea pe ambele ecrane la 61,2 și 67,3 s și am pornit 1 la 73,8 s. În a doua rundă valorile corespunzătoare au fost 42,8, 59,0, 61,7, 69,1 și 75,5 s. Proba automată a verificat la final de două ori cazul ales și numărul de fișe. Oprirea de pe 1 nu demonstrează recuperarea la pierderea lui 2.
+
+După instalare, în prima sesiune a tabletei 1 apar cinci deconectări GATT 133 și nouă pachete abandonate cu `queue_full`. După [repornirea lui 1](probe-ble/chain-ab-relay.png) am citit 29 de mostre de la 2 între −38 și −34 dBm, mediana −35 dBm. După a doua repornire am citit 22 între −36 și −33 dBm, mediana −36 dBm. În cele două intervale citite de la repornire nu apar erori sau pachete abandonate. Capturile sunt din aplicațiile de exercițiu, fără barele de sistem.
+
+### Seria cu semnal pe două legături
+
+Cu aceeași configurație ca la preluarea B, am rulat o nouă serie de 10 probe **Pe masă**, fără o distanță măsurată. [Toate cele 10 primiri](probe-ble/chain-ten-rssi.png) au fost confirmate. [Duratele](probe-ble/chain-ten-rssi-details.png) au fost 3153, 2872, 2898, 3083, 2838, 2778, 2929, 2933, 2924 și 2931 ms, p50 de 2924 ms și p95 de 3153 ms prin rangul rotunjit în sus. Fără expirări sau opriri. Motorola a înregistrat 20 de citiri de la 1, între −74 și −62 dBm, mediana −67 dBm. În cele 140 de rânduri noi pe 1 am găsit 20 de citiri de la 2, între −37 și −33 dBm, mediana −36 dBm, și 20 de evenimente din fiecare etapă de la primire la notificare. Lipsește o măsurare pe legătura 2 cu 3. Diferența între citiri nu se traduce în metri. Versiunile și condițiile seriilor diferă.

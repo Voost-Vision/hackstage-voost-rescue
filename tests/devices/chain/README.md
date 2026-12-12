@@ -2,7 +2,7 @@
 
 [Proba](probe.py) comandă din MacBook două ecrane Android de exercițiu prin USB. Motorola găzduiește participanții A și B și dispeceratul. Alertele fictive și confirmările circulă prin BLE. Scriptul apasă butoanele aplicațiilor, inclusiv preluarea operatorului. ADB nu injectează pachete în protocol.
 
-**Stadiu** · Am verificat local scenariul și erorile cu ADB, ecrane și ceas simulate. Rularea acestui script pe MacBook și aparate fizice rămâne de făcut.
+**Stadiu** · [Probele fizice cu trei Sunmi](../../../docs/PROBE.md#preluare-selectivă-prin-trei-tablete-în-ambele-sensuri) au trecut pe MacBook cu releul 1 oprit în pauză, mai întâi cu A preluat și apoi cu B. Rolurile A, B și operator sunt grupate pe Motorola. Prima încercare pe Lanț 0.2 s-a oprit la citirea ecranului. Pe 1 am trecut la 0.4. Întreruperea pe 2 în proba automată A/B rămâne de verificat.
 
 ## Pregătire
 
