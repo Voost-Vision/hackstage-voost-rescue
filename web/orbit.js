@@ -67,13 +67,14 @@ globalThis.Orbit = (() => {
     </dialog>`;
 
   let cancel = () => {};
+  const holdLabel = automatic => automatic ? "Ține 2 s" : "Ține apăsat 2 s";
   function dismiss() {
     cancel();
     cancel = () => {};
     if ($("orbitSheet")?.open) $("orbitSheet").close();
   }
 
-  function bind(send, detail) {
+  function bind(send, detail, automatic) {
     const button = $("sos");
     const sheet = $("orbitSheet");
     const fix = $("fixStatus");
@@ -82,18 +83,20 @@ globalThis.Orbit = (() => {
       if (fix) $("orbitDetail").dataset.status = fix.dataset.status;
     };
     if (fix) {
-      for (const action of [button, $("alternative")]) action.setAttribute("aria-describedby", "fixStatus");
+      for (const action of [button, $("alternative")])
+        action.setAttribute("aria-describedby", automatic ? "fixStatus fixPrivacy" : "fixStatus");
       fix.addEventListener("fixchange", () => { if (sheet.open) refresh(); });
     }
     let pointer, holdTimer;
-    const stop = event => {
+    const stop = (event, completed = false) => {
       if (pointer == null || (event && event.pointerId !== pointer)) return;
       clearTimeout(holdTimer);
       const id = pointer;
       pointer = undefined;
+      if (automatic && !completed) SosFix.abandon();
       if (button.hasPointerCapture(id)) button.releasePointerCapture(id);
       button.parentElement.classList.remove("holding");
-      $("orbitHold").textContent = "Ține apăsat 2 s";
+      $("orbitHold").textContent = holdLabel(automatic);
     };
     cancel = stop;
     // SOS can disappear while the finger is still down. Don't synthesize a click
@@ -102,14 +105,17 @@ globalThis.Orbit = (() => {
       if (event.cancelable) event.preventDefault();
     };
     button.onpointerdown = event => {
-      if (event.button !== 0 || !event.isPrimary || pointer != null || button.disabled || sheet.open || document.hidden) return;
+      if (!event.isTrusted || event.button !== 0 || !event.isPrimary || pointer != null || button.disabled || sheet.open || document.hidden) return;
       pointer = event.pointerId;
       button.setPointerCapture(pointer);
-      $("orbitHold").textContent = "Menține apăsat";
+      if (automatic) SosFix.begin(event);
+      if (pointer == null) return;
+      $("orbitHold").textContent = automatic ? "Menține" : "Menține apăsat";
       button.parentElement.classList.add("holding");
       const timer = setTimeout(() => {
-        if (timer !== holdTimer || pointer == null || document.hidden || !button.isConnected) return;
-        stop();
+        if (timer !== holdTimer || pointer == null) return;
+        if (document.hidden || !button.isConnected || button.disabled) return stop();
+        stop(null, true);
         send(button);
       }, 2000);
       holdTimer = timer;
@@ -133,8 +139,9 @@ globalThis.Orbit = (() => {
       $("orbitCancel").focus({preventScroll: true});
     };
     $("orbitCancel").onclick = () => sheet.close();
-    $("orbitSubmit").onclick = () => {
-      if (!sheet.open || document.hidden) return;
+    $("orbitSubmit").onclick = event => {
+      if (!sheet.open || document.hidden || !button.isConnected || button.disabled || (automatic && !event.isTrusted)) return;
+      if (automatic) SosFix.begin(event);
       sheet.close();
       send(button);
     };
@@ -166,8 +173,11 @@ globalThis.Orbit = (() => {
     const [title, note] = phases[phase];
     root.dataset.phase = phase;
     const included = !!s?.geo || s?.hadFix === true;
+    const automatic = geo && globalThis.SosFix?.automatic;
     const position = geo ? `<div class="fix-receipt" data-included="${included}">
-        <strong id="fixReceipt">${included ? "Locație inclusă la SOS" : "SOS fără locație"}</strong>
+        <strong id="fixReceipt">${included ? "Locație inclusă la SOS" : automatic ? "SOS inițial fără locație" : "SOS fără locație"}</strong>
+        <p id="lateStatus" role="status" hidden></p>
+        <button id="fixStop" type="button" aria-describedby="lateStatus" hidden>Oprește localizarea</button>
         <span>${s ? Mesh.reasons[s.reason] : ""}</span></div>` : `<div class="orbit-address">${pin}
         <small>Poziție fictivă</small><strong id="orbitPlace"></strong>
         <span id="orbitFix"></span><span id="orbitReason"></span>
@@ -186,7 +196,12 @@ globalThis.Orbit = (() => {
       ${s.stops.map(stop => '<small>Oprire anterioară · ' + (stop.received ? "Fără preluare confirmată" : "Fără răspuns") +
         " după " + seconds(stop.at - s.sent) + " de la trimitere.</small>").join("")}
       ${geo ? "" : position + '<p class="fine">' + Mesh.locationLabel(s) + '</p>'}` : `
-        ${geo ? `<section class="share-fix">
+        ${automatic ? `<section class="share-fix sos-location">
+          <div id="fixStatus" role="status" aria-atomic="true"><strong></strong></div>
+          <p id="fixPrivacy"></p>
+          <button id="fixToggle" type="button" aria-describedby="fixStatus fixPrivacy"></button>
+          <button id="fixChoice" type="button" aria-describedby="fixStatus"></button>
+        </section>` : geo ? `<section class="share-fix">
           <div id="fixStatus" role="status" aria-atomic="true"><strong></strong> <span></span></div>
           <button id="fixToggle" type="button" aria-describedby="fixStatus fixPrivacy">Include locația</button>
           <p id="fixPrivacy">Doar la acest SOS. Punctul rămâne la dispecerat până la resetare.</p>
@@ -199,11 +214,11 @@ globalThis.Orbit = (() => {
         <h1 tabindex="-1" id="orbitTitle">${title}</h1><p>${note}</p></div>
       <div class="orb">${dial}
         ${s ? '<div class="orbit-badge">' + icon(signs[phase], 48) + '</div>' :
-          '<button id="sos" type="button" aria-label="Ține apăsat 2 secunde pentru SOS sau apasă Enter pentru confirmare"><strong>SOS</strong><span id="orbitHold">Ține apăsat 2 s</span></button>'}
+          `<button id="sos" type="button" aria-label="Ține apăsat 2 secunde pentru SOS sau apasă Enter pentru confirmare"><strong>SOS${automatic ? ' <em id="fixMode"></em>' : ""}</strong><span id="orbitHold">${holdLabel(automatic)}</span></button>`}
       </div>${route}`;
-    if (!s) bind(send, detail);
+    if (!s) bind(send, detail, automatic);
     else if (geo) $("orbitTitle").setAttribute("aria-describedby", "fixReceipt");
     else preview(s.place, s.reason, s.point);
   }
-  return { draw, preview, dismiss };
+  return { draw, preview, dismiss, cancelGesture: () => cancel() };
 })();

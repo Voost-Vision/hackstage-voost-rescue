@@ -252,3 +252,49 @@
   .orbit-view:has(.share-fix) h1 { font-size: 1.45rem }
   .share-fix + #alternative { justify-content: center; padding-inline: 0 }
 }
+
+/* The gesture and the confirmation always name the same choice. */
+#sos:has(#fixMode) strong { font-size: 15cqw; margin-bottom: 3cqw }
+#fixMode { display: block; font-size: clamp(1rem, 7cqw, 1.4rem); line-height: 1.15; font-style: normal; letter-spacing: -.025em }
+#sos:has(#fixMode) span { padding-inline: .4em }
+.sos-location {
+  --fix: #b6dafe;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 8px;
+  padding: 10px;
+}
+.sos-location #fixStatus { grid-column: 1 / -1; min-height: 1.25rem }
+.sos-location #fixPrivacy { font-size: .875rem; line-height: 1.28; min-height: 3.84em }
+@media (max-width: 355px) {
+  .sos-location #fixPrivacy { min-height: 5.12em }
+}
+.sos-location :is(#fixChoice, #fixToggle) {
+  font-size: .9rem;
+  padding: 4px 6px;
+  min-height: 3rem;
+  line-height: 1.2;
+}
+.sos-location #fixChoice { border-color: #71859c }
+.sos-location:has([data-status=denied]) { --fix: #ffcb94 }
+.orbit-view:has(.sos-location) .orb { width: min(94%, max(204px, 33svh), 332px) }
+.orbit-view:has(.sos-location) #orbitDetail { min-height: 8.7em }
+#lateStatus { color: #b6dafe; font-size: .96rem }
+#lateStatus[data-confirmed=true] { color: #83eed2 }
+#fixStop { margin-block: 4px; border-color: #71859c }
+@media (max-height: 655px) {
+  .orbit-view:has(.sos-location) .orbit-message p { display: none }
+  .orbital .card.orbit-view:has(.sos-location) { gap: 4px }
+  .sos-location { padding-block: 6px; gap: 4px 6px }
+}
+@media (max-height: 520px) {
+  .orbit-view:has(.sos-location) .orb { width: 176px }
+  .orbit-view:has(.sos-location) #fixMode { font-size: .94rem }
+  .orbit-view:has(.sos-location) h1 { font-size: 1.38rem }
+  .orbit-view:has(.sos-location) #sos span { padding-inline: .25em }
+}
+@media (min-width: 540px) and (max-height: 480px) {
+  .orbit-view:has(.sos-location) .orb { width: min(100%, 200px) }
+  .orbit-view:has(.sos-location) #orbitSheet { padding: 12px 16px; max-height: 96vh }
+  .orbit-view:has(.sos-location) #orbitSheet h2 { font-size: 1.1rem }
+  .orbit-view:has(.sos-location) #orbitSheet p { margin: 6px auto; min-height: 5.3em; font-size: .92rem }
+}
