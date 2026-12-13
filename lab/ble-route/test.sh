@@ -3,12 +3,11 @@ set -euo pipefail
 cd "$(dirname "$0")"
 export JAVA_HOME="${JAVA_HOME:-$HOME/.local/opt/jdk-17.0.21+9}"
 export PATH="$JAVA_HOME/bin:$PATH"
-sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/.local/opt/android-sdk}}"
-tools="$sdk/build-tools/${BUILD_TOOLS:-34.0.0}"
+source ../ble-hop/sdk.sh
 ./build.sh
 temp=$(mktemp -d out/test.XXXXXX)
 trap 'rm -rf "$temp"' EXIT
-apk=out/voost-ble-route-unsigned.apk
+apk="out/voost-ble-route$suffix-unsigned.apk"
 "$tools/aapt" dump xmltree "$apk" AndroidManifest.xml > "$temp/manifest"
 grep -q '"ro.voost.lab.route"' "$temp/manifest"
 grep -q '"ro.voost.lab.route.logs"' "$temp/manifest"

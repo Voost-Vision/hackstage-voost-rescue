@@ -48,7 +48,8 @@ public final class MainActivity extends Activity {
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         selector.setAdapter(adapter);
         selector.setContentDescription(title);
-        row.addView(selector, -1, dp(48));
+        selector.setMinimumHeight(dp(48));
+        row.addView(selector, -1, -2);
         return selector;
     }
 
@@ -57,15 +58,14 @@ public final class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(18), dp(12), dp(18), dp(16));
-        root.setBackgroundColor(0xfff4f8fa);
-        TextView header = label(root, "EXERCIȚIU  ·  Releu BLE", 22);
-        header.setTypeface(Typeface.DEFAULT_BOLD);
-        header.setTextColor(0xff006553);
         ScrollView scroll = new ScrollView(this);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(panel);
+        TextView header = label(panel, "EXERCIȚIU  ·  Releu BLE", 22);
+        header.setTypeface(Typeface.DEFAULT_BOLD);
+        header.setTextColor(0xff006553);
         state = label(panel, "Oprit", 18);
         totals = label(panel, "Doar date fictive. Lasă ecranul deschis pe durata probei.", 16);
         LinearLayout roles = new LinearLayout(this), numbers = new LinearLayout(this);
@@ -85,8 +85,10 @@ public final class MainActivity extends Activity {
             else command("start", MODES[mode.getSelectedItemPosition()] + ":" + node.getSelectedItem()
                     + ":" + count.getSelectedItem());
         });
-        root.addView(toggle, -1, dp(56));
-        setContentView(root);
+        toggle.setSingleLine(false);
+        toggle.setMinHeight(dp(56));
+        root.addView(toggle, -1, -2);
+        LabScreen.show(this, root);
     }
 
     private String[] permissions(Plan p) {

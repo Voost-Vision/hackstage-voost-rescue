@@ -6,6 +6,8 @@ import android.bluetooth.le.ScanResult;
 import android.content.Intent;
 import android.os.Looper;
 import android.util.Log;
+import android.view.WindowInsets;
+import android.widget.FrameLayout;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -15,15 +17,40 @@ import java.util.function.Consumer;
 
 public final class Probe {
     private static Main activity(String name, int api) {
+        return activity(name, api, 36);
+    }
+
+    private static Main activity(String name, int api, int target) {
         BluetoothDevice hardware = new BluetoothDevice(name, api);
         Main[] instance = new Main[1];
         hardware.main.run(() -> {
             Main app = new Main();
             app.hardware = hardware;
+            app.targetSdkVersion = target;
             app.onCreate(null);
             instance[0] = app;
         });
         return instance[0];
+    }
+
+    private static void screen() {
+        Looper.reset();
+        for (int api : new int[]{25, 33, 34, 35, 36, 37}) {
+            assert activity("S", api, 33).frame.listener == null;
+            FrameLayout frame = activity("S", api, 36).frame;
+            if (api < 35) {
+                assert frame.listener == null;
+                continue;
+            }
+            // Same window, repeated dispatch, then the navigation bar moves to either side.
+            for (int[] edges : new int[][]{{0,36,0,72}, {0,36,0,72}, {45,36,72,0}, {72,36,45,0}, {0,36,0,24}}) {
+                WindowInsets insets = new WindowInsets(edges[0], edges[1], edges[2], edges[3]);
+                assert frame.listener.onApplyWindowInsets(frame, insets) == insets;
+                assert Arrays.equals(frame.padding, edges);
+                assert frame.getWindowInsetsController().flags == (8 | 16);
+            }
+        }
+        System.out.println("OK · margini și contrast simulate · ținte 33/36, portret și ambele orientări peisaj");
     }
 
     private static void command(Main app, String cmd, Intent extras) {
@@ -399,6 +426,7 @@ public final class Probe {
             System.out.println("OK · API 25 simulat · A/B la rece și la cald fără clasele AdvertisingSet");
             return;
         }
+        screen();
         for (boolean high : new boolean[] {false, true}) {
             run(25, 37, high, "auto", 0);
             run(25, 37, high, "2M", 0);
