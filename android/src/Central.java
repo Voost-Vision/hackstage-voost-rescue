@@ -37,6 +37,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.IntSupplier;
 
 // A foreground terminal. Scan results, GATT callbacks, writes and timers all
 // run on one worker. Never reuse a scanner callback or GATT across attempts.
@@ -46,6 +47,10 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private static final UUID NOTIFY = UUID.fromString("63c31e02-0b15-4f20-99e9-2b473c4e6300");
     private static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
     private static final int TIMEOUT_MS = 12000;
+    // BluetoothStatusCodes.ERROR_GATT_WRITE_REQUEST_BUSY (API 33).
+    // Keep Central compilable with hosts exposing only the older status subset.
+    private static final int WRITE_REQUEST_BUSY = 201;
+    private static final int[] WRITE_BACKOFF_MS = {50, 100, 200};
     private static final int PEER_CHECK_MS = 2000;
     private static final int MISSING_CHECKS = 3;
     private static final int RETURN_GRACE_MS = 12000;
@@ -73,6 +78,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private BluetoothGattDescriptor subscription;
     private CentralChannel channel;
     private final Runnable timeout = this::expired;
+    private Runnable deferredWrite;
     private final Runnable retry = () -> scan(false);
     private final Runnable sample = this::readSignal;
     private boolean readingSignal;
@@ -83,6 +89,8 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private final Retry[] recent = new Retry[Frame.DESK], previous = new Retry[Frame.DESK];
     private boolean renewed;
     private long nextShortcut;
+    // Enabled only after B has successfully registered in this session.
+    private int failedDiscoveries = -1;
 
     // Depth zero selects the participant's automatic BLE route. Positive
     // depths are reserved for supervised measurements. Set before start().
@@ -554,14 +562,19 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private void request(BooleanSupplier operation) {
         if (closed) return;
         worker.removeCallbacks(timeout);
+        if (attempt(operation)) worker.postDelayed(timeout, TIMEOUT_MS);
+    }
+
+    private boolean attempt(BooleanSupplier operation) {
         try {
-            if (operation.getAsBoolean()) worker.postDelayed(timeout, TIMEOUT_MS);
-            else reset("retry");
+            if (operation.getAsBoolean()) return true;
+            reset("retry");
         } catch (SecurityException denied) {
             reset("permission");
         } catch (IllegalStateException | IllegalArgumentException unavailable) {
             reset("retry");
         }
+        return false;
     }
 
     // API 24–25 cannot accept a Handler in connectGatt. Make their callbacks
@@ -617,7 +630,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
     @SuppressWarnings("deprecation")
     private boolean subscribe() {
         byte[] value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE;
-        if (Build.VERSION.SDK_INT >= 33) return accepted(link.writeDescriptor(subscription, value));
+        if (Build.VERSION.SDK_INT >= 33) return submit(() -> link.writeDescriptor(subscription, value), 0);
         return subscription.setValue(value) && link.writeDescriptor(subscription);
     }
 
@@ -626,6 +639,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
         if (closed || link != gatt || descriptor != subscription || (channel != null && afterSubscribe == null)) return;
         if (tablet) events.trace(status == 0 ? "subscribe" : "error",
                 (afterSubscribe == null ? "subscribe_" : "renew_") + status, null);
+        if (deferredWrite != null) return;
         if (status != BluetoothGatt.GATT_SUCCESS) {
             reset("retry");
             return;
@@ -641,9 +655,22 @@ final class Central extends BluetoothGattCallback implements Closeable {
         write(route == null ? header : route.registration(header));
     }
 
-    private static boolean accepted(int status) {
+    // Only the synchronous BUSY result guarantees the write never started.
+    // Keep the channel head, route decision and original operation deadline.
+    private boolean submit(IntSupplier write, int retries) {
+        int status = write.getAsInt();
         if (status == BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION) throw new SecurityException();
-        return status == BluetoothStatusCodes.SUCCESS;
+        if (status == BluetoothStatusCodes.SUCCESS) return true;
+        if (status != WRITE_REQUEST_BUSY || choice == null || retries >= WRITE_BACKOFF_MS.length) return false;
+        deferredWrite = new Runnable() {
+            @Override public void run() {
+                if (closed || deferredWrite != this) return;
+                deferredWrite = null;
+                attempt(() -> submit(write, retries + 1));
+            }
+        };
+        worker.postDelayed(deferredWrite, WRITE_BACKOFF_MS[retries]);
+        return true;
     }
 
     // An intermediary cannot tell whether two encrypted frames belong
@@ -763,7 +790,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private void writeFragment(byte[] value) {
         request(() -> {
             int type = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT;
-            if (Build.VERSION.SDK_INT >= 33) return accepted(link.writeCharacteristic(tx, value, type));
+            if (Build.VERSION.SDK_INT >= 33) return submit(() -> link.writeCharacteristic(tx, value, type), 0);
             tx.setWriteType(type);
             return tx.setValue(value) && link.writeCharacteristic(tx);
         });
@@ -771,7 +798,8 @@ final class Central extends BluetoothGattCallback implements Closeable {
 
     @Override public void onCharacteristicWrite(BluetoothGatt gatt, BluetoothGattCharacteristic target, int status) {
         if (defer(() -> onCharacteristicWrite(gatt, target, status))) return;
-        if (closed || link != gatt || target != tx || channel == null || afterSubscribe != null) return;
+        if (closed || link != gatt || target != tx || channel == null || afterSubscribe != null
+                || deferredWrite != null) return;
         if (status != BluetoothGatt.GATT_SUCCESS) {
             if (tablet) events.trace("error", "write_" + status, channel.current());
             reset("retry");
@@ -786,6 +814,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
         byte[] next = channel.written();
         if (registering) {
             if (route != null) route.accepted();
+            if (role == 1) failedDiscoveries = 0;
             events.status(role == Frame.COMBINED ? 7 : 1 << role, 0, "ready");
             if (watch != null) worker.post(watch);
         }
@@ -860,6 +889,8 @@ final class Central extends BluetoothGattCallback implements Closeable {
 
     private void release() {
         worker.removeCallbacks(timeout);
+        if (deferredWrite != null) worker.removeCallbacks(deferredWrite);
+        deferredWrite = null;
         if (watch != null) worker.removeCallbacks(watch);
         watch = null;
         afterSubscribe = null;
@@ -885,6 +916,14 @@ final class Central extends BluetoothGattCallback implements Closeable {
     }
 
     private void reset(String status) {
+        // After a shared outage A and B can keep rediscovering in lockstep.
+        // Count failures since registration even if the relay now advertises
+        // under a different address. A fresh alternative still goes first.
+        boolean stagger = false;
+        if (failedDiscoveries >= 0 && "retry".equals(status) && discoveryStarted && tx == null) {
+            stagger = ++failedDiscoveries == 2;
+            if (stagger) failedDiscoveries = -1;
+        }
         release();
         if (closed) return;
         events.status(0, 0, status);
@@ -893,7 +932,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
             BluetoothDevice other = route != null ? route.lost()
                     : choice != null && choice.automatic() && "retry".equals(status)
                         ? choice.next(SystemClock.uptimeMillis()) : null;
-            if (other == null) worker.postDelayed(retry, 1500);
+            if (other == null) worker.postDelayed(retry, stagger ? 3000 : 1500);
             else worker.postDelayed(() -> {
                 if (closed) return;
                 events.status(0, 0, "dial");
