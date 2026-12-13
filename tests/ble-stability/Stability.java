@@ -384,6 +384,20 @@ public final class Stability implements Radio.Events {
         phone.close();
     }
 
+    private void beforeRegistration() throws Exception {
+        for (int n = 0; n < 3; n++) {
+            SystemClock.advance(6000);
+            phone.onServicesDiscovered(link, 1);
+            assert link.closed && link.calls == 0;
+            scanAfter(1500);
+            hear(first);
+            SystemClock.advance(2000);
+            connect(first);
+        }
+        assert register();
+        phone.close();
+    }
+
     private void changedPeer() throws Exception {
         assert register();
         phone.onConnectionStateChange(link, 0, 0);
@@ -445,6 +459,7 @@ public final class Stability implements Radio.Events {
                 new Stability(1).alternative(false);
                 break;
             case "rediscovery":
+                new Stability(1).beforeRegistration();
                 new Stability(0).rediscovery();
                 new Stability(1).rediscovery();
                 new Stability(1).recentPeer();

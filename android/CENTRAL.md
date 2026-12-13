@@ -27,12 +27,28 @@ Pe Android 12 sau mai nou (API 31+) gazda solicită pentru client `BLUETOOTH_SCA
 
 Fiecare operație GATT și scanarea inițială au câte 12 secunde la dispoziție. La reconectare, dacă apare un releu încercat fără răspuns, clientul așteaptă până la 2 secunde să apară altul înainte să îl refolosească. Toate instanțele clientului din proces lasă cel puțin 7 secunde între pornirile scanării și cel puțin 30 de secunde după `SCAN_FAILED_SCANNING_TOO_FREQUENTLY`. Aceste intervale sunt alegeri ale prototipului. Clientul scrie câte un fragment cu răspuns și păstrează cel mult opt pachete, inclusiv cel în curs. Pachetele oferite înainte de conectare sau peste limită se pierd. Deconectarea șterge coada și fragmentele primite parțial.
 
+## Când Android refuză temporar o scriere
+
+Pe API 33+, pentru A sau B, numai rezultatul **sincron** `ERROR_GATT_WRITE_REQUEST_BUSY` (201) amână scrierea pe legătura deschisă. Android a refuzat pornirea operației. Telefonul încearcă aceiași octeți după 50, apoi 100, apoi 200 ms, cel mult 350 ms de pauze programate în total. Aceste intervale limitează costul pentru un refuz persistent. Sunt alegeri de prototip. Regula acoperă abonarea și reabonarea la notificări, înregistrarea și fiecare fragment de SOS sau de poziție.
+
+În pauză rămâne rezervată o singură scriere. Clientul ignoră callbackurile de scriere în acel interval, păstrează ordinea cozii și termenul inițial de 12 s. Odată ce Android acceptă operația, clientul așteaptă callbackul. O eroare în callback, inclusiv cu valoarea 201, lipsa callbackului până la termen, al patrulea refuz temporar ori pierderea legăturii duc la reconectare. Închiderea anulează operația amânată. La noul `ready`, gazda decide ce mai este de trimis pentru alerta activă. O întrerupere poate lăsa incertă livrarea ultimului cadru. Numai răspunsul autentificat al stației confirmă primirea, preluarea sau salvarea punctului.
+
+Refuzurile definitive, permisiunile lipsă, rezultatele booleene de pe API 31–32, dispeceratul, rolul grupat și legăturile dintre relee își păstrează tratamentul anterior. Formatul pe fir și parametrii radio rămân aceiași.
+
+## Revenirea după oprirea releului
+
+După înregistrare, dacă ambele telefoane reiau descoperirea serviciilor în același ritm, o eroare repetată le poate ține sincronizate. La al doilea eșec de la ultimul `ready` în faza de descoperire, înainte de obținerea caracteristicii de scriere, B programează următoarea scanare după 3 s în loc de 1,5 s. Face asta o singură dată până la următoarea înregistrare. O alternativă recentă are în continuare prioritate după 250 ms. Limita comună de scanare se aplică și aici.
+
+Contorul aparține sesiunii și funcționează și când Android prezintă un identificator diferit după repornire. Prima conectare, revenirea directă, un singur eșec și ritmul lui A rămân neschimbate. B poate aștepta până la 1,5 s în plus chiar dacă este singur. Limita de scanare poate absorbi o parte sau tot decalajul. Telefonul nu știe dacă există alt participant sau dacă două încercări chiar se suprapun.
+
 ## Verificare din rădăcina proiectului
 
 ```sh
 android/build.sh --java-only
 node --test tests/RelayChoice.test.cjs tests/Central.test.cjs tests/BleRelay.test.cjs tests/mesh.test.cjs
 node --test chain/tests/auto-central/auto.test.cjs
+node --test tests/ble-stability/stability.test.cjs
+bash tests/ble-stability/route.sh
 chain/tests/central-resume/run.sh --test-name-pattern=' · geo '
 RECOVERY_STRICT=1 bash chain/tests/recovery/run.sh
 ```
@@ -43,10 +59,59 @@ Primul releu acceptă toate scrierile, dar nu transmite la stație. La retransmi
 
 [Proba cu poziție după SOS](../chain/tests/central-resume/README.md#poziția-după-sos) simulează pierderea notificărilor după primire. Pe legătura participantului, preluarea cu punct s-a confirmat la 13,7 s de la SOS, la fel ca fără punct. Doar răspunsul autentificat pentru completare confirmă salvarea poziției. Rezultatul presupune că reabonarea repară returul.
 
-**De verificat fizic după integrarea gazdei.** Cu Bluetooth activ și locația oprită, porniți un releu fără legătură cu stația. Trimiteți alertele fictive de pe A și B. După conectarea ambelor telefoane, porniți al doilea releu cu legătură la stație. Verificați primirea pe ambele telefoane, apoi opriți releele și preluați numai A. Reporniți releul cu legătură în timpul încercării. Verificați separat A, B și numărul de cazuri. Repetați pe API 31–32 și 33+. Simularea nu măsoară latența, distanța sau fiabilitatea radio.
+### Un refuz temporar și două alerte
+
+[Proba GATT](../tests/ble-stability/Stability.java) injectează câte un 201 la abonare, înregistrare sau unul dintre cele opt fragmente ale celor două cadre. În `41aa2cd`, telefonul a închis legătura în **10 din 10** cazuri. În `a840f0d`, a închis-o în **0 din 10**. După corecție, fiecare probă a avut 11 apeluri, 10 scrieri acceptate, o singură scanare și 50 ms de pauză. Proba mai verifică refuzul persistent, excepțiile, o deconectare în pauză, un callback vechi, revenirea pe același releu sau pe altul și verdictul gazdei în timpul unei scrieri amânate. După trei refuzuri urmate de o scriere acceptată fără callback, clientul a abandonat legătura la 12 s de la primul apel.
+
+[Proba A/B](../tests/ble-stability/route.cjs) pornește simultan două telefoane API 33 prin trei relee API 25 spre un Mac simulat. A și B au cazuri distincte. Fiecare scenariu rulează o dată cu preluarea lui A și o dată cu preluarea lui B. La `ready` și apoi la 1,5 s cât timp există legătură, gazda simulată cere cadrul următor de la terminal. Numai telefonul ales adaugă un punct fictiv după primire. Operatorul preia la 2 s după ambele primiri. Dacă lipsește orice răspuns pentru ales, folosește momentul primirii la stație.
+
+Tabelul arată **secunde simulate de la SOS**, la pas de 50 ms, pentru telefonul ales. Săgeata indică schimbarea de la `41aa2cd` la `a840f0d`. O singură valoare înseamnă rezultat identic. Returul se măsoară de la acțiunea operatorului. Liniuța indică lipsa evenimentului până la 120 s. Rezultatele au fost aceleași la schimbarea telefonului ales.
+
+| Probă | SOS la stație | Primire pe telefon | Operator | Preluare pe telefon | Retur | Punct la stație | Dovada punctului |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Fără întrerupere | 3,00 | 3,05 | 5,05 | 6,05 | 1,00 | 4,50 | 4,55 |
+| 201 la înregistrare | 9,10 → 3,05 | 9,15 → 3,10 | 11,15 → 5,10 | 12,15 → 6,10 | 1,00 | 10,60 → 4,55 | 10,65 → 4,60 |
+| 201 la al treilea fragment SOS | 9,10 → 3,05 | 9,15 → 3,10 | 11,15 → 5,10 | 12,15 → 6,05 | 1,00 → 0,95 | 10,60 → 4,50 | 10,65 → 4,55 |
+| 201 la al treilea fragment de poziție | 3,00 | 3,05 | 5,05 | 7,30 → 6,05 | 2,25 → 1,00 | 8,75 → 4,55 | 8,80 → 4,60 |
+| Alternare cu prima dovadă pierdută și 201 la retransmiterea punctului | 3,00 | 3,05 | 5,05 | 6,05 | 1,00 | 4,50 | 9,25 → 7,60 |
+| Legătura cu primul releu întreruptă timp de 3 s după primire | 3,00 | 3,05 | 5,05 | 7,30 | 2,25 | 7,25 | 7,30 |
+| Notificările revin la reabonare | 3,00 | 3,05 | 5,05 | 16,55 | 11,50 | 4,50 | 16,55 |
+| Retur pierdut pe primul releu, ultimul devine accesibil direct | 3,00 | 3,05 | 5,05 | 18,10 | 13,05 | 4,50 | 18,10 |
+| Stația tace după primire | 3,00 | 3,05 | 5,05 | – | – | 4,50 | – |
+| Stația tace de la început | 3,00 | – | 5,00 | – | – | – | – |
+
+În cele opt runde cu 201 au dispărut toate cele opt deconectări. În proba de alternare stația a primit exact SOS, poziție, SOS, poziție, în această ordine. La stație au rămas două cazuri. Când răspunsul a ajuns, numai telefonul ales a afișat preluarea. Celălalt a continuat să primească răspunsuri pentru propriul SOS. Fără răspuns, încercarea s-a oprit la 120 s.
+
+### Repornire cu două telefoane
+
+[Modelul de redescoperire](../tests/ble-stability/Discovery.java) folosește telefoane API 36 și relee API 33 simulate, fără poziție. După ambele primiri la 1,55 s oprește primul releu. Operatorul preia la 3,55 s și releul repornește la 4,55 s. Modelul presupune că descoperirile începute la mai puțin de 100 ms distanță pot întoarce după 5 s succes fără serviciul necesar. Aceste intervale sunt date sintetice ale probei. Am repetat scenariul cu același obiect Bluetooth și cu unul nou la repornire.
+
+| Condiția simulată | Preluare în `41aa2cd` | Preluare în `a840f0d` |
+|---|---:|---:|
+| Serviciul apare la prima încercare | 8,05 s | 8,05 s |
+| Lipsește o singură dată | 16,55 s | 16,55 s |
+| Lipsește la suprapunere, același identificator | absentă la 120 s | numai A la 25,05 s sau numai B la 26,55 s |
+| Lipsește la suprapunere, identificator schimbat | absentă la 120 s | numai A la 25,05 s sau numai B la 26,55 s |
+| Lipsește permanent | absentă la 120 s | absentă la 120 s |
+
+În modelul cu suprapunere, ambele telefoane au reluat descoperirea la 7,798 și 16,304 s. În versiunea inițială au rămas sincronizate la toate cele 14 încercări. Cu decalajul, a treia descoperire a început la 24,810 s pentru A și 26,310 s pentru B. În `f8b97f4`, condiția bazată pe ultimul obiect Bluetooth înregistrat rata schimbarea identificatorului. Proba cu două identificatoare noi verifică separat și respectarea intervalului dintre scanări.
+
+**Limite.** Coordonatorul a raportat pe emulatoare, după repornire, expirări GATT la circa 5 s, erori de ordine a răspunsurilor și redescoperiri fără abonare. Într-o rundă cu `f8b97f4`, B a reluat scanarea după 1,5 s și ambele telefoane au revenit în aceeași secundă, la schimbarea identificatorului virtual. Acea revenire nu poate fi atribuită decalajului. Simularea verifică politica aplicației. Nu reproduce stiva ATT din emulator, nu stabilește cauza erorilor și nu măsoară efectul radio pe Motorola, Sunmi sau Mac.
+
+Pentru comparație, comenzile următoare înlocuiesc doar sursa lui `Central` în directorul temporar de compilare. Din cele 30 de runde A/B, `41aa2cd` a trecut 18 și `a840f0d` a trecut 30. Cele 12 eșecuri inițiale provin din cele opt deconectări la refuz temporar și cele patru runde cu suprapunere. La versiunile care reproduc problema, comenzile se încheie cu erori de test.
+
+```sh
+BLE_CENTRAL_REF=41aa2cd node --test --test-name-pattern='ocupat o dată' tests/ble-stability/stability.test.cjs
+BLE_CENTRAL_REF=41aa2cd bash tests/ble-stability/route.sh
+BLE_CENTRAL_REF=f8b97f4 bash tests/ble-stability/route.sh --test-name-pattern=rotated
+```
+
+**De verificat fizic după integrarea gazdei.** Cu Bluetooth activ și locația oprită, porniți un releu fără legătură cu stația. Trimiteți alertele fictive de pe A și B. După conectarea ambelor telefoane, porniți al doilea releu cu legătură la stație. Verificați primirea pe ambele telefoane, apoi opriți releele și preluați numai A. Reporniți releul cu legătură în timpul încercării. Verificați separat A, B și numărul de cazuri. Repetați cu preluarea lui B. Încercați ambele variante pe API 31–32 și 33+. Simularea nu măsoară latența, distanța sau fiabilitatea radio.
 
 ## Surse și contribuții
 
 OpenAI Codex a scris clientul inițial în acest proiect pe baza contractului, a claselor `Frame` și `Radio.Events` și a terminalelor locale din `6038f73`. Pentru selecția releului, OpenAI Codex a modificat clientul din `310ee3a` și a scris aici politica de selecție, simularea Android, probele și actualizarea documentului. Probele folosesc `BleRelayProtocol`, `CentralChannel` și `web/mesh.js` din același proiect. Datele sunt fictive. Nu s-au adăugat biblioteci sau date externe.
 
 Interfețele Android au fost verificate în `android.jar` din Android SDK Platform 33 revizia 3 (Android SDK License). Instrumentele locale folosite sunt OpenJDK Temurin 17.0.21+9 cu `--release 8` (GPLv2 cu Classpath Exception), Android Build Tools 34.0.0 cu D8 8.2.2-dev pentru DEX la API minim 23 (Android SDK License) și Node.js 26.14.0 (MIT și licențele componentelor incluse).
+
+Pentru stabilitatea participantului, OpenAI Codex (GPT-6.3 Astra) a modificat aici clientul din `41aa2cd` și a scris [probele](../tests/ble-stability/) și documentația. Valoarea 201 a fost verificată cu `javap -constants` în SDK 33 de mai sus. Constanta locală permite și compilarea cu dublurile Android care expun doar o parte dintre coduri. Simularea folosește codul local din [central-resume](../chain/tests/central-resume/), [recovery](../chain/tests/recovery/), [topology](../chain/tests/topology/), [ChainService](../chain/src/ChainService.java), [DeskWire.h](../network/mac/radio/DeskWire.h) prin JNI și [mesh.js](../web/mesh.js). Gazda, Android, CoreBluetooth, ceasul, erorile și datele de poziție sunt simulate. Nu s-au adăugat dependențe în aplicație. Instrumentele suplimentare de test au fost GNU Bash 5.2.21 și GNU sed 4.9 (GPLv3+), GCC 13.3.0 (GPLv3+ cu GCC Runtime Library Exception unde se aplică) și OpenSSL 3.5.9 inclus în Node.js (Apache-2.0).

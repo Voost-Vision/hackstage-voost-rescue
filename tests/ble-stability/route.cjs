@@ -127,9 +127,9 @@ async function exercise(t, chosen, mode, restart = false) {
 
   const p = selected.state;
   const drops = count("status retry");
-  t.diagnostic(`ms simulate · stație ${record(chosen)?.received} · primire ${p.received} · operator ${decision}` +
-    ` · preluare ${p.taken} · retur ${p.taken === null ? "–" : p.taken - decision}` +
-    ` · punct ${firstFix} · dovadă ${p.lateGeoConfirmed ?? "–"} · retry ${drops}`);
+  t.diagnostic(`ms simulate · stație ${record(chosen)?.received} · primire ${p.received ?? "–"} · operator ${decision}` +
+    ` · preluare ${p.taken ?? "–"} · retur ${p.taken === null ? "–" : p.taken - decision}` +
+    ` · punct ${firstFix ?? "–"} · dovadă ${p.lateGeoConfirmed ?? "–"} · retry ${drops}`);
   assert.equal(desk.state.length, 2);
   assert.notEqual(phones[0].state.id, phones[1].state.id);
   assert.ok(decision);
@@ -142,9 +142,14 @@ async function exercise(t, chosen, mode, restart = false) {
   }
   assert.equal(phones[1 - chosen].state.taken, null);
   if (restart) {
-    for (const s of slots) {
+    assert.equal(events.includes("L rotated"), mode === "rotated");
+    const attempts = slots.map(s => {
       const times = events.filter(line => line.startsWith(ids[s] + " discovery ")).map(line => +line.split(" ")[2]);
       t.diagnostic(ids[s] + " · redescoperiri la " + times.join(", ") + " ms");
+      return times;
+    });
+    for (const s of slots) {
+      const times = attempts[s];
       assert.ok(times.length);
       if (mode === "persistent") {
         assert.equal(time, 120000);
@@ -152,7 +157,7 @@ async function exercise(t, chosen, mode, restart = false) {
         assert.equal(phones[s].state.taken, null);
         assert.equal(last[s], firstReceipt);
       } else {
-        assert.equal(times.length, { clean: 1, once: 2, overlap: 3 }[mode]);
+        assert.equal(times.length, { clean: 1, once: 2, overlap: 3, rotated: 3 }[mode]);
         assert.ok(last[s] > resumed);
       }
     }
@@ -189,7 +194,7 @@ for (const mode of Object.keys(trials)) {
   for (const slot of slots) test(`API 33/25 · ${mode} · operatorul alege numai ${ids[slot]}`,
     t => exercise(t, slot, mode));
 }
-for (const mode of ["clean", "once", "overlap", "persistent"]) {
+for (const mode of ["clean", "once", "overlap", "rotated", "persistent"]) {
   for (const slot of slots) test(`API 36/33 · restart ${mode} · operatorul alege numai ${ids[slot]}`,
     t => exercise(t, slot, mode, true));
 }

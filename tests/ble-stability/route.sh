@@ -19,6 +19,9 @@ fi
 
 chain=../../chain/tests
 (cd "$chain/central-resume" && node doubles.cjs "$tmp")
+sed -i '/BluetoothDevice device = devices.get(id);/i\
+        if ("start".equals(parts[0]) && "L".equals(id)) Discovery.restart(devices);
+' "$tmp/Field.java"
 # Reject one submission before the virtual controller can forward it or
 # schedule its callback. The counter spans reconnections in this JVM.
 sed -i '
