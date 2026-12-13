@@ -18,8 +18,14 @@ globalThis.FastBLE = (() => {
       const data = new Uint8Array(await crypto.subtle.decrypt(
         algorithm, await desk.keys[slot], bytes.subarray(12)
       ));
-      if (data[16] !== 1 || data[17] > 1) return null;
-      return { id: btoa(String.fromCharCode(...data.subarray(0, 16))), taken: data[17] === 1 };
+      if (data[17] > 1) return null;
+      const token = btoa(String.fromCharCode(...data.subarray(0, 16)));
+      const taken = data[17] === 1;
+      if (data[16] === 1) return { id: token, taken };
+      // O completare confirmă pachetul salvat, nu doar identificatorul SOS.
+      if (data[16] !== 2) return null;
+      const entry = desk.state.find(c => c.slot === slot && c.lateGeo && c.lateGeoId === token);
+      return entry ? { id: entry.id, taken } : null;
     } catch {
       return null;
     }
