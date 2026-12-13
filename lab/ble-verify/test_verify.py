@@ -1,0 +1,294 @@
+"""Exerciții locale cu exporturi fictive. Niciun apel către aparate."""
+import io
+import itertools
+import json
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+import verify
+
+
+HERE = Path(__file__).resolve().parent
+
+
+def result(pick="A", raw=True, **changes):
+    fields = dict(round=7864321, pick=pick, warm="false", high="false", result="ok",
+                  link_ms=100, sent_ms=110, deskA_ms=200, deskB_ms=240, cases=2,
+                  receiptA_ms=310, receiptB_ms=360, action_ms=560, reaction_ms=200,
+                  selected=pick, takenA_ms=650 if pick == "A" else -1,
+                  takenB_ms=650 if pick == "B" else -1, return_ms=90, observed_ms=650,
+                  rejected=0)
+    fields.update(changes)
+    line = " ".join(f"{key}={value}" for key, value in fields.items()) + "\n"
+    if raw:
+        return "START round=7864321\nprimiri=2\nRESULT " + line
+    return line + "high=False warm=False observate=1 ok=1\n"
+
+
+def traces(route="123", pick="A", fixed=True, size=None, trial=1):
+    """Create independent relay files, including unused automatic relays."""
+    size = size or len(route)
+    logs = []
+    for node in range(1, size + 1):
+        label = str(node)
+        end = label == route[-1]
+        mode = "fixed" if fixed else "end" if end else "auto"
+        rows = []
+        logs.append(rows)
+
+        def append(side, event, code, port=-1, slot=-1, ref=""):
+            seq = len(rows) + 1
+            rows.append(dict(v=1, session=f"privat-{trial}-{node}", node=node, mode=mode, size=size,
+                             seq=seq, wall=100000 * (4 - node) + seq, t=seq // 2, ms=-1, battery=42,
+                             side=side, event=event, code=code, port=port, slot=slot, ref=ref))
+
+        index = route.find(label)
+        suffix = route[index:] if index >= 0 else label + route[-1]
+        append("app", "start", "ok")
+        if not end:
+            append("out", "status", "ready")
+        append("app", "route", "path_" + suffix)
+        append("in", "status", "ready")
+        if index >= 0:
+            kind = "via_" if index else "entry_" if size == len(route) else "shortcut_"
+            for n, (slot, src, dest) in enumerate([(0, 0, 2), (1, 1, 2), (0, 2, 0), (1, 2, 1),
+                                                   (0, 2, 0) if pick == "A" else (1, 2, 1)]):
+                ref = f"abcd{trial:010x}{n:02x}"
+                append("in", "receive", kind + suffix, src, slot, ref)
+                if not end:
+                    append("out", "send", "offer", src, slot, ref)
+                    append("out", "write", "ok", -1, slot, ref)
+                    append("out", "reply", "ok", dest, slot, ref)
+                append("in", "return", "queued", dest, slot, ref)
+                append("in", "notify", "notify_0", -1, slot, ref)
+        append("app", "stop", "ok")
+    return logs
+
+
+def resequence(rows):
+    for n, row in enumerate(rows, 1):
+        row.update(seq=n, t=n)
+    return rows
+
+
+def execute(pick, terminal, logs, *options):
+    with tempfile.TemporaryDirectory(dir=HERE) as tmp:
+        directory = Path(tmp)
+        output = directory / "privat-terminal.txt"
+        output.write_text(terminal, encoding="utf-8")
+        args = [pick, str(output)]
+        for i, rows in enumerate(logs):
+            path = directory / f"privat-{i}.jsonl"
+            content = rows if isinstance(rows, str) else "".join(json.dumps(r) + "\n" for r in rows)
+            path.write_text(content, encoding="utf-8")
+            args.append(str(path))
+        return verify.main(args + list(options))
+
+
+class Proof(unittest.TestCase):
+    def report(self, code, logs, terminal=None, pick="A", last=False):
+        stream = io.StringIO()
+        with redirect_stdout(stream), redirect_stderr(stream):
+            actual = execute(pick, result(pick) if terminal is None else terminal, logs,
+                             *(["--last"] if last else []))
+        text = stream.getvalue()
+        self.assertEqual(code, actual, text)
+        self.assertNotRegex(text, r"privat|7864321|abcd|Traceback|DE:AD|mesaj_secret")
+        self.assertEqual("compatibile cu o rundă completă" in text, code == 0)
+        return text
+
+    def test_fixed_and_all_automatic_orders(self):
+        for size in (1, 2, 3):
+            labels = "123"[:size]
+            plans = [(True, labels)] + [(False, "".join(p)) for p in itertools.permutations(labels)]
+            for fixed, route in plans:
+                for pick in "AB":
+                    with self.subTest(fixed=fixed, route=route, pick=pick):
+                        logs = traces(route, pick, fixed)
+                        text = self.report(0, logs[::-1], result(pick, raw=fixed), pick)
+                        self.assertIn(" → ".join("R" + n for n in route), text)
+                        self.assertIn(f"{pick} · Alertă preluată", text)
+                        other = "B" if pick == "A" else "A"
+                        self.assertIn(f"{other} · Alertă primită", text)
+                        self.assertIn("reacție 200 ms · retur 90 ms", text)
+                        self.assertIn("primire la 200 ms de la SOS", text)
+                        self.assertEqual(text.count("dus și retur verificate"), 5)
+
+    def test_manual_interleaved(self):
+        logs = traces("12", "B")
+        # Two requests can enter before the first notification comes back.
+        for rows in logs:
+            first = next(i for i, r in enumerate(rows) if r["event"] == "receive")
+            second = next(i for i, r in enumerate(rows) if r["event"] == "receive" and r["slot"] == 1)
+            rows.insert(first + 1, rows.pop(second))
+            resequence(rows)
+        self.report(0, logs, result("B").replace("pick=B", "pick=manual"), "B")
+
+    def test_shortcut_to_end_or_through_intermediate(self):
+        for route in ("2", "32"):
+            text = self.report(1, traces(route, "B", False, 3), pick="B")
+            self.assertIn("Scurtătură verificată", text)
+            self.assertIn("anunț fără trafic", text)
+            self.assertIn("numai B", text)
+            self.assertNotIn("Rută completă", text)
+
+    def test_announcement_only_and_two_unconfirmed(self):
+        log = traces("1")[0]
+        log = resequence([r for r in log if not r["ref"]])
+        timeout = result(result="expirat", cases=0, selected="-", deskA_ms=-1, deskB_ms=-1,
+                         receiptA_ms=-1, receiptB_ms=-1, action_ms=-1, reaction_ms=-1,
+                         takenA_ms=-1, return_ms=-1, observed_ms=15000)
+        text = self.report(1, [log], timeout)
+        self.assertIn("anunț fără trafic", text)
+        self.assertIn("15000 ms", text)
+        self.assertEqual(text.count("Fără confirmare"), 2)
+        self.assertNotIn("Rută completă", text)
+
+    def test_lost_last_notification_at_terminal(self):
+        text = self.report(1, traces(), result(result="expirat", takenA_ms=-1, return_ms=-1))
+        self.assertIn("preluare neconfirmată", text)
+        self.assertIn("Rută completă pe relee", text)
+        self.assertEqual(text.count("Alertă primită"), 2)
+        self.assertNotIn("Alertă preluată", text)
+
+    def test_only_one_receipt_or_no_link(self):
+        for connected in (True, False):
+            timeout = result(result="expirat", selected="-", cases=int(connected),
+                             link_ms=100 if connected else -1, sent_ms=110 if connected else -1,
+                             deskA_ms=200 if connected else -1, receiptA_ms=310 if connected else -1,
+                             deskB_ms=-1, receiptB_ms=-1, action_ms=-1, reaction_ms=-1,
+                             return_ms=-1, takenA_ms=-1)
+            rows = traces("1")[0]
+            rows = resequence([r for r in rows if not r["ref"] or (connected and r["ref"][-2:] <= "02")])
+            text = self.report(1, [rows], timeout)
+            if connected:
+                self.assertIn("A · Alertă primită", text)
+                self.assertIn("B · Fără confirmare", text)
+                self.assertIn("1 caz ·", text)
+            else:
+                self.assertEqual(text.count("SOS în așteptare"), 2)
+
+    def test_missing_or_wrong_confirmation(self):
+        for change in (dict(takenB_ms=650), dict(takenA_ms=-1, takenB_ms=650),
+                       dict(takenA_ms=-1, return_ms=-1), dict(rejected=1), dict(selected="B")):
+            text = self.report(1, traces(), result(**change))
+            self.assertNotIn("Confirmare selectivă verificată", text)
+        for change in (dict(cases=1), dict(receiptA_ms=100), dict(return_ms=91),
+                       dict(reaction_ms=100), dict(observed_ms=100), dict(selected="NA")):
+            self.report(2, traces(), result(**change))
+        self.report(1, traces("12", "B"))
+        self.report(1, traces(), result("B"))
+        self.report(1, traces(), "round=7864321 pick=A result=observație_lipsă\n")
+
+    def test_no_terminal_round_selection_by_accident(self):
+        for text in ("", result() + result("B"), result() + result(raw=False),
+                     result() + "START round=2\n", result().replace("START round=7864321", "START round=2"),
+                     result().replace("START ", "START pick=B "), result() + "prefix RESULT round=3",
+                     result().replace("cases=2", "cases=1 cases=2")):
+            self.report(2, traces(), text, last=True)
+
+    def test_every_frame_step_is_required_even_after_renumbering(self):
+        for node in range(3):
+            for i, row in enumerate(traces()[node]):
+                if row["ref"]:
+                    logs = traces()
+                    logs[node].pop(i)
+                    resequence(logs[node])
+                    self.report(1, logs)
+
+    def test_partial_evidence_is_separate_from_mixed_rounds(self):
+        logs = traces()
+        missing = next(r for r in logs[1] if r["event"] == "notify")
+        logs[1].remove(missing)
+        resequence(logs[1])
+        text = self.report(1, logs)
+        self.assertIn("SOS A · R2", text)
+        self.assertIn("4 din 5 cadre", text)
+        logs[1].insert(5, dict(logs[1][4], ref=traces(trial=2)[1][4]["ref"]))
+        resequence(logs[1])
+        text = self.report(1, logs)
+        self.assertNotIn("dus și retur verificate", text)
+
+    def test_invalid_steps_and_roles(self):
+        for event, changes in (("receive", dict(code="via_32")), ("receive", dict(port=2)),
+                               ("send", dict(slot=1)), ("write", dict(code="fail")),
+                               ("reply", dict(port=0)), ("return", dict(port=1)),
+                               ("notify", dict(code="notify_1")), ("notify", dict(ref=""))):
+            logs = traces()
+            next(r for r in logs[1] if r["event"] == event).update(changes)
+            self.report(1, logs)
+        self.report(1, traces()[:2])
+        self.report(2, [traces()[0]] * 3)
+        self.report(2, [traces()[0]] + traces(fixed=False)[1:])
+        self.report(1, traces("213"))
+        logs = traces("312", fixed=False)
+        for r in logs[1]:
+            r["mode"] = "auto"
+        self.report(2, logs)
+
+    def test_gaps_duplicates_and_different_rounds(self):
+        for field in ("seq", "t"):
+            logs = traces()
+            logs[0][7][field] = 1000
+            self.report(1, logs)
+        logs = traces()
+        logs[2] = traces(trial=2)[2]
+        self.report(1, logs)
+        first = traces("1")[0]
+        second = traces("1", trial=2)[0]
+        for r in second:
+            r["session"] = first[0]["session"]
+        self.report(1, [resequence(first[:-1] + second[3:])])
+        self.report(1, [resequence(first[:-1] + [dict(r) for r in first[3:]])])
+
+    def test_disconnected_or_changed_path(self):
+        for side, event, code in (("in", "disconnect", "gatt_0"), ("app", "route", "path_12"),
+                                  ("out", "status", "retry"), ("in", "release", "freed")):
+            logs = traces("12")
+            rows = logs[0]
+            rows.insert(10, dict(rows[0], side=side, event=event, code=code))
+            resequence(rows)
+            self.report(1, logs)
+        logs = traces("12")
+        rows = logs[0]
+        rows.insert(3, dict(rows[0], side="out", event="status", code="retry"))
+        self.report(1, [resequence(rows), logs[1]])
+
+    def test_session_boundaries_never_supply_missing_steps(self):
+        first = traces("1")[0]
+        second = traces("1", trial=2)[0]
+        self.report(2, [first + second])
+        self.report(0, [first + second], last=True)
+        self.report(1, [first + second[:-1]], last=True)
+        self.report(2, [first + second + first], last=True)
+        # Old and new sessions have complementary gaps, even with identical digests.
+        for r, old in zip(second, first):
+            r["ref"] = old["ref"]
+        del first[5]
+        del second[8]
+        self.report(1, [resequence(first) + resequence(second)], last=True)
+
+    def test_private_values_stay_private_on_errors_and_success(self):
+        rows = traces("1")
+        rows[0][0]["ignored"] = "DE:AD:00:00:00:00 mesaj_secret"
+        self.report(0, rows, result().replace("result=ok", "result=ok extra=mesaj_secret"))
+        self.report(2, ["{mesaj_secret DE:AD"])
+        self.report(2, [rows[0]], result().replace("selected=A", "selected=mesaj_secret"))
+        stream = io.StringIO()
+        with redirect_stderr(stream), redirect_stdout(stream), self.assertRaises(SystemExit):
+            verify.main(["mesaj_secret", "privat", "privat"])
+        self.assertNotRegex(stream.getvalue(), "mesaj_secret|privat")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--demo"]:
+        for pick, route, fixed in (("A", "123", True), ("B", "32", False)):
+            print("\nSIMULARE · date fictive")
+            code = execute(pick, result(pick), traces(route, pick, fixed, 3))
+            if code != (0 if fixed else 1):
+                raise SystemExit(1)
+    else:
+        unittest.main()

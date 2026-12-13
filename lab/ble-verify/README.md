@@ -1,0 +1,61 @@
+# Pe unde au trecut cele două SOS-uri de exercițiu?
+
+Verifică local **o singură rundă** cu unul, două sau trei relee. A, B și dispeceratul din [ble-hop](../ble-hop/README.md) sunt trei roluri pe același aparat. [Releele](../ble-route/README.md) duc fiecare cadru până la capăt și îl întorc spre acel aparat. Verificatorul citește fișiere. Nu pornește Bluetooth, ADB sau conexiuni de rețea.
+
+## Încearcă fără aparate
+
+Din rădăcina proiectului, cu Python 3 și biblioteca standard, rulează
+
+```sh
+python3 -B lab/ble-verify/test_verify.py --demo
+python3 -B lab/ble-verify/test_verify.py
+```
+
+Prima comandă arată două **simulări**. Pe traseul fix R1 → R2 → R3, A vede **Alertă preluată**, iar B vede **Alertă primită**. În exemplul automat R3 → R2, B vede preluarea. R1 a anunțat o cale, dar nu apar cadre pe el. A doua comandă rulează testele. Datele fictive se șterg la încheiere.
+
+## Verifică o probă salvată
+
+1. Pentru fiecare rundă pornește o sesiune nouă pe **fiecare** releu. Păstrează același total și câte un număr distinct. Folosește fie ordine fixă de la R1 până la ultimul număr, fie mod automat cu un singur capăt. Poți schimba aleatoriu ordinea aparatelor între runde. Alegerea automată a căii poate sări peste relee.
+2. Rulează o singură dată perechea de SOS-uri la rece. Alege A sau B după ce ambii au primit confirmarea primirii. Salvează în `rezultat.txt` linia brută `RESULT` din VoostHop sau ieșirea unei comenzi individuale [hop.py](../ble-hop/hop.py). Păstrează și expirările. Verificatorul acceptă jurnalul brut al acelei runde, inclusiv `START`, și ignoră rezumatul statistic al scriptului. O serie întreagă e ambiguă.
+3. Oprește releele și păstrează câte un [export JSONL](../ble-route/README.md#comenzi-adb-prin-cablu) pentru fiecare, inclusiv cele pe care bănuiești că nu a trecut nimic. Salvează seturile în directoare private separate. Nu adăuga exporturile în Git.
+4. Din rădăcina proiectului folosește una dintre comenzile de mai jos, cu propriile căi. Litera reprezintă preluarea așteptată. Ordinea fișierelor JSONL nu contează.
+
+```sh
+python3 lab/ble-verify/verify.py A rezultat.txt r1.jsonl
+python3 lab/ble-verify/verify.py B rezultat.txt r2.jsonl r1.jsonl
+python3 lab/ble-verify/verify.py A rezultat.txt r1.jsonl r2.jsonl r3.jsonl
+```
+
+**Mai multe sesiuni în același fișier.** Exportul poate păstra și porniri vechi. Verificatorul refuză implicit un asemenea fișier. Numai dacă ai urmărit proba și știi că ultima pornire de pe fiecare releu îi aparține, folosește
+
+```sh
+python3 lab/ble-verify/verify.py --last B rezultat.txt r1.jsonl r2.jsonl r3.jsonl
+```
+
+`--last` ia ultimul bloc local din fiecare fișier, în ordinea înregistrării. O sesiune finală trunchiată rămâne incompletă. Verificatorul nu caută o reușită mai veche. Refuză blocurile intercalate, iar pentru sesiunea aleasă cere început, oprire, configurație constantă și secvență continuă de la 1. Timpul local nu poate merge înapoi. Dacă lipsesc ultimele scrieri, repetă exportul. Pentru o probă mai veche folosește exporturile păstrate la încheierea ei. Dacă nu poți delimita proba, repet-o în sesiuni noi.
+
+## Cum citești raportul
+
+| Observație | Ce poți spune |
+| --- | --- |
+| Rută completă pe relee | Toate cele cinci cadre au dovezi de dus și retur prin fiecare releu configurat. |
+| Scurtătură verificată | Aceleași verificări au trecut pe o cale automată mai scurtă. Raportul arată care relee au participat. |
+| Anunț fără trafic | Aplicația a înregistrat o cale disponibilă. Lipsesc cadrele. Nici emisia radio a anunțului nu se poate dovedi doar din această înregistrare. |
+| Jurnal incomplet | Un pas lipsește, ordinea e incertă sau exporturile nu descriu același schimb. Traseul indicat la intrare rămâne o indicație până la verificarea tuturor pașilor. |
+| Fără confirmare | SOS-ul a fost inițiat. Până la sfârșitul observației terminalul nu a confirmat primirea. La **SOS în așteptare** trimiterea nu a început. Lipsa rezultatului lasă starea necunoscută. |
+
+Codul de ieșire **0** cere simultan o rută completă și confirmarea selectivă așteptată, cu două cazuri și zero cadre respinse. **1** indică o scurtătură, o probă incompletă sau un control negativ. **2** indică argumente, date ori selecții invalide sau ambigue. Cele două părți ale raportului sunt independente. Un retur consemnat pe toate releele se poate termina fără confirmare pe terminal.
+
+## Ce anume corelăm
+
+- **Între relee** urmărim intern aceeași amprentă scurtă a cadrului criptat, slotul A/B, direcția, porturile de retur și porțiunea de traseu rămasă. De exemplu, pentru R3 → R1 → R2 trebuie să existe intrarea efectivă pe R3, trecerea pe R1 spre R2 și sosirea pe R2. Pe intermediari cerem în ordine primire, trimitere, scriere reușită, răspuns, punere în coada de retur și ultima notificare reușită. La capăt cerem primirea, coada și notificarea. Evenimentele unor cadre distincte se pot intercala.
+- **Într-o singură sesiune** așteptăm exact cinci cadre distincte în ordinea terminalului grupat. Cele două SOS-uri A și B sunt urmate de răspunsurile pentru A și B, apoi de încă un răspuns pentru cel ales. Releele nu citesc mesajul. Semnificația răspunsurilor vine din rezultatul terminalului. Repetările, cadrele în plus, schimbarea căii sau o întrerupere între cadre împiedică validarea. O sesiune poate cuprinde mai multe runde chiar dacă apare o singură pornire. Verificatorul nu încearcă să extragă din ea un grup convenabil de cinci cadre.
+- **Pe terminal** verificăm separat cele două cazuri, primirile, alegerea și preluarea exclusiv pe A sau pe B. Durata până la primire pornește de la trimiterea comună. Reacția începe după ultima primire, iar returul preluării începe la acțiunea operatorului. Durata observației include și stabilirea legăturii. [Definițiile timpilor](../ble-hop/PROBE.md) folosesc ceasul terminalului.
+
+**Limita esențială.** Rezultatul terminalului nu conține amprentele releelor, iar jurnalele releelor nu conțin numărul rundei terminalului. Sesiunile sunt locale. Operatorul asociază fișierele prin izolarea probei. Un rezultat din altă rundă cu aceeași alegere și evenimente compatibile poate fi imposibil de deosebit. Același risc există la fragmente fără delimitare observabilă sau la un releu fără trafic. Nu se aliniază ceasurile aparatelor. Amprentele trunchiate se pot ciocni, iar etichetele R1–R3 nu autentifică aparatele. Raportul nu dovedește ordinea fizică, caracterul aleatoriu, distanța sau acoperirea radio.
+
+## Probe și proveniență
+
+[Testele](test_verify.py) generează local date fictive pentru preluarea A și B, cu unul până la trei relee, în ordine fixă și în toate permutările automate complete. Includ scurtături, sesiuni amestecate sau trunchiate, evenimente lipsă pe fiecare releu, răspuns greșit, lipsa unei confirmări și verificarea că informațiile private nu se afișează. Aceste probe verifică citirea și interpretarea exporturilor simulate. Nu s-au efectuat măsurători fizice.
+
+La cererea lui Radu, OpenAI Codex (GPT-6.3 Astra) a scris în acest repo [verificatorul](verify.py), testele, datele sintetice și ghidul. Contractele citite la versiunea `a58f171` provin din [jurnal](../../chain/src/TraceLog.java), [releu](../ble-route/src/Relay.java), [roluri](../ble-route/src/Plan.java), [client](../ble-hop/src/Main.java), [runda A/B](../ble-hop/src/Trial.java), [controlul terminalului](../ble-hop/hop.py) și [transportul Android](../../android/src/). Instrumentul folosește exclusiv biblioteca standard Python, verificată local cu CPython 3.12.3 (PSF License Version 2). Nu se redistribuie alte componente.
