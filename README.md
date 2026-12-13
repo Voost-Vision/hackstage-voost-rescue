@@ -26,9 +26,9 @@ Cu **Voost Rescue Mesh**, ții apăsat **SOS** două secunde. Telefoanele volunt
 
 ## Cum ajunge un SOS prin mulțime
 
-- **Participantul** poate cere ajutor pentru sine sau pentru altcineva. Pe Android poate include [poziția de la momentul SOS](docs/adr/0003-pozitie-la-sos.md). Alerta pleacă și fără locație.
+- **Participantul** ține apăsat [**SOS** două secunde](docs/adr/0005-un-singur-sos.md). Pe Android, prin Bluetooth, telefonul cere permisiunea dacă e nevoie și include automat poziția. Alerta pleacă imediat. Dacă poziția întârzie, telefonul poate completa același caz o singură dată în primele 30 de secunde, cât aplicația rămâne în prim-plan.
 - **Voluntarul** își poate activa telefonul ca releu. Acesta transmite mesajul criptat mai departe, fără să afișeze motivul sau poziția. Organizatorul poate instala și relee proprii.
-- **Operatorul** vede cazuri distincte chiar când două persoane trimit din același loc. Pe [harta offline](network/mac/README.md) vede punctul inițial cu precizia estimată sau **Fără locație**. El alege ce caz preia.
+- **Operatorul** vede cazuri distincte chiar când două persoane trimit din același loc. Poate prelua orice caz imediat. [Harta offline](network/mac/README.md) arată punctul primit și precizia estimată. Un punct obținut mai târziu apare ca **Poziție după SOS**, cu întârzierea, fiindcă persoana s-a putut deplasa.
 
 Dacă legătura se întrerupe, telefonul păstrează [ultima stare confirmată](docs/adr/0001-primire-si-preluare.md) și reîncearcă timp de 120 de secunde. **Fără confirmare** înseamnă că încă nu știm dacă mesajul a ajuns. Butonul **Reia aceeași alertă** păstrează același caz.
 
@@ -55,8 +55,9 @@ Dacă legătura se întrerupe, telefonul păstrează [ultima stare confirmată](
 
 ## Ce am verificat pe aparate reale
 
-| Probe din 12 decembrie 2026 | Rezultate observate |
+| Probe din 12–13 decembrie 2026 | Rezultate observate |
 | --- | --- |
+| [Un singur SOS pe Motorola și poziția pe Mac](docs/PROBE.md#un-singur-sos-pe-motorola-și-poziția-pe-mac) | La #47 telefonul a inclus punctul direct. La #48 și #49 a completat aceeași fișă. La #49 telefonul a confirmat preluarea după **3,638 s** și punctul după **4,239 s**. |
 | [Confirmarea pe Motorola](docs/PROBE.md#două-relee-automate-și-confirmarea-pe-motorola) | În cazul nr. 20, telefonul a afișat primirea după **2,8 s** și preluarea după **6,3 s** de la SOS. Al doilea timp include reacția operatorului. Mesajul a plecat fără locație. |
 | [Poziție reală la SOS](docs/PROBE.md#contactul-cu-stația-și-primul-sos-cu-poziție-reală--12-decembrie-2026) | În cazul nr. 17, dispeceratul a primit punctul de pe Motorola, cu o precizie estimată de telefon de **±8 m**. Harta stradală a fost disponibilă local. Telefonul a confirmat și preluarea. |
 | [Motorola → trei relee Sunmi → MacBook](docs/PROBE.md#traseu-impus-și-retur-demonstrat) | În cazul nr. 3, telefonul a confirmat primirea după **3,4 s** și preluarea după **294,1 s** de la trimitere. Al doilea timp include pauza, reacția operatorului și reluarea. |
@@ -65,7 +66,9 @@ Dacă legătura se întrerupe, telefonul păstrează [ultima stare confirmată](
 
 Într-o [probă fără răspuns](docs/PROBE.md#alegerea-automată-și-proba-fără-răspuns), ultima tabletă indica o conexiune, deși Mac-ul căuta releul. În [altă probă](docs/PROBE.md#t2-regăsește-traseul-și-trece-de-la-doi-pași-la-unul), un releu a găsit o rută după repornirea manuală a Bluetooth. La următoarea întrerupere a trecut singur de la doi pași la unul. Acoperirea într-o mulțime reală rămâne de măsurat. Pe iPhone am verificat fluxul [în simulator](docs/PROBE.md#ios-în-simulator).
 
-În [ultimele probe cu T3 la capăt](docs/PROBE.md#schimbarea-capătului-de-la-t1-la-t3), operatorul a preluat cazurile #21–#24. Participantul a confirmat preluarea pe telefon la #21. După #24, stația a pierdut legătura pentru aproximativ 96 de secunde. Remedierile ulterioare au fost testate în simulare și necesită o nouă probă radio.
+În [probele cu T3 la capăt](docs/PROBE.md#schimbarea-capătului-de-la-t1-la-t3), operatorul a preluat cazurile #21–#24. Participantul a confirmat preluarea pe telefon la #21. După #24, stația a pierdut legătura pentru aproximativ 96 de secunde. Remedierile ulterioare au fost testate în simulare și necesită o nouă probă radio.
+
+În [probele #39–#46](docs/PROBE.md#poziția-în-cazurile-3946), stația a primit toate cele opt alerte. Doar prima conținea o poziție. Versiunea folosită atunci cerea o acțiune separată înainte de fiecare SOS și nu putea completa cazul după trimitere. Nu știm de ce a lipsit punctul la fiecare încercare. În cele trei probe ulterioare cu [localizare automată](tests/late-fix/README.md), Motorola avea deja permisiunea precisă. Disponibilitatea și precizia poziției depind de telefon și de locul în care se află.
 
 Pentru un [prim pilot](docs/FEZABILITATE-FESTIVAL.md) propunem o zonă delimitată, cu participanți înscriși, relee Android verificate de organizator și un operator la stație. Am măsura câte alerte ajung și câte răspunsuri se întorc după întreruperi.
 
@@ -83,7 +86,7 @@ Descarcă proiectul din **Code → Download ZIP**, dezarhivează-l și deschide 
 
 **Responsabil de proiect** — Radu
 
-Echipa a stabilit scenariul și deciziile de produs. Radu a condus probele din sală și a operat dispeceratul. OpenAI Codex (GPT-6.3 Astra) a contribuit la cod, interfețe, simulări, teste, configurarea aparatelor, analiza jurnalelor, documentație, grafică, animație și muzică. OpenAI Codex (GPT-6.2 Sol) a adăugat [reconectarea Mac la capătul cunoscut și probele aferente](network/mac/radio/README.md). Capturile provin din simulatorul aplicației, din proba hărții și din exercițiul 3D al proiectului.
+Echipa a stabilit scenariul și deciziile de produs. Radu a condus probele din sală și a operat dispeceratul. OpenAI Codex (GPT-6.3 Astra) a contribuit la cod, interfețe, simulări, teste, configurarea aparatelor, probele autorizate prin USB, analiza jurnalelor, documentație, grafică, animație și muzică. OpenAI Codex (GPT-6.2 Sol) a adăugat [reconectarea Mac la capătul cunoscut și probele aferente](network/mac/radio/README.md), a verificat ghidurile și a reprodus în simulare [întârzierea confirmărilor când alternează alerta și punctul ulterior](chain/tests/central-resume/README.md) și [întreruperea localizării la primul dialog Bluetooth](tests/phone-fix/README.md). Capturile provin din simulatorul aplicației, din proba hărții și din exercițiul 3D al proiectului.
 
 <details>
 <summary>Biblioteci, date, licențe și contribuții pe componente</summary>

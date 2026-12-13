@@ -70,7 +70,7 @@ Am verificat ambele probe C cu AddressSanitizer și UndefinedBehaviorSanitizer. 
 
 1. Dezactivează Wi-Fi, datele mobile și celelalte rute. Scoate cablurile de date. Lasă Bluetooth activ. Cu un releu simplu, ecou sau intermediar în apropiere, stația trebuie să rămână în căutare.
 2. Pornește capătul BLE și permite accesul la Bluetooth pe Mac. Verifică dacă macOS vede împreună serviciul din anunț și ruta din răspunsul la scanare. Dacă vede numai serviciul, stația continuă căutarea.
-3. Trimite A și B de la același reper fictiv. După confirmarea primirii pe ambele telefoane, oprește capătul, preia doar A și verifică ambele telefoane. Așteaptă două expirări ale căutării, repornește capătul și urmărește `registered`. Compară cu tabelul. Repetă după resetare cu B. Notează separat timpul până la primire și până la preluare pe fiecare telefon, inclusiv încercările fără răspuns.
+3. Trimite de pe A și B din același loc. În rolul individual Android prin BLE, fiecare telefon cu permisiune poate transmite propria poziție reală. După confirmarea primirii pe ambele telefoane, oprește capătul, preia doar A și verifică ambele telefoane. Așteaptă două expirări ale căutării, repornește capătul și urmărește `registered`. Compară cu tabelul. Repetă după resetare cu B. Notează separat timpul până la primire și până la preluare pe fiecare telefon, inclusiv încercările fără răspuns.
 4. Oprește radioul stației în cursul unei reconectări. Verifică dacă rămâne oprit până la o nouă pornire.
 
 ## Surse și contribuții

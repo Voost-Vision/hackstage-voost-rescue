@@ -8,7 +8,7 @@ Mesajul prin care un participant cere ajutor în exercițiu.
 
 **Locul SOS**
 
-Poziția disponibilă când participantul trimite **SOS cu locație**. Cercul de pe hartă arată precizia estimată de telefon.
+Poziția pe care telefonul o include automat când participantul trimite **SOS**, dacă are permisiunea și un punct recent. Cercul de pe hartă arată precizia estimată de telefon.
 
 **Poziție după SOS**
 

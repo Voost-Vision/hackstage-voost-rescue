@@ -2,7 +2,7 @@
 
 [Prezentarea proiectului](../README.md) · [Probă locală fără echipamente](#încearcă-offline-într-un-minut) · [Configurare](#pe-telefon-și-la-stație)
 
-**Exercițiu cu alerte fictive.** Aplicația nu contactează serviciile de urgență. Pe Android, dacă alegi să incluzi locația, operatorul vede coordonatele reale ale telefonului. Ele rămân în cazul salvat la stație până la resetare. Pentru o demonstrație fără date reale, omite acest pas.
+**Exercițiu cu alerte fictive.** Aplicația nu contactează serviciile de urgență. Pe Android, cu permisiunea de localizare acordată, SOS-ul individual prin Bluetooth poate transmite automat coordonatele reale ale telefonului. Ele rămân în cazul salvat la stație până la resetare. Pentru o demonstrație cu date fictive folosește [simulatorul](#încearcă-offline-într-un-minut).
 
 ## Demonstrație prin Bluetooth cu un MacBook
 
@@ -10,7 +10,10 @@ La prima utilizare, [configurează rolurile și codurile](#pe-telefon-și-la-sta
 
 Pregătește o dată [harta stradală offline](../network/mac/README.md#pregătirea-hărții) și actualizează stația înaintea telefonului. Deschide [harta SOS în Chrome](../network/mac/README.md) pe același Mac cu stația. Pe o singură Sunmi alege **Automat → Capăt → Mac BLE** și ține-o lângă operator. Pe celelalte alege **Automat → Releu → Dispecerat**. Poți inversa ordinea lor. [Pornește releele](../chain/README.md#demonstrație-prin-bluetooth-cu-un-macbook) și verifică **Releu conectat** pe Mac. Pe telefonul configurat alege **Bluetooth** și traseul automat. În modul avion reactivează Bluetooth pe fiecare aparat. Stația și telefonul nu au nevoie de internet pentru această probă.
 
-Pentru un punct pe hartă, apasă **Include locația** pe Android, acordă permisiunea și așteaptă **Poziție pregătită**. Ține apăsat **SOS** două secunde. Mesajul pleacă și fără poziție. Pe POS-urile traversate, verde înseamnă mesaj și albastru răspuns. În Chrome verifică numărul cazului și [locul SOS](adr/0003-pozitie-la-sos.md) cu precizia estimată sau **Fără locație**, apoi apasă **Preiau cazul**. Verifică pe telefon **Alertă primită** și apoi **Alertă preluată**. Pentru o nouă demonstrație apasă **Altă probă**. După simpla primire, **Înapoi la SOS** suspendă încercările de pe telefon și lasă cazul pe Mac. Poți reveni la el înainte să trimiți o alertă nouă.
+1. Pe Android, ține apăsat [**SOS** două secunde](adr/0005-un-singur-sos.md). Cu tastatura poți apăsa Enter pe **SOS**, apoi **Trimite SOS**. Încercarea începe imediat ce închei gestul. La prima utilizare, Android poate cere acces la dispozitivele din apropiere pentru Bluetooth, apoi permisiunea de localizare în timpul utilizării. În interior, poziția poate întârzia sau poate fi imprecisă.
+2. Ține aplicația în prim-plan. Pe POS-urile traversate, verde înseamnă mesaj și albastru răspuns. În Chrome verifică numărul cazului și apasă **Preiau cazul**. Pe telefon verifică **Alertă primită** și apoi **Alertă preluată**. Dacă operatorul a preluat imediat, poți vedea direct preluarea.
+3. Pe același caz verifică [punctul și precizia](adr/0004-sos-cu-locatie.md). Dacă punctul a venit mai târziu, apare **Poziție după SOS** și întârzierea. Telefonul are cel mult 30 s de la trimiterea inițială pentru a completa cazul, inclusiv după preluare. Confirmarea preluării nu dovedește și primirea punctului. Dacă telefonul nu a obținut o poziție sau răspunsul întârzie, citește rezultatul separat în jurnalul de pe telefon.
+4. Pentru o nouă demonstrație apasă **Altă probă**. După simpla primire, **Înapoi la SOS** suspendă încercările de pe telefon și lasă cazul pe Mac. Poți reveni la el înainte să trimiți o alertă nouă. Trecerea în fundal sau la altă probă încheie definitiv completarea cu poziția.
 
 În [probele fizice](PROBE.md#dispecerat-mac-prin-bluetooth) am observat atât confirmări, cât și o întrerupere prelungită în care tableta indica greșit că stația era conectată. Verifică și Mac-ul înainte de demonstrație. Dacă un caz rămâne neconfirmat, **Reia aceeași alertă** după revenirea legăturii.
 

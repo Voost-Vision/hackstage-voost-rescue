@@ -1,10 +1,14 @@
 # Hartă SOS pe MacBook · exercițiu prin Bluetooth
 
-Operatorul vede în Chrome alertele de exercițiu primite prin Bluetooth. Când participantul alege să includă poziția, harta arată locul de la SOS și precizia estimată. Exercițiul nu contactează serviciile de urgență.
+Operatorul vede în Chrome alertele de exercițiu primite prin Bluetooth. Harta arată un singur punct primit de la participant, cu precizia estimată. **Poziție după SOS** indică o completare ulterioară și întârzierea, fiindcă persoana s-a putut deplasa. Exercițiul nu contactează serviciile de urgență.
 
 ## Pregătirea hărții
 
-Actualizează întâi stația. O stație veche ignoră noul format de cerere chiar dacă telefonul trimite fără poziție. Înainte de demonstrație, din rădăcina proiectului, cu internet pentru descărcarea inițială, rulează o singură dată
+În [probele cu Motorola și Sunmi](../../docs/PROBE.md#un-singur-sos-pe-motorola-și-poziția-pe-mac) am verificat punctul pe harta locală atât înainte, cât și după preluarea cazului.
+
+Actualizează întâi stația, inclusiv serviciul local, consola și paginile din Chrome. O stație care știe numai repere ignoră cererea geografică. O stație care recunoaște deja punctul de la SOS, dar nu cunoaște completarea, poate prelua alerta și ignoră punctul ulterior. Vezi [compatibilitatea](../../docs/TRANSPORT.md#un-punct-după-sos).
+
+Pregătește o singură dată harta din rădăcina proiectului. Descărcarea inițială necesită internet.
 
 ```sh
 python3 -B network/mac/maps/prepare.py
@@ -12,7 +16,7 @@ python3 -B network/mac/maps/prepare.py
 
 [Utilitarul](maps/prepare.py) descarcă OpenLayers și extrasul vectorial România de la Geofabrik. Scrie în `build/offline-map/` străzile pentru București și împrejurimi. Poți pregăti alt dreptunghi inclus în extras cu `--bounds VEST SUD EST NORD` în grade sau toată țara cu `--all`. Cu fișierele deja descărcate folosește `--source CALE.mbtiles --ol CALE.tgz`. Pentru o altă pregătire folosește `--output` cu un director nou. Pe calculatorul de prezentare păstrează pachetul complet în `build/offline-map/` înainte de a porni serviciul.
 
-În timpul exercițiului, [serviciul](maps/atlas.py) livrează străzi, stiluri și biblioteci numai de pe Mac. Nu trimite coordonatele la un furnizor. Fără pachet sau în afara zonei lui, citește coordonatele din fișă. Un caz fără poziție nu are marcaj. Nici centrul zonei de hartă, nici un reper dintr-o rundă veche nu înlocuiesc poziția telefonului.
+În timpul exercițiului, [serviciul](maps/atlas.py) livrează străzi, stiluri și biblioteci numai de pe Mac. Nu trimite coordonatele la un furnizor. Fără pachet sau în afara zonei lui, citește coordonatele din fișă. La selectarea unui caz fără punct, harta revine la vederea de ansamblu, fără marcaj sau mesaj despre absența poziției. Centrul hărții nu indică locul participantului.
 
 ## Pornește stația
 
@@ -47,8 +51,8 @@ Pentru o rundă fără cazuri deschise, `--participant-a` se poate adăuga la co
 ## Demonstrație de un minut
 
 1. Lângă Mac alege pe o singură Sunmi **Automat → Capăt → Mac BLE**. Pe celelalte alege **Automat → Releu → Dispecerat**. Pornește releele și semnalul luminos. Etichetele T1–T3 sunt pentru identificare. [Pregătirea tabletelor](../../chain/README.md) explică permisiunile. Scoate cablurile dacă dorești să arăți funcționarea pe baterie.
-2. Pe telefon verifică **Bluetooth** și **Traseu Bluetooth · Automat**. Pe Android, pentru o singură poziție reală, apasă **Include locația**, permite poziționarea în prim-plan și așteaptă **Poziție pregătită**. Poți renunța sau trimite direct fără locație. Ține apăsat **SOS** două secunde. Pe tabletele traversate, verde înseamnă mesaj și albastru răspuns. Citirea unei culori confirmă doar evenimentul local.
-3. Verifică noul număr de caz pe hartă și **Alertă primită** pe telefon. Selectează cazul după număr când apar mai multe în același loc. Folosește **+**, **−** și **Recentrează pe locul SOS**. Cercul reprezintă precizia estimată a poziției, cu o vechime de maximum 30 s la trimitere. Un punct din interiorul clădirii poate fi imprecis sau indisponibil. **Fără locație** permite preluarea normală. Nu se urmărește deplasarea ulterioară.
+2. Pe telefon verifică **Bluetooth** și **Traseu Bluetooth · Automat**. Pe Android ține apăsat **SOS** două secunde. Dacă Android cere permisiunea, permite localizarea în timpul utilizării. Telefonul include automat poziția disponibilă. Pe tabletele traversate, verde înseamnă mesaj și albastru răspuns. Citirea unei culori confirmă doar evenimentul local.
+3. Verifică noul număr de caz pe hartă și **Alertă primită** pe telefon. Selectează cazul după număr când apar mai multe în același loc. Poți prelua cazul imediat. Dacă poziția întârzie, ține aplicația deschisă pe telefon până la 30 s de la SOS. Punctul poate apărea pe aceeași fișă chiar după preluare. Cercul arată precizia estimată. Vechimea punctului la citire și întârzierea față de SOS sunt durate diferite. Telefonul nu transmite un traseu.
 4. Apasă **Preiau cazul** pentru numărul dorit. Verifică **Alertă preluată** pe telefon. Cronometrul de pe Mac măsoară reacția operatorului. Duratele de pe telefon includ răspunsul de întoarcere.
 5. Pentru următoarea demonstrație apasă pe telefon **Altă probă**. Dacă ai primit doar prima confirmare, **Înapoi la SOS** oprește încercarea pe telefon și păstrează cazul pe Mac. Înainte de o nouă trimitere, **Vezi alerta anterioară** permite revenirea la ea. Nu ai nevoie de o nouă înscriere la fiecare SOS.
 

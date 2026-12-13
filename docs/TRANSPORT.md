@@ -8,7 +8,7 @@
 2. `Desk.receive(slot, packet)` autentifică și validează cererea. Cheia unui caz este perechea **(slot, identificator)**. Două persoane la același reper au cazuri diferite. O copie găsește cazul existent. Stația salvează un caz nou înainte de a răspunde. Dacă salvarea eșuează, nu emite confirmarea.
 3. La fiecare apel valid, `Desk.receive` generează un răspuns autentificat cu starea curentă. După primire, telefonul repetă cererea pentru a afla dacă operatorul a preluat cazul. În pauza legăturii, pe telefon rămâne ultima stare confirmată.
 4. `Phone.confirm(packet, authenticated)` verifică autenticitatea, sensul, slotul, identificatorul curent și indicatorii de stare. Păstrează prima oră locală a fiecărei confirmări. Dacă primul răspuns indică deja preluarea, înregistrează ambele la aceeași oră. O primire întârziată nu anulează preluarea.
-5. Preluarea confirmată, oprirea manuală sau expirarea opresc repetările. Oprirea nu retrage cazul. Un răspuns valid ajuns totuși la `Phone.confirm` poate completa starea și după oprire. Reluarea deschide alte 120 s cu pachetul și ora inițială păstrate.
+5. Preluarea confirmată, oprirea manuală sau expirarea opresc repetarea SOS-ului inițial. După preluare mai poate fi în curs [o singură completare cu poziția](#un-punct-după-sos). Oprirea nu retrage cazul. Un răspuns valid ajuns totuși la `Phone.confirm` poate completa starea și după oprire. Reluarea deschide alte 120 s cu pachetul și ora inițială păstrate.
 
 ## Formatul comun pentru BLE și IP
 
@@ -25,15 +25,24 @@ Un pachet are 64 de caractere ASCII Base64, `^[A-Za-z0-9+/]{62}==$`. Cei 46 de o
 
 ### Cerere cu poziție opțională pe Bluetooth
 
-Participantul individual Android din 0.7 folosește [`sendGeo`](../tests/geo-packet/README.md) când ruta IP este oprită. Pregătirea explicită în prim-plan durează maximum 120 s. La SOS este consumat o singură dată un punct WGS84 cu vechime de maximum 30 s, precizie în metri și vechime în milisecunde. În lipsa lui se transmite un SOS cu poziție absentă. Reluarea, inclusiv după redeschidere, păstrează pachetul inițial și traseul exclusiv BLE.
+Participantul individual Android folosește [`sendGeo`](../tests/geo-packet/README.md) când ruta IP este oprită. Cu permisiunea Android deja acordată, telefonul încearcă să obțină un punct în timpul apăsării pe [**SOS**](adr/0005-un-singur-sos.md). Dacă permisiunea lipsește, telefonul o cere după trimitere. Un punct WGS84 are precizia estimată în metri și vechimea în milisecunde, de cel mult 30 s la citire. Mesajul pleacă la încheierea gestului chiar dacă poziția sau permisiunea întârzie. Reluarea, inclusiv după redeschidere, păstrează pachetul inițial și traseul exclusiv BLE.
 
-Această variantă folosește `v1/geo/{slot}` la dus, același răspuns `v1/reply/{slot}` la întors și tot 64 de caractere pe sens. Identificatorul de 16 octeți se derivă din materialul aleator al cererii. [Formatul complet și compatibilitatea](../tests/geo-packet/README.md) explică diferențele. Actualizează stația înaintea telefonului. Stația nouă înțelege ambele formate, iar cea veche ignoră cererea geografică și când lipsește punctul. Releele existente transportă aceleași fragmente cifrate.
+Această variantă folosește `v1/geo/{slot}` la dus, același răspuns `v1/reply/{slot}` la întors și tot 64 de caractere pe sens. Identificatorul de 16 octeți se derivă din materialul aleator al cererii. Actualizează stația înaintea telefonului. O stație care recunoaște doar reperele ignoră [cererea geografică](../tests/geo-packet/README.md) chiar când lipsește punctul. O stație care acceptă deja cererea geografică, dar nu cunoaște completarea, primește SOS-ul și poate confirma preluarea. Releele transportă aceleași fragmente cifrate.
 
 Starea salvată pe telefon păstrează pachetul cifrat și faptul că exista o poziție. [Jurnalul](../tests/trial-log/README.md) nu include poziția. În dispecerat poziția primită rămâne lizibilă în cazul local până la resetare. [Harta offline](../network/mac/README.md) nu face interogări geografice externe.
 
+### Un punct după SOS
+
+Doar trimiterea unui SOS nou fără punct prin gestul participantului poate deschide fereastra de [30 s](adr/0004-sos-cu-locatie.md). Citirea poziției cere permisiune Android. Termenul curge de la SOS, inclusiv cât se cere permisiunea și cât se așteaptă răspunsul. La oprirea localizării, ieșirea din prim-plan ori reluarea alertei, telefonul abandonează definitiv această fereastră. Un mesaj deja trimis poate fi în tranzit.
+
+1. Telefonul pregătește [un singur pachet suplimentar](../tests/late-fix/README.md), cu o cheie separată și identificatorul cazului inclus în datele autentificate. Așteaptă confirmarea primirii SOS-ului înainte să trimită acest pachet.
+2. Până la preluare, încercările alternează cu SOS-ul inițial. După preluare se mai poate trimite doar completarea. Telefonul încearcă de cel mult 30 de ori în fereastra inițială. Păstrează numai în memorie pachetul suplimentar, pe care îl abandonează și la confirmarea punctului.
+3. Stația acceptă un punct doar pe cazul primit din acel slot, dacă lipsește poziția și au trecut mai puțin de 30 s de la primirea locală. Verifică și întârzierea trimisă de telefon. Păstrează numărul, momentul primirii și preluarea. O copie identică poate primi din nou răspunsul. Ceasurile celor două aparate pot diferi.
+4. Răspunsul de tip 2 conține amprenta de 16 octeți a pachetului suplimentar și starea preluării. Numai acest răspuns poate confirma poziția ulterioară pe telefon. Amprenta și orele permit verificarea unui răspuns întârziat și după redeschidere. Operatorul vede **Poziție după SOS** și întârzierea la obținerea punctului pe telefon, separat de vechimea estimării.
+
 ## Roluri și legătura cu aplicația
 
-[Pagina locală](../web/index.html) folosește Web Crypto și stocare locală. [Android](../android/src/MainActivity.java) și [iOS](../ios/Voost/VoostApp.swift) expun `window.Voost` înainte de încărcare. Apelurile sunt asincrone. În browser, fără această interfață, pagina pornește simularea cu pachete în memorie.
+[Pagina locală](../web/index.html) folosește Web Crypto și stocare locală. [Android](../android/src/MainActivity.java) și [iOS](../ios/Voost/VoostApp.swift) expun `window.Voost` înainte de încărcare. Răspunsurile radio sosesc asincron. Pentru [localizare pe Android](../tests/phone-fix/README.md#contract-pentru-pagina-ambalată), pagina citește sincron numai punctul deja disponibil. În browser, fără această interfață, pagina pornește simularea cu pachete în memorie.
 
 | `configure(role)` | Rol și efect |
 | --- | --- |
@@ -43,7 +52,7 @@ Starea salvată pe telefon păstrează pachetul cifrat și faptul că exista o p
 | `3` | Ecranul de releu. Pornirea cere acord. Nu se înregistrează un port 3 pe radio. |
 | `4` | Android grupează porturile 0, 1 și 2 pe o legătură pentru proba cu două dispozitive sau măsurare. Fără IP direct. `Voost.ios = true` ascunde ambele opțiuni. |
 
-- `setActive(slot, enabled, until)` controlează numai participantul separat, după `configure`. La trimitere, reluare sau restaurarea unei încercări active, pagina transmite `true` și termenul absolut în milisecunde de la epoca Unix. La oprire, expirare sau confirmarea preluării transmite `false, 0`. Clientul BLE și ruta IP directă se închid în fundal. La revenire se pot redeschide dacă termenul nu a trecut.
+- `setActive(slot, enabled, until)` controlează numai participantul separat, după `configure`. La trimitere, reluare sau restaurarea unei încercări active, pagina transmite `true` și termenul absolut în milisecunde de la epoca Unix. După preluare rămâne activă numai fereastra unei eventuale completări pe BLE. Când nu mai are nimic de trimis sau de așteptat, pagina transmite `false, 0`. Clientul BLE și ruta IP directă se închid în fundal. La revenire se pot redeschide pentru mesajul inițial dacă termenul acestuia nu a trecut.
 - În Android, pentru proba de distanță, `configureProbe(enabled, stamp)` cere rolul 4 sau închiderea lui. `stamp` este un întreg pozitiv nou la fiecare configurare. Aplicația adaugă aceeași valoare ca ultim argument la `meshFrame`, `meshLink` și `meshSignal`. În acest mod pagina acceptă doar evenimentele sesiunii curente cu radioul activ. Astfel, o legătură veche nu poate valida pornirea unei noi căutări. Alte moduri și implementările anterioare pot omite acest argument.
 - `send(port, slot, packet)` pleacă de la portul participantului ori de la 2. Gazda livrează un pachet complet prin `window.meshFrame(port, slot, packet, via)`, cu portul destinației și `via` egal cu `ble` sau `ip`. Simularea locală omite sursa.
 - `setRelay(boolean)` permite sau oprește retransmiterea, inclusiv pe un participant voluntar. `setRoute(endpoint)` configurează adresa de bază pentru participant și releu. Șirul gol dezactivează IP. Resetarea oprește retransmiterea și șterge adresa și runda locală. Istoricul măsurătorilor se șterge separat.
@@ -54,6 +63,8 @@ Starea salvată pe telefon păstrează pachetul cifrat și faptul că exista o p
 Rezultatul boolean din `Phone.confirm` indică o schimbare de stare. Separat, în fereastra activă, funcția apelează `authenticated` și pentru o primire validă repetată. Numai pentru un răspuns BLE al participantului separat, pe aceeași sesiune și legătură, pagina apelează `Voost.confirmed(slot, packet)` cu pachetul exact. Un răspuns IP poate actualiza ecranul fără a valida legătura BLE.
 
 Clientul compară pachetul cu răspunsurile recente ale legăturii curente. Schimbarea releului se face între pachete, la repetarea unei cereri. [Android](../android/CENTRAL.md) reține până la opt răspunsuri și poate căuta o alternativă după 7 s fără confirmare. În modul automat al participantului exclusiv BLE din 0.6, fiecare răspuns autentic oprește căutarea și amână o nouă căutare cu 12 s. Dacă răspunsurile dispar dar legătura rămâne deschisă, clientul poate încerca o altă ramură în timpul retransmiterilor. Pentru un participant cu adresă IP sau cu lungimea impusă se păstrează ruta confirmată până la deconectare. [iOS](../ios/Tests/RELEE.md) reține până la trei răspunsuri, poate căuta după 6 s de trimiteri repetate și amână căutarea cu 12 s la validare. Această selecție nu se aplică stației sau rolului grupat.
+
+În modul automat, pe participantul Android, alternarea SOS-ului cu poziția nu repornește măsurarea duratei fără răspuns. Un intermediar nu poate citi conținutul. El urmărește separat două serii de retransmiteri pe fiecare canal. Vezi [probele de recuperare la pierderea notificărilor](../chain/tests/central-resume/README.md).
 
 ## Cadre BLE
 

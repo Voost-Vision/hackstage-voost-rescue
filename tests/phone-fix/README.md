@@ -1,20 +1,22 @@
-# SOS cu locație pe Android
+# Poziția la SOS pe Android
 
-În [exercițiu](../../docs/adr/0004-sos-cu-locatie.md) poți trimite un singur punct de pe telefon. SOS-ul pleacă și când poziția lipsește. **Numai dispeceratul poate confirma înregistrarea punctului.** Primirea alertei, preluarea ei și confirmarea poziției ulterioare sunt trei informații distincte.
+În [exercițiu](../../docs/adr/0005-un-singur-sos.md), telefonul poate transmite automat un singur punct pentru fiecare alertă. SOS-ul pleacă și când poziția lipsește. **Numai dispeceratul poate confirma înregistrarea punctului.** Primirea alertei, preluarea ei și confirmarea poziției ulterioare sunt trei informații distincte.
 
-## Probă pe telefon după integrarea paginii
+## Probă pe telefon
 
 1. Pe Android 12 sau mai nou alege **Participant**, codul individual A sau B și **Doar Bluetooth**. Ține aplicația în prim-plan. Simularea, măsurarea distanței, rolurile grupate, releul, dispeceratul și participantul cu rută IP nu au acces la această funcție.
-2. Ține apăsat **SOS cu locație** două secunde sau folosește confirmarea în doi pași. Cu permisiunea deja acordată, căutarea poate începe chiar la apăsare. Dacă ridici degetul prea devreme, alerta nu pleacă. Poți și să pregătești separat locația până la 120 s, inclusiv timpul petrecut în dialogul Android.
+2. Ține apăsat **SOS** două secunde. Cu permisiunea deja acordată, căutarea poate începe chiar la apăsare. Dacă ridici degetul prea devreme, alerta nu pleacă. Cu tastatura, apasă Enter pe **SOS** și alege **Trimite SOS** sau **Renunță**.
 3. La SOS telefonul poate folosi un punct vechi de cel mult 30 s. Dacă lipsește, încearcă să adauge primul punct nou în primele 30 s după SOS. Dialogul pentru locație poate apărea după trimitere. Poți accepta poziția precisă sau aproximativă ori refuza. Un punct aproximativ poate acoperi o zonă mare.
 4. Poți opri separat completarea. Ieșirea din aplicație o încheie definitiv pentru acest SOS. Revenirea în aplicație și reluarea alertei nu pornesc o nouă căutare. O completare deja expediată poate fi în tranzit.
-5. În proba A/B trimite ambele alerte fără punct. După ambele primiri întrerupe legătura, preia doar A și reconectează. Cât timp mai sunt secunde disponibile, permite pe A completarea după preluare. Verifică **Alertă preluată** pe A, **Alertă primită** pe B și două cazuri la stație. Repetă cu B preluat. Folosește [resetarea exercițiului](../../android/README.md) la final. Evită capturile sau jurnalele cu coordonate.
+5. În proba A/B, folosește două telefoane de test. Dacă Android cere permisiunea, poți lăsa dialogul deschis cât verifici primirile la stație. Întrerupe legătura, preia doar A și reconectează. Dacă fereastra este încă deschisă, permite localizarea pe A. Pentru controlul exact al momentului în care apare poziția folosește și [proba simulată](../late-flow/flow.test.mjs). Verifică **Alertă preluată** pe A, **Alertă primită** pe B și două cazuri la stație. Repetă cu B preluat. Folosește [resetarea exercițiului](../../android/README.md) la final. Evită capturile sau jurnalele cu coordonate.
 
 ## Contract pentru pagina ambalată
 
 [Activitatea Android](../../android/src/MainActivity.java) servește pagina locală `https://mesh.invalid/index.html`. WebView blochează încărcările din rețea și geolocalizarea web. Păstrează politica paginii care exclude cadrele și scripturile externe. Obiectul Android este vizibil tuturor cadrelor încărcate în WebView.
 
-La terminarea încărcării, activitatea instalează în pagina principală un ascultător pentru evenimentele de încredere ale browserului. Acesta verifică butonul activat, vizibilitatea paginii și alegerea explicită `data-sos-fix="1"` pe `#sos` și `#orbitSubmit`. La renunțare, pagina scoate atributul. Prima atingere poate avea `navigator.userActivation.isActive` fals. Pentru confirmare este necesară deschiderea dialogului `#orbitSheet` prin `#alternative` sau activarea accesibilă a `#sos`, apoi apăsarea efectivă a `#orbitSubmit`.
+La terminarea încărcării, activitatea instalează în pagina principală un ascultător pentru evenimentele de încredere ale browserului. Acesta verifică butonul activat, vizibilitatea paginii și atributul `data-sos-fix="1"` pe `#sos` și `#orbitSubmit` în modul automat. Prima atingere poate avea `navigator.userActivation.isActive` fals. Activarea accesibilă a `#sos` deschide dialogul `#orbitSheet`. Numai apăsarea efectivă a `#orbitSubmit` autorizează trimiterea prin dialog. Puntea recunoaște și `#alternative` pentru compatibilitate.
+
+Ecranul curent pe Android BLE are un singur buton SOS. Pregătirea manuală de 120 s, `#fixToggle` și apelurile pentru pregătirea manuală descrise mai jos servesc doar compatibilității și testelor.
 
 Pagina verifică și ea `event.isTrusted` și apelează direct puntea în același eveniment. Marcajul intern `fixInput` se schimbă la încărcare, este consumat o dată, se șterge după eveniment și este refuzat după 500 ms. Filtrul presupune integritatea paginii ambalate. Nu poate deosebi un dispozitiv automat care generează evenimente de încredere pentru sistem de o persoană.
 
@@ -90,7 +92,7 @@ Probele mai verifică expirarea unui punct între recitiri, memoria de rețea di
 
 [Probele A/B](phone-fix.test.cjs) folosesc rezultatele activităților Android simulate și [Mesh](../../web/mesh.js) cu transport în memorie. A primește punctul combinat cu 1 ms înainte de SOS, B refuză permisiunea. Repetăm cu punctul de pe A vechi de exact 30 s și cu ambele alerte fără punct. După primire întrerupem legătura. Operatorul preia numai A, apoi numai B într-un exercițiu separat. După reconectare, doar telefonul ales primește preluarea. Celălalt păstrează primirea, iar stația păstrează două cazuri. Separat, cele 48 de [probe prin unul și trei relee](../../chain/tests/geo-route/README.md) au trecut cu `bash chain/tests/geo-route/run.sh`. Ele verifică traseul pachetelor cu date sintetice.
 
-Ceasul, ordinea livrărilor și întârzierile sunt impuse de probe. Simularea aplică intervalul minim cerut fără variații și controlează separat actualizarea memoriei Android. Pe aparat rămân de verificat dialogul și WebView, disponibilitatea poziției în interior și în modul avion, timpii reali, consumul și transportul Bluetooth.
+Ceasul, ordinea livrărilor și întârzierile sunt impuse de probe. Simularea aplică intervalul minim cerut fără variații și controlează separat actualizarea memoriei Android. În [probele fizice #47–#49](../../docs/PROBE.md#un-singur-sos-pe-motorola-și-poziția-pe-mac) am verificat WebView, localizarea și transportul Bluetooth cu permisiunea precisă deja acordată. Pe aparat rămân de verificat primele dialoguri de permisiune, disponibilitatea în condiții diferite de recepție și în modul avion și consumul.
 
 ## Surse și contribuții
 

@@ -353,3 +353,25 @@ Stația a validat mesajele. Lipsa punctului se vede în datele cazurilor înaint
 Am reprodus în Chrome două căi către același rezultat folosind pagina extrasă din APK-ul probei și date fictive. După **Altă probă**, alegerea locației trebuia repetată. Chiar și cu opțiunea activată, o poziție găsită abia după trimitere rămânea în afara cazului. Jurnalul acelui APK nu distingea aceste situații. Nu putem atribui una dintre ele fiecărui SOS din sală sau deduce ce confirmări a afișat Motorola din lista cazurilor preluate pe Mac.
 
 Verificarea a folosit starea locală a stației, orele conexiunii BLE și APK-ul local cu SHA-256 `6d525d59a934bb66836a1ac3f138bcfa998e9919417956a05e7adda9b695c94f`. OpenAI Codex (GPT-6.3 Astra) a făcut analiza și probele în browser, cu senzori și transport simulate. Nu am inclus coordonatele, codurile sau identificatorii dispozitivelor.
+
+La 13 decembrie, înainte de actualizare, am verificat prin USB că Motorola avea acest APK, permisiunea precisă și serviciul de localizare activ. Ecranul arăta ultima trimitere la 23:27:56, primirea și preluarea. Istoricul Android pentru Voost arată că furnizorii de poziție au fost solicitați aproximativ 2,94 s la 23:15:35, 4,53 s la 23:16:44, 4,49 s la 23:17:02 și 2,79 s la 23:27:53. Ultima căutare s-a încheiat chiar în secunda trimiterii afișate pe telefon. Aceste intervale explică cât de puțin timp avea Android să găsească un punct. Ele nu spun ce poziție avea fiecare furnizor în fiecare moment. Ceasul Mac-ului și cel al telefonului pot diferi.
+
+### Un singur SOS pe Motorola și poziția pe Mac
+
+Pe **13 decembrie 2026**, am păstrat toate cele 46 de fișe preluate, inclusiv orele și punctele lor, la repornirea recepției Voost. Mac-ul s-a înregistrat din nou prin BLE și a trecut două verificări de port consecutive. Am actualizat Motorola în loc, păstrând înscrierea ca **Telefon A** și confirmările ultimei alerte. Am văzut un singur buton **SOS**. La o atingere scurtă, telefonul a rămas pe ecranul de pornire și dispeceratul la 46 de fișe.
+
+Am folosit Motorola Edge 50 Ultra cu Android API 37, Sunmi V2 în rol de capăt și MacBook cu dispeceratul local în modul Bluetooth. Pe telefon, Wi-Fi și modul avion erau oprite, iar permisiunea de localizare precisă era deja acordată. Am folosit USB pentru controlul interfeței și citirea rezultatelor. Traseul IP al participantului a rămas oprit. Am preluat fiecare caz nou de exercițiu prin comanda locală a operatorului. Duratele din tabel sunt din jurnalul telefonului, raportate la trimiterea inițială. Preluarea include timpul de reacție al operatorului de test.
+
+| Caz și gest | Punct pe aceeași fișă | Primire confirmată | Punct ulterior confirmat | Preluare confirmată |
+| --- | --- | ---: | ---: | ---: |
+| #47 · apăsare de 2 s | Inclus la SOS, vechime 1,880 s, precizie estimată ±24 m | 3,983 s | Inclus în mesajul inițial | 7,376 s |
+| #48 · Enter pe SOS și apăsare pe **Trimite SOS** | Obținut la +0,875 s, vechime 0,739 s, precizie estimată ±23 m | 2,138 s | 3,160 s | 4,121 s |
+| #49 · Enter pe SOS și apăsare pe **Trimite SOS** | Obținut la +1,005 s, vechime 0,822 s, precizie estimată ±25 m | 3,195 s | 4,239 s | 3,638 s |
+
+La #48 stația a arătat întâi fișa cu ambele câmpuri de poziție goale, apoi **Poziție după SOS**. La preluare s-au păstrat numărul, identificatorul fișei și punctul. La #49 am inversat ordinea. Am preluat cazul imediat, am verificat că era deja preluat și încă nu avea punct, apoi am văzut completarea pe aceeași fișă. Motorola a confirmat preluarea cu 601 ms înainte de confirmarea punctului.
+
+În Chrome pe Mac am verificat că pagina operatorului a citit lista. Într-un profil temporar al aceluiași browser am verificat separat selecția, străzile locale, marcajul ulterior și corespondența coordonatelor cu fișa, întâi la #48 și apoi la #49. Toate cele trei puncte aveau date stradale în pachetul local. Pe Sunmi, contoarele au trecut de la 371 primite și 191 puse pe retur la 382 și 197 după #47, la 391 și 202 după #48 și la 398 și 206 după #49. Contoarele includ retransmiteri. Am verificat confirmările pe Motorola, separat de contoarele POS.
+
+Aplicația a folosit furnizorii Android reali. Nu am măsurat eroarea față de un reper topografic, numărul exact al releelor traversate sau contribuția serviciilor de rețea la estimarea Android. Am avut un singur telefon participant fizic. Separat, cu două telefoane simulate în Chrome și câte 46 de cazuri de exercițiu anterioare, am inversat alegerea A/B. Ambele puncte ulterioare au fost confirmate după pierderea primului răspuns, iar numai participantul ales a văzut preluarea. Vezi și [proba reproductibilă de la gest până la hartă](../tests/late-flow/flow.test.mjs).
+
+Sursele aplicației și ale stației se găsesc la `e19701f`. APK 0.7 de exercițiu, SHA-256 `15d04d6d642d48d2af856c39bd77df49b20e571417955504210f50a357ebd263`. Am păstrat aplicația nativă de pe Mac și versiunea instalată a releului. OpenAI Codex (GPT-6.3 Astra) a operat probele autorizate de Radu, a citit stările, timpii și precizia și a comparat fișele local. Am omis coordonatele, codurile și identificatorii aparatelor.

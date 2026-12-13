@@ -7,7 +7,13 @@ Deschide [pagina locală](../web/index.html) în Chrome și alege **Deschide Orb
 - **Din tastatură**, folosește Tab sau Shift+Tab pentru deplasare și Enter sau Spațiu pentru activare. Pe SOS, activarea din tastatură deschide același dialog. Escape închide dialogul și readuce selecția pe butonul de pornire.
 - **Înapoi la probă** readuce panoul aceleiași runde dintr-o singură atingere. Încercarea continuă. Pentru a șterge runda, apasă **Resetare** și confirmă ștergerea.
 
-## Proba cu două alerte
+## Un singur buton pe Android prin Bluetooth
+
+În modul **Participant** cu **Doar Bluetooth**, ține apăsat **SOS** două secunde. Pentru trimitere cu tastatura, apasă Enter pe același buton, apoi alege **Trimite SOS** sau **Renunță**. Android poate cere permisiunea de localizare. Ține aplicația în prim-plan dacă vrei să poată completa cazul în primele 30 s.
+
+Pe [Motorola, în cazurile #48 și #49](PROBE.md#un-singur-sos-pe-motorola-și-poziția-pe-mac), am folosit Enter pentru deschidere și o atingere pe **Trimite SOS** pentru confirmare. Utilizarea cu TalkBack rămâne de verificat.
+
+## Proba cu două alerte în simulare
 
 1. Lasă releul oprit. Pe A, întrerupe o apăsare SOS, așteaptă peste două secunde și verifică dacă poți încă trimite. Ține apoi SOS apăsat până apare **Aștept confirmarea**. Ridică degetul și atinge o singură dată **Înapoi la probă**.
 2. Pe B, alege același reper. Deschide **Trimite în doi pași**, renunță, apoi repetă și confirmă. Ambele telefoane așteaptă confirmarea. Dispeceratul are zero cazuri.

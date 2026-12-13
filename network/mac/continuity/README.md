@@ -1,6 +1,6 @@
 # Harta și lista din Chrome după o rundă lungă
 
-În [demonstrația pe Mac](../README.md#pornește-stația), deschide **Listă**. Verifică numărul de lângă **Ultima alertă** și poziția de la SOS sau **Fără locație**. Apasă **Preiau cazul** pentru numărul dorit. Dacă apare **Aștept stația locală…**, așteaptă revenirea listei și verifică starea cazului înainte de a apăsa din nou. O comandă ajunsă deja la stație poate fi executată chiar dacă răspunsul către listă s-a pierdut.
+În [demonstrația pe Mac](../README.md#pornește-stația), deschide **Listă**. Verifică numărul de lângă **Ultima alertă**. Apasă **Preiau cazul** pentru numărul dorit. Dacă telefonul completează cazul cu un punct, **Poziție după SOS** apare pe aceeași fișă, inclusiv în istoric. Dacă apare **Aștept stația locală…**, așteaptă revenirea listei și verifică starea cazului înainte de a apăsa din nou. O comandă ajunsă deja la stație poate fi executată chiar dacă răspunsul către listă s-a pierdut.
 
 În **Hartă SOS**, o citire blocată lasă vizibilă ultima stare, etichetată **Stație indisponibilă**. Așteaptă restabilirea afișării. La mesajul **Preluare neconfirmată**, verifică numărul și starea cazului. Dacă harta nu se încarcă, fișa păstrează coordonatele primite și comanda de preluare. Un SOS primit în timpul unei preluări nu mută comanda pe alt caz.
 

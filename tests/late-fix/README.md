@@ -1,6 +1,6 @@
 # Un singur punct după SOS
 
-În exercițiu, **SOS cu locație** pleacă imediat cu poziția disponibilă sau fără punct. Dacă poziția lipsește, telefonul poate completa același caz o singură dată în primele 30 de secunde, cât aplicația rămâne în prim-plan. Operatorul poate prelua cazul înainte să apară punctul. Eticheta **Poziție după SOS** arată întârzierea, fiindcă participantul s-ar fi putut deplasa între timp.
+În exercițiu, [**SOS**](../../docs/adr/0005-un-singur-sos.md) pleacă la încheierea gestului. Cu permisiunea Android, telefonul include automat poziția disponibilă. Dacă poziția lipsește, telefonul poate completa același caz o singură dată în primele 30 de secunde, cât aplicația rămâne în prim-plan. Operatorul poate prelua cazul înainte să apară punctul. Eticheta **Poziție după SOS** arată întârzierea, fiindcă participantul s-ar fi putut deplasa între timp.
 
 ## Proba locală
 
