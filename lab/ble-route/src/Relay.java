@@ -1,5 +1,6 @@
 package ro.voost.lab.route;
 
+import android.bluetooth.BluetoothGatt;
 import android.content.Context;
 import android.os.Handler;
 import java.io.IOException;
@@ -39,8 +40,26 @@ final class Relay implements Radio.Events {
     }
 
     void start() {
-        if (next != null) next.start();
-        else open();
+        if (next == null) {
+            open();
+            return;
+        }
+        log.record("app", "priority", plan.highPriority ? "high" : "normal", -1, null);
+        next.start();
+    }
+
+    // Called once per outgoing GATT on its worker. No timer or callback to wait for.
+    @Override public void connected(BluetoothGatt gatt) {
+        if (!plan.highPriority) return;
+        trace("priority", "request_high", null);
+        String result;
+        try {
+            result = gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+                    ? "accepted" : "rejected";
+        } catch (RuntimeException | LinkageError unavailable) {
+            result = "unavailable";
+        }
+        trace("priority", result, null);
     }
 
     void stop() {

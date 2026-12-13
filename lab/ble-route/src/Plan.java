@@ -11,22 +11,23 @@ final class Plan {
     static final UUID NOTIFY = UUID.fromString("db714d72-4c12-4aa9-bcd1-60ce441a0de7");
     final String mode;
     final int node, size, marker;
-    final boolean fixed, end;
+    final boolean fixed, end, highPriority;
 
     static Plan parse(String options) {
-        if (options == null || !options.matches("(fixed|auto|end):[1-3]:[1-3]")) return null;
+        if (options == null || !options.matches("(fixed|auto|end):[1-3]:[1-3](:(normal|high))?")) return null;
         String[] parts = options.split(":");
         int node = Integer.parseInt(parts[1]), size = Integer.parseInt(parts[2]);
         if (node > size || (size == 1 && parts[0].equals("auto"))) return null;
-        return new Plan(parts[0], node, size);
+        return new Plan(parts[0], node, size, parts.length == 4 && parts[3].equals("high"));
     }
 
-    private Plan(String mode, int node, int size) {
+    private Plan(String mode, int node, int size, boolean highPriority) {
         this.mode = mode;
         this.node = node;
         this.size = size;
         fixed = mode.equals("fixed");
         end = fixed ? node == size : mode.equals("end");
+        this.highPriority = !end && highPriority;
         // Preserve the label and total across reconnects, vary the route per run.
         marker = (ThreadLocalRandom.current().nextInt() & ~255) | size << 4 | node;
     }

@@ -16,8 +16,13 @@ import java.util.UUID;
 // label and packet identity available to assertions, without printing packets.
 final class TraceLog {
     final List<String> rows = new ArrayList<>();
+    final List<String> priorities = new ArrayList<>();
     TraceLog(Context context, int label, int size, String mode) { ((RouteTest) context).log = this; }
     void record(String side, String event, String code, int port, Frame frame) {
+        if ("priority".equals(event)) {
+            assert frame == null && port == -1;
+            priorities.add(side + "." + code);
+        }
         if (frame != null) rows.add(side + "." + event + ("receive".equals(event) ? "." + code : ""));
     }
 }
@@ -25,6 +30,17 @@ final class TraceLog {
 // One Context per phone. The harness delivers Android callbacks manually.
 // The real two workers, registration, fragment queues and routing code run here.
 public final class RouteTest extends Context {
+    enum Priority {
+        DEFAULT("", null), NORMAL(":normal", null), ACCEPT(":high", "accepted"),
+        REFUSE(":high", "rejected"), DENY(":high", "unavailable"), MISSING(":high", "unavailable");
+
+        final String suffix, result;
+        Priority(String suffix, String result) {
+            this.suffix = suffix;
+            this.result = result;
+        }
+    }
+
     private static final UUID ENTRY = UUID.fromString("db714d70-4c12-4aa9-bcd1-60ce441a0de7");
     private static final byte[] REGISTER = {(byte) 0xf0, 4};
     private final BluetoothLeScanner scan = manager.getAdapter().getBluetoothLeScanner();
@@ -50,7 +66,7 @@ public final class RouteTest extends Context {
         ad.callback.onStartSuccess(null);
     }
 
-    private void connect(RouteTest child) {
+    private void connect(RouteTest child, Priority priority) {
         BluetoothGatt client = null;
         if (child != null) {
             assert child.scan.active != null && child.scan.service.equals(server.service.getUuid());
@@ -66,7 +82,17 @@ public final class RouteTest extends Context {
             client = peer.link;
             assert client != null && child.scan.active == null;
             client.service = server.service;
+            client.allowPriority = priority != Priority.REFUSE;
+            if (priority == Priority.DENY) client.priorityFailure = new SecurityException();
+            client.missingPriority = priority == Priority.MISSING;
+            assert client.priorityCalls == 0;
+            int before = child.log.priorities.size();
             peer.callback.onConnectionStateChange(client, 0, 2);
+            peer.callback.onConnectionStateChange(client, 0, 2); // duplicate, same GATT
+            assert client.priorityCalls == (priority.result == null ? 0 : 1);
+            List<String> added = child.log.priorities.subList(before, child.log.priorities.size());
+            if (priority.result == null) assert added.isEmpty();
+            else assert added.equals(Arrays.asList("out.request_high", "out." + priority.result)) : added;
             peer.callback.onServicesDiscovered(client, 0);
             assert client.read && !client.subscribed && client.pending == null;
         }
@@ -91,7 +117,7 @@ public final class RouteTest extends Context {
             assert !write(new byte[]{(byte) 0xf0, 1});
             assert write(REGISTER);
             assert !write(new byte[17]);
-            assert server.pending == null && relay.received == 0;
+            assert server.pending == null;
         } else {
             peer.callback.onDescriptorWrite(client, server.service.output.cccd, 0);
             assert Arrays.equals(Arrays.copyOf(client.pending, 2), REGISTER);
@@ -186,22 +212,57 @@ public final class RouteTest extends Context {
     }
 
     static RouteTest[] start(boolean fixed, String route, int total) {
+        return start(fixed, route, total, Priority.DEFAULT);
+    }
+
+    static RouteTest[] start(boolean fixed, String route, int total, Priority priority) {
         SystemClock.advance(8000);
         RouteTest[] path = new RouteTest[route.length()];
         int end = path.length - 1;
         for (int i = 0; i <= end; i++) {
             String role = fixed ? "fixed" : i == end ? "end" : "auto";
-            Plan p = Plan.parse(role + ":" + route.charAt(i) + ":" + total);
+            // Only the last outgoing link varies. Even an explicit :high at the end is inert.
+            String suffix = i >= end - 1 ? priority.suffix : "";
+            Plan p = Plan.parse(role + ":" + route.charAt(i) + ":" + total + suffix);
             assert p != null && p.end == (i == end);
+            assert p.highPriority == (i == end - 1 && priority.result != null);
             path[i] = new RouteTest(p);
         }
         for (int i = 0; i <= end; i++) path[Build.VERSION.SDK_INT == 25 ? i : end - i].relay.start();
+        for (int i = 0; i < end; i++) {
+            String choice = path[i].relay.plan.highPriority ? "app.high" : "app.normal";
+            assert path[i].log.priorities.equals(Collections.singletonList(choice));
+        }
         path[end].advertise();
         // Two simulated clients share the scan limiter of a single JVM.
         if (end == 2) SystemClock.advance(7000);
-        for (int i = end; i >= 0; i--) path[i].connect(i == 0 ? null : path[i - 1]);
+        for (int i = end; i >= 0; i--)
+            path[i].connect(i == 0 ? null : path[i - 1], i == end ? priority : Priority.DEFAULT);
+        assert path[end].log.priorities.isEmpty();
+        assert path[0].relay.received == 0;
         assert path[0].relay.labels.equals(route);
         return path;
+    }
+
+    static void reconnect(RouteTest[] path, Priority response) {
+        assert path.length == 2;
+        RouteTest first = path[0], end = path[1];
+        BluetoothDevice device = end.peer;
+        BluetoothGatt old = device.link;
+        int before = first.log.priorities.size();
+        device.callback.onConnectionStateChange(old, 133, 0);
+        end.server.clients.remove(device);
+        end.server.callback.onConnectionStateChange(device, 0, 0);
+        assert old.closed && first.server.closed && first.ad.callback == null;
+        SystemClock.advance(7000); // next scan and idle GATT server refresh
+        if (end.server.closed) end.advertise();
+        device.callback.onConnectionStateChange(old, 0, 2); // stale success
+        assert first.log.priorities.size() == before;
+        end.connect(first, response);
+        assert device.link != old;
+        first.connect(null, Priority.DEFAULT);
+        assert first.log.priorities.size() == before + (response.result == null ? 0 : 2);
+        assert end.log.priorities.isEmpty();
     }
 
     static void cut(RouteTest[] path) {
@@ -225,6 +286,9 @@ public final class RouteTest extends Context {
         String route = args[2];
         int total = Integer.parseInt(args[3]);
         assert Plan.parse("fixed:3:2") == null && Plan.parse("auto:1:1") == null;
+        for (String invalid : new String[]{"auto:1:2:", "auto:1:2:HIGH", "fixed:2:3:low",
+                "fixed:1:2:high:normal", "end:1:2:other", "auto:1:1:high", "fixed:3:2:high"})
+            assert Plan.parse(invalid) == null;
         assert !Plan.parse("fixed:1:2").service(2).equals(Plan.parse("fixed:1:3").service(2));
         assert !Plan.accepts(0x31, 0x232, 0x231) && !Plan.accepts(0x31, 0x22, 0);
         assert !Plan.accepts(0x31, 0x32, 0x132) && Plan.accepts(0x31, 0x32, 0x33);

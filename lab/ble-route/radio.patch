@@ -134,7 +134,13 @@
 +            if (ids.get(3) != mode || !Plan.accepts(self, root, relay)
                      || ids.getInt(12) != 0) return false; // no room to append self
              // A silent route may bypass one hop to its own root. Never
-@@ -611,5 +611,26 @@
+@@ -585,4 +585,5 @@
+             if (tablet) events.trace("connect", "ok", null);
+             discoveryStarted = true;
++            events.connected(gatt);
+             request(gatt::discoverServices);
+         }
+@@ -611,5 +612,26 @@
              }
              subscription = rx.getDescriptor(CCCD);
 -            return subscription != null && gatt.setCharacteristicNotification(rx, true) && subscribe();
@@ -162,17 +168,25 @@
 +            return gatt.setCharacteristicNotification(rx, true) && subscribe();
          });
      }
-@@ -624,5 +645,5 @@
+@@ -624,5 +646,5 @@
      @Override public void onDescriptorWrite(BluetoothGatt gatt, BluetoothGattDescriptor descriptor, int status) {
          if (defer(() -> onDescriptorWrite(gatt, descriptor, status))) return;
 -        if (closed || link != gatt || descriptor != subscription || (channel != null && afterSubscribe == null)) return;
 +        if (closed || link != gatt || !capabilityRead || descriptor != subscription || (channel != null && afterSubscribe == null)) return;
          if (tablet) events.trace(status == 0 ? "subscribe" : "error",
                  (afterSubscribe == null ? "subscribe_" : "renew_") + status, null);
-@@ -874,5 +895,5 @@
+@@ -874,5 +896,5 @@
          stopScan();
          if (choice != null) choice.disconnected(closed);
 -        discoveryStarted = false;
 +        discoveryStarted = capabilityRead = false;
          channel = null;
          tx = rx = null;
+--- Radio.java
++++ Radio.java
+@@ -6,4 +6,5 @@
+         void status(int mask, int forwarded, String status);
+         void packet(int port, int slot, String packet);
++        void connected(android.bluetooth.BluetoothGatt gatt);
+         default void trace(String event, String code, Frame frame) {}
+         default void signal(int dbm) {}

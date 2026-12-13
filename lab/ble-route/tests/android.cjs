@@ -54,7 +54,20 @@ extend("BluetoothGattService", `
       return input.getUuid().equals(id) ? input : output.getUuid().equals(id) ? output : null;
     }`);
 edit("BluetoothGattService", ["c.properties == BluetoothGattCharacteristic.PROPERTY_WRITE", "(c.properties & BluetoothGattCharacteristic.PROPERTY_WRITE) != 0"]);
-extend("BluetoothGatt", "public static final int GATT_REQUEST_NOT_SUPPORTED = 6, GATT_INVALID_OFFSET = 7;");
+extend("BluetoothGatt", `
+    public static final int GATT_REQUEST_NOT_SUPPORTED = 6, GATT_INVALID_OFFSET = 7;
+    public static final int CONNECTION_PRIORITY_HIGH = 1;
+    public int priorityCalls;
+    public boolean allowPriority = true;
+    public RuntimeException priorityFailure;
+    public boolean missingPriority;
+    public boolean requestConnectionPriority(int priority) {
+      priorityCalls++;
+      assert !closed && priority == CONNECTION_PRIORITY_HIGH && priorityCalls == 1;
+      if (missingPriority) throw new NoSuchMethodError();
+      if (priorityFailure != null) throw priorityFailure;
+      return allowPriority;
+    }`);
 edit("BluetoothGatt",
     ["public final BluetoothGattService service = new BluetoothGattService();", `
       public BluetoothGattService service;
