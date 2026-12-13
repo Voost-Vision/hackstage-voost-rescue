@@ -41,7 +41,21 @@ public final class PhoneFixTest {
         assert page.states.get(page.states.size()-1).equals("window.meshFix?.(" + slot + ",'" + value + "')");
     }
 
-    private void prepare() { call("prepareFix", slot); }
+    // The test runner knows this single invented position. Even the JVM's
+    // private test pipe carries only its fixture number, age and accuracy.
+    private static void fixture(String data) {
+        String marker = "\"lat\":10.0,\"lon\":-20.0,";
+        assert data.contains(marker);
+        String masked = data.replace(marker, "\"fixture\":1,");
+        assert !masked.contains("\"lat\"") && !masked.contains("\"lon\"");
+        System.out.print(masked);
+    }
+
+    private void input(String action) { call("fixInput", page.marker, action); }
+    private void prepare() {
+        if (page.gesture) input("manual");
+        call("prepareFix", slot);
+    }
     private String take() { return (String) call("takeFix", slot); }
     private void answer(String... grants) {
         host.grants.addAll(Arrays.asList(grants));
@@ -158,7 +172,7 @@ public final class PhoneFixTest {
         assert missing.isEmpty();
         b.empty();
         // Pass both synthetic bridge results to the in-memory Mesh exchange.
-        System.out.println("[" + point + "," + (missing.isEmpty() ? "null" : missing) + "]");
+        fixture("[" + point + "," + (missing.isEmpty() ? "null" : missing) + "]");
 
         a.prepare();
         fused.onLocationChanged(new Location());
@@ -417,7 +431,7 @@ public final class PhoneFixTest {
         String denied = b.take();
         assert denied.isEmpty();
         b.empty();
-        System.out.println("[" + point + "," + (denied.isEmpty() ? "null" : denied) + "]");
+        fixture("[" + point + "," + (denied.isEmpty() ? "null" : denied) + "]");
     }
 
     private static void lateCache() {
@@ -583,6 +597,380 @@ public final class PhoneFixTest {
         t.empty();
     }
 
+    private int token;
+
+    private void begin(String action) {
+        input(action);
+        call("beginSosFix", slot, ++token);
+    }
+
+    private String send() { return (String) call("takeSosFix", slot, token); }
+    private String late() { return (String) call("takeLateFix", slot, token); }
+    private boolean active() { return (boolean) call("isSosFixActive", slot, token); }
+    private void radioOn(int ms) { call("setActive", slot, true, System.currentTimeMillis() + (double) ms); }
+    private void follow() {
+        radioOn(120_000);
+        call("followSosFix", slot, token);
+    }
+
+    private void sosState(String state) {
+        assert page.states.get(page.states.size()-1).equals(
+                "window.meshSosFix?.(" + slot + "," + token + ",'" + state + "')") : page.states;
+    }
+
+    private static PhoneFixTest participant(int slot) {
+        PhoneFixTest t = new PhoneFixTest(slot);
+        t.host.grants.addAll(Arrays.asList("connect", "scan"));
+        return t;
+    }
+
+    private static void blocked() {
+        for (int role : new int[]{-1, 2, 3, 4}) {
+            PhoneFixTest t = new PhoneFixTest(role);
+            t.host.grants.add("fine");
+            t.begin("hold");
+            assert t.host.gps.accesses == 0;
+        }
+        PhoneFixTest t = participant(0);
+        t.host.grants.add("fine");
+        t.call("prepareFix", 0); // Unrelated transient activation does not suffice.
+        t.call("beginSosFix", 0, 1);
+        t.call("fixInput", "wrong-document", "hold");
+        t.call("beginSosFix", 0, 2);
+        t.input("manual");
+        t.call("beginSosFix", 0, 3);
+        t.input("hold");
+        SystemClock.advance(500);
+        t.call("beginSosFix", 0, 4);
+        t.input("hold");
+        t.call("beginSosFix", 1, 5);
+        t.call("beginSosFix", 0, 5);
+        t.input("confirm");
+        t.call("beginSosFix", 0, 0);
+        t.call("setRoute", "https://desk.invalid");
+        t.begin("hold");
+        t.call("setRoute", "");
+        String old = t.page.marker;
+        t.page.loadUrl(t.page.url);
+        t.call("fixInput", old, "confirm");
+        t.call("beginSosFix", 0, 6);
+        t.host.onPause();
+        t.begin("confirm");
+        t.host.onResume();
+        t.radioOn(120_000);
+        t.begin("hold"); // Resuming an earlier alert.
+        SystemClock.advance(2000);
+        assert t.send().isEmpty();
+        t.call("followSosFix", 0, t.token);
+        assert !t.active() && t.late().isEmpty();
+        assert t.host.request == -1 && t.host.gps.accesses == 0;
+        t.empty();
+    }
+
+    private static void hold() {
+        PhoneFixTest t = participant(0);
+        t.host.grants.add("fine");
+        t.page.gesture = false; // No userActivation at the first touch.
+        t.begin("hold");
+        assert t.host.gps.listeners.containsKey("gps");
+        t.host.gps.emit("gps", new Location());
+        assert t.take().isEmpty(); // Legacy read cannot bypass the hold.
+        SystemClock.advance(1999);
+        assert t.send().isEmpty();
+        t.empty();
+
+        t.begin("hold");
+        t.input("release");
+        t.empty();
+        t.begin("hold");
+        t.call("cancelSosFix", t.token);
+        t.empty();
+        t.begin("hold");
+        SystemClock.advance(5000);
+        t.empty();
+
+        t.page.gesture = true;
+        t.prepare();
+        LocationListener listener = t.host.gps.listeners.get("gps");
+        t.host.gps.emit("gps", new Location());
+        t.begin("hold");
+        t.call("cancelSosFix", t.token);
+        assert listener == t.host.gps.listeners.get("gps");
+        t.state("ready");
+        t.begin("hold");
+        SystemClock.advance(2000);
+        assert t.send().contains("\"ageMs\":2000");
+        t.empty();
+
+        t.begin("hold");
+        Location old = new Location();
+        old.time -= 28_000_000_000L;
+        t.host.gps.emit("fused", old);
+        SystemClock.advance(2000);
+        assert t.send().contains("\"ageMs\":30000");
+        t.empty();
+
+        t.begin("hold");
+        SystemClock.advance(1999);
+        t.host.defer = true;
+        t.host.gps.emit("fused", new Location());
+        int reads = t.host.gps.accesses;
+        SystemClock.advance(1);
+        String result = t.send();
+        assert result.contains("\"ageMs\":1") && t.send().isEmpty();
+        assert reads == t.host.gps.accesses;
+        t.host.drain();
+        t.input("release");
+        t.follow();
+        assert !t.active() && t.late().isEmpty();
+        t.empty();
+        fixture("[" + result + ",null]");
+    }
+
+    private static void firstOnly() {
+        PhoneFixTest t = participant(1);
+        t.host.grants.add("coarse");
+        t.begin("hold");
+        Location expired = new Location();
+        expired.time -= 28_000_000_001L;
+        t.host.gps.emit("gps", expired);
+        SystemClock.advance(2000);
+        Location before = new Location();
+        assert t.send().isEmpty();
+        t.input("release");
+        assert !t.active();
+        t.follow();
+        t.sosState("preparing");
+        t.radioOn(30_000); // Operator accepted, BLE stays active.
+        assert t.active() && t.send().isEmpty() && t.take().isEmpty();
+        assert !(boolean) t.call("isSosFixActive", 0, t.token);
+        assert !(boolean) t.call("isSosFixActive", 1, t.token+1);
+        SystemClock.advance(1);
+        LocationListener listener = t.host.gps.listeners.get("gps");
+        listener.onLocationChanged(before); // Delivered after send, measured earlier or at send.
+        before.time--;
+        listener.onLocationChanged(before);
+        Location bad = new Location();
+        bad.mock = true;
+        listener.onLocationChanged(bad);
+        bad.mock = false;
+        bad.accuracy = Float.MAX_VALUE;
+        listener.onLocationChanged(bad);
+        assert t.late().isEmpty();
+        t.host.defer = true;
+        t.host.gps.emit("passive", new Location());
+        SystemClock.advance(1);
+        Location better = new Location();
+        better.accuracy = 1;
+        listener.onLocationChanged(better);
+        t.host.drain();
+        t.sosState("ready");
+        assert t.host.gps.listeners.isEmpty() && HandlerThread.running == 0;
+        assert t.call("takeLateFix", 0, t.token).equals("");
+        assert t.call("takeLateFix", 1, t.token+1).equals("");
+        String first = t.late();
+        assert first.contains("\"accuracy\":25.0,\"ageMs\":1");
+        int reads = t.host.gps.accesses;
+        t.call("followSosFix", 1, t.token);
+        listener.onLocationChanged(better);
+        assert t.late().isEmpty() && t.active();
+        SystemClock.advance(29_997);
+        assert t.active();
+        t.radioOn(120_000);
+        SystemClock.advance(1);
+        t.sosState("expired");
+        assert !t.active() && t.host.gps.accesses == reads;
+        t.empty();
+        fixture(first);
+    }
+
+    private static void accessible() {
+        PhoneFixTest t = participant(0);
+        t.host.grants.add("coarse");
+        t.host.defer = true;
+        t.begin("confirm");
+        Location stale = new Location();
+        assert t.send().isEmpty();
+        SystemClock.advance(4000);
+        t.follow();
+        assert t.host.gps.accesses == 0;
+        t.host.gps.cache.put("gps", stale);
+        t.host.drain();
+        t.sosState("preparing");
+        assert t.host.gps.duration == 26_000 && t.late().isEmpty();
+        t.host.gps.cache.put("network", new Location());
+        SystemClock.advance(900);
+        t.sosState("ready");
+        assert t.late().contains("\"ageMs\":900");
+        t.call("cancelFix");
+        t.sosState("idle");
+        assert !t.active();
+        t.empty();
+
+        PhoneFixTest early = participant(0);
+        early.host.grants.add("fine");
+        early.begin("hold");
+        SystemClock.advance(2000);
+        assert early.send().isEmpty();
+        SystemClock.advance(10);
+        early.host.gps.emit("gps", new Location()); // While the page seals the alert.
+        assert early.late().isEmpty() && early.host.gps.listeners.isEmpty();
+        early.follow();
+        early.sosState("ready");
+        assert !early.late().isEmpty() && early.late().isEmpty();
+        early.call("cancelFix");
+        early.empty();
+    }
+
+    private static void permission() {
+        for (String answer : new String[]{"before", "after", "denied", "stop", "cancel", "timeout"}) {
+            PhoneFixTest t = participant(0);
+            t.begin("hold");
+            SystemClock.advance(2000);
+            assert t.host.request == -1 && t.send().isEmpty() && t.host.request == -1;
+            t.radioOn(120_000);
+            assert t.host.request == -1 && t.host.gps.accesses == 0;
+            t.call("followSosFix", 0, t.token);
+            t.sosState("preparing");
+            assert t.host.request == PhoneFix.REQUEST;
+            t.host.onPause();
+            if (answer.equals("stop")) t.host.onStop();
+            if (answer.equals("cancel")) t.call("cancelFix");
+            SystemClock.advance(answer.equals("timeout") ? 30_000 : 29_500);
+            assert !t.active() && t.host.gps.accesses == 0;
+            if (answer.equals("after")) t.host.onResume();
+            if (answer.equals("denied")) t.answer();
+            else t.answer("coarse");
+            if (!answer.equals("after")) {
+                assert t.host.gps.accesses == 0;
+                if (answer.equals("stop")) t.host.onStart();
+                t.host.onResume();
+            }
+            if (answer.equals("before") || answer.equals("after")) {
+                assert t.host.gps.duration == 500;
+                SystemClock.advance(499);
+                t.host.gps.emit("gps", new Location());
+                assert !t.late().isEmpty();
+                SystemClock.advance(1);
+                t.sosState("expired");
+            } else {
+                assert t.host.gps.accesses == 0;
+                t.sosState(answer.equals("denied") ? "denied" : answer.equals("timeout") ? "expired" : "idle");
+            }
+            assert !t.active() && t.late().isEmpty();
+            t.empty();
+        }
+        PhoneFixTest first = new PhoneFixTest(1);
+        first.begin("confirm");
+        assert first.send().isEmpty();
+        first.follow();
+        assert first.host.request == 10; // BLE comes before the optional permission.
+        first.host.onPause();
+        first.answer("connect", "scan");
+        assert first.host.request == -1;
+        first.host.onResume();
+        assert first.host.request == PhoneFix.REQUEST;
+        first.answer();
+        first.sosState("denied");
+        first.empty();
+    }
+
+    private static void revoke() {
+        for (String action : new String[]{"stop", "pause", "pauseAfterRead", "reload", "role",
+                "probe", "trial", "route", "radio", "denied", "deadline", "destroy"}) {
+            PhoneFixTest t = participant(0);
+            t.host.grants.add("fine");
+            t.begin("confirm");
+            assert t.send().isEmpty();
+            t.follow();
+            LocationListener listener = t.host.gps.listeners.get("gps");
+            SystemClock.advance(1);
+            if (!action.equals("pause")) listener.onLocationChanged(new Location());
+            if (action.equals("pauseAfterRead") || action.equals("stop")) assert !t.late().isEmpty();
+            switch (action) {
+                case "stop": t.call("cancelFix"); t.sosState("idle"); break;
+                case "pause":
+                case "pauseAfterRead":
+                    t.host.onPause();
+                    t.sosState("idle");
+                    t.host.onStop();
+                    t.host.onStart();
+                    t.host.onResume();
+                    break;
+                case "reload": t.page.loadUrl(t.page.url); break;
+                case "role": t.call("configure", 1); break;
+                case "probe": t.call("configureProbe", true, 1); break;
+                case "trial": t.call("setTrialDepth", 3); break;
+                case "route":
+                    t.call("setRoute", "https://desk.invalid");
+                    assert NetworkRoute.starts == 1;
+                    t.call("setRoute", "");
+                    break;
+                case "radio": t.call("setActive", 0, false, 0d); break;
+                case "denied":
+                    t.host.grants.remove("fine");
+                    assert !t.active();
+                    t.sosState("denied");
+                    t.host.grants.add("fine");
+                    break;
+                case "deadline": SystemClock.now += 29_999_000_000L; break; // Timer hasn't run.
+                case "destroy": t.host.onDestroy(); break;
+            }
+            assert !t.active() && t.late().isEmpty() : action;
+            int reads = t.host.gps.accesses;
+            listener.onLocationChanged(new Location());
+            t.call("followSosFix", 0, t.token);
+            assert t.late().isEmpty() && t.host.gps.accesses == reads;
+            t.call("cancelFix");
+            t.empty();
+        }
+    }
+
+    private static void edge() {
+        PhoneFixTest t = participant(0);
+        t.host.grants.add("fine");
+        t.prepare();
+        SystemClock.advance(119_900);
+        t.begin("hold");
+        SystemClock.advance(501);
+        t.input("release");
+        t.state("expired");
+        t.empty();
+        t.prepare();
+        SystemClock.advance(119_900);
+        t.begin("hold");
+        SystemClock.advance(2000);
+        assert t.send().isEmpty();
+        t.follow();
+        assert t.active() && t.host.gps.duration == 30_000;
+        SystemClock.advance(1000);
+        t.host.gps.cache.put("gps", new Location());
+        SystemClock.advance(1000);
+        assert !t.late().isEmpty();
+        t.call("cancelFix");
+        t.empty();
+
+        PhoneFixTest next = participant(1);
+        next.host.grants.add("fine");
+        next.begin("confirm");
+        assert next.send().isEmpty();
+        next.follow();
+        LocationListener previous = next.host.gps.listeners.get("gps");
+        next.host.onPause();
+        next.host.onResume();
+        next.call("configure", 1);
+        next.begin("confirm");
+        assert next.send().isEmpty();
+        next.follow();
+        SystemClock.advance(50);
+        previous.onLocationChanged(new Location());
+        assert next.late().isEmpty();
+        next.host.gps.emit("fused", new Location());
+        assert !next.late().isEmpty();
+        next.call("cancelFix");
+        next.empty();
+    }
+
     public static void main(String[] args) {
         if (args.length > 0) {
             Build.VERSION.SDK_INT = Integer.parseInt(args[0]);
@@ -595,6 +983,14 @@ public final class PhoneFixTest {
                 case "single": single(); return;
                 case "again": secondAttempt(); return;
                 case "consent": consent(); return;
+                case "blocked": blocked(); return;
+                case "hold": hold(); return;
+                case "first": firstOnly(); return;
+                case "accessible": accessible(); return;
+                case "permission": permission(); return;
+                case "revoke": revoke(); return;
+                case "edge": edge(); return;
+                case "script": System.out.print(new PhoneFixTest(0).page.capture); return;
                 default: throw new AssertionError(args[1]);
             }
         }
