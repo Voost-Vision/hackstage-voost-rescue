@@ -30,11 +30,24 @@ export ANDROID_SERIAL="$S"
 ANDROID_SERIAL="$M" ./hop.py stop
 ```
 
-Așteaptă **releu activ** pe Motorola. După A verifică două cazuri, **Alertă preluată** pe A și **Alertă primită** pe B. După B stările se inversează. Pe ecran, **Trimite SOS A și B** deschide o rundă manuală. Așteaptă ambele primiri și apasă **Preiau A** sau **Preiau B**. La fiecare rundă se schimbă cazurile și cheile. Oprirea închide legătura. Ieșirea din prim-plan oprește proba.
+Așteaptă **releu activ** pe Motorola. După A verifică două cazuri, **Alertă preluată** pe A și **Alertă primită** pe B. După B stările se inversează. La fiecare rundă se schimbă cazurile și cheile. Oprirea închide legătura. Ieșirea din prim-plan oprește proba.
 
 La prima folosire acordă din dialogul Android [permisiunile Bluetooth](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions) potrivite rolului. Pe Android 12+ aplicația cere `BLUETOOTH_CONNECT` pe ambele aparate, `BLUETOOTH_ADVERTISE` pe releu și `BLUETOOTH_SCAN` pe client, cu `neverForLocation`. Pe API 25–30, `BLUETOOTH` și `BLUETOOTH_ADMIN` sunt declarate în manifest. Doar clientul cere `ACCESS_FINE_LOCATION` pentru scanare. Dacă dialogul a întârziat prima rundă, verifică starea pe ecran și repetă proba la rece după oprire. Pachetul nu are INTERNET, stocare partajată, acces la stația live sau servicii externe.
 
-**Control vizual pe Android 16.** Pe ecranul de 480 × 960 px la 240 dpi, cu navigare prin trei butoane, citește ora sistemului, titlul și stările A/B. Încearcă toate cele șase butoane în rundele de mai sus. Derulează până poți citi și selecta ultima linie din jurnal. Repetă după rotire în ambele sensuri și la revenirea în portret. Verifică și cu navigare prin gesturi.
+## Cum compari prioritățile din butoane
+
+1. Pe Motorola apasă **Pornește releul**. Când apare **releu activ**, pe Sunmi lasă **Obișnuită** bifată. Aceasta este alegerea inițială. Apasă **Trimite SOS A și B · la rece**.
+2. După cele două primiri apasă **Preiau A**. Verifică **Alertă preluată** numai pe A. Apasă **Repetă pe legătura deschisă** și preia B. De data aceasta A rămâne la **Alertă primită**.
+3. Alege **Mare**. Rezultatul anterior rămâne pe ecran. Pentru noua opțiune pornește **la rece**, apoi repetă pe legătura deschisă. Dacă revii la opțiunea legăturii înainte de a porni la rece, poți repeta direct. În timpul rundei alegerea este blocată.
+4. Notează distanța măsurată separat, poziția aparatelor, rezultatul cererii și timpii, inclusiv încercările fără confirmare. Repetă la aceeași distanță în ordinea inversă a priorităților. Mută aparatele abia după ce ai încheiat comparația. Pentru a verifica descoperirea la o distanță mai mare, pornește acolo la rece.
+
+**Ce a acceptat Android?** La prioritatea obișnuită aplicația nu cere o schimbare. La **Mare**, Android poate accepta cererea (`priority=cerută` în jurnal) sau o poate refuza (`priority=refuzată`). Ecranul distinge o eroare de o cerere încă netrimisă, de exemplu când lipsește releul. La repetare vezi răspunsul de la deschiderea legăturii. Un refuz permite continuarea probei. Compară separat aceste runde. Acceptarea nu confirmă intervalul negociat, PHY, o așteptare mai scurtă sau o rază mai mare.
+
+**Ce timp citesc?** Primirile A/B și confirmarea preluării sunt în milisecunde de la începutul rundei. La rece includ și pregătirea legăturii. **Retur** măsoară doar timpul dintre apăsarea **Preiau** și confirmarea pe terminalul ales. Semnul **—** indică o primire neconfirmată. Dacă proba se întrerupe sau expiră, **Observare** arată cât a durat. Dispeceratul poate arăta preluarea chiar dacă terminalul încă așteaptă confirmarea.
+
+La revenirea din fundal verifică ultimele stări A/B și pornește o rundă nouă la rece. Dacă Android reface ecranul din starea salvată, recuperezi rezumatul de la salvare și opțiunea manuală. Proba nu repornește singură. Comenzile ADB își păstrează propriii parametri.
+
+**Control vizual pe Android 7.1 și 16.** Pe ecranul de 480 × 960 px la 240 dpi, cu navigare prin trei butoane, citește ora sistemului, titlul și stările A/B. Încearcă ambele priorități și toate cele șase butoane. Derulează până poți citi și selecta ultima linie din jurnal. Repetă după rotire în ambele sensuri și la revenirea în portret. Pe Android 16 verifică și cu navigare prin gesturi.
 
 ## Ce compari
 
@@ -71,6 +84,8 @@ Pentru descoperirea Coded, [dublurile suplimentare](tests/coded.cjs) permit valo
 Au trecut cele 8 teste Python cu ADB înlocuit, inclusiv citirea celor patru rezultate A/B Coded produse de JVM. Am repetat A și B la rece și la cald pe API 25 simulat după eliminarea claselor `AdvertisingSet*`, `Insets`, `WindowInsets.Type` și `WindowInsetsController` din mediul de test. Au trecut și [testele de compatibilitate](../ble-route/test.sh) cu 48 de scenarii de traseu și 12 probe cu terminalul grupat.
 
 **Verificare offline a variantelor 33 și 36.** Am compilat ambele APK-uri și am verificat în manifestul împachetat nivelurile API, pachetul, activitatea și permisiunile. Comenzile explicite și selecția automată au dat local aceeași amprentă pentru fiecare variantă. Cu rolurile client și releu pe API 25 → 36 și 36 → 25 simulate, am acționat butoanele și am verificat textul pentru două primiri și o singură preluare, mai întâi A, apoi B. Proba pentru [cadrul comun](src/LabScreen.java) verifică marginile pe patru laturi la rotire, aplicarea repetată fără acumulare și cererea de pictograme închise pe fond deschis. JVM nu desenează ecranul. Lizibilitatea, atingerea, dialogurile Android și schimbul radio pe această versiune rămân de verificat separat.
+
+**Alegerea manuală a priorității.** Pornind de la `ccecf64`, OpenAI Codex (GPT-6.3 Astra) a adăugat selectorul, rezumatul pe ecran, probele și ghidul la cererea lui Radu. Am folosit codul existent al acestui laborator și interfețele publice din SDK-urile locale 33 și 36, fără biblioteci noi. Am compilat ambele variante nesemnate. Pe JVM, la 25 → 36, 36 → 25 și 25 → 25, am verificat ambele opțiuni la rece și pe legătura pregătită, schimbarea în ambele sensuri, apăsări succesive A/B, timpii față de jurnal și refacerea ecranului. Pe 25 → 36 am simulat separat refuzul permisiunii, refuzul priorității, eroarea la cerere, pierderea ultimei notificări, oprirea după alegerea B și lipsa releului. Aceste probe folosesc date fictive și ceas virtual. Nu dau o măsurătoare fizică a latenței sau a acoperirii.
 
 **Observația separată din emulator.** În proba comunicată de coordonator pe două instanțe Android 13 API 33 cu `netsimd` comun, anunțul extins a fost acceptat. Clientul nu a primit niciun raport al scanării filtrate. A și B au expirat fiecare după 10 s la `a17ea7c` și după 12 s la `ee5b8a0`, fără conexiune, cazuri sau confirmări. La `ee5b8a0` controlul cu anunț obișnuit a trecut în ambele runde, cu 10 intrări și 10 retururi în total. Cauza lipsei rapoartelor rămâne necunoscută. **Descoperirea Coded pe aparate fizice, raza și acoperirea într-o mulțime rămân neverificate.**
 
