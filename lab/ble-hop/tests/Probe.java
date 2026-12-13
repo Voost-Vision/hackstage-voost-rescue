@@ -58,16 +58,62 @@ public final class Probe {
     }
 
     private static Main client, relay;
-    private static void setup(int api, int serverApi) {
+    private static void pair(int api, int serverApi) {
         Looper.reset();
+        Log.lines.clear();
         client = activity("S", api);
         relay = activity("X", serverApi);
         client.hardware.join(relay.hardware, -61);
+    }
+
+    private static void setup(int api, int serverApi) {
+        pair(api, serverApi);
         command(relay, "relay", new Intent());
         Looper.advance(20);
         assert Log.lines.contains("releu=activ");
         assert Ble.SERVICE.toString().equals("db714d70-4c12-4aa9-bcd1-60ce441a0de7");
         Log.lines.clear();
+    }
+
+    private static Intent coded() {
+        return new Intent().putExtra("codedDiscovery", true).putExtra("timeout", 1000);
+    }
+
+    private static void codedRelay() {
+        command(relay, "relay", coded());
+        Looper.advance(20);
+        assert Log.lines.contains("releu=activ anunț=extins tx_dbm=1") : Log.lines;
+        Log.lines.clear();
+    }
+
+    private static String attempt(Intent intent) {
+        Log.lines.clear();
+        BluetoothGatt.writes = BluetoothGatt.notifies = 0;
+        command(client, "run", intent);
+        Looper.advance(3000);
+        return result();
+    }
+
+    private static void codedRounds(int api, int serverApi) {
+        pair(api, serverApi);
+        codedRelay();
+        BluetoothDevice device = client.hardware;
+        device.tx = device.rx = 3;
+        int rounds = 0;
+        for (String pick : new String[] {"A", "B"}) {
+            String line = attempt(coded().putExtra("pick", pick));
+            verify(line, pick);
+            assert line.contains("warm=false high=false phy_pref=Coded");
+            assert line.contains("discovery=Coded result=ok");
+            assert line.contains("scan_legacy=false scan_primary=Coded scan_secondary=Coded connect_phy_request=Coded");
+            assert line.contains("before_tx=Coded before_rx=Coded exchange_tx=Coded exchange_rx=Coded");
+            assert device.scans == ++rounds && device.connections == rounds;
+            assert !device.settings.legacy && device.settings.phy == 3 && device.connectMask == 4;
+            assert BluetoothGatt.preference == 4 && BluetoothGatt.writes == 20 && BluetoothGatt.notifies == 20;
+            assert attempt(new Intent().putExtra("warm", true).putExtra("phy", "Coded")).contains("result=indisponibil");
+        }
+        command(relay, "stop", new Intent());
+        assert relay.hardware.sets == 1 && relay.hardware.stopped == 1;
     }
 
     private static void run(int api, int serverApi, boolean high, String phy, int expectedMask) {
@@ -202,6 +248,8 @@ public final class Probe {
         losses();
         manual();
         integrity();
+        codedRounds(26, 33);
+        codedRounds(37, 26);
         System.out.println("OK · simulare JVM · 48 runde A/B la rece și la cald, implicit și prioritate mare");
         System.out.println("OK · pierderi, releu absent, operator manual, oprire, integritate, duplicate și expirare");
     }

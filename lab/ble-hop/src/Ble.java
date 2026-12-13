@@ -15,10 +15,12 @@ abstract class Ble {
     final BluetoothAdapter adapter;
     final Handler handler;
     final Main events;
+    final boolean codedDiscovery;
     boolean closed;
 
-    Ble(Main main, BluetoothAdapter adapter) {
+    Ble(Main main, BluetoothAdapter adapter, boolean codedDiscovery) {
         this.events = main;
+        this.codedDiscovery = codedDiscovery;
         this.context = main.getApplicationContext();
         this.adapter = adapter;
         handler = new Handler(main.getMainLooper());
@@ -34,6 +36,11 @@ abstract class Ble {
     }
 
     void post(Runnable task) { handler.post(() -> run(task)); }
+
+    boolean canDiscoverCoded() {
+        return Build.VERSION.SDK_INT >= 26 && adapter.isLeCodedPhySupported()
+                && adapter.isLeExtendedAdvertisingSupported();
+    }
 
     static int capabilities(BluetoothAdapter adapter) {
         if (Build.VERSION.SDK_INT < 26) return 1;

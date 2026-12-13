@@ -13,13 +13,17 @@ final class Relay extends Ble {
     private final BluetoothGattCharacteristic output =
             new BluetoothGattCharacteristic(NOTIFY, BluetoothGattCharacteristic.PROPERTY_NOTIFY, 0);
     private BluetoothLeAdvertiser advertiser;
+    private Runnable stopSet;
     private BluetoothGattServer server;
     private int packets, returned;
     private final Runnable stalled = () -> events.fail("notificare_expirată");
 
-    Relay(Main main, BluetoothAdapter adapter) { super(main, adapter); }
+    Relay(Main main, BluetoothAdapter adapter, boolean codedDiscovery) {
+        super(main, adapter, codedDiscovery);
+    }
 
     void start() {
+        if (codedDiscovery && !canDiscoverCoded()) { events.fail("coded_indisponibil"); return; }
         advertiser = adapter.getBluetoothLeAdvertiser();
         if (advertiser == null) { events.fail("anunț_indisponibil"); return; }
         BluetoothGattService service = new BluetoothGattService(SERVICE, BluetoothGattService.SERVICE_TYPE_PRIMARY);
@@ -42,6 +46,36 @@ final class Relay extends Ble {
         }
     };
 
+    // Keep API 26 callback types out of the class loaded on API 25.
+    private static final class CodedSet extends AdvertisingSetCallback {
+        private final Relay relay;
+
+        CodedSet(Relay relay) { this.relay = relay; }
+
+        void start(AdvertiseData data) {
+            AdvertisingSetParameters params = new AdvertisingSetParameters.Builder()
+                    .setLegacyMode(false).setScannable(false).setConnectable(true)
+                    .setPrimaryPhy(BluetoothDevice.PHY_LE_CODED)
+                    .setSecondaryPhy(BluetoothDevice.PHY_LE_CODED)
+                    .setInterval(AdvertisingSetParameters.INTERVAL_LOW)
+                    .setTxPowerLevel(AdvertisingSetParameters.TX_POWER_HIGH).build();
+            relay.events.note("anunț=cerut legacy=false primary=Coded secondary=Coded");
+            relay.stopSet = () -> relay.advertiser.stopAdvertisingSet(this);
+            relay.advertiser.startAdvertisingSet(params, data, null, null, null, this);
+        }
+
+        @Override public void onAdvertisingSetStarted(AdvertisingSet set, int txPower, int status) {
+            relay.post(() -> {
+                if (status != ADVERTISE_SUCCESS || set == null) relay.events.fail("anunț_extins_" + status);
+                else relay.events.note("releu=activ anunț=extins tx_dbm=" + txPower);
+            });
+        }
+
+        @Override public void onAdvertisingSetStopped(AdvertisingSet set) {
+            relay.post(() -> relay.events.fail("anunț_extins_oprit"));
+        }
+    }
+
     private void respond(BluetoothDevice d, int id, boolean ok, byte[] bytes) {
         if (!server.sendResponse(d, id, ok ? 0 : BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED, 0, bytes))
             events.fail("răspuns_gatt");
@@ -51,11 +85,15 @@ final class Relay extends Ble {
         @Override public void onServiceAdded(int status, BluetoothGattService service) {
             post(() -> {
                 if (status != 0 || !SERVICE.equals(service.getUuid())) { events.fail("serviciu_" + status); return; }
+                AdvertiseData data = new AdvertiseData.Builder().addServiceUuid(new ParcelUuid(SERVICE))
+                        .setIncludeDeviceName(false).build();
+                if (codedDiscovery) {
+                    new CodedSet(Relay.this).start(data);
+                    return;
+                }
                 advertiser.startAdvertising(new AdvertiseSettings.Builder().setConnectable(true)
                         .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
-                        .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH).build(),
-                        new AdvertiseData.Builder().addServiceUuid(new ParcelUuid(SERVICE))
-                                .setIncludeDeviceName(false).build(), advertising);
+                        .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH).build(), data, advertising);
             });
         }
 
@@ -168,7 +206,10 @@ final class Relay extends Ble {
     @Override void close() {
         closed = true;
         handler.removeCallbacksAndMessages(null);
-        if (advertiser != null) try { advertiser.stopAdvertising(advertising); } catch (RuntimeException ignored) {}
+        try {
+            if (stopSet != null) stopSet.run();
+            else if (!codedDiscovery && advertiser != null) advertiser.stopAdvertising(advertising);
+        } catch (RuntimeException ignored) {}
         if (server == null) return;
         for (BluetoothDevice d : links.shutdown()) {
             try { server.cancelConnection(d); } catch (RuntimeException ignored) {}

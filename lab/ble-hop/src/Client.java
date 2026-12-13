@@ -4,6 +4,7 @@ import android.bluetooth.*;
 import android.bluetooth.le.*;
 import android.os.Build;
 import android.os.ParcelUuid;
+import android.os.SystemClock;
 import android.util.Base64;
 import java.util.Collections;
 
@@ -20,20 +21,32 @@ final class Client extends Ble implements Trial.Wire {
     String priority = "implicit", requested = "nu";
     String scanRssi = "NA";
     private int sampleRound;
+    private long scanStart;
+    private String discovery = "scan_legacy=NA scan_primary=NA scan_secondary=NA";
+    private String connectRequest = "nu";
+    private String before = "before_tx=NA before_rx=NA", exchange = "exchange_tx=NA exchange_rx=NA";
+    private Runnable afterRead;
+    private boolean sending;
 
-    Client(Main main, BluetoothAdapter adapter, boolean high, int preference) {
-        super(main, adapter);
+    Client(Main main, BluetoothAdapter adapter, boolean high, int preference, boolean codedDiscovery) {
+        super(main, adapter, codedDiscovery);
         this.high = high;
         this.preference = preference;
         if (high) priority = "necerută";
     }
 
     void start() {
+        if (codedDiscovery && !canDiscoverCoded()) { events.fail("coded_indisponibil"); return; }
         scanner = adapter.getBluetoothLeScanner();
         if (scanner == null) { events.fail("scanare_indisponibilă"); return; }
         ScanFilter filter = new ScanFilter.Builder().setServiceUuid(new ParcelUuid(SERVICE)).build();
-        scanner.startScan(Collections.singletonList(filter),
-                new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), search);
+        ScanSettings.Builder settings = new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY);
+        if (codedDiscovery) {
+            settings.setLegacy(false).setPhy(BluetoothDevice.PHY_LE_CODED);
+            events.note("scanare=cerută legacy=false phy=Coded");
+            scanStart = SystemClock.elapsedRealtimeNanos();
+        }
+        scanner.startScan(Collections.singletonList(filter), settings.build(), search);
         events.note("scanare=pornită");
     }
 
@@ -43,19 +56,54 @@ final class Client extends Ble implements Trial.Wire {
         }
         @Override public void onScanResult(int type, ScanResult result) {
             post(() -> {
-                if (scanner == null || (Build.VERSION.SDK_INT >= 26 && !result.isConnectable())) return;
+                if (scanner == null || result == null) return;
+                if (codedDiscovery) {
+                    if (!acceptCoded(result)) return;
+                } else if (Build.VERSION.SDK_INT >= 26 && !result.isConnectable()) return;
                 stopScan();
                 int dbm = result.getRssi();
                 if (dbm >= -127 && dbm <= 20) scanRssi = Integer.toString(dbm);
                 events.note("anunț=găsit rssi_scan=" + scanRssi);
                 // Old controllers benefit from a gap between stopping the scan and connecting.
                 handler.postDelayed(() -> run(() -> {
-                    link = result.getDevice().connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE);
+                    BluetoothDevice device = result.getDevice();
+                    if (codedDiscovery) {
+                        BluetoothManager manager = context.getSystemService(BluetoothManager.class);
+                        if (manager.getConnectionState(device, BluetoothProfile.GATT) != BluetoothProfile.STATE_DISCONNECTED) {
+                            events.fail("gatt_deja_conectat");
+                            return;
+                        }
+                        connectRequest = "Coded";
+                        events.note("connect_phy_request=Coded");
+                        link = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE,
+                                BluetoothDevice.PHY_LE_CODED_MASK, handler);
+                    } else link = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE);
                     if (link == null) events.fail("conectare");
                 }), Build.VERSION.SDK_INT < 26 ? 750 : 0);
             });
         }
     };
+
+    private boolean acceptCoded(ScanResult result) {
+        ScanRecord record = result.getScanRecord();
+        boolean matches = record != null && record.getServiceUuids() != null
+                && record.getServiceUuids().stream().anyMatch(id -> id != null && SERVICE.equals(id.getUuid()));
+        boolean fresh = result.getTimestampNanos() >= scanStart;
+        int primary = result.getPrimaryPhy(), secondary = result.getSecondaryPhy();
+        boolean ok = matches && fresh && result.isConnectable() && !result.isLegacy()
+                && primary == BluetoothDevice.PHY_LE_CODED && secondary == BluetoothDevice.PHY_LE_CODED;
+        String report = "scan_legacy=" + result.isLegacy() + " scan_primary=" + phy(primary)
+                + " scan_secondary=" + phy(secondary);
+        events.note("raport=" + (ok ? "acceptat" : "ignorat") + " " + report + " connectable="
+                + result.isConnectable() + " service=" + matches + " fresh=" + fresh);
+        if (ok) discovery = report;
+        return ok;
+    }
+
+    String evidence() {
+        return codedDiscovery ? " " + discovery + " connect_phy_request=" + connectRequest
+                + " " + before + " " + exchange : "";
+    }
 
     private void stopScan() {
         if (scanner != null) try { scanner.stopScan(search); } catch (RuntimeException ignored) {}
@@ -100,6 +148,7 @@ final class Client extends Ble implements Trial.Wire {
                 }
                 configure(g, value[0]);
                 events.note("releu_mask=" + (value[0] & 7) + " prioritate=" + priority + " preferință=" + requested);
+                if (codedDiscovery && !"cerut".equals(requested)) { events.fail("phy_refuzat"); return; }
                 subscription = notify.getDescriptor(CCCD);
                 byte[] enable = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE;
                 if (subscription == null || !g.setCharacteristicNotification(notify, true) ||
@@ -124,7 +173,8 @@ final class Client extends Ble implements Trial.Wire {
                 if (status != 0) { events.fail("scriere_" + status); return; }
                 boolean opening = !channel.ready();
                 writePart(channel.written());
-                if (opening) {
+                if (opening && codedDiscovery) checkPhy(events::ready);
+                else if (opening) {
                     readPhy();
                     events.ready();
                 }
@@ -146,10 +196,27 @@ final class Client extends Ble implements Trial.Wire {
         }
 
         @Override public void onPhyRead(BluetoothGatt g, int tx, int rx, int status) {
-            post(() -> { if (g == link) measured("citire", tx, rx, status); });
+            post(() -> {
+                if (g != link) return;
+                measured("citire", tx, rx, status);
+                if (!codedDiscovery || afterRead == null) return;
+                Runnable resume = afterRead;
+                afterRead = null;
+                if (status == 0) {
+                    if (sending) exchange = "exchange_tx=" + phy(tx) + " exchange_rx=" + phy(rx);
+                    else before = "before_tx=" + phy(tx) + " before_rx=" + phy(rx);
+                }
+                if (!confirmed(tx, rx, status)) return;
+                sending = true;
+                resume.run();
+            });
         }
         @Override public void onPhyUpdate(BluetoothGatt g, int tx, int rx, int status) {
-            post(() -> { if (g == link) measured("actualizare", tx, rx, status); });
+            post(() -> {
+                if (g != link) return;
+                measured("actualizare", tx, rx, status);
+                if (codedDiscovery) confirmed(tx, rx, status);
+            });
         }
         @Override public void onReadRemoteRssi(BluetoothGatt g, int rssi, int status) {
             post(() -> {
@@ -158,6 +225,19 @@ final class Client extends Ble implements Trial.Wire {
             });
         }
     };
+
+    private boolean confirmed(int tx, int rx, int status) {
+        if (status == 0 && tx == BluetoothDevice.PHY_LE_CODED && rx == BluetoothDevice.PHY_LE_CODED) return true;
+        events.fail("phy_neconfirmat");
+        return false;
+    }
+
+    void checkPhy(Runnable resume) {
+        afterRead = resume;
+        events.note("citire_phy=" + (sending ? "schimb" : "înainte"));
+        try { link.readPhy(); }
+        catch (RuntimeException unavailable) { events.fail("phy_indisponibil"); }
+    }
 
     private void configure(BluetoothGatt g, int remote) {
         if (high) {
