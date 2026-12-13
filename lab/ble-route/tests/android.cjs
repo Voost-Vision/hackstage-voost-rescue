@@ -60,8 +60,11 @@ extend("BluetoothGatt", `
     public int priorityCalls;
     public boolean allowPriority = true;
     public RuntimeException priorityFailure;
+    public boolean missingPriority;
     public boolean requestConnectionPriority(int priority) {
-      assert !closed && priority == CONNECTION_PRIORITY_HIGH && ++priorityCalls == 1;
+      priorityCalls++;
+      assert !closed && priority == CONNECTION_PRIORITY_HIGH && priorityCalls == 1;
+      if (missingPriority) throw new NoSuchMethodError();
       if (priorityFailure != null) throw priorityFailure;
       return allowPriority;
     }`);
