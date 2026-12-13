@@ -1,6 +1,10 @@
 package ro.voost.mesh;
 
 import android.Manifest;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.location.Location;
 import android.location.LocationListener;
@@ -99,18 +103,22 @@ final class PhoneFix {
         return attempt.send();
     }
 
-    // Both initial transmission and acceptance may change the BLE deadline.
-    // Neither grants permission nor moves the location deadline.
-    void radio(int slot, boolean enabled) {
+    // Taking the case can shorten BLE to the search window. Sealing the
+    // point may restore the original end, never start another 120 seconds.
+    long radio(int slot, long until) {
         Attempt attempt = current.get();
-        if (attempt == null) return;
-        if (enabled && attempt.slot == slot && attempt.sent()) attempt.radio = true;
-        else cancel();
+        if (attempt == null) return until;
+        if (until <= System.currentTimeMillis() || attempt.slot != slot || !attempt.sent()) {
+            cancel();
+            return until;
+        }
+        if (attempt.radioLimit == 0) attempt.radioLimit = until;
+        return Math.min(until, attempt.radioLimit);
     }
 
     void follow(int slot, int token) {
         Attempt attempt = matching(slot, token);
-        if (attempt == null || !attempt.sent() || !attempt.radio) {
+        if (attempt == null || !attempt.sent() || attempt.radioLimit == 0) {
             host.runOnUiThread(() -> host.sosFixStatus(slot, token, "unavailable"));
             return;
         }
@@ -118,6 +126,12 @@ final class PhoneFix {
         // provider event publish "ready" ahead of a permission dialog.
         host.runOnUiThread(() -> {
             if (current.get() != attempt || attempt.following) return;
+            try {
+                host.registerReceiver(attempt.modeChange, new IntentFilter(LocationManager.MODE_CHANGED_ACTION));
+            } catch (RuntimeException unavailable) {
+                attempt.finish(-1, "unavailable");
+                return;
+            }
             attempt.following = true;
             if (!attempt.suspended) attempt.follow();
         });
@@ -125,20 +139,31 @@ final class PhoneFix {
 
     boolean active(int slot, int token) {
         Attempt attempt = matching(slot, token);
-        if (attempt == null || !attempt.following || !attempt.validWindow() || !host.canPrepareFix(slot, true))
-            return false;
-        return attempt.permission != null && attempt.permissionValid();
+        return attempt != null && attempt.active();
     }
 
     String takeLate(int slot, int token) {
         Attempt attempt = matching(slot, token);
-        if (attempt == null || !attempt.frozen || !active(slot, token)) return "";
+        if (attempt == null || !attempt.frozen || attempt.consumed || !attempt.active()) return "";
+        String result;
         synchronized (attempt.points) {
             long now = SystemClock.elapsedRealtimeNanos();
             if (!attempt.validWindow() || attempt.points.isEmpty()) return "";
-            // Retain the revocation signal for retries, never the point.
-            return attempt.points.remove(0).json(now);
+            result = attempt.points.remove(0).json(now);
+            attempt.consumed = true;
         }
+        attempt.expireAtDeadline();
+        return result;
+    }
+
+    // The bridge and UI queues can run on opposite sides of a cancellation.
+    // Bind the work to this attempt even if a later page reuses the token.
+    void sendLate(int slot, int token, Runnable send) {
+        Attempt attempt = matching(slot, token);
+        if (attempt == null || !attempt.consumed || !attempt.active()) return;
+        host.runOnUiThread(() -> {
+            if (host.onFixPage() && attempt.active()) send.run();
+        });
     }
 
     void cancel() {
@@ -149,16 +174,9 @@ final class PhoneFix {
     boolean requestingPermission() { return requesting; }
     boolean isResumed() { return resumed; }
 
-    // Recheck on the UI thread in case onPause overtook a queued send.
-    // The base SOS can still travel during a prompt when no point exists.
-    boolean canSendSos() {
-        Attempt attempt = current.get();
-        return resumed || (attempt != null && attempt.sent() && !attempt.frozen);
-    }
-
     void radioDialog() {
         Attempt attempt = current.get();
-        if (attempt == null || !attempt.sent() || !attempt.radio) return;
+        if (attempt == null || !attempt.sent() || attempt.radioLimit == 0) return;
         // Keep only this SOS's deadline and, if already available, its first
         // unread point. Detach the providers before Android can pause us.
         attempt.suspended = true;
@@ -237,11 +255,20 @@ final class PhoneFix {
         volatile long deadline;
         volatile int token;
         long holdUntil, gestureDeadline;
-        volatile long sentAt;
-        volatile boolean radio, following, frozen, suspended;
+        volatile long sentAt, radioLimit;
+        volatile boolean following, frozen, consumed, suspended;
         final Handler timer = new Handler(Looper.getMainLooper());
         final ArrayList<Point> points = new ArrayList<>();
         final Runnable refresh = this::refresh;
+        // An off event still ends this SOS if the switch is already back on
+        // when Android delivers the broadcast. This contains no position.
+        final BroadcastReceiver modeChange = new BroadcastReceiver() {
+            @Override public void onReceive(Context context, Intent intent) {
+                if (LocationManager.MODE_CHANGED_ACTION.equals(intent.getAction()) &&
+                        !intent.getBooleanExtra(LocationManager.EXTRA_LOCATION_ENABLED, false))
+                    finish(-1, "unavailable");
+            }
+        };
         volatile Providers providers;
         volatile String permission;
         volatile String state;
@@ -256,9 +283,13 @@ final class PhoneFix {
 
         boolean sent() { return sentAt != 0; }
 
+        // Providers always use deadline. Only consent to retry the encrypted
+        // frame survives the one-time read, measured from the original SOS.
+        long expiresAt() { return consumed ? sentAt / 1_000_000L + WINDOW_MS : deadline; }
+
         boolean eligible() {
             if (current.get() != this) return false;
-            if (SystemClock.elapsedRealtime() >= deadline) finish(-1, "expired");
+            if (SystemClock.elapsedRealtime() >= expiresAt()) finish(-1, "expired");
             else if (!resumed || !host.canPrepareFix(slot, sent()) || !host.onFixPage()) finish(-1, "unavailable");
             else return true;
             return false;
@@ -266,8 +297,8 @@ final class PhoneFix {
 
         void expireAtDeadline() {
             timer.postDelayed(() -> {
-                if (SystemClock.elapsedRealtime() >= deadline) finish(-1, "expired");
-            }, Math.max(0, deadline - SystemClock.elapsedRealtime()));
+                if (SystemClock.elapsedRealtime() >= expiresAt()) finish(-1, "expired");
+            }, Math.max(0, expiresAt() - SystemClock.elapsedRealtime()));
         }
 
         boolean permissionValid() {
@@ -350,7 +381,7 @@ final class PhoneFix {
         }
 
         void listen() {
-            if (!eligible()) return;
+            if (frozen || !eligible()) return;
             if (permission == null) permission = granted(FINE) ? FINE : COARSE;
             if (!permissionValid()) return;
             try {
@@ -364,7 +395,21 @@ final class PhoneFix {
         }
 
         boolean validWindow() {
-            return current.get() == this && resumed && !suspended && SystemClock.elapsedRealtime() < deadline;
+            return current.get() == this && resumed && !suspended && SystemClock.elapsedRealtime() < expiresAt();
+        }
+
+        boolean active() {
+            if (!following || !validWindow() || !host.canPrepareFix(slot, true) ||
+                    permission == null || !permissionValid()) return false;
+            if (frozen) {
+                // Check the system switch only. No provider, cache or fix request.
+                try {
+                    if (host.getSystemService(LocationManager.class).isLocationEnabled()) return validWindow();
+                } catch (RuntimeException unavailable) {}
+                finish(-1, "unavailable");
+                return false;
+            }
+            return validWindow();
         }
 
         boolean live() { return validWindow() && !frozen; }
@@ -579,7 +624,7 @@ final class PhoneFix {
             if (frozen) {
                 if (!permissionValid()) return;
                 stopListening();
-                if (following) report("ready");
+                if (following && !consumed) report("ready");
                 return;
             }
             long newest = 0;
@@ -631,7 +676,7 @@ final class PhoneFix {
             long now;
             Point point;
             synchronized (points) {
-                if ("expired".equals(result) && SystemClock.elapsedRealtime() < deadline) return "";
+                if ("expired".equals(result) && SystemClock.elapsedRealtime() < expiresAt()) return "";
                 if (!current.compareAndSet(this, null)) return "";
                 now = SystemClock.elapsedRealtimeNanos();
                 point = resumed && requested == slot && now / 1_000_000L < deadline ? best(now) : null;
@@ -645,6 +690,10 @@ final class PhoneFix {
             host.runOnUiThread(() -> {
                 timer.removeCallbacksAndMessages(null);
                 if (waiting == this) waiting = null;
+                if (following) {
+                    // A queued cleanup can run after Android released the activity.
+                    try { host.unregisterReceiver(modeChange); } catch (IllegalArgumentException removed) {}
+                }
                 stopListening();
                 if (sent()) host.sosFixStatus(slot, token, result);
                 else if (manual && current.get() == null) host.fixStatus(slot, result);
