@@ -35,11 +35,15 @@ Pe API 33+, pentru A sau B, numai rezultatul **sincron** `ERROR_GATT_WRITE_REQUE
 
 Refuzurile definitive, permisiunile lipsă, rezultatele booleene de pe API 31–32, dispeceratul, rolul grupat și legăturile dintre relee își păstrează tratamentul anterior. Formatul pe fir și parametrii radio rămân aceiași.
 
-## Revenirea după oprirea releului
+## Prima conectare și revenirea după oprirea releului
 
-După înregistrare, dacă ambele telefoane reiau descoperirea serviciilor în același ritm, o eroare repetată le poate ține sincronizate. La al doilea eșec de la ultimul `ready` în faza de descoperire, înainte de obținerea caracteristicii de scriere, B programează următoarea scanare după 3 s în loc de 1,5 s. Face asta o singură dată până la următoarea înregistrare. O alternativă recentă are în continuare prioritate după 250 ms. Limita comună de scanare se aplică și aici.
+**Înainte de primul `ready`**, ambele telefoane pornesc imediat. Dacă descoperirea serviciilor eșuează înainte de obținerea caracteristicii de scriere, A și B pot repeta încercările în același ritm. La **prima rescanare** cauzată de un astfel de eșec, B adaugă o singură secundă peste termenul cel mai târziu dintre 1,5 s de la eșec și 7 s de la pornirea scanării. Următoarele încercări folosesc pauzele obișnuite. B plătește acea secundă și când este singur.
 
-Contorul aparține sesiunii și funcționează și când Android prezintă un identificator diferit după repornire. Prima conectare, revenirea directă, un singur eșec și ritmul lui A rămân neschimbate. B poate aștepta până la 1,5 s în plus chiar dacă este singur. Limita de scanare poate absorbi o parte sau tot decalajul. Telefonul nu știe dacă există alt participant sau dacă două încercări chiar se suprapun.
+O secundă este jumătate din așteptarea pentru un releu recunoscut. Dacă ambele telefoane văd același tip de ofertă, B încearcă mai târziu. Dacă doar A recunoaște releul, B poate încerca mai devreme. Ambele situații pot separa descoperirile începute aproape simultan. O singură decalare poate fi insuficientă dacă întârzierile reale o absorb sau dacă telefoanele se sincronizează din nou.
+
+**După înregistrare**, numai la al doilea asemenea eșec de la ultimul `ready`, B programează scanarea după 3 s în loc de 1,5 s. Limita comună de scanare poate absorbi o parte sau tot acest decalaj. Revenirea directă și ritmul lui A rămân neschimbate.
+
+În ambele situații, o alternativă recentă are prioritate după 250 ms. Limitele comune de scanare se aplică în continuare. Calculul folosește doar starea sesiunii și timpul scurs, inclusiv când Android schimbă identificatorul releului. Telefonul nu știe dacă există alt participant sau dacă două încercări chiar se suprapun.
 
 ## Verificare din rădăcina proiectului
 
@@ -102,8 +106,48 @@ Pentru comparație, comenzile următoare înlocuiesc doar sursa lui `Central` î
 
 ```sh
 BLE_CENTRAL_REF=41aa2cd node --test --test-name-pattern='ocupat o dată' tests/ble-stability/stability.test.cjs
-BLE_CENTRAL_REF=41aa2cd bash tests/ble-stability/route.sh
+BLE_CENTRAL_REF=41aa2cd bash tests/ble-stability/route.sh --test-skip-pattern=' · cold '
 BLE_CENTRAL_REF=f8b97f4 bash tests/ble-stability/route.sh --test-name-pattern=rotated
+```
+
+### Două SOS-uri la prima conectare, cu poziții pregătite
+
+[Proba JVM](../tests/ble-stability/ColdField.java) pornește un singur releu și dispeceratul Android, ambele API 33 simulate. Dispeceratul este deja înregistrat când A și B, API 36 simulate, trimit SOS la momentul zero. Telefoanele pornesc fără legătură anterioară. [Gazda simulată](../tests/ble-stability/route.cjs) pregătește puncte fictive distincte la 2,30 s pe A și 2,00 s pe B. Cere un cadru la înregistrare și apoi la fiecare 1,5 s. Punctul poate pleca numai după confirmarea primirii. Operatorul preia un singur caz la 2 s după ultima confirmare de primire. Repetăm fiecare probă cu cealaltă alegere.
+
+**Ipoteza de concurență.** În [model](../tests/ble-stability/Discovery.java), două descoperiri începute la mai puțin de 500 ms distanță întorc după 5 s succes fără serviciul necesar. O descoperire izolată reușește după 500 ms. Variem ordinea de pornire și schimbăm, pentru unul sau ambele telefoane, obiectul Bluetooth prezentat la scanare. Serverul rămâne același. Intervalele sunt sintetice. Proba măsoară reacția clientului pe un singur ceas virtual. Nu stabilește cauza erorilor ATT și nu măsoară radioul, senzorii, dialogurile Android sau timpul real din WebView.
+
+Din cele **10 runde cu suprapunere**, ambele SOS-uri și ambele puncte s-au confirmat în primele 30 s în **2 runde cu `9f93dc9`**, **10 cu `c87e328`** și **10 cu `73c179e`**. În cele opt eșecuri inițiale, dispeceratul nu avea niciun caz la 120 s. Dacă doar B primea un identificator nou, încercările se separau deja în versiunea inițială. În acel scenariu, primirea pe B a venit la 7,65 s, 10,65 s și respectiv 8,65 s. În fiecare rundă reușită au rămas exact două cazuri cu câte un punct. Numai telefonul ales a confirmat preluarea. Celălalt a mai primit un răspuns pentru propriul SOS.
+
+Tabelul arată **secunde simulate de la SOS**, la pas de 50 ms, cu prima descoperire a lui B la 210 ms după A. Perechile sunt în ordinea A / B. La preluare și retur, valorile provin din cele două alegeri separate. Returul începe la acțiunea operatorului.
+
+| Condiție | SOS la stație | Primire pe telefon | Punct la stație | Dovada punctului | Operator | Preluare pe telefon | Retur |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Fără erori, toate cele trei versiuni | 0,60 / 0,80 | 0,65 / 0,85 | 3,60 / 2,30 | 3,65 / 2,35 | 2,85 | 3,65 / 3,85 | 0,80 / 1,00 |
+| Suprapunere, același identificator, `c87e328` | 9,60 / 12,80 | 9,65 / 12,85 | 11,10 / 14,30 | 11,15 / 14,35 | 14,85 | 15,65 / 15,85 | 0,80 / 1,00 |
+| Suprapunere, același identificator, `73c179e` | 9,60 / 10,80 | 9,65 / 10,85 | 11,10 / 12,30 | 11,15 / 12,35 | 12,85 | 14,15 / 13,85 | 1,30 / 1,00 |
+| Suprapunere, identificator nou la ambele, `73c179e` | 7,60 / 8,80 | 7,65 / 8,85 | 9,10 / 10,30 | 9,15 / 10,35 | 10,85 | 12,15 / 11,85 | 1,30 / 1,00 |
+| Serviciul lipsește la încercările pornite în primele 30 s, `73c179e` | 35,10 / 36,30 | 35,15 / 36,35 | – | – | 38,35 | 39,65 / 39,35 | 1,30 / 1,00 |
+
+Cu același identificator, descoperirile din `9f93dc9` au început la 6 / 216 ms, apoi la 9 006 / 9 216 ms. A doua pereche a început la 9 006 / 12 216 ms în `c87e328` și la 9 006 / 10 216 ms în `73c179e`. Dacă serviciul a lipsit 30 s, punctele au expirat și au ajuns numai SOS-urile. Dacă a lipsit permanent, la 120 s toate cele trei versiuni aveau zero cazuri și zero confirmări.
+
+**B singur.** Am forțat separat zero, una sau trei descoperiri eșuate de câte 5 s, cu același releu. În `c87e328`, B a așteptat 3 s în plus pentru fiecare eșec. După trei eșecuri, pauzele suplimentare au costat 9 s și punctul a expirat înainte de primire. În `73c179e`, costul cumulat a fost **1 s**. Au rămas 0,85 s între dovada punctului și termenul de 30 s. Operatorul a preluat cazul la 29,65 s și B a aflat la 30,65 s. Returul a durat 1 s în toate cele trei versiuni. Valorile sunt în secunde simulate de la SOS.
+
+| Eșecuri | Eveniment pe B | `9f93dc9` | `c87e328` | `73c179e` |
+|---|---|---:|---:|---:|
+| Zero | Primire / dovada punctului | 0,65 / 2,15 | 0,65 / 2,15 | 0,65 / 2,15 |
+| Unul | Primire / dovada punctului | 9,65 / 11,15 | 12,65 / 14,15 | 10,65 / 12,15 |
+| Trei | Primire / dovada punctului | 26,65 / 28,15 | 35,65 / expirat | 27,65 / 29,15 |
+| Trei | Preluare pe telefon | 29,65 | 38,65 | 30,65 |
+
+Cele 19 probe la rece includ și porniri simultane, B primul cu 210 ms, expirarea punctelor, lipsa permanentă a serviciului și B singur. Fiecare rundă rulează într-o JVM nouă. Pentru comparație, `BLE_MESH_REF` fixează în directorul temporar terminalele și termenul de 30 s din `9f93dc9`. Fără această opțiune, proba folosește terminalele curente. Obiectivul de 30 s rămâne fix chiar dacă telefonul permite trimiterea mai târziu. Proba cu indisponibilitate de 30 s verifică separat termenul comunicat de telefon după pregătirea punctului.
+
+Prima comandă reproduce opt eșecuri. A doua reproduce pierderea punctului după trei eșecuri pe B singur. A treia trece toate cele 19 probe. [Probele GATT](../tests/ble-stability/Stability.java) verifică separat erori rapide, lipsa callbackului, prioritatea alternativei, limitele de scanare și închiderea în pauză.
+
+```sh
+BLE_MESH_REF=9f93dc9 BLE_CENTRAL_REF=9f93dc9 bash tests/ble-stability/route.sh --test-name-pattern=' · cold '
+BLE_MESH_REF=9f93dc9 BLE_CENTRAL_REF=c87e328 bash tests/ble-stability/route.sh --test-name-pattern=' · cold '
+BLE_MESH_REF=9f93dc9 BLE_CENTRAL_REF=73c179e bash tests/ble-stability/route.sh --test-name-pattern=' · cold '
+node --test --test-name-pattern='pornire la rece' tests/ble-stability/stability.test.cjs
 ```
 
 **De verificat fizic după integrarea gazdei.** Cu Bluetooth activ și locația oprită, porniți un releu fără legătură cu stația. Trimiteți alertele fictive de pe A și B. După conectarea ambelor telefoane, porniți al doilea releu cu legătură la stație. Verificați primirea pe ambele telefoane, apoi opriți releele și preluați numai A. Reporniți releul cu legătură în timpul încercării. Verificați separat A, B și numărul de cazuri. Repetați cu preluarea lui B. Încercați ambele variante pe API 31–32 și 33+. Simularea nu măsoară latența, distanța sau fiabilitatea radio.
@@ -115,3 +159,5 @@ OpenAI Codex a scris clientul inițial în acest proiect pe baza contractului, a
 Interfețele Android au fost verificate în `android.jar` din Android SDK Platform 33 revizia 3 (Android SDK License). Instrumentele locale folosite sunt OpenJDK Temurin 17.0.21+9 cu `--release 8` (GPLv2 cu Classpath Exception), Android Build Tools 34.0.0 cu D8 8.2.2-dev pentru DEX la API minim 23 (Android SDK License) și Node.js 26.14.0 (MIT și licențele componentelor incluse).
 
 Pentru stabilitatea participantului, OpenAI Codex (GPT-6.3 Astra) a modificat aici clientul din `41aa2cd` și a scris [probele](../tests/ble-stability/) și documentația. Valoarea 201 a fost verificată cu `javap -constants` în SDK 33 de mai sus. Constanta locală permite și compilarea cu dublurile Android care expun doar o parte dintre coduri. Simularea folosește codul local din [central-resume](../chain/tests/central-resume/), [recovery](../chain/tests/recovery/), [topology](../chain/tests/topology/), [ChainService](../chain/src/ChainService.java), [DeskWire.h](../network/mac/radio/DeskWire.h) prin JNI și [mesh.js](../web/mesh.js). Gazda, Android, CoreBluetooth, ceasul, erorile și datele de poziție sunt simulate. Nu s-au adăugat dependențe în aplicație. Instrumentele suplimentare de test au fost GNU Bash 5.2.21 și GNU sed 4.9 (GPLv3+), GCC 13.3.0 (GPLv3+ cu GCC Runtime Library Exception unde se aplică) și OpenSSL 3.5.9 inclus în Node.js (Apache-2.0).
+
+Pentru pornirea la rece, OpenAI Codex (GPT-6.3 Astra) a modificat clientul din `9f93dc9`, a scris simularea cu dispecerat Android, a extins probele GATT și a documentat comparația. [Scriptul local](../tests/ble-stability/route.sh) adaptează în directorul temporar gazda [Unit](../chain/tests/recovery/Unit.java) și dublura [BluetoothDevice](../chain/tests/topology/radio/BluetoothDevice.java). Pe acest traseu rulează `Central` și la dispecerat. Pozițiile și erorile sunt fictive. Am folosit aceleași instrumente locale de compilare și testare, fără date sau biblioteci externe noi.

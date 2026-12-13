@@ -89,8 +89,9 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private final Retry[] recent = new Retry[Frame.DESK], previous = new Retry[Frame.DESK];
     private boolean renewed;
     private long nextShortcut;
-    // Enabled only after B has successfully registered in this session.
-    private int failedDiscoveries = -1;
+    private long scanStarted;
+    private boolean registeredOnce;
+    private int failedDiscoveries;
 
     // Depth zero selects the participant's automatic BLE route. Positive
     // depths are reserved for supervised measurements. Set before start().
@@ -368,11 +369,13 @@ final class Central extends BluetoothGattCallback implements Closeable {
                 if (!probe) reset("retry");
                 return;
             }
-            long delay = SCANS.reserve(SystemClock.uptimeMillis());
+            long now = SystemClock.uptimeMillis();
+            long delay = SCANS.reserve(now);
             if (delay > 0) {
                 if (!probe) worker.postDelayed(retry, delay);
                 return;
             }
+            scanStarted = now;
             if (!probe) events.status(0, 0, "dial");
             ScanFilter filter = new ScanFilter.Builder().setServiceUuid(new ParcelUuid(serviceId)).build();
             ScanSettings settings = new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build();
@@ -814,7 +817,10 @@ final class Central extends BluetoothGattCallback implements Closeable {
         byte[] next = channel.written();
         if (registering) {
             if (route != null) route.accepted();
-            if (role == 1) failedDiscoveries = 0;
+            if (role == 1) {
+                registeredOnce = true;
+                failedDiscoveries = 0;
+            }
             events.status(role == Frame.COMBINED ? 7 : 1 << role, 0, "ready");
             if (watch != null) worker.post(watch);
         }
@@ -916,14 +922,9 @@ final class Central extends BluetoothGattCallback implements Closeable {
     }
 
     private void reset(String status) {
-        // After a shared outage A and B can keep rediscovering in lockstep.
-        // Count failures since registration even if the relay now advertises
-        // under a different address. A fresh alternative still goes first.
-        boolean stagger = false;
-        if (failedDiscoveries >= 0 && "retry".equals(status) && discoveryStarted && tx == null) {
-            stagger = ++failedDiscoveries == 2;
-            if (stagger) failedDiscoveries = -1;
-        }
+        boolean failedDiscovery = role == 1 && "retry".equals(status) && discoveryStarted && tx == null;
+        // After a shared outage, stagger only the second failure since ready.
+        boolean stagger = failedDiscovery && registeredOnce && ++failedDiscoveries == 2;
         release();
         if (closed) return;
         events.status(0, 0, status);
@@ -932,8 +933,16 @@ final class Central extends BluetoothGattCallback implements Closeable {
             BluetoothDevice other = route != null ? route.lost()
                     : choice != null && choice.automatic() && "retry".equals(status)
                         ? choice.next(SystemClock.uptimeMillis()) : null;
-            if (other == null) worker.postDelayed(retry, stagger ? 3000 : 1500);
-            else worker.postDelayed(() -> {
+            if (other == null) {
+                long retryMs = stagger ? 3000 : 1500;
+                if (failedDiscovery && !registeredOnce && ++failedDiscoveries == 1) {
+                    // Offset only B's first cold rescan, after the scan floor.
+                    // Half the known-peer wait also separates retries when
+                    // only one phone sees the relay under a new identity.
+                    retryMs = Math.max(retryMs, scanStarted + 7000 - SystemClock.uptimeMillis()) + 1000;
+                }
+                worker.postDelayed(retry, retryMs);
+            } else worker.postDelayed(() -> {
                 if (closed) return;
                 events.status(0, 0, "dial");
                 connect(other);

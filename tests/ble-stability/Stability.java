@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothGattCallback;
 import android.bluetooth.BluetoothGattCharacteristic;
 import android.bluetooth.BluetoothGattDescriptor;
 import android.bluetooth.le.BluetoothLeScanner;
+import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanRecord;
 import android.bluetooth.le.ScanResult;
 import android.content.Context;
@@ -385,17 +386,66 @@ public final class Stability implements Radio.Events {
     }
 
     private void beforeRegistration() throws Exception {
-        for (int n = 0; n < 3; n++) {
-            SystemClock.advance(6000);
+        // First failure at 5 s. A new identity on every scan removes the
+        // wait for a known peer. Fast failures hit the scan limit as well.
+        int extra = slot == 1 ? 1000 : 0;
+        for (int ms : new int[] {5000, 100, 6000}) {
+            SystemClock.advance(ms);
             phone.onServicesDiscovered(link, 1);
             assert link.closed && link.calls == 0;
-            scanAfter(1500);
-            hear(first);
-            SystemClock.advance(2000);
-            connect(first);
+            scanAfter(Math.max(1500, 7000 - ms) + extra);
+            extra = 0;
+            Peer fresh = new Peer();
+            hear(fresh);
+            connect(fresh);
         }
         assert register();
+        phone.send(slot, slot, SOS);
+        assert drain(SOS);
         phone.close();
+    }
+
+    private void coldAlternative() throws Exception {
+        Gatt stale = link;
+        phone.onServicesDiscovered(link, 0);
+        assert link.descriptor;
+        // A subscription error must not trigger the discovery offset.
+        phone.onDescriptorWrite(link, link.service.rx.cccd, 1);
+        scanAfter(7000);
+        hear(first); // known, retained as a fallback
+        scanner.active.onScanResult(1, new ScanResult(second, ROOT, -75));
+        SystemClock.advance(180);
+        discoveryFailed(second, 5000);
+        SystemClock.advance(249);
+        assert first.link == stale;
+        SystemClock.advance(1);
+        connect(first);
+        phone.onServicesDiscovered(stale, 0);
+        assert link.calls == 0;
+        // The fresh alternative did not consume the one cold rescan.
+        SystemClock.advance(5000);
+        phone.onServicesDiscovered(link, 1);
+        scanAfter(2500);
+        Peer fresh = new Peer();
+        hear(fresh);
+        connect(fresh);
+        assert register();
+        SystemClock.advance(10000);
+        assert scanner.starts.size() == 3 && !link.closed;
+        phone.close();
+    }
+
+    private void coldThrottle() {
+        SystemClock.advance(12000); // no discovery callback
+        assert link.closed;
+        scanAfter(2500);
+        scanner.active.onScanFailed(ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY);
+        scanAfter(30000);
+        hear(second);
+        discoveryFailed(second, 5000);
+        phone.close();
+        SystemClock.advance(30000);
+        assert scanner.starts.size() == 3 && scanner.active == null;
     }
 
     private void changedPeer() throws Exception {
@@ -458,8 +508,15 @@ public final class Stability implements Radio.Events {
                 new Stability(0).alternative(true);
                 new Stability(1).alternative(false);
                 break;
-            case "rediscovery":
+            case "cold":
+                new Stability(0).beforeRegistration();
                 new Stability(1).beforeRegistration();
+                break;
+            case "fallback":
+                new Stability(1).coldAlternative();
+                new Stability(1).coldThrottle();
+                break;
+            case "rediscovery":
                 new Stability(0).rediscovery();
                 new Stability(1).rediscovery();
                 new Stability(1).recentPeer();
