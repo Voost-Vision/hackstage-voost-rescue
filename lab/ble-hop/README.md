@@ -4,16 +4,24 @@
 
 ## Compilare și pornire
 
-Din acest director, pe Linux, rulează `./test.sh` și `./build.sh`. Prima comandă simulează ambele aparate, fără ADB. A doua produce doar `build/ble-hop-unsigned.apk` și îi afișează SHA-256. Pentru build folosește JDK 17, Android SDK Platform 33 și Build Tools 34.0.0. Testele folosesc și Node.js și Python 3. Căile implicite și variabilele `JAVA_HOME`, `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `ANDROID_API` și `BUILD_TOOLS` apar în [script](build.sh).
+Pe Linux, din acest director, rulează `./test.sh` pentru proba offline cu JDK 17, Node.js și Python 3. Pentru compilare setează `JAVA_HOME` la JDK 17 și `ANDROID_HOME` la rădăcina SDK-ului care conține directoarele `platforms` și `build-tools`. Ambele variante păstrează **minimul API 25** pentru Sunmi și același pachet `ro.voost.blehop`.
+
+| Variantă | Comandă | APK nesemnat |
+| --- | --- | --- |
+| Android 16 · compilare și țintă 36 | `ANDROID_API=36 BUILD_TOOLS=36.0.0 ./build.sh` | `build/ble-hop-api36-unsigned.apk` |
+| Android 13 · compilare și țintă 33 | `ANDROID_API=33 BUILD_TOOLS=34.0.0 ./build.sh` | `build/ble-hop-unsigned.apk` |
+
+Pentru proba Android 16 alege explicit **36**. Fără variabile de versiune, [configurația comună](sdk.sh) caută mai întâi platforma 36 și AAPT2 din Build Tools 36.0.0, apoi varianta 33. Caută în `ANDROID_HOME`, în lipsa lui în `ANDROID_SDK_ROOT`, apoi în `$HOME/.local/opt/android-sdk`. O versiune cerută explicit și absentă oprește compilarea. [Scriptul](build.sh) verifică alinierea și cele trei niveluri API din APK, apoi afișează numele și SHA-256. Pe calculator poți păstra ambele fișiere. Pe același telefon se instalează o singură variantă.
 
 Responsabilul semnează local o copie și o instalează pe ambele aparate. Variabilele locale `M` și `S` selectează țintele ADB, iar `APK` indică **exemplarul semnat**. Nu activa trasarea comenzilor. Lasă Bluetooth pornit, ecranele deblocate și aplicația în prim-plan. Pe Sunmi activează și comutatorul de localizare pentru scanarea Android 7.1. Aplicația nu citește poziția.
 
 ```bash
-adb -s "$M" install -r -g "$APK"
-adb -s "$S" install -r -g "$APK"
+adb -s "$M" install -r "$APK"
+adb -s "$S" install -r "$APK"
 ANDROID_SERIAL="$M" ./hop.py relay
-# După „releu activ” pe Motorola
+# Acceptă permisiunile pe Motorola și așteaptă „releu activ”.
 export ANDROID_SERIAL="$S"
+# La prima rundă, acceptă pe Sunmi cererea de locație pentru scanarea BLE.
 ./hop.py A 2
 ./hop.py B 2 --warm
 # Mută aparatele de la 2 la 5 metri pentru seria următoare
@@ -24,7 +32,9 @@ ANDROID_SERIAL="$M" ./hop.py stop
 
 Așteaptă **releu activ** pe Motorola. După A verifică două cazuri, **Alertă preluată** pe A și **Alertă primită** pe B. După B stările se inversează. Pe ecran, **Trimite SOS A și B** deschide o rundă manuală. Așteaptă ambele primiri și apasă **Preiau A** sau **Preiau B**. La fiecare rundă se schimbă cazurile și cheile. Oprirea închide legătura. Ieșirea din prim-plan oprește proba.
 
-Dacă instalezi fără `-g`, acordă [permisiunile Bluetooth](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions) potrivite rolului. Pe Android 12+ acordă `BLUETOOTH_CONNECT` pe ambele aparate, `BLUETOOTH_ADVERTISE` pe releu și `BLUETOOTH_SCAN` pe client. Pe API 25–30, `BLUETOOTH` și `BLUETOOTH_ADMIN` sunt declarate în manifest. Pentru scanare acordă clientului `ACCESS_FINE_LOCATION`. De exemplu, pe Sunmi folosește `adb -s "$S" shell pm grant ro.voost.blehop android.permission.ACCESS_FINE_LOCATION`. Pachetul separat `ro.voost.blehop` nu are INTERNET, stocare partajată, acces la stația live sau servicii externe.
+La prima folosire acordă din dialogul Android [permisiunile Bluetooth](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions) potrivite rolului. Pe Android 12+ aplicația cere `BLUETOOTH_CONNECT` pe ambele aparate, `BLUETOOTH_ADVERTISE` pe releu și `BLUETOOTH_SCAN` pe client, cu `neverForLocation`. Pe API 25–30, `BLUETOOTH` și `BLUETOOTH_ADMIN` sunt declarate în manifest. Doar clientul cere `ACCESS_FINE_LOCATION` pentru scanare. Dacă dialogul a întârziat prima rundă, verifică starea pe ecran și repetă proba la rece după oprire. Pachetul nu are INTERNET, stocare partajată, acces la stația live sau servicii externe.
+
+**Control vizual pe Android 16.** Pe ecranul de 480 × 960 px la 240 dpi, cu navigare prin trei butoane, citește ora sistemului, titlul și stările A/B. Încearcă toate cele șase butoane în rundele de mai sus. Derulează până poți citi și selecta ultima linie din jurnal. Repetă după rotire în ambele sensuri și la revenirea în portret. Verifică și cu navigare prin gesturi.
 
 ## Ce compari
 
@@ -58,7 +68,9 @@ Pentru control pornește din nou releul fără opțiune. Cu `--coded-discovery` 
 
 Pentru descoperirea Coded, [dublurile suplimentare](tests/coded.cjs) permit valori diferite pentru cerere, raportul scanării și legătură. Am verificat pe JVM ambele alegeri pe API 26 → 33 și 37 → 26 simulate, lipsa capabilităților sau a permisiunii, anunțuri incompatibile ori vechi, refuzul, schimbarea PHY într-un singur sens, lipsa citirilor, pierderea ultimei notificări și revenirea.
 
-Au trecut cele 8 teste Python cu ADB înlocuit, inclusiv citirea celor patru rezultate A/B Coded produse de JVM. Am repetat A și B la rece și la cald pe API 25 simulat după eliminarea claselor `AdvertisingSet*` din mediul de test. Au trecut și [testele de compatibilitate](../ble-route/test.sh) cu 32 de scenarii de traseu și 8 probe cu terminalul grupat.
+Au trecut cele 8 teste Python cu ADB înlocuit, inclusiv citirea celor patru rezultate A/B Coded produse de JVM. Am repetat A și B la rece și la cald pe API 25 simulat după eliminarea claselor `AdvertisingSet*`, `Insets`, `WindowInsets.Type` și `WindowInsetsController` din mediul de test. Au trecut și [testele de compatibilitate](../ble-route/test.sh) cu 48 de scenarii de traseu și 12 probe cu terminalul grupat.
+
+**Verificare offline a variantelor 33 și 36.** Am compilat ambele APK-uri și am verificat în manifestul împachetat nivelurile API, pachetul, activitatea și permisiunile. Comenzile explicite și selecția automată au dat local aceeași amprentă pentru fiecare variantă. Cu rolurile client și releu pe API 25 → 36 și 36 → 25 simulate, am acționat butoanele și am verificat textul pentru două primiri și o singură preluare, mai întâi A, apoi B. Proba pentru [cadrul comun](src/LabScreen.java) verifică marginile pe patru laturi la rotire, aplicarea repetată fără acumulare și cererea de pictograme închise pe fond deschis. JVM nu desenează ecranul. Lizibilitatea, atingerea, dialogurile Android și schimbul radio pe această versiune rămân de verificat separat.
 
 **Observația separată din emulator.** În proba comunicată de coordonator pe două instanțe Android 13 API 33 cu `netsimd` comun, anunțul extins a fost acceptat. Clientul nu a primit niciun raport al scanării filtrate. A și B au expirat fiecare după 10 s la `a17ea7c` și după 12 s la `ee5b8a0`, fără conexiune, cazuri sau confirmări. La `ee5b8a0` controlul cu anunț obișnuit a trecut în ambele runde, cu 10 intrări și 10 retururi în total. Cauza lipsei rapoartelor rămâne necunoscută. **Descoperirea Coded pe aparate fizice, raza și acoperirea într-o mulțime rămân neverificate.**
 
@@ -66,4 +78,6 @@ Cerințe de la Radu. OpenAI Codex (GPT-6.3 Astra) a scris în acest proiect apli
 
 Pentru extensie am verificat semnăturile și constantele publice din `android.jar`, Android SDK Platform 33 revizia 3, cu `javap` și prin compilare. Am consultat documentația Android Developers pentru [anunț](https://developer.android.com/reference/android/bluetooth/le/AdvertisingSetParameters.Builder), [scanare](https://developer.android.com/reference/android/bluetooth/le/ScanSettings.Builder), [raport](https://developer.android.com/reference/android/bluetooth/le/ScanResult), [conectare](https://developer.android.com/reference/android/bluetooth/BluetoothDevice) și [PHY pe legătură](https://developer.android.com/reference/android/bluetooth/BluetoothGatt), API 26–33, [licența documentației](https://developer.android.com/license) Apache 2.0 cu excepțiile indicate acolo. Nu am preluat cod din exemple. Datele radio din testele JVM sunt fictive, create aici.
 
-Instrumente locale fără redistribuire — Android SDK Platform 33 și Build Tools 34.0.0 (Android SDK License), Eclipse Temurin OpenJDK 17.0.21+9 (GPLv2 cu Classpath Exception), Bash 5.2.21, GNU sed 4.9 și coreutils 9.4 (GPLv3+), Info-ZIP Zip 3.0 (Info-ZIP License), Node.js 26.14.0 (MIT și licențele componentelor incluse), Python 3.12.3 (PSF License Version 2). Comenzile pentru aparate folosesc ADB din Android SDK Platform Tools.
+Pentru Android 16, OpenAI Codex (GPT-6.3 Astra) a adăugat în acest proiect, pornind de la `bdb1f51`, alegerea SDK-ului, adaptarea ecranului, probele și ghidul. Sursele tehnice au fost interfețele publice din SDK-urile locale (`android.jar`, `android-stubs-src.jar` pentru API 36) și opțiunile afișate de `aapt2 link -h`. Datele despre margini sunt fictive.
+
+Instrumente locale fără redistribuire — Android SDK Platform 33 revizia 3 și 36 revizia 2, Build Tools 34.0.0 și 36.0.0 (Android SDK License), Eclipse Temurin OpenJDK 17.0.21+9 (GPLv2 cu Classpath Exception), Bash 5.2.21, GNU sed 4.9, grep 3.11 și coreutils 9.4 (GPLv3+), Info-ZIP Zip 3.0 (Info-ZIP License), Node.js 26.14.0 (MIT și licențele componentelor incluse), Python 3.12.3 (PSF License Version 2). Comenzile pentru aparate folosesc ADB din Android SDK Platform Tools.

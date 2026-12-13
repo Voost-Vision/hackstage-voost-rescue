@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 dest=${1:?}
 [[ "$dest" == out/*/generated && "$dest" != *..* ]]
 mkdir "$dest"
+sed 's/^package ro\.voost\.blehop;$/package ro.voost.lab.route;/' ../ble-hop/src/LabScreen.java > "$dest/LabScreen.java"
 for input in ../../android/src/{Frame,Radio,CentralChannel,Central,RelayChoice,BleRelayProtocol,BleRelay}.java ../../chain/src/TraceLog.java; do
     sed 's/^package ro\.voost\.mesh;$/package ro.voost.lab.route;/' "$input" > "$dest/${input##*/}"
 done

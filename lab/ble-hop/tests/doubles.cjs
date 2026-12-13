@@ -123,6 +123,44 @@ source("util", "Log", `{
     }
 }`);
 source("graphics", "Color", "{ public static int rgb(int r, int g, int b) { return 0; } }");
+source("graphics", "Insets", `{
+    public final int left, top, right, bottom;
+    public Insets(int l, int t, int r, int b) { left=l; top=t; right=r; bottom=b; }
+}`);
+source("view", "WindowInsets", `{
+    public static class Type {
+        public static int systemBars() { return 7; }
+        public static int displayCutout() { return 128; }
+    }
+    private final android.graphics.Insets safe;
+    public WindowInsets(int l, int t, int r, int b) { safe = new android.graphics.Insets(l,t,r,b); }
+    public android.graphics.Insets getInsetsIgnoringVisibility(int types) {
+        assert types == (Type.systemBars() | Type.displayCutout());
+        return safe;
+    }
+}`);
+source("view", "WindowInsetsController", `{
+    public static final int APPEARANCE_LIGHT_STATUS_BARS = 8, APPEARANCE_LIGHT_NAVIGATION_BARS = 16;
+    public int flags;
+    public void setSystemBarsAppearance(int value, int mask) { flags = (flags & ~mask) | (value & mask); }
+}`);
+source("view", "View", `{
+    public interface OnApplyWindowInsetsListener { WindowInsets onApplyWindowInsets(View v, WindowInsets w); }
+    public OnApplyWindowInsetsListener listener;
+    public int[] padding;
+    private WindowInsetsController controller;
+    public void setOnApplyWindowInsetsListener(OnApplyWindowInsetsListener l) { listener = l; }
+    public void setPadding(int l, int t, int r, int b) { padding = new int[] {l,t,r,b}; }
+    public WindowInsetsController getWindowInsetsController() {
+        if (controller == null) controller = new WindowInsetsController();
+        return controller;
+    }
+}`);
+source("widget", "FrameLayout", `extends android.view.View {
+    public FrameLayout(Context c) {}
+    public void setBackgroundColor(int color) {}
+    public void addView(android.view.View view) {}
+}`);
 source("view", "WindowManager", `{
     public static class LayoutParams { public static final int FLAG_KEEP_SCREEN_ON = 1; }
     public void addFlags(int flags) {}
@@ -137,7 +175,11 @@ source("app", "Activity", `extends Context {
         assert hardware.deny;
         onRequestPermissionsResult(n, p, new int[] {-1});
     }
-    public void setContentView(Object v) {}
+    public android.widget.FrameLayout frame;
+    public final List<android.widget.TextView> labels = new ArrayList<>();
+    public void setContentView(android.widget.FrameLayout v) { frame = v; }
+    public int targetSdkVersion = 36;
+    public Activity getApplicationInfo() { return this; }
     public Activity getResources() { return this; }
     public Activity getDisplayMetrics() { return this; }
     public float density = 1;
@@ -146,7 +188,7 @@ source("app", "Activity", `extends Context {
     public Intent getIntent() { return new Intent(); }
 }`);
 source("widget", "TextView", `{
-    public TextView(Context c) {}
+    public TextView(Context c) { ((android.app.Activity)c).labels.add(this); }
     private String text = "";
     public void setText(String s) { text = s; }
     public String getText() { return text; }
@@ -158,13 +200,19 @@ source("widget", "TextView", `{
 source("widget", "Button", `extends TextView {
     public Button(Context c) { super(c); }
     public void setAllCaps(boolean v) {}
-    public void setOnClickListener(java.util.function.Consumer<Button> click) {}
+    public void setSingleLine(boolean v) {}
+    private java.util.function.Consumer<Button> click;
+    public void setOnClickListener(java.util.function.Consumer<Button> listener) { click = listener; }
+    public void performClick() { click.accept(this); }
 }`);
-source("widget", "LinearLayout", `{
-    public static final int VERTICAL = 1;
+source("widget", "LinearLayout", `extends android.view.View {
+    public static final int HORIZONTAL = 0, VERTICAL = 1;
+    public static class LayoutParams { public LayoutParams(int width, int height, float weight) {} }
+    private int orientation;
     public LinearLayout(Context c) {}
-    public void setPadding(int a, int b, int c, int d) {}
-    public void setOrientation(int n) {}
+    public int getOrientation() { return orientation; }
+    public void setOrientation(int n) { orientation = n; }
     public void addView(Object view) {}
+    public void addView(Object view, LayoutParams params) {}
 }`);
 source("widget", "ScrollView", "extends LinearLayout { public ScrollView(Context c) { super(c); } }");

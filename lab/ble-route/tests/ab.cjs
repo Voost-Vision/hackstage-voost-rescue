@@ -56,7 +56,7 @@ async function scenario(api, mode, route, total, selected) {
 }
 
 (async () => {
-  for (const api of [25, 37]) {
+  for (const api of [25, 36, 37]) {
     for (const selected of [0, 1]) {
       for (const route of ["1", "12", "123"]) await scenario(api, "fixed", route, route.length, selected);
       for (const route of ["1", "21", "312", "31", "2"])

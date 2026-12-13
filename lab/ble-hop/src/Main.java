@@ -40,6 +40,7 @@ public final class Main extends Activity {
         page.addView(header);
         status = new TextView(this);
         status.setTextSize(18);
+        status.setTextColor(0xff143044);
         status.setPadding(0, inset, 0, inset);
         page.addView(status);
         button(page, "Oprește proba și radioul", "stop", "A");
@@ -51,11 +52,13 @@ public final class Main extends Activity {
         button(row, "Preiau B", "take", "B");
         page.addView(row);
         details = new TextView(this);
+        details.setTextColor(0xff143044);
+        details.setTextSize(15);
         details.setTextIsSelectable(true);
         page.addView(details);
         ScrollView scroll = new ScrollView(this);
         scroll.addView(page);
-        setContentView(scroll);
+        LabScreen.show(this, scroll);
         render();
         if (state == null) command(getIntent());
     }
@@ -64,9 +67,12 @@ public final class Main extends Activity {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
+        b.setSingleLine(false);
         b.setOnClickListener(v -> command(new Intent().putExtra("cmd", cmd.equals("warm") ? "run" : cmd)
                 .putExtra("pick", pick).putExtra("manual", true).putExtra("warm", cmd.equals("warm"))));
-        row.addView(b);
+        if (row.getOrientation() == LinearLayout.HORIZONTAL)
+            row.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
+        else row.addView(b);
     }
 
     @Override protected void onNewIntent(Intent intent) {
