@@ -36,6 +36,14 @@ Cu un singur releu alege **Ordine fixă** sau **Automat · capăt**. La două re
 
 Măsoară separat în metri fiecare segment parcurs și notează poziția aparatelor. RSSI este o mostră de semnal. Pentru timpi folosește ceasul monoton al terminalului. De la SOS până la primirea confirmată pe A calculează `receiptA_ms - sent_ms`. Separă `reaction_ms` de `return_ms`, timpul de la acțiunea operatorului la confirmarea preluării. Păstrează și rundele expirate cu durata observată. Nu calcula diferențe între ceasurile aparatelor.
 
+## Cum compari prioritatea între două relee
+
+1. Alege un intermediar, de exemplu R2 din lanțul fix R1 → R2 → R3. Lasă **Cere prioritate mare spre următorul releu** debifată pentru prima rundă. R2 lasă Android să gestioneze conexiunea, fără să ceară o anumită prioritate.
+2. Oprește releele și salvează jurnalele. Pentru runda următoare bifează opțiunea numai pe R2 înainte de **Pornește releul**. R2 cere prioritate mare la conectarea spre R3 și la fiecare reconectare. Legătura R1 → R2 și setarea terminalului rămân independente. Pe ultimul releu fix și pe **Automat · capăt**, caseta se debifează și devine indisponibilă.
+3. Păstrează aceleași aparate, poziții și setări la terminal. Repetă perechea de runde pentru **Preiau A** și **Preiau B**, apoi în ordine automată. În modul automat cererea se aplică vecinului ales la fiecare conectare. Compară separat traseele efectiv parcurse. De exemplu, pe scurtătura R3 → R2, setarea lui R1 nu a influențat direct niciun cadru.
+
+Android poate refuza cererea. Releul continuă imediat descoperirea serviciilor și schimbul de mesaje. Chiar și o cerere admisă lasă intervalul efectiv necunoscut. Opțiunea nu selectează un PHY și nu garantează latența sau distanța.
+
 ## Comenzi ADB prin cablu
 
 Pe fiecare aparat, cu un singur dispozitiv USB autorizat conectat, exemplul pornește R2 din trei în mod fix. Poți scoate cablul după pornire. Datele exercițiului circulă numai prin BLE.
@@ -45,7 +53,14 @@ adb -d shell am start -W -n ro.voost.lab.route/.MainActivity
 adb -d shell content call --uri content://ro.voost.lab.route.logs --method start --arg fixed:2:3
 ```
 
-Argumentul este `rol:număr:total`. Pentru exemplul automat folosește `auto:3:3`, `auto:1:3`, `end:2:3` pe aparatele respective. `STARTED` indică pornirea, `PERMISSION` așteaptă acordul Android, `NO_UI` cere readucerea aplicației în față, `BUSY` cere oprirea rundei precedente. Permisiunile de rulare sunt `BLUETOOTH_CONNECT`, `BLUETOOTH_ADVERTISE` și, pentru intermediari, `BLUETOOTH_SCAN` pe API 31+, respectiv doar `ACCESS_FINE_LOCATION` pentru scanare pe API 25–30. Scanarea modernă declară `neverForLocation`.
+Argumentul `rol:număr:total` păstrează comportamentul normal, inclusiv după o rundă cu prioritate mare. Poți adăuga `:normal` sau `:high`. Pentru proba automată folosește `auto:3:3`, `auto:1:3`, `end:2:3` pe aparatele respective. Capătul ignoră `:high`. Un sufix necunoscut produce `BAD_PLAN`.
+
+| Aparat la o nouă pornire | Normal, fără cerere | Cere prioritate mare |
+| --- | --- | --- |
+| R2 fix spre R3 | `--arg fixed:2:3` sau `--arg fixed:2:3:normal` | `--arg fixed:2:3:high` |
+| R3 automat spre vecinul ales | `--arg auto:3:3` sau `--arg auto:3:3:normal` | `--arg auto:3:3:high` |
+
+`STARTED` indică pornirea, `PERMISSION` așteaptă acordul Android, `NO_UI` cere readucerea aplicației în față, `BUSY` cere oprirea rundei precedente. Permisiunile de rulare sunt `BLUETOOTH_CONNECT`, `BLUETOOTH_ADVERTISE` și, pentru intermediari, `BLUETOOTH_SCAN` pe API 31+, respectiv doar `ACCESS_FINE_LOCATION` pentru scanare pe API 25–30. Scanarea modernă declară `neverForLocation`.
 
 După probă, oprește și exportă separat pe fiecare telefon. Alege un fișier nou pentru fiecare export. Dacă lipsește evenimentul `stop`, repetă citirea după terminarea scrierilor locale.
 
@@ -57,6 +72,18 @@ adb -d exec-out content read --uri content://ro.voost.lab.route.logs/events > la
 
 ## Dovada traseului
 
+Pe intermediar, `app/priority normal` sau `app/priority high` indică alegerea la pornire. Pentru `high`, după fiecare `out/connect ok` caută `out/priority request_high`, apoi un al doilea rând `out/priority` cu răspunsul local al API-ului Android.
+
+| Cod | Ce știm |
+| --- | --- |
+| `accepted` | Android a admis cererea. Schimbarea parametrilor radio rămâne neconfirmată. |
+| `rejected` | Apelul a întors `false`. |
+| `unavailable` | Apelul a eșuat sau funcția lipsește. Permisiunile necesare transportului rămân obligatorii. |
+
+Aceste rânduri au `ms=-1`, `ref` gol și `port=slot=-1`. Ele păstrează ordinea locală fără să reseteze reperul de timp al etapelor GATT. Într-un export mai vechi fără aceste rânduri, alegerea nu este documentată. [Verificatorul de trasee](../ble-verify/README.md) acceptă ambele formate. Dacă o legătură cade în timpul schimbului, salvează proba ca întreruptă chiar dacă ulterior ajunge preluarea. Pentru a verifica un traseu continuu pornește câte o sesiune nouă pe fiecare releu și trimite o singură pereche A/B.
+
+Într-o simulare accelerată cu toate releele în același proces, coada comună de scriere a pierdut rânduri. În probele cu scrierile încheiate între runde, exporturile au fost complete. Pe telefon urmărește **Rânduri ratate**, verifică secvența `seq` și repetă runda dacă lipsesc rânduri.
+
 În export alege sesiunea după `session`, `mode`, `node`, `size` și ordinea locală `seq`. Compară aceeași referință `ref` pe toate releele, primele 16 cifre hexazecimale SHA-256 ale pachetului Base64 ASCII. Sloturile 0 și 1 sunt A și B. La `receive`, portul 2 indică un mesaj de la stație.
 
 - `app/route path_312` indică o cale disponibilă. `in/receive entry_312` arată intrarea efectivă a unui cadru de la terminal pe R3, spre R1 și R2. Pentru aceeași referință caută `via_12` pe R1 și `via_2` pe R2. `shortcut_32` din trei indică intrarea pe traseul mai scurt R3 → R2. Confirmă și returul înainte de a raporta o traversare completă.
@@ -66,7 +93,9 @@ adb -d exec-out content read --uri content://ro.voost.lab.route.logs/events > la
 
 ## Verificări, limite și surse
 
-`ANDROID_API=36 lab/ble-route/test.sh` compilează APK-ul și verifică izolarea. Pentru cealaltă variantă folosește `ANDROID_API=33 lab/ble-route/test.sh` cu SDK-ul corespunzător. Am verificat local ambele variante. În fiecare configurație au trecut 48 de scenarii A/B cu [terminalele proiectului](../../web/mesh.js) și releele pe JVM, cu API 25, 36 și 37 simulate. Acoperă 1–3 relee, pornire dinspre terminal și dinspre capăt, ordine diferită, scurtături, întrerupere, o nouă pornire și refuzul confirmării celuilalt participant. Cu [Trial.java](../ble-hop/src/Trial.java) din aceeași copie au trecut încă 12 scenarii cu logica terminalului de laborator, cele două alerte trimise înainte de primul retur și o singură preluare.
+`ANDROID_API=36 lab/ble-route/test.sh` compilează APK-ul și verifică izolarea. Pentru cealaltă variantă folosește `ANDROID_API=33 lab/ble-route/test.sh` cu SDK-ul corespunzător. Am verificat local ambele variante. În fiecare configurație au trecut 48 de scenarii A/B cu [terminalele proiectului](../../web/mesh.js) și releele pe JVM, cu API 25, 36 și 37 simulate. Acoperă 1–3 relee, pornire dinspre terminal și dinspre capăt, ordine diferită, scurtături, întrerupere, o nouă pornire și refuzul confirmării celuilalt participant.
+
+Cu [Trial.java](../ble-hop/src/Trial.java) din aceeași copie au trecut încă [108 scenarii](tests/TrialProbe.java) pe fiecare variantă. În ambele moduri și pentru fiecare alegere A sau B, terminalul trimite ambele alerte înainte de primul retur. Pe trei relee am verificat comanda veche, `:normal`, acceptarea, refuzul, excepția de permisiune la apelul opțional și metoda absentă. Pe două relee am întrerupt legătura după primiri și am reconectat aceleași instanțe înainte de preluare. [Proba](tests/RouteTest.java) verifică o singură cerere pe fiecare conexiune aleasă, inclusiv la evenimente duplicate sau întârziate. Capătul nu cere prioritate. Doar participantul ales vede preluarea.
 
 Am verificat în manifestele împachetate nivelurile API, pachetul, activitatea, permisiunile și protecția furnizorului de jurnale. Selecția automată și cea explicită au produs local aceeași amprentă pentru fiecare variantă. [Proba JVM din ble-hop](../ble-hop/tests/Probe.java) simulează marginile sistemului la rotire și solicitarea de pictograme închise pe fond deschis în [cadrul comun](../ble-hop/src/LabScreen.java). Aceasta nu redă ecranul releului.
 
@@ -75,5 +104,7 @@ Probele simulează callbackurile Android și înlocuiesc scrierea jurnalului cu 
 OpenAI Codex (GPT-6.3 Astra) a scris în acest repo adaptorul, interfața, comenzile locale, testele și ghidul la cererea lui Radu. Datele sunt fictive. Pentru radio, [sources.sh](sources.sh) preia la compilare clasele indicate din [transportul Android](../../android/src/) și [jurnalul lanțului](../../chain/src/TraceLog.java) din baza `81f7f41`. [radio.patch](radio.patch) se aplică numai copiei temporare. Separă serviciile, adaugă citirea capabilităților înainte de abonare și identifică intrarea de la terminal. Anunțul conectabil folosește `db714d70-4c12-4aa9-bcd1-60ce441a0de7`, scrierea cu răspuns și citirea folosesc prefixul `db714d71`, notificările `db714d72`. Pe automat, răspunsul de scanare folosește prefixul `db714e71`. Doar între relee automate, înregistrarea include și traseul anunțat. Terminalul trimite `F0 04`.
 
 Pentru Android 16, OpenAI Codex (GPT-6.3 Astra) a adaptat compilarea, ecranul, probele și ghidul pornind de la `bdb1f51`. Configurația SDK și `LabScreen.java` sunt comune cu [ble-hop](../ble-hop/README.md#probe-surse-și-limite). La compilare, [sources.sh](sources.sh) schimbă pachetul cadrului în copia temporară. Am consultat interfețele publice din SDK-urile locale (`android.jar`, `android-stubs-src.jar` pentru API 36) și opțiunile afișate de `aapt2 link -h`.
+
+Pornind de la `ccecf64`, OpenAI Codex (GPT-6.3 Astra) a adăugat opțiunea de prioritate, comenzile, jurnalizarea, probele și ghidul. [Releul](src/Relay.java) folosește `BluetoothGatt.requestConnectionPriority` din Android SDK. [Adaptarea jurnalului](trace.patch) se aplică exclusiv copiei temporare din acest laborator. Verificarea suplimentară a folosit [verificatorul proiectului](../ble-verify/verify.py), exporturi simulate și Python 3.12.3 (PSF License Version 2).
 
 Testele combină [simulatorul clientului](../../tests/RelayChoiceAndroid.cjs) și [simulatorul serverului](../../chain/tests/auto-server/Android25.cjs) din același proiect. Nu adaugă biblioteci externe. Instrumente locale folosite, fără redistribuire, sunt Android SDK Platform 33 revizia 3 și 36 revizia 2, Build Tools 34.0.0 și 36.0.0 (Android SDK License), Temurin 17.0.21+9 (GPLv2 cu Classpath Exception), Node.js 26.14.0 (MIT și licențele componentelor incluse), GNU Bash 5.2.21, patch 2.7.6, sed 4.9, grep 3.11 și coreutils 9.4 (GPLv3+), Info-ZIP Zip 3.0 și UnZip 6.00 (Info-ZIP License).
