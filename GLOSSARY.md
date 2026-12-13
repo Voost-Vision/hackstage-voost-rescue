@@ -8,7 +8,11 @@ Mesajul prin care un participant cere ajutor în exercițiu.
 
 **Locul SOS**
 
-Poziția disponibilă la trimiterea inițială, inclusă numai cu acordul participantului. Cercul de pe hartă arată precizia estimată. Punctul rămâne fix chiar dacă persoana se deplasează.
+Poziția disponibilă când participantul trimite **SOS cu locație**. Cercul de pe hartă arată precizia estimată de telefon.
+
+**Poziție după SOS**
+
+Un singur punct obținut în primele 30 de secunde, dacă poziția inițială a lipsit și participantul a păstrat aplicația în prim-plan. Apare pe același caz, cu întârzierea față de trimitere. Persoana s-ar fi putut deplasa între timp. În ambele situații, operatorul vede cel mult un punct fix.
 
 **Releu**
 
