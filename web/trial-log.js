@@ -35,6 +35,7 @@ globalThis.TrialLog = (() => {
   const validFixOutcome = value => typeof value === "string" && Object.prototype.hasOwnProperty.call(fixLabels, value);
   const validSearchEnd = value => typeof value === "string" && Object.prototype.hasOwnProperty.call(searchLabels, value);
   let rows;
+  let sendingTrial = null;
   let warning = "";
   let panel, heading, body;
 
@@ -235,6 +236,19 @@ globalThis.TrialLog = (() => {
     } catch { /* O eroare de diagnostic nu trebuie să oprească SOS. */ }
   }
 
+  // Only the live page knows it has handed a point to the bridge. Do not
+  // persist this indication or infer a delivery from it.
+  function sending(state, active) {
+    try {
+      const last = rows?.at(-1);
+      if (!last || last.sent !== state.sent || last.lateGeoReady == null) return;
+      const next = active ? last.n : null;
+      if (next === sendingTrial) return;
+      sendingTrial = next;
+      render();
+    } catch { /* Jurnalul nu poate întrerupe alerta. */ }
+  }
+
   function element(tag, text, className) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -285,7 +299,8 @@ globalThis.TrialLog = (() => {
       else line(labels[kind], at);
     }
     if (row.lateGeoConfirmed === null) {
-      card.append(element("p", "Poziție după SOS · fără confirmare de la dispecerat", "fine"));
+      const progress = row.n === sendingTrial ? "trimitere în curs · " : "";
+      card.append(element("p", "Poziție după SOS · " + progress + "fără confirmare de la dispecerat", "fine"));
     }
     if (taken === null) {
       const pending = received === null ? "Fără confirmare" : "Fără preluare confirmată";
@@ -327,6 +342,7 @@ globalThis.TrialLog = (() => {
 
   function reset() {
     rows = [];
+    sendingTrial = null;
     warning = "";
     clearStorage();
     try {
@@ -335,5 +351,5 @@ globalThis.TrialLog = (() => {
     } catch { /* Resetarea gazdei continuă și dacă panoul lipsește. */ }
   }
 
-  return { mount, observe, reset };
+  return { mount, observe, sending, reset };
 })();

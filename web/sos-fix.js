@@ -207,6 +207,16 @@ globalThis.SosFix = (() => {
     } catch { /* Diagnostics cannot interrupt the SOS or its cancellation. */ }
   }
 
+  // Both deadlines start with the original SOS. Only a sealed point may
+  // outlive the search, and only while this very request is still active.
+  function arm(current, duration) {
+    clearTimeout(current.timer);
+    current.duration = duration;
+    current.timer = setTimeout(() => {
+      if (current === request) stop("expired");
+    }, Math.ceil(current.started + duration - performance.now()));
+  }
+
   function send(phone, reason, notify) {
     if (!automatic) return phone.sendGeo(reason, take(phone.slot));
     const current = request;
@@ -219,10 +229,6 @@ globalThis.SosFix = (() => {
     }
     current.phone = phone;
     current.notify = notify;
-    current.deadline = performance.now() + Mesh.lateGeoWindowMs;
-    current.timer = setTimeout(() => {
-      if (current === request) stop("expired");
-    }, Mesh.lateGeoWindowMs);
     let raw;
     try { raw = bridge.takeSosFix(phone.slot, current.token); }
     catch { stop("unavailable"); }
@@ -230,7 +236,11 @@ globalThis.SosFix = (() => {
       outcome = stopped;
       return phone.sendGeo(reason, null);
     }
-    if (raw === "") return phone.sendGeo(reason, null, {allowLateGeo: true});
+    if (raw === "") {
+      current.started = performance.now();
+      arm(current, Mesh.lateGeoWindowMs);
+      return phone.sendGeo(reason, null, {allowLateGeo: true});
+    }
     const fix = initial(raw);
     stop(fix ? "included" : outcome);
     return phone.sendGeo(reason, fix);
@@ -241,7 +251,8 @@ globalThis.SosFix = (() => {
     if (!current || current.phone !== phone) return false;
     if (phone.state?.lateGeoConfirmed != null) stop("confirmed");
     else if (document.hidden) stop();
-    else if (performance.now() >= current.deadline || (phone.state && phone.lateGeoUntil == null)) stop("expired");
+    else if (performance.now() - current.started >= current.duration ||
+        (phone.state && phone.lateGeoUntil == null)) stop("expired");
     // Android can report false while the permission prompt is visible.
     // Only check its grant for a point being consumed or sent.
     else if (current.reading) {
@@ -250,6 +261,15 @@ globalThis.SosFix = (() => {
       } catch { stop("unavailable"); }
     }
     return current === request && current.following;
+  }
+
+  function sendPoint(phone, packet) {
+    if (!check(phone) || !request.reading || phone.state.lateGeoReady == null) return;
+    try {
+      if (has("sendLateFix")) bridge.sendLateFix(phone.slot, request.token, packet);
+      else bridge.send(phone.slot, phone.slot, packet);
+    } catch { return stop("unavailable"); }
+    if (request?.phone === phone) globalThis.TrialLog?.sending?.(phone.state, true);
   }
 
   function follow(phone) {
@@ -269,10 +289,15 @@ globalThis.SosFix = (() => {
     try {
       const fix = parse(bridge.takeLateFix(current.slot, current.token));
       if (!check(current.phone)) return;
-      const added = fix && await current.phone.addLateGeo(fix);
-      if (current !== request || !check(current.phone)) return;
-      if (added) current.notify(true);
-      else stop("unavailable");
+      const {phone} = current;
+      const added = fix && await phone.addLateGeo(fix);
+      if (current !== request) return;
+      if (!added) return stop("unavailable");
+      const until = phone.lateGeoUntil;
+      if (until == null) return stop("expired");
+      // Older Mesh versions retain their shorter deadline.
+      arm(current, Math.min(Mesh.windowMs, until - phone.state.sent));
+      if (check(phone)) current.notify(true);
     } catch {
       if (current === request) stop("unavailable");
     }
@@ -298,6 +323,15 @@ globalThis.SosFix = (() => {
     const control = $("fixStop");
     if (!control) return;
     control.hidden = request?.phone !== phone;
+    const prepared = phone.state.lateGeoReady != null;
+    control.textContent = prepared ? "Oprește trimiterea poziției" : "Oprește localizarea";
+    const info = $("lateStatus");
+    info.hidden = !prepared;
+    info.textContent = !prepared ? "" : phone.state.lateGeoConfirmed != null
+      ? "Dispeceratul a confirmat primirea poziției."
+      : control.hidden ? "Trimiterea poziției s-a oprit. Primirea ei rămâne neconfirmată."
+      : "Poziție pregătită. Încercăm să trimitem doar acest punct până la " +
+        (request.duration === 120000 ? "2 minute" : request.duration / 1000 + " s") + " de la SOS.";
     control.onclick = () => {
       if (control.isConnected && request?.phone === phone) stop();
     };
@@ -312,5 +346,5 @@ globalThis.SosFix = (() => {
     window.addEventListener("pagehide", leave, true);
   }
   return {supported, automatic, mount, close, take, description, lastOutcome: () => outcome, onSearchEnd,
-    begin, abandon, send, follow, stop, check, receipt};
+    begin, abandon, send, follow, stop, check, sendPoint, receipt};
 })();

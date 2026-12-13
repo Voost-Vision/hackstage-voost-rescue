@@ -683,8 +683,8 @@
     activate(phone, radioUntil(phone));
     if (packet) {
       // Only a supplementary frame requires the live foreground grant.
-      if (packet === phone.state.packet || (geographic() && globalThis.SosFix.check(phone)))
-        transmit(phone.slot, phone.slot, packet);
+      if (packet === phone.state.packet) transmit(phone.slot, phone.slot, packet);
+      else if (geographic() && (mask & (1 << phone.slot))) SosFix.sendPoint(phone, packet);
     } else if (active) drawPhone(phone);
     timer(phone);
   }
@@ -693,7 +693,10 @@
     if (phones[phone.slot] !== phone || !phone.state) return;
     SosFix.receipt(phone);
     if (ready) attempt(phone);
-    else activate(phone, radioUntil(phone));
+    else {
+      activate(phone, radioUntil(phone));
+      globalThis.TrialLog?.sending?.(phone.state, false);
+    }
   }
 
   function tick() {
