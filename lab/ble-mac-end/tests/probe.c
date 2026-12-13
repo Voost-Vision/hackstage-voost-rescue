@@ -21,6 +21,8 @@ int main(int argc, char **argv) {
     Echo e;
     if (argc != 2 || !echo_start(&e, argv[1], stderr, 123)) return 2;
     printf("service %s\n", e.service);
+    printf("characteristics %s %s\n", LAB_INPUT, LAB_OUTPUT);
+    fflush(stdout);
     echo_event(&e, "app", "route", e.node == 2 ? "path_2" : "path_3");
     char line[256];
     while (fgets(line, sizeof line, stdin)) {
@@ -37,6 +39,7 @@ int main(int argc, char **argv) {
             printf("att %d\n", echo_write(&e, data, n/2));
         }
         echo_pump(&e, offer, NULL);
+        puts("done");
         fflush(stdout);
     }
     echo_stop(&e, "manual");

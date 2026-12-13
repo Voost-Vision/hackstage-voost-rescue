@@ -1,4 +1,4 @@
-"""Offline only. The probe's stderr is the real JSONL writer with a fake clock origin and session."""
+"""Offline only. The C probe uses the application's JSONL writer with a fixed test session."""
 import base64
 import hashlib
 import json
