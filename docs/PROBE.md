@@ -337,3 +337,19 @@ Radu a mutat rolul de capăt pe T3. Ultima parte a traseului a rămas Bluetooth.
 Aceste observații provin din jurnalul local al stației, starea din Chrome, jurnalul Voost de pe T1, citirea ecranului Motorola și observațiile operatorului. Cazurile preluate nu indică numărul de încercări fără răspuns. Radu a trimis SOS-urile, a schimbat capătul și a operat preluările. OpenAI Codex (GPT-6.3 Astra) a făcut verificările, intervenția autorizată pe T1 și analiza. Nu am inclus coordonate sau identificatori de dispozitive.
 
 **Versiune ulterioară probelor.** Am compilat separat [Lanț 0.13 pentru T1](../chain/tests/t1-recovery/README.md) și [stația cu reconectare la capătul cunoscut](../network/mac/radio/README.md), aceasta din urmă cu SDK macOS 15.2. Probele automate au folosit Bluetooth simulat. Niciuna dintre cele două modificări nu a fost activă în cazurile de mai sus.
+
+### Poziția în cazurile 39–46
+
+În seara de 12 decembrie 2026, Motorola a primit o variantă locală 0.7 care cerea poziția de la GPS și de la furnizorul combinat Android după apăsarea **Include locația**. La 13 decembrie, la 04:18, stația Mac afișa 46 de cazuri preluate. Două aveau un punct, #17 și #39. Fiecare caz putea fi preluat indiferent dacă avea o poziție.
+
+| Caz | Ora primirii pe Mac, în București | Ce conținea cazul |
+| --- | --- | --- |
+| #39 | 22:54:27 | Poziție cu vechimea de 2,364 s la trimitere și precizia estimată de telefon de ±101 m. |
+| #40–#44 | 23:13:08–23:17:19 | Cinci SOS-uri geografice, fiecare cu câmpul de poziție gol. |
+| #45–#46 | 23:27:02 și 23:28:08 | Două SOS-uri geografice, ambele cu câmpul de poziție gol. |
+
+Stația a validat mesajele. Lipsa punctului se vede în datele cazurilor înainte de desenarea hărții. La 23:22:55, între #44 și #45, stația a pierdut conexiunea, iar la 23:22:59 s-a înregistrat din nou. Acest interval nu coincide cu primirea vreunuia dintre cele șapte mesaje.
+
+Am reprodus în Chrome două căi către același rezultat folosind pagina extrasă din APK-ul probei și date fictive. După **Altă probă**, alegerea locației trebuia repetată. Chiar și cu opțiunea activată, o poziție găsită abia după trimitere rămânea în afara cazului. Jurnalul acelui APK nu distingea aceste situații. Nu putem atribui una dintre ele fiecărui SOS din sală sau deduce ce confirmări a afișat Motorola din lista cazurilor preluate pe Mac.
+
+Verificarea a folosit starea locală a stației, orele conexiunii BLE și APK-ul local cu SHA-256 `6d525d59a934bb66836a1ac3f138bcfa998e9919417956a05e7adda9b695c94f`. OpenAI Codex (GPT-6.3 Astra) a făcut analiza și probele în browser, cu senzori și transport simulate. Nu am inclus coordonatele, codurile sau identificatorii dispozitivelor.
