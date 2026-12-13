@@ -151,7 +151,7 @@ test("FastBLE · preluare după completare, răspunsurile ajung în ordine inver
   const late = phone.outgoing();
   const stale = await fast.receive(0, late);
   const entry = desk.state[0];
-  ms = 45000;
+  ms = 120000;
   assert.equal(phone.lateGeoUntil, null);
   assert.ok(desk.take(entry.id, 0));
   assert.ok(await fast.afterTake(entry));

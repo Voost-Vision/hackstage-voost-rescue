@@ -91,10 +91,10 @@ test("confirmarea poziției întârziată după preluare nu anulează preluarea"
   clock.ms = 3300;
   assert.ok(await phone.confirm(await desk.receive(0, sos)));
   assert.equal(phone.state.lateGeoConfirmed, undefined);
-  clock.ms = 45000;
+  clock.ms = 121000;
   assert.ok(await phone.confirm(earlier, () => assert.fail("legătură închisă")));
   assert.equal(phone.state.taken, 3300);
-  assert.equal(phone.state.lateGeoConfirmed, 45000);
+  assert.equal(phone.state.lateGeoConfirmed, clock.ms);
   assert.equal(phone.outgoing(), null);
 });
 
@@ -130,17 +130,13 @@ test("restaurarea păstrează dovada de verificat, fără coordonate sau posibil
   assert.equal(restored.lateGeoUntil, null);
 });
 
-test("limita de 30 s este fixă, inclusiv la reluare și la schimbarea orei", async () => {
+test("fără punct la 30 000 ms, nici întoarcerea ceasului, nici reluarea nu redeschid căutarea", async () => {
   const { phone, desk, clock, sos } = await exercise();
   assert.equal(Mesh.lateGeoWindowMs, 30000);
-  clock.ms = 30999;
-  assert.ok(await phone.addLateGeo(fix));
-  const late = phone.outgoing();
-  assert.notEqual(late, sos);
   clock.ms = 31000;
+  assert.equal(await phone.addLateGeo(fix), false);
   assert.equal(phone.lateGeoUntil, null);
   assert.equal(phone.outgoing(), sos);
-  assert.equal(await desk.receive(0, late), null);
   assert.equal(desk.state[0].lateGeo, undefined);
   clock.ms = 5000;
   assert.equal(phone.outgoing(), sos);
@@ -154,6 +150,40 @@ test("limita de 30 s este fixă, inclusiv la reluare și la schimbarea orei", as
   assert.ok(await phone.confirm(await desk.receive(0, phone.outgoing())));
   assert.equal(phone.state.lateGeoConfirmed, undefined);
   assert.equal(phone.state.taken, clock.ms);
+});
+
+test("punct pregătit la 29 999 ms · ultima expediere și prima salvare înainte de 120 000 ms", async () => {
+  const { phone, desk, clock, sos, code, now } = await exercise();
+  const { sent } = phone.state;
+  clock.ms = sent + 29999;
+  assert.ok(await phone.addLateGeo({ ...fix, ageMs: 30000 }));
+  assert.equal(phone.lateGeoUntil, sent + 120000);
+  clock.ms = sent + 30000;
+  assert.equal(await phone.addLateGeo(fix), false);
+  const late = phone.outgoing();
+  assert.ok(late && late !== sos);
+  assert.equal(phone.outgoing({ canSendLateGeo: false }), sos);
+  const delayed = new Mesh.Desk([code], copy(desk.state), () => assert.fail("prea târziu"), now);
+  clock.ms = sent + 119999;
+  assert.equal(phone.outgoing(), late);
+  const proof = await desk.receive(0, late);
+  assert.ok(proof);
+  assert.equal(desk.state[0].lateGeo.delayMs, 29999);
+  assert.equal(desk.state[0].lateGeo.ageMs, 30000);
+  clock.ms = sent + 120000;
+  assert.equal(phone.outgoing(), null);
+  assert.equal(phone.lateGeoUntil, null);
+  assert.equal(await delayed.receive(0, late), null);
+  assert.equal(delayed.state[0].lateGeo, undefined);
+  assert.equal(phone.state.lateGeoConfirmed, undefined);
+  phone.resume();
+  assert.equal(phone.outgoing(), sos);
+  assert.equal(phone.outgoing(), sos);
+  assert.equal(phone.lateGeoUntil, null);
+  const duplicate = await desk.receive(0, late);
+  assert.ok(await phone.confirm(duplicate));
+  assert.equal(await phone.confirm(proof), false);
+  assert.equal(phone.state.taken, null);
 });
 
 test("apelurile repetate fără avansarea ceasului rămân limitate și lasă disponibil SOS-ul", async () => {

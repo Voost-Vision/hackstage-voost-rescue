@@ -57,7 +57,7 @@ test("stația geografică anterioară primește și preia SOS, ignoră completar
     assert.equal(await phone.confirm(lost), false);
     assert.equal(phone.state.lateGeoConfirmed, undefined);
     assert.equal(phone.outgoing(), slot ? null : late);
-    ms += Mesh.lateGeoWindowMs;
+    ms = phone.state.sent + Mesh.windowMs;
     assert.equal(phone.outgoing(), null);
   }
   assert.equal(desk.state.length, 2);
