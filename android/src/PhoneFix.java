@@ -14,6 +14,7 @@ import android.os.SystemClock;
 
 import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 
 // One foreground preparation, optionally continued for one new SOS.
 // The synchronous WebView read never queries a provider or waits for the UI.
@@ -347,8 +348,10 @@ final class PhoneFix {
             if (permission == null) permission = granted(FINE) ? FINE : COARSE;
             if (!permissionValid()) return;
             try {
-                if (providers == null) providers = new Providers();
-                providers.start();
+                if (providers == null) {
+                    providers = new Providers();
+                    providers.start();
+                } else providers.renew();
             } catch (RuntimeException unavailable) {
                 finish(-1, "unavailable");
             }
@@ -362,28 +365,30 @@ final class PhoneFix {
 
         // All provider I/O, including registration and teardown, runs on one
         // queue. Invalidate its identity immediately on stop or a radio dialog.
-        final class Providers {
-            final HandlerThread thread = new HandlerThread("SOS location");
-            final Handler worker;
+        final class Providers extends HandlerThread {
+            volatile Handler worker;
             final Runnable retry = () -> search(false);
             final Source[] sources = {
                     new Source(LocationManager.FUSED_PROVIDER), new Source(LocationManager.GPS_PROVIDER),
                     new Source(LocationManager.PASSIVE_PROVIDER), new Source(LocationManager.NETWORK_PROVIDER)
             };
             LocationManager manager;
-            long nextRepair, repairDelay;
 
-            Providers() {
-                thread.start();
-                worker = new Handler(thread.getLooper());
+            Providers() { super("SOS location"); }
+
+            @Override protected void onLooperPrepared() {
+                worker = new Handler(getLooper());
+                if (this != providers) quit();
+                else search(true);
             }
 
             boolean active() { return this == providers && live(); }
 
-            void start() {
+            void renew() {
+                // While starting, onLooperPrepared will see the new deadline.
+                if (worker == null) return;
                 worker.post(() -> {
                     worker.removeCallbacks(retry);
-                    repairDelay = CACHE_RETRY_MS;
                     search(true);
                 });
             }
@@ -406,33 +411,27 @@ final class PhoneFix {
                     for (Source source : sources) {
                         if (!active()) return;
                         try {
-                            deliver(manager.getLastKnownLocation(source.name));
+                            deliver(manager.getLastKnownLocation(source.name), this::active);
                         } catch (RuntimeException ignored) {}
                     }
-                    long now = SystemClock.elapsedRealtime();
-                    if (renew || now >= nextRepair) {
-                        for (Source source : sources) {
-                            if (!active()) return;
-                            source.subscribe(renew);
-                        }
-                        // Reuse the cache timer. Back off failed operations,
-                        // never restart healthy subscriptions on a retry.
-                        nextRepair = now + repairDelay;
-                        if (sent() || manual) repairDelay = Math.min(8 * CACHE_RETRY_MS, 2 * repairDelay);
+                    for (Source source : sources) {
+                        if (!active()) return;
+                        source.subscribe(renew);
                     }
                 }
                 if (active() && deadline - SystemClock.elapsedRealtime() > CACHE_RETRY_MS)
                     worker.postDelayed(retry, CACHE_RETRY_MS);
             }
 
-            void deliver(Location location) {
-                if (offer(this, location)) host.runOnUiThread(refresh);
+            void deliver(Location location, BooleanSupplier valid) {
+                if (offer(valid, location)) host.runOnUiThread(refresh);
             }
 
             void close() {
+                if (worker == null) return;
                 worker.post(() -> {
                     for (Source source : sources) source.stop();
-                    thread.quit();
+                    quit();
                 });
             }
 
@@ -440,15 +439,26 @@ final class PhoneFix {
                 final String name;
                 volatile Updates updates;
                 volatile Single single;
+                long nextRepair, repairDelay = CACHE_RETRY_MS;
 
                 Source(String name) { this.name = name; }
 
                 void subscribe(boolean renew) {
+                    long now = SystemClock.elapsedRealtime();
+                    if (!renew && now < nextRepair) return;
                     boolean passive = LocationManager.PASSIVE_PROVIDER.equals(name);
                     boolean once = !passive && (renew || single == null || single.answered);
                     if (!once && !renew && updates != null) return;
+                    // Retry only missing operations on the cache timer. A new
+                    // outage has its own backoff, even near the SOS deadline.
+                    if (renew) repairDelay = CACHE_RETRY_MS;
+                    nextRepair = now + repairDelay;
+                    if (sent() || manual) repairDelay = Math.min(8 * CACHE_RETRY_MS, 2 * repairDelay);
                     try {
-                        if (!manager.isProviderEnabled(name)) return;
+                        if (!manager.isProviderEnabled(name)) {
+                            stop();
+                            return;
+                        }
                     } catch (RuntimeException unavailable) { return; }
                     if (once && active()) {
                         cancelSingle();
@@ -480,19 +490,28 @@ final class PhoneFix {
                     void receive(Location point) {
                         if (this != single || answered) return;
                         answered = true;
-                        deliver(point);
+                        deliver(point, () -> {
+                            Updates stream = updates;
+                            return active() && this == single && (stream == null || !stream.disabled);
+                        });
                     }
                 }
 
                 final class Updates implements LocationListener {
+                    volatile boolean disabled;
+
                     @Override public void onLocationChanged(Location location) {
-                        if (this == updates) deliver(location);
+                        deliver(location, () -> active() && this == updates && !disabled);
                     }
 
                     @Override public void onProviderDisabled(String provider) {
                         if (this != updates || !active()) return;
+                        disabled = true;
                         worker.post(() -> {
-                            if (this == updates && enabled()) stop();
+                            if (this != updates || !enabled()) return;
+                            stop();
+                            nextRepair = 0;
+                            repairDelay = CACHE_RETRY_MS;
                         });
                     }
                 }
@@ -522,12 +541,13 @@ final class PhoneFix {
 
         // Called from Android's delivery thread, the cache reader or setup.
         // Never hold the points lock while calling Android services or the page.
-        boolean offer(Providers source, Location location) {
-            if (!source.active() || location == null || location.isMock() || !location.hasAccuracy() || !permissionValid()) return false;
+        boolean offer(BooleanSupplier valid, Location location) {
+            if (!valid.getAsBoolean() || location == null || location.isMock() ||
+                    !location.hasAccuracy() || !permissionValid()) return false;
             Point next = new Point(location);
             synchronized (points) {
                 long now = SystemClock.elapsedRealtimeNanos();
-                if (!source.active() || !next.valid(now)) return false;
+                if (!valid.getAsBoolean() || !next.valid(now)) return false;
                 if (sent()) {
                     if (next.time <= sentAt) return false;
                     points.add(next);

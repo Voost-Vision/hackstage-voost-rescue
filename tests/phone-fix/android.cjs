@@ -66,7 +66,8 @@ module.exports = dir => {
     private final Looper worker=new Looper();
     public static int running;
     public HandlerThread(String name){}
-    public void start(){running++;}
+    public void start(){running++;new Handler(worker).post(this::onLooperPrepared);}
+    protected void onLooperPrepared(){}
     public Looper getLooper(){return worker;}
     public boolean quit(){assert !worker.stopped;worker.stopped=true;running--;return true;}
   }`);
@@ -160,7 +161,7 @@ module.exports = dir => {
     public boolean enabled=true;
     public int accesses, mainAccesses;
     public long duration;
-    public boolean isLocationEnabled(){return enabled;}
+    public boolean isLocationEnabled(){if(!Looper.inWorker)mainAccesses++;return enabled;}
     private void check(String operation,String name){
       if(!Looper.inWorker)mainAccesses++;
       attempts.merge(operation+"."+name,1,Integer::sum);
@@ -215,7 +216,10 @@ module.exports = dir => {
       singles.put(name,p);
       history.add(p);
     }
-    public void removeUpdates(LocationListener listener){listeners.values().removeIf(l -> l==listener);}
+    public void removeUpdates(LocationListener listener){
+      if(!Looper.inWorker)mainAccesses++;
+      listeners.values().removeIf(l -> l==listener);
+    }
   }`);
 
   android("app", `class Activity {

@@ -729,6 +729,113 @@ public final class PhoneFixTest {
         t.empty();
     }
 
+    private static void pendingStart() {
+        PhoneFixTest t = isolated(1, "network");
+        Looper.deferWorker = true;
+        t.begin("confirm");
+        assert t.send().isEmpty();
+        t.follow();
+        assert t.host.gps.accesses == 0;
+        Looper.deferWorker = false;
+        SystemClock.advance(0);
+        assert t.host.gps.attempts.get("current.network") == 1 : "pornire dublă la confirmarea accesibilă";
+        assert t.host.gps.attempts.get("request.network") == 1;
+        t.call("cancelFix");
+        t.empty();
+    }
+
+    private static void outage(boolean queued) {
+        PhoneFixTest t = isolated(0, "network");
+        t.sendWithoutPoint();
+        SystemClock.advance(28_500);
+        LocationListener previous = t.host.gps.listeners.get("network");
+        Pending pending = t.host.gps.singles.get("network");
+        t.host.gps.disabled.add("network");
+        Looper.deferWorker = queued;
+        previous.onProviderDisabled("network");
+        previous.onLocationChanged(new Location());
+        pending.deliver(new Location());
+        assert t.late().isEmpty() : "răspuns vechi în așteptarea opririi";
+        Looper.deferWorker = false;
+        SystemClock.advance(100);
+        assert pending.signal.isCanceled();
+        t.host.gps.disabled.clear();
+        SystemClock.advance(1100);
+        LocationListener current = t.host.gps.listeners.get("network");
+        assert current != null && current != previous : "furnizorul a revenit în ultimele 1,4 s";
+        previous.onLocationChanged(new Location());
+        pending.deliver(new Location());
+        previous.onProviderDisabled("network");
+        assert t.late().isEmpty();
+        SystemClock.advance(299);
+        current.onLocationChanged(new Location());
+        assert !t.late().isEmpty() && t.late().isEmpty();
+        SystemClock.advance(1);
+        assert !t.active();
+        t.empty();
+    }
+
+    private static void budget() {
+        PhoneFixTest t = participant(0);
+        t.host.gps.failures.put("request.network", new IllegalArgumentException());
+        t.host.gps.failures.put("current.network", new IllegalStateException());
+        t.begin("confirm");
+        assert t.send().isEmpty();
+        t.follow();
+        t.answer("coarse");
+        for (int i = 0; i < 30; i++) {
+            t.host.gps.singles.get("gps").deliver(null);
+            SystemClock.advance(1000);
+        }
+        t.sosState("expired");
+        assert t.host.gps.mainAccesses == 0;
+        assert t.host.gps.attempts.get("cache.gps") == 34;
+        assert t.host.gps.attempts.get("current.fused") == 1;
+        assert t.host.gps.attempts.get("request.fused") == 1;
+        assert t.host.gps.attempts.get("request.gps") == 1;
+        assert !t.host.gps.attempts.containsKey("current.passive");
+        for (String op : new String[]{"current.gps", "current.network", "request.network"}) {
+            int calls = t.host.gps.attempts.get(op);
+            assert calls > 1 && calls <= 7 : op + " " + calls;
+        }
+        int reads = t.host.gps.accesses;
+        t.host.gps.failures.clear();
+        t.follow();
+        SystemClock.advance(30_001);
+        assert t.host.gps.accesses == reads;
+        t.empty();
+    }
+
+    private static void revokeDuringRetry() {
+        for (String end : new String[]{"permission", "off", "stop", "page", "role", "pause"}) {
+            PhoneFixTest t = isolated(0, "network");
+            t.host.grants.add("coarse");
+            t.sendWithoutPoint();
+            Pending pending = t.host.gps.singles.get("network");
+            pending.respond(null);
+            int reads = t.host.gps.accesses;
+            switch (end) {
+                case "permission": t.host.grants.remove("fine"); break;
+                case "off": t.host.gps.enabled = false; break;
+                case "stop": t.call("cancelFix"); break;
+                case "page": t.page.loadUrl(t.page.url); break;
+                case "role": t.call("configure", 1); break;
+                case "pause": t.host.onPause(); break;
+            }
+            SystemClock.advance(1000);
+            if (end.equals("permission")) t.sosState("denied");
+            if (end.equals("off")) t.sosState("unavailable");
+            t.host.grants.add("fine");
+            t.host.gps.enabled = true;
+            if (end.equals("pause")) t.host.onResume();
+            pending.deliver(new Location());
+            t.follow();
+            SystemClock.advance(30_000);
+            assert !t.active() && t.late().isEmpty() && t.host.gps.accesses == reads : end;
+            t.empty();
+        }
+    }
+
     private static void blocked() {
         for (int role : new int[]{-1, 2, 3, 4}) {
             PhoneFixTest t = new PhoneFixTest(role);
@@ -1461,6 +1568,11 @@ public final class PhoneFixTest {
                 case "single": single(); return;
                 case "networkHold": networkHold(); return;
                 case "worker": worker(); return;
+                case "pendingStart": pendingStart(); return;
+                case "outage": outage(false); return;
+                case "queuedOutage": outage(true); return;
+                case "budget": budget(); return;
+                case "revokeDuringRetry": revokeDuringRetry(); return;
                 case "networkSingle":
                 case "singleDuration":
                 case "singleRetry":
