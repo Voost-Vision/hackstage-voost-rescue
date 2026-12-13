@@ -24,9 +24,10 @@ final class Client extends Ble implements Trial.Wire {
     private long scanStart;
     private String discovery = "scan_legacy=NA scan_primary=NA scan_secondary=NA";
     private String connectRequest = "nu";
+    private enum Check { INITIAL, BEFORE, EXCHANGE }
+    private Check pending;
+    private String initial = "initial_tx=NA initial_rx=NA";
     private String before = "before_tx=NA before_rx=NA", exchange = "exchange_tx=NA exchange_rx=NA";
-    private Runnable afterRead;
-    private boolean sending;
 
     Client(Main main, BluetoothAdapter adapter, boolean high, int preference, boolean codedDiscovery) {
         super(main, adapter, codedDiscovery);
@@ -102,7 +103,7 @@ final class Client extends Ble implements Trial.Wire {
 
     String evidence() {
         return codedDiscovery ? " " + discovery + " connect_phy_request=" + connectRequest
-                + " " + before + " " + exchange : "";
+                + " " + initial + " " + before + " " + exchange : "";
     }
 
     private void stopScan() {
@@ -119,7 +120,8 @@ final class Client extends Ble implements Trial.Wire {
                 } else if (!discovering) {
                     discovering = true;
                     events.note("gatt=conectat");
-                    if (!g.discoverServices()) events.fail("descoperire");
+                    if (codedDiscovery) checkPhy(Check.INITIAL);
+                    else discover();
                 }
             });
         }
@@ -141,7 +143,7 @@ final class Client extends Ble implements Trial.Wire {
 
         @Override public void onCharacteristicRead(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] value, int status) {
             post(() -> {
-                if (g != link || c != write || subscription != null) return;
+                if (g != link || c != write || subscription != null || pending != null) return;
                 if (status != 0 || value == null || value.length != 1 || (value[0] & 1) == 0) {
                     events.fail("capabilități_" + status);
                     return;
@@ -149,11 +151,9 @@ final class Client extends Ble implements Trial.Wire {
                 configure(g, value[0]);
                 events.note("releu_mask=" + (value[0] & 7) + " prioritate=" + priority + " preferință=" + requested);
                 if (codedDiscovery && !"cerut".equals(requested)) { events.fail("phy_refuzat"); return; }
-                subscription = notify.getDescriptor(CCCD);
-                byte[] enable = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE;
-                if (subscription == null || !g.setCharacteristicNotification(notify, true) ||
-                        !(Build.VERSION.SDK_INT >= 33 ? g.writeDescriptor(subscription, enable) == 0
-                        : subscription.setValue(enable) && g.writeDescriptor(subscription))) events.fail("abonare");
+                // Finish checking the PHY request before starting a descriptor write.
+                if (codedDiscovery) checkPhy(Check.BEFORE);
+                else subscribe();
             });
         }
 
@@ -173,9 +173,8 @@ final class Client extends Ble implements Trial.Wire {
                 if (status != 0) { events.fail("scriere_" + status); return; }
                 boolean opening = !channel.ready();
                 writePart(channel.written());
-                if (opening && codedDiscovery) checkPhy(events::ready);
-                else if (opening) {
-                    readPhy();
+                if (opening) {
+                    if (!codedDiscovery) readPhy();
                     events.ready();
                 }
             });
@@ -199,16 +198,18 @@ final class Client extends Ble implements Trial.Wire {
             post(() -> {
                 if (g != link) return;
                 measured("citire", tx, rx, status);
-                if (!codedDiscovery || afterRead == null) return;
-                Runnable resume = afterRead;
-                afterRead = null;
+                if (pending == null) return;
+                Check phase = pending;
+                pending = null;
                 if (status == 0) {
-                    if (sending) exchange = "exchange_tx=" + phy(tx) + " exchange_rx=" + phy(rx);
+                    if (phase == Check.INITIAL) initial = "initial_tx=" + phy(tx) + " initial_rx=" + phy(rx);
+                    else if (phase == Check.EXCHANGE) exchange = "exchange_tx=" + phy(tx) + " exchange_rx=" + phy(rx);
                     else before = "before_tx=" + phy(tx) + " before_rx=" + phy(rx);
                 }
                 if (!confirmed(tx, rx, status)) return;
-                sending = true;
-                resume.run();
+                if (phase == Check.INITIAL) discover();
+                else if (phase == Check.BEFORE) subscribe();
+                else events.receipts();
             });
         }
         @Override public void onPhyUpdate(BluetoothGatt g, int tx, int rx, int status) {
@@ -232,9 +233,23 @@ final class Client extends Ble implements Trial.Wire {
         return false;
     }
 
-    void checkPhy(Runnable resume) {
-        afterRead = resume;
-        events.note("citire_phy=" + (sending ? "schimb" : "înainte"));
+    private void discover() {
+        if (!link.discoverServices()) events.fail("descoperire");
+    }
+
+    private void subscribe() {
+        subscription = notify.getDescriptor(CCCD);
+        byte[] enable = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE;
+        if (subscription == null || !link.setCharacteristicNotification(notify, true) ||
+                !(Build.VERSION.SDK_INT >= 33 ? link.writeDescriptor(subscription, enable) == 0
+                : subscription.setValue(enable) && link.writeDescriptor(subscription))) events.fail("abonare");
+    }
+
+    void checkExchange() { checkPhy(Check.EXCHANGE); }
+
+    private void checkPhy(Check phase) {
+        pending = phase;
+        events.note("citire_phy=" + phase);
         try { link.readPhy(); }
         catch (RuntimeException unavailable) { events.fail("phy_indisponibil"); }
     }

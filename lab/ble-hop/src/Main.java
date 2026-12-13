@@ -211,13 +211,13 @@ public final class Main extends Activity {
         if (running() && trial.both() && !scheduled) {
             scheduled = true;
             Client client = (Client) radio;
-            if (client.codedDiscovery) client.checkPhy(this::receipts);
+            if (client.codedDiscovery) client.checkExchange();
             else receipts();
         }
         render();
     }
 
-    private void receipts() {
+    void receipts() {
         canTake = true;
         if (!manual) timer.postDelayed(() -> take(choice), delay);
         note("primiri=2");
