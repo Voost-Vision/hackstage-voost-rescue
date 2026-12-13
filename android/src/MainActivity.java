@@ -173,7 +173,7 @@ public final class MainActivity extends Activity implements RelayService.Observe
         // Only the capture listener in this document knows the page marker.
         // All input and consume calls run on WebView's single bridge thread.
         @JavascriptInterface public void fixInput(String document, String action) {
-            if (document == null || !document.equals(fixPage) || !localPage) return;
+            if (document == null || !document.equals(fixPage) || !localPage || !fix.isResumed()) return;
             fixAction = action;
             fixActionTime = SystemClock.elapsedRealtime();
             if ("release".equals(action)) fix.release();
@@ -287,6 +287,7 @@ public final class MainActivity extends Activity implements RelayService.Observe
             runOnUiThread(() -> {
                 if (!foreground || (role != Frame.COMBINED && role != port)) return;
                 if (role < Frame.DESK && activeUntil <= System.currentTimeMillis()) return;
+                if (role == slot && origin.isEmpty() && !fix.canSendSos()) return;
                 if (network != null && port == slot && port == role) network.send(slot, packet);
                 if (session != null) session.send(port, slot, packet);
             });
@@ -302,8 +303,6 @@ public final class MainActivity extends Activity implements RelayService.Observe
                 slot >= 0 && slot < Frame.DESK && role == slot && origin.isEmpty() &&
                 (sent || activeUntil <= System.currentTimeMillis()) && localPage && !isFinishing() && !isDestroyed();
     }
-
-    boolean radioPermissionPending() { return requesting; }
 
     // Called on the activity thread only. The synchronous bridge uses the
     // navigation flags above so it never waits on the WebView thread.
@@ -380,7 +379,7 @@ public final class MainActivity extends Activity implements RelayService.Observe
                 && !granted(Manifest.permission.POST_NOTIFICATIONS);
         // Android accepts only one permission dialog at a time. With the radio
         // permissions already granted, SOS can start immediately.
-        if (ask && (notify || !missing.isEmpty()) && fix.requestingPermission()) {
+        if (ask && (notify || !missing.isEmpty()) && (!fix.isResumed() || fix.requestingPermission())) {
             deferredRadioRequest = true;
             return;
         }
@@ -390,6 +389,7 @@ public final class MainActivity extends Activity implements RelayService.Observe
         }
         if (ask && !missing.isEmpty()) {
             requesting = true;
+            fix.radioDialog();
             requestPermissions(missing.toArray(new String[0]), 10);
             return;
         }
@@ -436,20 +436,22 @@ public final class MainActivity extends Activity implements RelayService.Observe
         super.onRequestPermissionsResult(code, permissions, results);
         if (code == PhoneFix.REQUEST) {
             fix.permissionResult();
-            resumeRadioRequest();
-            return;
-        }
-        if (code != 10) return;
-        requesting = false;
-        startRadio(false);
-        fix.radioResult();
+        } else if (code == 10) {
+            requesting = false;
+            startRadio(false);
+        } else return;
+        continueAfterDialog();
     }
 
-    private void resumeRadioRequest() {
-        if (deferredRadioRequest && foreground && !fix.requestingPermission()) {
+    // Both callbacks can arrive first. Drain a pending BLE retry before
+    // starting providers or publishing a point to the WebView.
+    private void continueAfterDialog() {
+        if (!foreground || !fix.isResumed() || requesting || fix.requestingPermission()) return;
+        if (deferredRadioRequest) {
             deferredRadioRequest = false;
             startRadio(true);
         }
+        if (!requesting) fix.continueAfterDialog();
     }
 
     @Override protected void onStart() {
@@ -463,12 +465,12 @@ public final class MainActivity extends Activity implements RelayService.Observe
     @Override protected void onResume() {
         super.onResume();
         fix.resume();
-        resumeRadioRequest();
+        continueAfterDialog();
     }
 
     @Override protected void onPause() {
         fixAction = null;
-        fix.pause();
+        fix.pause(requesting);
         super.onPause();
     }
 

@@ -875,6 +875,182 @@ public final class PhoneFixTest {
         first.empty();
     }
 
+    // Both orders of the Android callback and onResume. The provider may
+    // deliver the only usable point while the page is sealing the base SOS.
+    private static String bluetooth(int slot, boolean early, boolean resumeFirst) {
+        PhoneFixTest t = new PhoneFixTest(slot);
+        t.host.grants.add(slot == 0 ? "fine" : "coarse");
+        t.begin("hold");
+        SystemClock.advance(2000);
+        LocationListener previous = t.host.gps.listeners.get("gps");
+        Pending pending = t.host.gps.singles.get("fused");
+        int reads = t.host.gps.accesses;
+        assert t.send().isEmpty() && t.host.request == -1 && t.host.gps.accesses == reads;
+        SystemClock.advance(1);
+        if (early) previous.onLocationChanged(new Location());
+        t.follow();
+        assert t.host.request == 10;
+        t.host.onPause();
+        t.empty();
+        SystemClock.advance(2000);
+        pending.deliver(new Location());
+        previous.onProviderDisabled("gps");
+        assert t.host.gps.accesses == reads && !t.active() && t.late().isEmpty();
+        if (resumeFirst) t.host.onResume();
+        else t.answer("scan", "connect");
+        assert t.host.gps.accesses == reads && !t.active() && t.late().isEmpty();
+        assert t.page.states.isEmpty() : t.page.states;
+        if (resumeFirst) t.answer("scan", "connect");
+        else t.host.onResume();
+        assert t.active();
+        if (early) {
+            assert t.host.gps.accesses == reads;
+        } else {
+            t.sosState("preparing");
+            assert t.host.gps.duration == 27_999 && HandlerThread.running == 1;
+            pending.deliver(new Location());
+            previous.onLocationChanged(new Location());
+            assert t.late().isEmpty();
+            t.host.gps.emit("fused", new Location());
+        }
+        t.sosState("ready");
+        assert t.call("takeLateFix", slot, t.token + 1).equals("");
+        String point = t.late();
+        assert point.contains(early ? "\"ageMs\":2000" : "\"ageMs\":0");
+        assert t.late().isEmpty();
+        t.radioOn(120_000);
+        SystemClock.advance(27_998);
+        assert t.active();
+        SystemClock.advance(1);
+        assert !t.active();
+        t.sosState("expired");
+        t.empty();
+        return point;
+    }
+
+    private static void bluetooth(boolean early) {
+        String a = bluetooth(0, early, false);
+        String b = bluetooth(1, early, true);
+        fixture("[" + a + "," + b + "]");
+    }
+
+    private static void twoDialogs() {
+        for (boolean resumeFirst : new boolean[]{true, false}) {
+            for (String action : new String[]{"grant", "retry", "deny"}) {
+                PhoneFixTest t = new PhoneFixTest(1);
+                t.begin("confirm");
+                assert t.send().isEmpty() && t.host.request == -1;
+                t.follow();
+                assert t.host.request == 10;
+                t.host.onPause();
+                SystemClock.advance(1000);
+                if (resumeFirst) t.host.onResume();
+                boolean retry = !action.equals("grant");
+                if (retry) t.answer();
+                else t.answer("scan", "connect");
+                if (!resumeFirst) t.host.onResume();
+                assert t.host.request == PhoneFix.REQUEST;
+                t.host.onPause();
+                if (retry) t.radioOn(120_000);
+                assert t.host.request == PhoneFix.REQUEST;
+                SystemClock.advance(2000);
+                if (!resumeFirst) t.host.onResume();
+                if (action.equals("deny")) t.answer();
+                else t.answer("coarse");
+                if (resumeFirst) {
+                    assert t.host.gps.accesses == 0 && t.host.request == -1;
+                    t.host.onResume();
+                }
+                if (retry) {
+                    assert t.host.request == 10 && t.host.gps.accesses == 0;
+                    t.host.onPause();
+                    SystemClock.advance(3000);
+                    if (resumeFirst) t.host.onResume();
+                    else t.answer("connect", "scan");
+                    assert !t.active() && t.host.gps.accesses == 0;
+                    if (resumeFirst) t.answer("connect", "scan");
+                    else t.host.onResume();
+                }
+                assert t.host.request == -1;
+                if (action.equals("deny")) {
+                    t.sosState("denied");
+                    assert !t.active() && t.host.gps.accesses == 0;
+                } else {
+                    assert t.active() && t.host.gps.duration == (retry ? 24_000 : 27_000);
+                    SystemClock.advance(t.host.gps.duration - 1);
+                    t.host.gps.emit("gps", new Location());
+                    assert !t.late().isEmpty() && t.late().isEmpty();
+                    SystemClock.advance(1);
+                    t.sosState("expired");
+                }
+                t.empty();
+            }
+        }
+    }
+
+    private static void bluetoothLimits() {
+        for (String action : new String[]{"stop", "cancel", "radio", "expired", "delayedTimer", "revoked",
+                "shortHold", "pausedGesture"}) {
+            PhoneFixTest t = new PhoneFixTest(0);
+            t.host.grants.add("fine");
+            if (action.equals("pausedGesture")) {
+                t.host.onPause();
+                t.input("confirm");
+                t.host.onResume();
+                t.call("beginSosFix", 0, ++t.token);
+                assert t.host.gps.accesses == 0;
+            } else {
+                t.begin("hold");
+                SystemClock.advance(action.equals("shortHold") ? 1999 : 2000);
+            }
+            assert t.send().isEmpty();
+            int reads = t.host.gps.accesses;
+            SystemClock.advance(1);
+            if (!t.host.gps.listeners.isEmpty()) t.host.gps.emit("gps", new Location());
+            t.follow();
+            assert t.host.request == 10;
+            t.host.onPause();
+            switch (action) {
+                case "stop": t.host.onStop(); break;
+                case "cancel": t.call("cancelFix"); break;
+                case "radio": t.call("setActive", 0, false, 0d); break;
+                case "expired": SystemClock.advance(29_999); break;
+                case "delayedTimer": SystemClock.now += 29_999_000_000L; break;
+                case "revoked": t.host.grants.remove("fine"); break;
+            }
+            t.answer("scan", "connect");
+            if (action.equals("stop")) t.host.onStart();
+            t.host.onResume();
+            t.host.grants.add("fine");
+            t.follow();
+            assert !t.active() && t.late().isEmpty() && t.host.request == -1 : action;
+            assert t.host.gps.accesses == reads : action;
+            t.empty();
+        }
+
+        PhoneFixTest t = participant(0);
+        t.begin("confirm");
+        assert t.send().isEmpty();
+        t.follow();
+        t.host.onPause();
+        int sends = Central.sends;
+        t.call("send", 0, 0, "base");
+        assert Central.sends == sends + 1; // SOS does not wait for location consent.
+        t.answer("fine");
+        t.host.onResume();
+        SystemClock.advance(1);
+        t.host.gps.emit("fused", new Location());
+        assert !t.late().isEmpty();
+        t.host.defer = true;
+        t.call("send", 0, 0, "late");
+        t.host.onPause();
+        t.host.drain();
+        assert Central.sends == sends + 1 && !t.active();
+        t.host.onResume();
+        assert !t.active() && t.late().isEmpty();
+        t.empty();
+    }
+
     private static void revoke() {
         for (String action : new String[]{"stop", "pause", "pauseAfterRead", "reload", "role",
                 "probe", "trial", "route", "radio", "denied", "deadline", "destroy"}) {
@@ -988,6 +1164,10 @@ public final class PhoneFixTest {
                 case "first": firstOnly(); return;
                 case "accessible": accessible(); return;
                 case "permission": permission(); return;
+                case "bluetooth": bluetooth(false); return;
+                case "early": bluetooth(true); return;
+                case "twoDialogs": twoDialogs(); return;
+                case "bluetoothLimits": bluetoothLimits(); return;
                 case "revoke": revoke(); return;
                 case "edge": edge(); return;
                 case "script": System.out.print(new PhoneFixTest(0).page.capture); return;
