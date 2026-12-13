@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit;
 /** Only an authorized local shell. No intent extras, settings or arbitrary paths. */
 public final class Control extends ContentProvider {
     static MainActivity foreground; // main thread only
+    static MainActivity waiting; // Only during the system permission dialog.
     private static final String LOG = "content://ro.voost.lab.route.logs/events";
 
     @Override public boolean onCreate() { return true; }
@@ -28,8 +29,12 @@ public final class Control extends ContentProvider {
 
     @Override public Bundle call(String method, String arg, Bundle extras) {
         requireShell();
-        FutureTask<String> command = new FutureTask<>(() ->
-                foreground == null ? "NO_UI" : foreground.command(method, arg));
+        boolean lockedStart = "start".equals(method) && !RelayService.unlocked(getContext());
+        FutureTask<String> command = new FutureTask<>(() -> {
+            if ("stop".equals(method)) return stop();
+            if ("status".equals(method)) return waiting != null ? "PERMISSION" : RelayService.status();
+            return lockedStart || foreground == null ? "NO_UI" : foreground.command(method, arg);
+        });
         new Handler(Looper.getMainLooper()).post(command);
         Bundle reply = new Bundle();
         try {
@@ -39,6 +44,11 @@ public final class Control extends ContentProvider {
             reply.putString("route", "UNKNOWN");
         }
         return reply;
+    }
+
+    static String stop() {
+        if (waiting != null) waiting.cancelPermission();
+        return RelayService.stop();
     }
 
     @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws java.io.FileNotFoundException {

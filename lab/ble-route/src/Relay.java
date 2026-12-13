@@ -62,7 +62,12 @@ final class Relay implements Radio.Events {
         trace("priority", result, null);
     }
 
+    void screen(boolean on) {
+        if (!closed) log.record("app", "screen", on ? "on" : "off", -1, null);
+    }
+
     void stop() {
+        if (closed) return;
         closed = true;
         withdraw();
         if (next != null) next.close();
