@@ -259,10 +259,13 @@
   .orbit-view:has(#sos[data-sos-fix]) .orbit-message p { display: none }
 }
 @media (min-width: 470px) and (max-height: 480px) {
-  .orbital .card.orbit-view:has(#sos[data-sos-fix]) { display: grid; grid-template-columns: 45% 1fr }
+  .orbital .card.orbit-view:has(#sos[data-sos-fix]) { display: grid; grid-template-columns: 50% 1fr }
   .orbit-view:has(#sos[data-sos-fix]) .orb { grid-column: 1; grid-row: 1 / 4; width: min(100%, max(200px, 69svh)) }
   #sos[data-sos-fix] span { padding-inline: .28em }
   .orbit-view:has(#sos[data-sos-fix]) h1 { font-size: 1.35rem }
   .orbit-view:has(#sos[data-sos-fix]) #orbitSheet { padding: 12px 16px; max-height: 96vh }
   .orbit-view:has(#sos[data-sos-fix]) #orbitSheet p { margin: 6px auto }
+}
+@media (max-height: 380px) {
+  .orbit-view:has(#fixStop) .orb { display: none }
 }
