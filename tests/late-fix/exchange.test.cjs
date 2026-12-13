@@ -19,6 +19,80 @@ function relay(slot, packet) {
 }
 
 for (const selected of [0, 1]) {
+  test("FastBLE la 51 s · reconectare după preluare doar " + "AB"[selected] +
+    ", primire întârziată pe celălalt telefon", async t => {
+    let ms = 0;
+    const now = () => ms;
+    const codes = [Mesh.newCode(0), Mesh.newCode(1)];
+    const phones = codes.map(code => new Mesh.Phone(code, null, undefined, now));
+    const desk = new Mesh.Desk(codes, [], undefined, () => ms + 800000);
+    const fast = new FastBLE(desk, () => assert.fail("răspuns nesolicitat"));
+    const other = 1 - selected;
+    const chosen = phones[selected], waiting = phones[other];
+    const offline = { canSendLateGeo: false };
+    const sos = [], receipts = [];
+    for (const p of phones) {
+      assert.ok(await p.sendGeo(0, null, { allowLateGeo: true }));
+      sos.push(p.outgoing());
+      receipts.push(await fast.receive(p.slot, relay(p.slot, sos[p.slot])));
+    }
+    ms = 200;
+    assert.ok(await chosen.confirm(receipts[selected]));
+    ms = 500;
+    assert.ok(desk.take(chosen.state.id, selected));
+    ms = 900;
+    const take = await fast.receive(selected, chosen.outgoing());
+    assert.ok(await chosen.confirm(take));
+    assert.equal(await waiting.confirm(take), false);
+    assert.equal(waiting.state.received, null);
+    fast.clear();
+
+    ms = 2000;
+    for (const p of phones) assert.ok(await p.addLateGeo({ ...fix, lat: fix.lat + p.slot }));
+    for (ms = 3000; ms < 51000; ms += 1500) {
+      assert.equal(chosen.outgoing(offline), null);
+      assert.equal(waiting.outgoing(), sos[other]);
+    }
+    assert.equal(ms, 51000);
+    assert.equal(waiting.outgoing(), sos[other]);
+    assert.ok(await waiting.confirm(receipts[other]));
+    const points = phones.map(p => p.outgoing());
+    const replies = [];
+    for (const p of phones) {
+      const { slot } = p;
+      assert.ok(points[slot] && points[slot] !== sos[slot]);
+      assert.equal(await fast.receive(1 - slot, points[slot]), null);
+      replies.push(relay(slot, await fast.receive(slot, relay(slot, points[slot]))));
+      assert.equal(desk.state[slot].lateGeo.delayMs, 2000);
+      assert.equal(desk.state[slot].lateGeo.lat, expected.lat + slot);
+    }
+    assert.equal(waiting.outgoing(), sos[other]);
+    ms = 52500;
+    const saved = desk.state;
+    for (const p of phones) {
+      const { slot } = p;
+      assert.equal(await p.confirm(take), false);
+      assert.equal(await p.confirm(receipts[slot]), false);
+      assert.equal(await p.confirm(replies[1 - slot], () => assert.fail("alt telefon")), false);
+      assert.equal(p.state.lateGeoConfirmed, undefined);
+      assert.equal(p.outgoing(), points[slot]);
+      assert.ok(await p.confirm(await fast.receive(slot, points[slot])));
+      assert.equal(await p.confirm(replies[slot]), false);
+      assert.equal(p.state.received, slot === selected ? 200 : 51000);
+      assert.equal(p.state.taken, slot === selected ? 900 : null);
+      assert.equal(p.state.lateGeoConfirmed, 52500);
+      assert.equal(p.outgoing(), slot === selected ? null : sos[slot]);
+    }
+    assert.equal(desk.state, saved);
+    assert.equal(desk.state.length, 2);
+    for (const c of desk.state) {
+      assert.equal(c.id, phones[c.slot].state.id);
+      assert.equal(c.received, 800000);
+      assert.equal(c.taken, c.slot === selected ? 800500 : null);
+    }
+    t.diagnostic("Două completări la 51 s, ambele confirmate la 52,5 s. Preluare numai pe " + "AB"[selected]);
+  });
+
   for (const fast of [false, true]) {
     test((fast ? "FastBLE" : "Desk") + " · preluare doar " + "AB"[selected] + ", apoi punct pe cazul preluat", async t => {
       let ms = 100;
