@@ -101,15 +101,28 @@ test("cadrul poate completa numai cazul geografic gol deja primit din același s
   assert.equal(await desk.receive(0, await separate.receive(0, late)), null);
 });
 
-test("câmpuri nevalide sau modificate, altă actualizare, confirmare pentru alt cadru", async () => {
+test("termenul stației expiră în timpul autentificării primei completări", async () => {
+  const { desk, late } = await prepare();
+  const initial = desk.state;
+  const deadline = initial[0].received + 120000;
+  let ms = deadline - 1;
+  desk.now = () => ms++;
+  assert.equal(await desk.receive(0, late), null);
+  assert.equal(desk.state, initial);
+});
+
+test("la 51 s · câmpuri nevalide sau modificate, altă actualizare, confirmare pentru alt cadru", async () => {
   const { phone, desk, late, data, aad } = await prepare();
+  const now = desk.state[0].received + 51000;
+  desk.now = phone.now = () => now;
   for (const i of [0, 11, 12, 29, 30, 45]) {
     const raw = Buffer.from(late, "base64");
     raw[i] ^= 1;
     assert.equal(await desk.receive(0, raw.toString("base64")), null);
   }
   for (const edit of [
-    b => b.writeUInt32BE(30000), b => b.writeInt32BE(90000001, 4), b => b.writeInt32BE(180000001, 8),
+    b => b.writeUInt32BE(30000), b => b.writeUInt32BE(51000),
+    b => b.writeInt32BE(90000001, 4), b => b.writeInt32BE(180000001, 8),
     b => b.writeUInt16BE(30001, 12), b => b.writeUInt32BE(5, 14), b => b.writeUInt32BE(39 * 4 + 2, 14),
     b => { b.fill(0, 4); b.writeUInt32BE(1, 14); }
   ]) {

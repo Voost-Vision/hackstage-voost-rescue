@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { execFileSync } = require("node:child_process");
+const { execFileSync, spawnSync } = require("node:child_process");
 const { mkdtempSync, rmSync } = require("node:fs");
 const { join } = require("node:path");
 const { runInNewContext } = require("node:vm");
@@ -10,6 +10,7 @@ require("../../web/mesh.js");
 require("../../network/fast/fast.js");
 
 const cwd = join(__dirname, "../..");
+const localGit = { cwd, encoding: "utf8", env: { ...process.env, GIT_ALLOW_PROTOCOL: "" } };
 const fix = { lat: 1.876543, lon: -1.765432, accuracy: 10, ageMs: 300 };
 const optIn = { allowLateGeo: true };
 
@@ -17,7 +18,7 @@ test("stația geografică anterioară primește și preia SOS, ignoră completar
   const old = { crypto, atob, btoa, TextEncoder };
   const version = "4365acd77a8d6ec621c77e800cdabcc7cea4a2e1";
   for (const file of ["web/mesh.js", "network/fast/fast.js"]) {
-    const source = execFileSync("git", ["show", version + ":" + file], { cwd, encoding: "utf8" });
+    const source = execFileSync("git", ["show", version + ":" + file], localGit);
     runInNewContext(source, old);
   }
   let ms = 100;
@@ -57,10 +58,50 @@ test("stația geografică anterioară primește și preia SOS, ignoră completar
     assert.equal(await phone.confirm(lost), false);
     assert.equal(phone.state.lateGeoConfirmed, undefined);
     assert.equal(phone.outgoing(), slot ? null : late);
-    ms += Mesh.lateGeoWindowMs;
+    ms = phone.state.sent + Mesh.windowMs;
     assert.equal(phone.outgoing(), null);
   }
   assert.equal(desk.state.length, 2);
+});
+
+test("675c8eb la 51 s · telefonul vechi abandona punctul, stația veche refuza prima completare", async t => {
+  const version = "675c8ebda244f8348ac0cc953d9a402ac4694066";
+  const source = spawnSync("git", ["show", version + ":web/mesh.js"], localGit);
+  if (source.status !== 0) return t.skip("Lipsește istoricul Git local pentru 675c8eb");
+  const old = { crypto, atob, btoa, TextEncoder };
+  runInNewContext(source.stdout, old);
+  let ms = 0;
+  const now = () => ms;
+  const codes = [Mesh.newCode(0), Mesh.newCode(1)];
+  const previous = new old.Mesh.Desk(codes, [], undefined, now);
+  const desk = new Mesh.Desk(codes, [], undefined, now);
+  const phones = [new old.Mesh.Phone(codes[0], null, undefined, now), new Mesh.Phone(codes[1], null, undefined, now)];
+  for (const p of phones) {
+    assert.ok(await p.sendGeo(0, null, optIn));
+    const sos = p.outgoing();
+    assert.ok(await previous.receive(p.slot, sos));
+    assert.ok(await p.confirm(await desk.receive(p.slot, sos)));
+  }
+  ms = 2000;
+  const points = [];
+  for (const p of phones) {
+    assert.ok(await p.addLateGeo(fix));
+    points.push(p.outgoing()); // Cadre reținute în tranzit.
+    assert.equal(p.outgoing({ canSendLateGeo: false }), p.state.packet);
+  }
+  ms = 51000;
+  assert.equal(phones[0].outgoing(), phones[0].state.packet);
+  assert.equal(phones[1].outgoing(), points[1]);
+  for (const p of phones) {
+    const point = points[p.slot];
+    assert.equal(await previous.receive(p.slot, point), null);
+    assert.equal(previous.state[p.slot].lateGeo, undefined);
+    assert.equal(p.state.lateGeoConfirmed, undefined);
+    assert.ok(await p.confirm(await desk.receive(p.slot, point)));
+    assert.equal(desk.state[p.slot].lateGeo.delayMs, 2000);
+    assert.equal(p.state.lateGeoConfirmed, 51000);
+    assert.equal(p.state.taken, null);
+  }
 });
 
 test("trei relee Android nemodificate · porturi separate și grupate, pierdere la întoarcere", async t => {

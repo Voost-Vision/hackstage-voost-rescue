@@ -41,8 +41,10 @@ globalThis.Mesh = (() => {
   }
   const windowMs = 120000;
   const lateGeoWindowMs = 30000;
-  const lateGeoAttempts = 30; // The 1.5 s timer plus extra attempts on link changes.
-  const validDelay = ms => Number.isInteger(ms) && ms >= 0 && ms < lateGeoWindowMs;
+  const lateGeoBurst = 30;
+  const lateGeoRetryMs = 1500;
+  const inWindow = (ms, duration) => Number.isInteger(ms) && ms >= 0 && ms < duration;
+  const validDelay = ms => inWindow(ms, lateGeoWindowMs);
   const bytes = n => crypto.getRandomValues(new Uint8Array(n));
   const encode = value => btoa(String.fromCharCode(...value));
   const text = value => new TextEncoder().encode(value);
@@ -224,19 +226,22 @@ globalThis.Mesh = (() => {
       if (!this.#start(sent, id, packet, fields)) return false;
       // stopLateGeo can also run while the original SOS is being sealed.
       if (allowLate && epoch === this.#lateEpoch) {
-        this.#late = { until: sent + lateGeoWindowMs, start, attempts: 0 };
+        this.#late = { start, tick: 0, remaining: lateGeoBurst };
       }
       return true;
     }
 
     get lateGeoUntil() {
       if (!this.#late) return null;
-      if (!validDelay(this.now() - this.state.sent) ||
-          globalThis.performance?.now() - this.#late.start >= lateGeoWindowMs) {
+      // Only a fully sealed point can outlive the search. Both clocks
+      // start at the original SOS, even when the operator has taken it.
+      const duration = this.#late.packet ? windowMs : lateGeoWindowMs;
+      if (!inWindow(this.now() - this.state.sent, duration) ||
+          globalThis.performance?.now() - this.#late.start >= duration) {
         this.stopLateGeo();
         return null;
       }
-      return this.#late.until;
+      return this.state.sent + duration;
     }
 
     stopLateGeo() {
@@ -292,7 +297,8 @@ globalThis.Mesh = (() => {
     outgoing({ canSendLateGeo = true } = {}) {
       const s = this.state;
       if (!s) return null;
-      if (s.until !== null && this.now() >= s.until) {
+      const now = this.now();
+      if (s.until !== null && now >= s.until) {
         this.stop(s.until);
         return null;
       }
@@ -300,8 +306,15 @@ globalThis.Mesh = (() => {
       // even if an older station ignores every supplementary frame.
       if (this.lateGeoUntil !== null && s.received !== null && this.#late.packet) {
         const late = this.#late;
-        if (canSendLateGeo && late.attempts < lateGeoAttempts && (s.taken !== null || !late.baseNext)) {
-          late.attempts++;
+        // Link changes can use a burst, but cannot spend future retries.
+        // Refill one attempt per regular tick, at most 30 in reserve.
+        const tick = Math.floor((now - s.sent) / lateGeoRetryMs);
+        if (tick > late.tick) {
+          late.remaining = Math.min(lateGeoBurst, late.remaining + tick - late.tick);
+          late.tick = tick;
+        }
+        if (canSendLateGeo && late.remaining > 0 && (s.taken !== null || !late.baseNext)) {
+          late.remaining--;
           late.baseNext = true;
           return late.packet;
         }
@@ -384,7 +397,7 @@ globalThis.Mesh = (() => {
       // recent empty cases or an exact retry need a decryption attempt.
       for (const c of previous) {
         if (c.slot !== slot || c.place !== null || c.geo !== null) continue;
-        if (c.lateGeo ? c.lateGeoId !== lateGeoId : !validDelay(this.now() - c.received)) continue;
+        if (c.lateGeo ? c.lateGeoId !== lateGeoId : !inWindow(this.now() - c.received, windowMs)) continue;
         const data = await open(await this.#lateKeys[slot](), "late-geo/" + c.id, slot, raw);
         if (!data) continue;
         const fields = readGeo(data), delayMs = new DataView(data.buffer).getUint32(0);
@@ -396,7 +409,7 @@ globalThis.Mesh = (() => {
         if (entry.lateGeo) {
           if (entry.lateGeoId !== lateGeoId) return null;
         } else {
-          if (!validDelay(this.now() - entry.received)) return null;
+          if (!inWindow(this.now() - entry.received, windowMs)) return null;
           const updated = { ...entry, lateGeo: { ...fields.geo, delayMs }, lateGeoId };
           this.commit(this.state.map(item => item === entry ? updated : item));
         }
