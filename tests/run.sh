@@ -47,7 +47,7 @@ export PATH="$work:$PATH" PYTHONDONTWRITEBYTECODE=1
 for tool in adb ssh; do
     [[ $(command -v "$tool") == "$work/$tool" ]] || fail "Protecția pentru $tool nu este activă. Verifică TMPDIR."
 done
-unset CAPTURE ORBIT_SHOTS PYTHON NODE_USE_ENV_PROXY STABILITY_FAULT DESK_IDLE_CONTROL
+unset CAPTURE ORBIT_SHOTS SOS_WEB_INDEX PYTHON NODE_USE_ENV_PROXY STABILITY_FAULT DESK_IDLE_CONTROL
 export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
 
 section "Voost · $mode · alerte fictive, legături simulate și HTTP pe 127.0.0.1"
@@ -76,8 +76,21 @@ BROWSER
 else
     # network/test_network.py activează pagina consolei prin simpla prezență a CHROME.
     unset CHROME
-    echo 'OMIS · browser (tests/ui, desktop, hall, consola network). Adaugă --browser pentru aceste probe.'
+    echo 'OMIS · browser (tests/ui, gestul Android, tests/late-flow, desktop, hall, consola network). Adaugă --browser pentru aceste probe.'
 fi
+
+section 'Poziția după SOS, compatibilitatea stației și selecția pe harta simulată'
+# O clonă parțială nu trebuie să descarce obiecte Git în timpul probei.
+old=4365acd77a8d6ec621c77e800cdabcc7cea4a2e1
+late_options=(--test-concurrency=3)
+if [[ ! -e .git ]] ||
+   ! GIT_ALLOW_PROTOCOL='' git cat-file -e "$old:web/mesh.js" 2>/dev/null ||
+   ! GIT_ALLOW_PROTOCOL='' git cat-file -e "$old:network/fast/fast.js" 2>/dev/null; then
+    echo 'OMIS · numai comparația din tests/late-fix/compat.test.cjs cu Mesh și FastBLE din 4365acd (Git sau surse istorice indisponibile local). Proba cu trei relee rulează.'
+    late_options+=(--test-skip-pattern='^stația geografică anterioară ')
+fi
+GIT_ALLOW_PROTOCOL='' node --test "${late_options[@]}" \
+    tests/late-fix/*.test.cjs network/mac/maps/tests/selection.test.cjs
 
 section 'Mesh A/B, BLE, dispecerat, laborator, sală, protocolul și jurnalul lanțului'
 node --test --test-concurrency=3 tests/mesh.test.cjs tests/trial-log/trial-log.test.mjs \
@@ -148,7 +161,14 @@ if [[ $mode == browser ]]; then
     node --test network/mac/relaunch/relaunch.test.cjs
     python3 -B -m unittest -v network.mac.continuity.test_screen
     section 'Chrome local · simulator A/B, poziție, Orbită, rază, dispecerat și sală'
+    late_ui=(tests/phone-fix/gesture.test.mjs tests/late-flow/flow.test.mjs)
+    if compgen -G 'tests/ui/sos-late*.test.mjs' >/dev/null; then
+        late_ui+=(tests/ui/sos-late*.test.mjs)
+    else
+        echo 'OMIS · tests/ui/sos-late*.test.mjs lipsesc din această copie.'
+    fi
     node --test --test-concurrency=1 tests/ui/{simulator,location,orbit,sos-fix}.test.mjs \
+        "${late_ui[@]}" \
         tests/ui/range*.test.mjs tests/field-alert/field.test.mjs tests/next-trial/next-trial.test.mjs tests/trial-log/panel.test.mjs \
         desktop/tests/browser.test.cjs hall/browser.test.mjs hall/auto/browser.test.mjs \
         network/mentor/test.cjs presentation/replay/browser.test.mjs
