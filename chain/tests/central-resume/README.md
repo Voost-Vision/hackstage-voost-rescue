@@ -1,6 +1,6 @@
 # Când își poate reface clientul Android traseul?
 
-**Simulare offline cu alerte fictive.** În comparația inițială am rulat 68 de runde pe fiecare versiune a [clientului](../../../android/src/Central.java). Versiunea inițială a trecut 28 de runde. Cu modificarea au trecut toate 68. În fiecare rundă încheiată cu succes, dispeceratul a păstrat exact două cazuri cu aceiași identificatori și aceleași ore de primire. Doar telefonul ales a autentificat preluarea. Celălalt a continuat să primească răspunsuri după închiderea primului. Am adăugat separat [52 de runde pentru poziția după SOS și reutilizarea slotului](#poziția-după-sos).
+**Simulare offline cu alerte fictive.** În comparația inițială am rulat 68 de runde pe fiecare versiune a [clientului](../../../android/src/Central.java). Versiunea inițială a trecut 28 de runde. Cu modificarea au trecut toate 68. În fiecare rundă încheiată cu succes, dispeceratul a păstrat exact două cazuri cu aceiași identificatori și aceleași ore de primire. Doar telefonul ales a autentificat preluarea. Celălalt a continuat să primească răspunsuri după închiderea primului. Cele [64 de runde pentru poziția după SOS și reutilizarea slotului](#poziția-după-sos) includ 16 care urmăresc și [ce se întâmplă după preluare](#când-stația-răspunde-numai-la-sos).
 
 ## Repetarea comparației
 
@@ -13,7 +13,7 @@ chain/tests/central-resume/run.sh
 chain/tests/central-resume/run.sh --test-name-pattern='31/25 · mute LM'
 ```
 
-[Scriptul](run.sh) citește din Git doar fișierul `Central.java` la referința dată. Restul surselor și testul sunt aceleași în ambele rulări. Clientul modificat în comparația inițială are obiectul Git `32a651df0b47ce425df629c01c31abb57e8e21d0`, verificabil cu `git rev-parse bc0a21b:android/src/Central.java`. A treia comandă rulează toate probele din copia de lucru. Fiecare rundă pornește o JVM nouă. Pentru resetare repetă comanda. Scriptul șterge directorul temporar la ieșire.
+Cu `--central-ref`, [scriptul](run.sh) citește din Git doar fișierul `Central.java` la referința dată. Restul surselor și testul sunt aceleași în ambele rulări. Clientul modificat în comparația inițială are obiectul Git `32a651df0b47ce425df629c01c31abb57e8e21d0`, verificabil cu `git rev-parse bc0a21b:android/src/Central.java`. A treia comandă rulează toate probele din copia de lucru. Fiecare rundă pornește o JVM nouă. Pentru resetare repetă comanda. Scriptul șterge directorul temporar la ieșire.
 
 ## Ce s-a măsurat
 
@@ -63,13 +63,48 @@ chain/tests/central-resume/run.sh --test-name-pattern=' · (geo |serii )'
 
 Înainte, fiecare schimbare de cadru repornea măsurarea tăcerii și căutarea unei alternative pierdea istoricul cererii. Pe [telefonul automat](../../../android/CENTRAL.md) urmărim acum încercarea pe întreaga legătură. Păstrăm inclusiv răspunsul venit înainte de trimiterea următorului cadru până când WebView îl poate autentifica, în limita celor opt răspunsuri. Pachetele rămân distincte în coadă și la stație.
 
-Alte trei probe pe fiecare telefon verifică limitele intervenției.
+Alte două probe cu pierderi pe fiecare telefon verifică limitele intervenției.
 
 - În `mute`, notificările rămân blocate după reabonare, iar telefonul poate descoperi R direct. Preluarea ajunge la 15,3 s cu dovada punctului, față de 39,3 s fără dovadă înainte.
 - În `invalid`, răspunsurile modificate pe retur până la 13,5 s nu confirmă nimic și nu împiedică reabonarea. Primul răspuns autentic după pierdere aduce ambele dovezi la 13,7 s.
-- În `healthy`, stația ignoră completarea, dar răspunde la SOS. Verdictul autentificat revine după pornirea cadrului următor. Chiar cu R vizibil, nu apar scanări, reabonări sau schimbări de legătură. Operatorul alege cazul la 20 s și telefonul află la 21,2 s. Punctul rămâne neconfirmat.
 
-În cele 20 de runde pentru telefon am verificat că stația păstrează două cazuri, că numai telefonul ales vede preluarea și că celălalt primește în continuare răspunsuri. Ceasul, gestul, furnizarea punctului și radioul sunt simulate. Nu am măsurat timpi fizici sau interfața WebView. Fără un retur funcțional în fereastra de 30 s, punctul poate rămâne fără dovadă chiar dacă stația l-a salvat.
+### Când stația răspunde numai la SOS
+
+În `geo healthy`, ambele telefoane află de primire la 0,2 s. Telefonul ales obține un punct fictiv la 0,4 s. De la 1,5 s alternează punctul criptat și SOS-ul. Gazda trimite verdictul autentificat către clientul Android după pornirea cadrului următor. Până la confirmarea preluării cerem **zero scanări, reabonări și deconectări** pe toate legăturile. Celălalt telefon primește fiecare răspuns SOS până la 118,7 s și rămâne doar cu primirea confirmată.
+
+**De ce eșuau cele patru runde pe `462cf1a`.** Am repetat proba inițială de 45 s cu același client Android, schimbând numai [Mesh](../../../web/mesh.js). Cu versiunea din `ecccf29` au trecut 4/4. Reîncercările punctului se opreau la 30 s. Cu versiunea din `462cf1a` au eșuat 4/4 la verificarea stabilității legăturii. În ambele, operatorul a preluat la 20 s și telefonul ales a aflat la 21,2 s. După preluare acesta trimite exclusiv punctul. Stația veche îl ignoră, deci nu mai există retur pentru acest telefon. Ultimul verdict SOS ajunge la [RelayChoice](../../../android/src/RelayChoice.java) la 22,5 s. După 12 s de tăcere, raportăm prima scanare la 34,6 s și deconectarea de L la 36,1 s. Intrarea `subscribe` de la 36,1 s aparține noii conexiuni cu R. În proba inițială apărea și o a doua scanare, la 43,6 s.
+
+Am repetat fiecare variantă cu A ales, apoi cu B ales, pe API 31/25 și 33/33. Valorile de mai jos provin din simularea pe produsul `462cf1a`, în secunde de la SOS.
+
+| Variantă | Ce schimbăm | Ce observăm pe telefonul ales |
+| --- | --- | --- |
+| `legacy` | R vizibil de la 0,3 s. Stația ignoră toate completările. | Opt schimbări între L și R la 36,1 · 46,6 · 57,1 · 67,6 · 78,1 · 88,6 · 99,1 · 109,6 s. Toate cele 72 de copii sosesc la intrarea în stație. Nicio dovadă a punctului. |
+| `single` | Ascundem scurtătura spre R. | Șase scanări, o reabonare la 36,1 s pe L, zero pierderi. Tot 72 de copii fără dovadă. |
+| `wait` | R vizibil, operatorul așteaptă până la 117 s. | Preluare la 117,2 s. Zero scanări, reabonări sau deconectări pe tot intervalul. 40 de copii fără dovadă. |
+| `proof` | Completările prin L sunt pierdute înainte de procesare. Stația actuală primește completările directe prin R. Pierdem prima dovadă. | Trecere la R la 36,1 s. Punct salvat la 36,2 s cu întârzierea originală de 0,4 s. Aceeași completare ajunge din nou la 37,6 s. Dovadă autentificată la 37,7 s, apoi gazda închide R la 37,8 s. |
+
+Verificăm fiecare drum prin evenimentele releelor la ducere și întoarcere, inclusiv L → M → R și accesul direct prin R. Fiecare `lost` apare în diagnostic. La schimbarea releului cerem conectarea, abonarea și înregistrarea pe celălalt releu, apoi sosirea cadrului repetat la `ready`. La stație rămân două cazuri cu identificatorii și orele inițiale. Numai cazul ales primește punct în `proof`. Un răspuns SOS, salvarea punctului sau înregistrarea pe R nu confirmă poziția pe telefon.
+
+Un al doilea punct la 29,9 s este refuzat. În `wait` celălalt telefon caută încă la 29,9 s și refuză primul punct chiar la 30 s. Fără dovadă, ultima copie criptată pleacă la 118,5 s și ajunge la 118,6 s. La 120, 121,5 și 123 s cerem din nou cadre ambelor terminale și verificăm că nu mai oferă nimic, chiar dacă gazda de test lasă legătura deschisă. Termenul curge de la SOS. [Probele Mesh](../../../tests/late-fix/README.md) verifică separat ultimele milisecunde admise.
+
+```bash
+bash chain/tests/central-resume/run.sh --test-name-pattern='geo healthy'
+RESUME_MAX_SWITCHES=1 bash chain/tests/central-resume/run.sh --test-name-pattern='geo healthy .* · (legacy|proof)$'
+```
+
+Limita implicită este **o singură schimbare** după preluare. A doua comandă izolează `legacy` și `proof` și face limita explicită. Ambele variante cer trecerea la R la 36,1 s. În `proof` cerem și răspunsul autentificat al terminalului Mesh prin R. Închiderea comandată după dovadă apare separat în diagnostic.
+
+Pentru a compara cele două versiuni de client, `--client-ref` compilează împreună `Central.java` și `RelayChoice.java` din același commit Git local. Terminalele Mesh, releele și proba rămân cele din copia de lucru. Folosește o copie care conține cele două commituri în istoricul local. Variabila `RESUME_MAX_SWITCHES` acceptă numai întregi de la 1 la 8. Folosim 8 doar pentru a reproduce măsurătoarea istorică.
+
+```bash
+RESUME_MAX_SWITCHES=8 bash chain/tests/central-resume/run.sh --client-ref 462cf1a --test-name-pattern='geo healthy'
+bash chain/tests/central-resume/run.sh --client-ref 462cf1a --test-name-pattern='geo healthy .* · (legacy|proof)$'
+bash chain/tests/central-resume/run.sh --client-ref 7cdd9aa --test-name-pattern='geo healthy'
+```
+
+Prima comandă trece 16/16 cu limita istorică. Pe `462cf1a` și cu acel plafon, suita completă din `eeb0a14` a trecut 132/132. A doua comandă trebuie să eșueze pe același client la limita implicită. Eșuează exact cele patru `legacy` cu opt schimbări și trec cele patru `proof`. A treia trece 16/16. În cele patru runde `legacy` cu `7cdd9aa`, telefonul trece o singură dată de la L la R, la 36,1 s. La 49,6 s se reabonează pe R. Până la termen nu mai pierde legătura. În `proof`, poziția ajunge la 36,2 s și telefonul primește dovada la 37,7 s cu ambele versiuni ale clientului.
+
+**Limite.** Stația veche este simulată prin ignorarea completării înainte de `Desk.receive`. În `proof` schimbăm doar livrarea punctului, pe aceeași stație. Ceasul de scenariu, gazda, furnizarea poziției, permisiunea continuă în prim-plan și radioul sunt simulate. Raportăm evenimentele la capătul pasului de 100 ms. Gazda încearcă periodic și la `ready`. Nu modelăm toate apelurile imediate din WebView, un telefon fizic sau consumul bateriei.
 
 ### Pierderea pe o legătură comună
 
@@ -77,7 +112,7 @@ Intermediarul vede doar cadre cifrate. Pentru fiecare slot păstrează în memor
 
 Am mutat pierderea notificărilor pe L–M sau M–R în 24 de runde. Cu un singur telefon activ pe L–M (`solo`), apoi cu ambele alternând (`both`) pe L–M și M–R, preluarea a coborât de la **42,2 s la 13,7 s**. Fiecare telefon care a trimis un punct a primit dovada propriului punct la 13,7 s. Când celălalt telefon repeta doar SOS-ul, seria lui era deja suficientă pentru a repara legătura. Atunci preluarea a rămas la 13,7 s, la fel ca în proba fără poziție.
 
-În `later` ambele telefoane obțin punctul la 1,9 s. Stația îl salvează la 3,1 s. Primul răspuns după reabonare privește SOS-ul. Telefonul ales confirmă preluarea la 13,7 s, apoi ambele telefoane obțin dovada punctului la 15,2 s. Gazda simulată menține încercarea pentru completare după preluare, în limita celor 30 s.
+În `later` ambele telefoane obțin punctul la 1,9 s. Stația îl salvează la 3,1 s. Primul răspuns după reabonare privește SOS-ul. Telefonul ales confirmă preluarea la 13,7 s, apoi ambele telefoane obțin dovada punctului la 15,2 s. Gazda simulată menține încercarea pentru completare după preluare până la dovadă sau până la 120 s de la SOS.
 
 Cele opt runde `serii distincte` verifică separat două cereri independente pe același slot, fără răspuns de la stație. Primul cadru revine după 9 s de pauză cu alt trafic sau după doar 3 s cu eliberarea slotului între timp. În ambele situații L și M așteaptă 12 s de repetări de la revenirea cadrului până la reabonare. Clientul nu poate distinge două copii identice fără o pauză sau o eliberare a slotului.
 
@@ -103,7 +138,7 @@ bash chain/tests/auto-server/compile.sh
 
 ## Surse și contribuții
 
-Pentru poziția după SOS, OpenAI Codex (GPT-6.3 Astra) a reprodus local observația din proba temporară a echipei realizată cu GPT-6.2 Sol pe sursele acestui proiect. Astra a scris aici corecția, scenariile permanente, datele sintetice și ghidul. Testele folosesc [contractul completării](../../../tests/late-fix/README.md) și instrumentele de mai jos. Nu depind de proba temporară.
+Pentru poziția după SOS, OpenAI Codex (GPT-6.3 Astra) a reprodus local observația din proba temporară a echipei realizată cu GPT-6.2 Sol pe sursele acestui proiect. Astra a scris aici corecția, scenariile permanente, datele sintetice și ghidul. Pentru extinderea la 120 s, Astra a comparat local cele două versiuni Mesh și a adăugat probele A/B și observațiile de mai sus, fără schimbări în produs. Testele folosesc [contractul completării](../../../tests/late-fix/README.md) și instrumentele de mai jos. Nu depind de proba temporară.
 
 Cerințele sunt ale lui Radu. OpenAI Codex (GPT-6.3 Astra) a scris în acest proiect modificarea clientului, scenariile, datele fictive și ghidul și a rulat probele. Folosim [ChainService](../../src/ChainService.java), [clasele Android](../../../android/src/), [terminalele Mesh](../../../web/mesh.js) și [DeskWire](../../../network/mac/radio/DeskWire.h). [Topologia](../topology/README.md) furnizează dublurile Android și ceasul, iar [proba de reconectare](../recovery/README.md) furnizează câmpul radio, gazda, stația Mac simulată și puntea JNI. Interfața, Android, CoreBluetooth și întârzierile sunt simulate. Nu am folosit date de control sau biblioteci externe noi.
 
