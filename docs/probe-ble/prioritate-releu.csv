@@ -1,0 +1,5 @@
+etapa,incercare,metri,regim,prioritate,raspuns_cerere,ales,rezultat,interval_ms,conectare_ms,trimitere_ms,caz_A_ms,caz_B_ms,sos_primire_A_ms,sos_primire_B_ms,actiune_ms,reactie_ms,retur_ms,confirmare_A_ms,confirmare_B_ms,durata_ms,cazuri,respinse,rssi_scan_dbm,rssi_legatura_dbm,prioritate_R1_R2,raspuns_R1_R2,primul_traseu_R1_ms,intrari_R1,acceptari_R2,raspunsuri_R1,notificari_R1,blocari_R2,reluari_R2,mediana_R1_primire_notificare_ms
+prioritate_releu,1,,rece,mare,cerută,A,ok,20000,4043,4062,4392,4529,601,796,5159,301,296,5455,-1,5455,2,0,-50,-45,mare,accepted,2391,5,5,5,5,15,15,165
+prioritate_releu,2,,rece,mare,necerută,B,deconectat_133,20000,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1275,0,0,-53,,implicită,normal,2087,0,0,0,0,0,0,
+prioritate_releu,3,,rece,mare,cerută,A,ok,20000,6358,6377,6842,7113,1004,1278,7957,302,471,8428,-1,8428,2,0,-53,-46,implicită,normal,3554,5,5,5,5,15,15,395
+prioritate_releu,4,,rece,mare,cerută,B,ok,20000,3579,3589,3957,4094,667,803,4693,301,334,-1,5027,5027,2,0,-55,-48,mare,accepted,2165,5,5,5,5,15,15,183

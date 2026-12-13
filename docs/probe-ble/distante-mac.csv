@@ -1,0 +1,5 @@
+incercare,metri,alegere,regim,rezultat,interval_ms,conectare_ms,sos_primire_A_ms,sos_primire_B_ms,retur_ms,confirmare_A_ms,confirmare_B_ms,total_ms,cazuri,primiri,preluari,rssi_scan_dbm,rssi_legatura_dbm
+1,,A,rece,expirat_scanare,10000,-1,-1,-1,-1,-1,-1,10001,0,0,0,,
+2,,B,rece,expirat_scanare,12000,-1,-1,-1,-1,-1,-1,12000,0,0,0,,
+3,24,A,rece,expirat_conectare,10500,-1,-1,-1,-1,-1,-1,10501,0,0,0,-83,
+4,24,B,rece,expirat_conectare,10500,-1,-1,-1,-1,-1,-1,10501,0,0,0,-84,
