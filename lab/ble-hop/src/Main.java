@@ -1,0 +1,255 @@
+package ro.voost.blehop;
+
+import android.Manifest;
+import android.app.Activity;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothManager;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.os.*;
+import android.util.Log;
+import android.view.WindowManager;
+import android.widget.*;
+
+public final class Main extends Activity {
+    private static final String TAG = "VoostHop";
+    private final Handler timer = new Handler(Looper.getMainLooper());
+    private TextView status, details;
+    private Ble radio;
+    private Trial trial;
+    private long start, linkMs;
+    private int choice, delay, number;
+    private boolean manual, scheduled, warm;
+    private String config = "", last = "Oprit";
+    private Intent pending;
+    private long now() { return SystemClock.elapsedRealtime() - start; }
+    private boolean running() { return trial != null && trial.end < 0; }
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        int inset = (int) (18 * getResources().getDisplayMetrics().density);
+        page.setPadding(inset, inset, inset, inset);
+        TextView header = new TextView(this);
+        header.setText("VOOST   /   EXERCIȚIU BLE");
+        header.setTextSize(21);
+        header.setTextColor(Color.rgb(0, 94, 89));
+        page.addView(header);
+        status = new TextView(this);
+        status.setTextSize(18);
+        status.setPadding(0, inset, 0, inset);
+        page.addView(status);
+        button(page, "Oprește proba și radioul", "stop", "A");
+        button(page, "Pornește releul", "relay", "A");
+        button(page, "Trimite SOS A și B · la rece", "run", "A");
+        button(page, "Repetă pe legătura deschisă", "warm", "A");
+        LinearLayout row = new LinearLayout(this);
+        button(row, "Preiau A", "take", "A");
+        button(row, "Preiau B", "take", "B");
+        page.addView(row);
+        details = new TextView(this);
+        details.setTextIsSelectable(true);
+        page.addView(details);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(page);
+        setContentView(scroll);
+        render();
+        if (state == null) command(getIntent());
+    }
+
+    private void button(LinearLayout row, String label, String cmd, String pick) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setAllCaps(false);
+        b.setOnClickListener(v -> command(new Intent().putExtra("cmd", cmd.equals("warm") ? "run" : cmd)
+                .putExtra("pick", pick).putExtra("manual", true).putExtra("warm", cmd.equals("warm"))));
+        row.addView(b);
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        command(intent);
+    }
+
+    private void command(Intent intent) {
+        String cmd = intent.getStringExtra("cmd");
+        if (cmd == null) return;
+        String pick = intent.getStringExtra("pick");
+        if (pick != null && !"A".equals(pick) && !"B".equals(pick)) { note("alegere_invalidă"); return; }
+        int slot = "B".equals(pick) ? 1 : 0;
+        if ("stop".equals(cmd)) {
+            pending = null;
+            stop("oprit");
+            return;
+        }
+        if ("take".equals(cmd)) {
+            if (running() && manual && trial.both()) take(slot);
+            else note("preluare_indisponibilă");
+            return;
+        }
+        boolean relay = "relay".equals(cmd);
+        if (!relay && !"run".equals(cmd)) { note("comandă_invalidă"); return; }
+        String[] permissions = Build.VERSION.SDK_INT >= 31
+                ? new String[] { Manifest.permission.BLUETOOTH_CONNECT,
+                        relay ? Manifest.permission.BLUETOOTH_ADVERTISE : Manifest.permission.BLUETOOTH_SCAN }
+                : relay ? new String[0] : new String[] { Manifest.permission.ACCESS_FINE_LOCATION };
+        for (String p : permissions) {
+            if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) {
+                pending = intent;
+                requestPermissions(permissions, 1);
+                return;
+            }
+        }
+        try {
+            BluetoothManager manager = getSystemService(BluetoothManager.class);
+            BluetoothAdapter adapter = manager == null ? null : manager.getAdapter();
+            if (adapter == null || !adapter.isEnabled()) { fail("bluetooth_oprit"); return; }
+            if (relay) {
+                stop("înlocuit");
+                keep(true);
+                Relay r = new Relay(this, adapter);
+                radio = r;
+                trial = null;
+                note("rol=releu " + Ble.describe(adapter));
+                r.run(r::start);
+            } else begin(intent, slot, adapter);
+        } catch (RuntimeException error) { fail("inițializare"); }
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        Intent intent = pending;
+        pending = null;
+        if (intent == null || results.length == 0) return;
+        for (int result : results) if (result != PackageManager.PERMISSION_GRANTED) {
+            note("permisiune_refuzată");
+            return;
+        }
+        command(intent);
+    }
+
+    private void begin(Intent intent, int slot, BluetoothAdapter adapter) {
+        boolean repeat = intent.getBooleanExtra("warm", false);
+        boolean high = intent.getBooleanExtra("high", false);
+        String phy = intent.getStringExtra("phy");
+        if (phy == null) phy = "auto";
+        int preference = "auto".equals(phy) ? 0 : "1M".equals(phy) ? 1 : "2M".equals(phy) ? 2 : "Coded".equals(phy) ? 4 : -1;
+        int timeout = intent.getIntExtra("timeout", 20000);
+        int pause = intent.getIntExtra("delay", 300);
+        int meters = intent.getIntExtra("meters", -1);
+        if (preference < 0 || timeout < 250 || timeout > 300000 || pause < 0 || pause > 300000
+                || meters < -1 || meters > 10000) { note("parametri_invalizi"); return; }
+        if (running()) { note("rundă_în_curs"); return; }
+        warm = repeat;
+        if (!warm) stop("înlocuit");
+        number = intent.getIntExtra("round", number + 1);
+        manual = intent.getBooleanExtra("manual", false);
+        choice = slot;
+        scheduled = false;
+        delay = pause;
+        linkMs = -1;
+        config = "round=" + number + " warm=" + warm + " high=" + high + " phy_pref=" + phy
+                + " meters=" + meters + " pick=" + (manual ? "manual" : slot == 0 ? "A" : "B")
+                + " timeout_ms=" + timeout + " delay_ms=" + (manual ? -1 : delay);
+        if (!warm) radio = new Client(this, adapter, high, preference);
+        Client c = radio instanceof Client ? (Client) radio : null;
+        if (warm && (c == null || !c.channel.ready() || c.channel.busy()
+                || c.high != high || c.preference != preference)) {
+            note("RESULT " + config + " result=indisponibil observed_ms=0");
+            return;
+        }
+        keep(true);
+        start = SystemClock.elapsedRealtime();
+        trial = new Trial(c, timeout);
+        note("START " + config + " " + Ble.describe(adapter));
+        timer.postDelayed(() -> finishRound("expirat"), Math.max(0, timeout - now()));
+        if (warm) c.run(this::ready);
+        else c.run(c::start);
+    }
+
+    void ready() {
+        if (!running()) return;
+        linkMs = warm ? 0 : now();
+        note("legătură_ms=" + linkMs);
+        trial.start(now());
+        render();
+    }
+
+    void receive(int port, int slot, byte[] packet) {
+        if (!running()) return;
+        trial.receive(port, slot, packet, now());
+        if (trial.complete()) { finishRound("ok"); return; }
+        if (running() && trial.both() && !scheduled) {
+            scheduled = true;
+            if (!manual) timer.postDelayed(() -> take(choice), delay);
+            note("primiri=2");
+        }
+        render();
+    }
+
+    private void take(int slot) {
+        if (!running() || trial.selected >= 0) return;
+        radio.run(() -> trial.take(slot, now()));
+        if (trial.selected >= 0) note("preluare=" + (slot == 0 ? "A" : "B") + " ms=" + trial.action);
+    }
+
+    private void finishRound(String result) {
+        timer.removeCallbacksAndMessages(null);
+        if (trial.end < 0) trial.end = now();
+        Client c = (Client) radio;
+        if (!trial.complete()) closeRadio();
+        note("RESULT " + config + " result=" + result + " link_ms=" + linkMs
+                + " priority=" + c.priority + " phy_request=" + c.requested
+                + " rssi_scan=" + (warm ? "NA" : c.scanRssi) + trial.summary());
+        if (trial.complete()) c.run(() -> c.sample(number));
+    }
+
+    private void keep(boolean on) {
+        if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    private void closeRadio() {
+        if (radio != null) radio.close();
+        radio = null;
+        keep(false);
+    }
+
+    void fail(String reason) { stop(reason); }
+    private void stop(String reason) {
+        if (running()) finishRound(reason);
+        closeRadio();
+        note("stare=" + reason);
+    }
+
+    void note(String message) {
+        Log.i(TAG, message);
+        if (message.startsWith("RESULT ")) {
+            last = message.contains(" result=ok ") ? "Probă încheiată"
+                    : message.contains(" result=expirat ") ? "Timp expirat · vezi confirmările primite"
+                    : message.contains(" result=indisponibil ") ? "Repornește la rece cu opțiunile alese"
+                    : "Probă întreruptă";
+        } else if (message.startsWith("START ")) last = "Pregătesc proba";
+        else last = message.split(" ")[0].replace('=', ' ').replace('_', ' ');
+        String history = message + "\n" + details.getText();
+        details.setText(history.substring(0, Math.min(3000, history.length())));
+        render();
+    }
+
+    private void render() {
+        String title = radio instanceof Relay ? "Releu · doar pachete cifrate" : radio == null ? "Radio oprit" :
+                running() ? "Runda " + number + (manual ? " · operator manual" : " · operator automat") : "Legătură deschisă";
+        if (trial != null) {
+            title += "\nA   " + trial.state(0) + "\nB   " + trial.state(1)
+                    + "\nDispecerat · " + trial.cases() + " cazuri · "
+                    + (trial.selected < 0 ? "niciunul preluat" : trial.selected == 0 ? "A preluat" : "B preluat");
+        }
+        status.setText(title + "\n" + last);
+    }
+
+    @Override protected void onStop() {
+        if (pending == null) stop("oprit");
+        super.onStop();
+    }
+}
