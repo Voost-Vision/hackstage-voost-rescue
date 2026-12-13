@@ -1,6 +1,10 @@
 package ro.voost.mesh;
 
 import android.Manifest;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.location.Location;
 import android.location.LocationListener;
@@ -122,6 +126,12 @@ final class PhoneFix {
         // provider event publish "ready" ahead of a permission dialog.
         host.runOnUiThread(() -> {
             if (current.get() != attempt || attempt.following) return;
+            try {
+                host.registerReceiver(attempt.modeChange, new IntentFilter(LocationManager.MODE_CHANGED_ACTION));
+            } catch (RuntimeException unavailable) {
+                attempt.finish(-1, "unavailable");
+                return;
+            }
             attempt.following = true;
             if (!attempt.suspended) attempt.follow();
         });
@@ -250,6 +260,15 @@ final class PhoneFix {
         final Handler timer = new Handler(Looper.getMainLooper());
         final ArrayList<Point> points = new ArrayList<>();
         final Runnable refresh = this::refresh;
+        // An off event still ends this SOS if the switch is already back on
+        // when Android delivers the broadcast. This contains no position.
+        final BroadcastReceiver modeChange = new BroadcastReceiver() {
+            @Override public void onReceive(Context context, Intent intent) {
+                if (LocationManager.MODE_CHANGED_ACTION.equals(intent.getAction()) &&
+                        !intent.getBooleanExtra(LocationManager.EXTRA_LOCATION_ENABLED, false))
+                    finish(-1, "unavailable");
+            }
+        };
         volatile Providers providers;
         volatile String permission;
         volatile String state;
@@ -671,6 +690,10 @@ final class PhoneFix {
             host.runOnUiThread(() -> {
                 timer.removeCallbacksAndMessages(null);
                 if (waiting == this) waiting = null;
+                if (following) {
+                    // A queued cleanup can run after Android released the activity.
+                    try { host.unregisterReceiver(modeChange); } catch (IllegalArgumentException removed) {}
+                }
                 stopListening();
                 if (sent()) host.sosFixStatus(slot, token, result);
                 else if (manual && current.get() == null) host.fixStatus(slot, result);

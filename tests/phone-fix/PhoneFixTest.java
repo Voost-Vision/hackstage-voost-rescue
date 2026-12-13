@@ -1,6 +1,8 @@
 package ro.voost.mesh;
 
 import android.app.AlertDialog;
+import android.content.BroadcastReceiver;
+import android.content.Intent;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager.Pending;
@@ -897,7 +899,7 @@ public final class PhoneFixTest {
         assert Central.sends == 3 && !t.active() && t.late().isEmpty();
         SystemClock.advance(0);
         t.sosState("expired");
-        assert operations.equals(t.host.gps.attempts) && t.host.request == -1;
+        assert operations.equals(t.host.gps.attempts) && t.host.request == -1 && t.host.modeChange == null;
         t.empty();
     }
 
@@ -964,7 +966,7 @@ public final class PhoneFixTest {
             t.radioOn(120_000);
             t.sendLate();
             assert !t.active() && t.late().isEmpty() && Central.sends == sends : end;
-            assert t.host.gps.accesses == reads;
+            assert t.host.gps.accesses == reads && t.host.modeChange == null;
             if (!end.equals("destroy")) {
                 t.call("send", 0, 0, "base");
                 assert Central.sends == sends + 1 : end;
@@ -980,6 +982,7 @@ public final class PhoneFixTest {
         SystemClock.advance(5);
         t.host.gps.emit("gps", new Location());
         assert !t.late().isEmpty();
+        BroadcastReceiver previous = t.host.modeChange;
         t.host.defer = true;
         t.sendLate();
         t.host.defer = false;
@@ -990,12 +993,68 @@ public final class PhoneFixTest {
         SystemClock.advance(5);
         t.host.gps.emit("gps", new Location());
         assert !t.late().isEmpty();
+        previous.onReceive(t.host, new Intent(false));
         t.host.drain();
         assert t.active() && Central.sends == 0;
         t.sendLate();
         assert Central.sends == 1;
         t.host.onDestroy();
         t.empty();
+    }
+
+    private static void dialogAfterRead() {
+        for (String end : new String[]{"resume", "permission", "off", "stop", "expired"}) {
+            for (boolean resumeFirst : new boolean[]{true, false}) {
+                PhoneFixTest t = isolated(0, "gps");
+                t.host.grants.add("coarse");
+                t.sendWithoutPoint();
+                SystemClock.advance(1);
+                t.host.gps.emit("gps", new Location());
+                assert !t.late().isEmpty();
+                int states = t.page.states.size();
+                Map<String, Integer> operations = new HashMap<>(t.host.gps.attempts);
+                SystemClock.advance(39_999);
+                int sends = Central.sends;
+                t.host.defer = true;
+                t.sendLate();
+                t.host.defer = false;
+                t.host.grants.remove("scan");
+                t.radioOn(120_000);
+                assert t.host.request == 10;
+                t.host.onPause();
+                t.host.drain();
+                t.sendLate();
+                assert Central.sends == sends && !t.active();
+                switch (end) {
+                    case "permission": t.host.grants.remove("fine"); break;
+                    case "off":
+                        // The off event arrives after the switch was turned back on.
+                        t.host.modeChange.onReceive(t.host, new Intent(false));
+                        t.sosState("unavailable");
+                        break;
+                    case "stop": t.host.onStop(); t.host.onStart(); break;
+                    case "expired": SystemClock.advance(80_000); break;
+                }
+                if (resumeFirst) t.host.onResume();
+                else t.answer("scan");
+                t.sendLate();
+                assert Central.sends == sends;
+                if (resumeFirst) t.answer("scan");
+                else t.host.onResume();
+                t.host.grants.add("fine");
+                t.sendLate();
+                if (end.equals("resume")) {
+                    assert t.active() && Central.sends == sends + 1;
+                    assert t.page.states.size() == states;
+                } else {
+                    assert !t.active() && Central.sends == sends : end;
+                }
+                assert t.late().isEmpty() && operations.equals(t.host.gps.attempts) && t.host.request == -1;
+                t.host.onDestroy();
+                assert t.host.modeChange == null;
+                t.empty();
+            }
+        }
     }
 
     private static void revokeDuringRetry() {
@@ -1780,6 +1839,7 @@ public final class PhoneFixTest {
                 case "unreadLimits": unreadLimits(); return;
                 case "revokeAfterRead": revokeAfterRead(); return;
                 case "queuedSession": queuedSession(); return;
+                case "dialogAfterRead": dialogAfterRead(); return;
                 case "revokeDuringRetry": revokeDuringRetry(); return;
                 case "networkSingle":
                 case "singleDuration":

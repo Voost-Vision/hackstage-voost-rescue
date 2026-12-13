@@ -30,6 +30,22 @@ module.exports = dir => {
       POST_NOTIFICATIONS="notifications";
   }}`);
   android("content.pm", "class PackageManager { public static final int PERMISSION_GRANTED=0; }");
+  android("content", "class Context {}");
+  android("content", `abstract class BroadcastReceiver {
+    public abstract void onReceive(Context context,Intent intent);
+  }`);
+  android("content", `class IntentFilter {
+    public IntentFilter(String action){assert LocationManager.MODE_CHANGED_ACTION.equals(action);}
+  }`);
+  android("content", `class Intent {
+    private final boolean enabled;
+    public Intent(boolean value){enabled=value;}
+    public String getAction(){return LocationManager.MODE_CHANGED_ACTION;}
+    public boolean getBooleanExtra(String key,boolean fallback){
+      assert LocationManager.EXTRA_LOCATION_ENABLED.equals(key);
+      return enabled;
+    }
+  }`);
   android("graphics", "class Bitmap {}");
   android("graphics", "class Color { public static int rgb(int r,int g,int b){return 0;} }");
   android("view", "class WindowManager { public static class LayoutParams { public static final int FLAG_KEEP_SCREEN_ON=1; } }");
@@ -146,6 +162,7 @@ module.exports = dir => {
     }
   }`);
   android("location", `class LocationManager {
+    public static final String MODE_CHANGED_ACTION="mode", EXTRA_LOCATION_ENABLED="locationEnabled";
     public static final String GPS_PROVIDER="gps", PASSIVE_PROVIDER="passive",
       FUSED_PROVIDER="fused", NETWORK_PROVIDER="network";
     public final Map<String,Location> cache=new HashMap<>();
@@ -222,7 +239,18 @@ module.exports = dir => {
     }
   }`);
 
-  android("app", `class Activity {
+  android("app", `class Activity extends android.content.Context {
+    public android.content.BroadcastReceiver modeChange;
+    public android.content.Intent registerReceiver(android.content.BroadcastReceiver receiver,android.content.IntentFilter filter){
+      assert modeChange==null;
+      modeChange=receiver;
+      return null;
+    }
+    public void unregisterReceiver(android.content.BroadcastReceiver receiver){
+      if(destroyed && modeChange==null)throw new IllegalArgumentException();
+      assert modeChange==receiver;
+      modeChange=null;
+    }
     public WebView contentView;
     public android.widget.Button retry;
     public int pages;
@@ -237,7 +265,7 @@ module.exports = dir => {
     public void drain(){defer=false;while(!tasks.isEmpty())tasks.remove().run();}
     public void onCreate(Bundle b){}
     protected void onStart(){} protected void onResume(){} protected void onPause(){}
-    protected void onStop(){} protected void onDestroy(){destroyed=true;}
+    protected void onStop(){} protected void onDestroy(){destroyed=true;modeChange=null;}
     public boolean isFinishing(){return finishing;} public boolean isDestroyed(){return destroyed;}
     public void setContentView(WebView view){
       assert !destroyed && !finishing && (contentView==null || contentView.destroyed);
