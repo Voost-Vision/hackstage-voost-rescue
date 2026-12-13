@@ -6,6 +6,8 @@ import android.bluetooth.le.ScanResult;
 import android.content.Intent;
 import android.os.Looper;
 import android.util.Log;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -61,6 +63,7 @@ public final class Probe {
     }
 
     private static Main client, relay;
+    private static final List<String> observations = new ArrayList<>();
     private static void pair(int api, int serverApi) {
         Looper.reset();
         Log.lines.clear();
@@ -104,8 +107,9 @@ public final class Probe {
         device.tx = device.rx = 3;
         int rounds = 0;
         for (String pick : new String[] {"A", "B"}) {
-            String line = attempt(coded().putExtra("pick", pick));
+            String line = attempt(coded().putExtra("pick", pick).putExtra("round", observations.size() + 1));
             verify(line, pick);
+            observations.add(line);
             assert line.contains("warm=false high=false phy_pref=Coded");
             assert line.contains("discovery=Coded result=ok");
             assert line.contains("scan_legacy=false scan_primary=Coded scan_secondary=Coded connect_phy_request=Coded");
@@ -388,8 +392,13 @@ public final class Probe {
         assert next.cases() == 0 && !next.both() && next.rejected == 2;
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws java.io.IOException {
         assert Probe.class.desiredAssertionStatus();
+        if (args.length == 1 && "api25".equals(args[0])) {
+            run(25, 25, false, "auto", 0);
+            System.out.println("OK · API 25 simulat · A/B la rece și la cald fără clasele AdvertisingSet");
+            return;
+        }
         for (boolean high : new boolean[] {false, true}) {
             run(25, 37, high, "auto", 0);
             run(25, 37, high, "2M", 0);
@@ -406,6 +415,7 @@ public final class Probe {
         unavailable();
         wrongDiscovery();
         codedRefusal();
+        if (args.length == 1) Files.write(Paths.get(args[0]), observations);
         System.out.println("OK · Coded la rece simulat · A/B, descoperire, refuz, PHY diferit sau absent, oprire și revenire");
         System.out.println("OK · simulare JVM · 48 runde A/B la rece și la cald, implicit și prioritate mare");
         System.out.println("OK · pierderi, releu absent, operator manual, oprire, integritate, duplicate și expirare");

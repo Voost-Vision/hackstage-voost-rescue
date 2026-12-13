@@ -11,5 +11,8 @@ for file in Frame CentralChannel BleRelayProtocol; do
     sed 's/^package ro.voost.mesh;$/package ro.voost.blehop;/' "../../android/src/$file.java" > "$work/$file.java"
 done
 javac -encoding UTF-8 --release 8 -d "$work/classes" "$work"/*.java src/*.java tests/*.java
-java -ea -cp "$work/classes" ro.voost.blehop.Probe
-python3 -B -m unittest discover -s tests -p "test_*.py"
+java -ea -cp "$work/classes" ro.voost.blehop.Probe "$work/results"
+# Check that the ordinary path loads even if API 26 advertising classes do not exist.
+mv "$work"/classes/android/bluetooth/le/AdvertisingSet*.class "$work/"
+java -ea -cp "$work/classes" ro.voost.blehop.Probe api25
+HOP_JVM_RESULTS="$work/results" python3 -B -m unittest discover -s tests -p "test_*.py"

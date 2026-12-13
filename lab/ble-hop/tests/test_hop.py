@@ -1,5 +1,6 @@
 """Probes for the controller. No adb subprocess or device is used."""
 import io
+import os
 import sys
 import unittest
 from contextlib import redirect_stdout, redirect_stderr
@@ -114,6 +115,15 @@ class Control(unittest.TestCase):
                 hop.read_result([line], 42, {"phy_pref": "Coded"})
             with self.assertRaises(RuntimeError):
                 hop.read_result(fake_log(), 42, {"discovery": "Coded"})
+
+    @unittest.skipUnless(os.getenv("HOP_JVM_RESULTS"), "rulează ./test.sh pentru rezultatele JVM")
+    def test_jvm_results(self):
+        with open(os.environ["HOP_JVM_RESULTS"], encoding="utf-8") as source:
+            lines = source.read().splitlines()
+        self.assertEqual(len(lines), 4)
+        for number, (line, pick) in enumerate(zip(lines, "ABAB"), 1):
+            expected = {"pick": pick, "warm": "false", "discovery": "Coded"}
+            self.assertTrue(hop.verify(hop.read_result([line], number, expected), pick))
 
     def test_coded_unavailable(self):
         rows = []
