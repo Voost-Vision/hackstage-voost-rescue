@@ -18,10 +18,10 @@ globalThis.TrialLog = (() => {
   const fixLabels = {
     included: "Locație inclusă în SOS",
     off: "SOS fără locație · opțiunea era oprită",
-    cancelled: "SOS fără locație · ai renunțat la partajare",
+    cancelled: "SOS fără locație · partajare oprită",
     preparing: "SOS fără locație · telefonul încă o căuta",
     denied: "SOS fără locație · permisiune refuzată",
-    expired: "SOS fără locație · poziția expirase",
+    expired: "SOS fără locație · poziția sau acordul a expirat",
     unavailable: "SOS fără locație · poziție indisponibilă",
     invalid: "SOS fără locație · date de poziție nevalide",
     unknown: "SOS fără locație · motiv necunoscut"
@@ -39,10 +39,22 @@ globalThis.TrialLog = (() => {
       (until === null || (time(until) && until > sent));
   }
 
+  // Termenul limitează pregătirea punctului. Răspunsul poate reveni mai târziu.
+  function validReady(at, sent) {
+    return time(at) && at >= sent && at - sent < 30000;
+  }
+
+  function validConfirmation(at, ready, received) {
+    return time(at) && received !== null && at >= received && at >= ready;
+  }
+
   function validRow(row) {
     const hasOutcome = row && Object.prototype.hasOwnProperty.call(row, "fixOutcome");
-    return row && Object.keys(row).length === (hasOutcome ? 11 : 10) &&
+    const hasLate = row && Object.prototype.hasOwnProperty.call(row, "lateGeoReady");
+    return row && Object.keys(row).length === (hasOutcome ? 11 : 10) + (hasLate ? 2 : 0) &&
       (!hasOutcome || validFixOutcome(row.fixOutcome)) && validTimes(row) &&
+      (!hasLate || (hasOutcome && row.fixOutcome !== "included" && validReady(row.lateGeoReady, row.sent) &&
+        (row.lateGeoConfirmed === null || validConfirmation(row.lateGeoConfirmed, row.lateGeoReady, row.received)))) &&
       Number.isSafeInteger(row.n) && row.n > 0 && row.n < Number.MAX_SAFE_INTEGER &&
       Number.isSafeInteger(row.stopCount) && row.stopCount >= 0 &&
       typeof row.trimmed === "boolean" && typeof row.lateReceipt === "boolean" &&
@@ -112,6 +124,26 @@ globalThis.TrialLog = (() => {
     return "unknown";
   }
 
+  function position(state, event, old) {
+    const result = {};
+    if (old?.fixOutcome) result.fixOutcome = old.fixOutcome;
+    else if (!old && state.place === null) result.fixOutcome = fixOutcome(state, event);
+    if (old?.lateGeoReady != null) {
+      result.lateGeoReady = old.lateGeoReady;
+      result.lateGeoConfirmed = old.lateGeoConfirmed;
+    }
+    if (event !== "sync" || state.place !== null || state.geo || state.hadFix === true ||
+        result.fixOutcome === "included" || !validReady(state.lateGeoReady, state.sent) ||
+        (old?.lateGeoReady != null && old.lateGeoReady !== state.lateGeoReady)) return result;
+
+    // O fișă veche poate primi dovada fără să mai știm motivul inițial.
+    result.fixOutcome ??= "unknown";
+    result.lateGeoReady = state.lateGeoReady;
+    result.lateGeoConfirmed ??= validConfirmation(state.lateGeoConfirmed, state.lateGeoReady, state.received)
+      ? state.lateGeoConfirmed : null;
+    return result;
+  }
+
   function observe(state, event = "sync") {
     try {
       load();
@@ -135,11 +167,14 @@ globalThis.TrialLog = (() => {
       if (event === "send" && (received !== null || until === null || stops.length)) return;
       if (event === "sync" && last && sent < last.sent) return;
       const old = event === "sync" && last?.sent === sent ? last : null;
+      const fix = position(state, event, old);
       if (old) {
-        if (old.taken !== null || old.stopCount > stops.length) return;
+        if (old.taken !== null && (old.taken !== taken || old.stopCount !== stops.length)) return;
+        if (old.stopCount > stops.length) return;
         if (old.received !== null && old.received !== received) return;
         if (old.until === until && old.received === received &&
-            old.taken === taken && old.stopCount === stops.length) return;
+            old.taken === taken && old.stopCount === stops.length &&
+            old.lateGeoReady === fix.lateGeoReady && old.lateGeoConfirmed === fix.lateGeoConfirmed) return;
       }
 
       const stopped = stops.length > (old?.stopCount ?? 0);
@@ -152,10 +187,9 @@ globalThis.TrialLog = (() => {
         events: old ? old.events.slice() : [],
         trimmed: !!old?.trimmed || stops.length > eventLimit,
         lateReceipt: !!old?.lateReceipt || (late && old.received === null && received !== null),
-        lateTake: late && taken !== null
+        lateTake: !!old?.lateTake || (late && old.taken === null && taken !== null),
+        ...fix
       };
-      if (old?.fixOutcome) row.fixOutcome = old.fixOutcome;
-      else if (!old && state.place === null) row.fixOutcome = fixOutcome(state, event);
       for (let i = Math.max(old?.stopCount ?? 0, stops.length - eventLimit); i < stops.length; i++) {
         const stop = stops[i];
         if (!time(stop.at) || stop.at < sent || typeof stop.received !== "boolean") return;
@@ -196,7 +230,7 @@ globalThis.TrialLog = (() => {
     const date = new Date(sent);
     card.append(element("h3", "Proba " + row.n + " · " + pad(date.getDate()) + "." + pad(date.getMonth() + 1)),
       element("p", "Trimitere · " + clock(sent), "stamp"));
-    if (row.fixOutcome) card.append(element("p", "Pe telefon · " + fixLabels[row.fixOutcome], "fine"));
+    if (row.fixOutcome) card.append(element("p", "La trimiterea inițială · " + fixLabels[row.fixOutcome], "fine"));
     function line(label, at, tag = "p") {
       card.append(element(tag, label + " · " + clock(at) + " (+" + seconds(at - sent) + ")", "stamp"));
     }
@@ -209,13 +243,23 @@ globalThis.TrialLog = (() => {
         (at === received && kind !== "stop" && kind !== "timeout"));
       timeline.splice(index < 0 ? timeline.length : index, 0, ["receipt", received]);
     }
+    if (taken !== null) timeline.push(["take", taken]);
+    if (row.lateGeoReady != null) {
+      timeline.push(["ready", row.lateGeoReady]);
+      if (row.lateGeoConfirmed !== null) timeline.push(["confirmed", row.lateGeoConfirmed]);
+      timeline.sort((a, b) => a[1] - b[1]);
+    }
     for (const [kind, at] of timeline) {
       if (kind === "receipt") line(row.lateReceipt ? "Primire confirmată târziu" : "Primire confirmată", at, "strong");
+      else if (kind === "take") line(row.lateTake ? "Preluare confirmată târziu" : "Preluare confirmată", at, "strong");
+      else if (kind === "ready") line("Poziție după SOS · pregătită pe telefon", at);
+      else if (kind === "confirmed") line("Poziție după SOS · confirmată de dispecerat", at, "strong");
       else line(labels[kind], at);
     }
-    if (taken !== null) {
-      line(row.lateTake ? "Preluare confirmată târziu" : "Preluare confirmată", taken, "strong");
-    } else {
+    if (row.lateGeoConfirmed === null) {
+      card.append(element("p", "Poziție după SOS · fără confirmare de la dispecerat", "fine"));
+    }
+    if (taken === null) {
       const pending = received === null ? "Fără confirmare" : "Fără preluare confirmată";
       const active = until !== null;
       const paused = events[events.length - 1]?.[0] === "pause" || (!events.length && received !== null);
