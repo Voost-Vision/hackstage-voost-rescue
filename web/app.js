@@ -467,7 +467,7 @@
       Orbit.draw({root, phone, fields, time, seconds, geo,
         send: button => sendAlert(phone, button).catch(failure),
         detail: () => geo
-          ? Mesh.reasons[Number($("reason" + i).value)] + ". " + SosFix.description()
+          ? Mesh.reasons[Number($("reason" + i).value)] + (SosFix.automatic ? "" : ". " + SosFix.description())
           : Mesh.places[Number($("place" + i).value)] + " · " +
           Mesh.reasons[Number($("reason" + i).value)] + ". " + Mesh.locationLabel({point: locate(i)})});
     } else if (!s) {
@@ -710,8 +710,8 @@
     }
     pending[slot] = button.disabled = true;
     const geo = geographic();
-    const controls = geo ? [$("fixToggle"), $("fixChoice")].filter(Boolean) : [];
-    for (const control of controls) control.disabled = true;
+    const manual = geo && $("fixToggle");
+    if (manual) manual.disabled = true;
     try {
       const reason = Number($("reason" + slot).value);
       const sent = geo
@@ -735,8 +735,7 @@
       pending[slot] = button.disabled = false;
       if (geo && button.isConnected && !phone.state && phones[slot] === phone) {
         // Saving may have failed after the one-time position was consumed.
-        // Leave the user free to opt in again without implying a fix remains.
-        for (const control of controls) control.disabled = false;
+        if (manual) manual.disabled = false;
         SosFix.close();
         SosFix.mount(slot);
       }
@@ -770,7 +769,7 @@
       if (session.role === "phone" && !phones[orbitSlot].state) {
         Orbit.dismiss();
         globalThis.SosFix?.close();
-        for (const id of ["sos", "alternative", "fixToggle", "fixChoice"]) {
+        for (const id of ["sos", "alternative", "fixToggle"]) {
           if ($(id)) $(id).disabled = true;
         }
       }

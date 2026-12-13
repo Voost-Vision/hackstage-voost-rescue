@@ -1,13 +1,14 @@
 "use strict";
 
-// Only the individual Android participant can opt in to a fix. No browser
+// Only the individual Android participant can request a fix. No browser
 // geolocation, fallback provider, persistence or timing dependency on a fix.
 globalThis.SosFix = (() => {
   const bridge = globalThis.Voost;
   const has = key => typeof bridge?.[key] === "function";
-  const supported = !bridge?.ios && ["prepareFix", "takeFix", "cancelFix"].every(has);
-  const automatic = supported && ["beginSosFix", "cancelSosFix", "takeSosFix", "followSosFix",
+  const automatic = !bridge?.ios && ["cancelFix", "beginSosFix", "cancelSosFix", "takeSosFix", "followSosFix",
     "takeLateFix", "isSosFixActive", "setActive"].every(has);
+  const supported = automatic || (!bridge?.ios && ["prepareFix", "takeFix", "cancelFix"].every(has));
+  // Earlier bridges support manual preparation only.
   const messages = {
     idle: ["Fără locație", "Poți trimite acum."],
     preparing: ["Caut locația…", "SOS poate pleca fără ea."],
@@ -19,9 +20,8 @@ globalThis.SosFix = (() => {
   };
   const $ = id => document.getElementById(id);
   let slot = null, status = "idle", outcome = null;
-  let attempt = null; // Optional manual preparation, independent of an abandoned press.
+  let attempt = null;
   const windowMs = 120000;
-  let withLocation = true;
   let request = null, stopped = null;
   // An old WebView callback should not match the first press after reload.
   let token = automatic ? crypto.getRandomValues(new Uint32Array(1))[0] : 0;
@@ -30,31 +30,12 @@ globalThis.SosFix = (() => {
     const control = $("fixToggle");
     if (!control || slot === null) return;
     control.textContent = status === "preparing" ? "Oprește căutarea" :
-      status === "ready" ? "Scoate locația" : automatic ? "Pregătește locația" : "Include locația";
+      status === "ready" ? "Scoate locația" : "Include locația";
     const text = $("fixStatus");
     text.dataset.status = status;
     const [title, note] = messages[status];
-    if (automatic) {
-      const mode = withLocation ? "cu locație" : "fără locație";
-      $("fixMode").textContent = mode;
-      $("sos").setAttribute("aria-label", "SOS " + mode + ". Ține apăsat 2 secunde sau apasă Enter pentru confirmare.");
-      $("orbitSubmit").textContent = "Trimite SOS " + mode;
-      for (const action of [$("sos"), $("orbitSubmit")]) {
-        if (withLocation) action.dataset.sosFix = "1";
-        else delete action.dataset.sosFix;
-      }
-      $("fixChoice").textContent = withLocation ? "Treci la SOS fără locație" : "Treci la SOS cu locație";
-      control.disabled = !withLocation;
-      text.querySelector("strong").textContent = !withLocation ? (status === "denied" ? "Acces refuzat" : "Localizare oprită") :
-        status === "idle" || status === "cancelled" ? "SOS pleacă imediat" :
-          status === "unavailable" ? "Poziție indisponibilă" : title;
-      $("fixPrivacy").textContent = withLocation
-        ? "Cel mult un punct real în 30 s. Căutarea se oprește în fundal. Punctul rămâne la dispecerat până la resetare."
-        : "Trimiți doar alerta și motivul ales. Telefonul nu va căuta locația.";
-    } else {
-      text.querySelector("strong").textContent = title;
-      text.querySelector("span").textContent = note;
-    }
+    text.querySelector("strong").textContent = title;
+    text.querySelector("span").textContent = note;
     text.dispatchEvent(new Event("fixchange"));
   }
 
@@ -71,9 +52,7 @@ globalThis.SosFix = (() => {
   function cancel(state = "cancelled") {
     if (!attempt) return;
     end(state);
-    // The automatic gesture has its own token. Expiring the optional
-    // preparation must not revoke it while the finger is still down.
-    if (state !== "expired" || !request) cancelNative();
+    cancelNative();
     paint();
   }
 
@@ -82,7 +61,6 @@ globalThis.SosFix = (() => {
     cancel();
     stop();
     outcome = stopped = null;
-    withLocation = true;
     status = "idle";
   }
 
@@ -91,10 +69,8 @@ globalThis.SosFix = (() => {
     if (document.hidden) return cancel();
     if (performance.now() >= attempt.deadline) return cancel("expired");
     if (state === "ready" || state === "preparing") status = state;
-    else if (state === "denied" || state === "unavailable" || state === "expired") {
-      if (automatic && state === "denied" && !request) withLocation = false;
-      end(state);
-    } else if (state === "idle") end("cancelled");
+    else if (state === "denied" || state === "unavailable" || state === "expired") end(state);
+    else if (state === "idle") end("cancelled");
     else return;
     paint();
   }
@@ -111,43 +87,30 @@ globalThis.SosFix = (() => {
     try { bridge.prepareFix(slot); } catch { cancel("unavailable"); }
   }
 
-  // A tap on Stop must never become consent if a notification changes
-  // the action before the finger lifts. The same applies to a held key.
-  function bind(control, action) {
+  function mount(i) {
+    if (!supported || (i !== 0 && i !== 1)) return;
+    if (slot !== i) close();
+    slot = i;
+    if (automatic) return;
+    const control = $("fixToggle");
+    if (!control) return;
+    // A tap on Stop must never become consent if a notification changes
+    // the action before the finger lifts. The same applies to a held key.
     let pressed;
-    const remember = () => { pressed = {attempt, withLocation}; };
-    control.onpointerdown = remember;
+    control.onpointerdown = () => { pressed = attempt; };
     control.onkeydown = event => {
       if (event.key !== " " && event.key !== "Enter") return;
       if (event.repeat) event.preventDefault();
-      else remember();
+      else pressed = attempt;
     };
     control.onclick = event => {
-      const changed = pressed && (pressed.attempt !== attempt || pressed.withLocation !== withLocation);
+      const changed = pressed !== undefined && pressed !== attempt;
       pressed = undefined;
-      if (changed || !control.isConnected || slot === null || control.disabled || document.hidden || !event.isTrusted) return;
+      if (changed || !control.isConnected || slot !== i || control.disabled || document.hidden || !event.isTrusted) return;
       Orbit.cancelGesture();
-      action();
-      paint();
+      if (attempt) cancel();
+      else if (navigator.userActivation?.isActive) prepare();
     };
-  }
-
-  function mount(i) {
-    const control = $("fixToggle");
-    if (!supported || !control || (i !== 0 && i !== 1)) return;
-    if (slot !== i) close();
-    slot = i;
-    bind(control, () => {
-      if (attempt) {
-        if (automatic) withLocation = false;
-        cancel();
-      } else if (navigator.userActivation?.isActive) prepare();
-    });
-    if (automatic) bind($("fixChoice"), () => {
-      withLocation = !withLocation;
-      cancel();
-      status = "idle";
-    });
     paint();
   }
 
@@ -192,7 +155,7 @@ globalThis.SosFix = (() => {
   }
 
   function description() {
-    if (automatic) return $("fixStatus").innerText + ". " + $("fixPrivacy").textContent;
+    if (automatic) return "";
     if (status === "ready") return "Locație pregătită. O includ dacă rămâne valabilă.";
     if (status === "idle") return "SOS va pleca fără locație.";
     return messages[status].join(status === "preparing" ? " " : ". ");
@@ -201,7 +164,7 @@ globalThis.SosFix = (() => {
   // The trusted event itself grants permission for one gesture. Touch does
   // not grant navigator.userActivation until the finger has been lifted.
   function begin(event) {
-    if (!automatic || slot === null || !withLocation || request || document.hidden ||
+    if (!automatic || slot === null || request || document.hidden ||
         !event.isTrusted || event.currentTarget.dataset.sosFix !== "1") return;
     token = token % 0x7fffffff + 1;
     stopped = null;
@@ -215,7 +178,7 @@ globalThis.SosFix = (() => {
     const {token} = request;
     request = null;
     try { bridge.cancelSosFix(token); }
-    catch { cancel(); }
+    catch { cancelNative(); }
   }
 
   function stop(state = "cancelled") {
@@ -232,9 +195,8 @@ globalThis.SosFix = (() => {
   function send(phone, reason, notify) {
     if (!automatic) return phone.sendGeo(reason, take(phone.slot));
     const current = request;
-    const allowed = withLocation && current?.slot === phone.slot && !document.hidden;
-    outcome = allowed ? "preparing" : stopped ?? (status === "denied" ? "denied" : "off");
-    end("idle");
+    const allowed = current?.slot === phone.slot && !document.hidden;
+    outcome = allowed ? "preparing" : stopped ?? "unavailable";
     slot = null;
     if (!allowed) {
       stop();
@@ -316,34 +278,12 @@ globalThis.SosFix = (() => {
   }
 
   function receipt(phone) {
-    const label = $("lateStatus");
-    if (!label) return;
-    const s = phone.state;
-    const pending = request?.phone === phone;
-    const confirmed = s.lateGeoConfirmed != null;
-    let text = "";
-    if (confirmed) text = "Dispeceratul a primit punctul după SOS.";
-    else if (pending) text = s.lateGeoReady != null ? "Poziție după SOS pregătită. Aștept răspunsul dispeceratului." :
-      "Caut locația până la 30 s de la SOS. Ține aplicația deschisă.";
-    else if (s.lateGeoReady != null) text = (stopped === "expired" ? "Timp expirat." : "Încercare încheiată.") +
-      " Poziție după SOS neconfirmată.";
-    else if (!s.geo && !s.hadFix) text = ({
-      expired: "Timp expirat. Nicio poziție confirmată.",
-      denied: "Acces refuzat. Localizarea s-a oprit.",
-      unavailable: "Poziție indisponibilă. Localizarea s-a oprit.",
-      invalid: "Poziție nevalidă. Localizarea s-a oprit.",
-      cancelled: "Localizare oprită. Nicio poziție confirmată."
-    })[stopped] || "";
-    if (!s.geo && !s.hadFix) {
-      $("fixReceipt").textContent = confirmed ? "Locație confirmată" :
-        pending || s.lateGeoReady != null ? "Locație neconfirmată" : "SOS fără locație";
-    }
-    label.textContent = text;
-    label.hidden = !text;
-    label.parentElement.dataset.confirmed = confirmed;
-    $("orbitTitle").setAttribute("aria-describedby", text ? "fixReceipt lateStatus" : "fixReceipt");
-    $("fixStop").hidden = !pending;
-    $("fixStop").onclick = () => stop();
+    const control = $("fixStop");
+    if (!control) return;
+    control.hidden = request?.phone !== phone;
+    control.onclick = () => {
+      if (control.isConnected && request?.phone === phone) stop();
+    };
   }
 
   if (automatic) globalThis.meshSosFix = updateSos;
