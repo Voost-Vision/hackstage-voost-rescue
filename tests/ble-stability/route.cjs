@@ -204,9 +204,9 @@ async function exercise(t, chosen, mode, { restart = false, cold = false, skew =
   }
   if (cold) {
     assert.ok(p.taken > decision && (solo || last[1 - chosen] > p.taken));
-    // Measure the cost of three independent failures on B. In either
-    // version an expired point must stay local when the route recovers.
-    const expired = mode === "outage" || (mode === "three" && p.received >= Mesh.lateGeoWindowMs);
+    // Three 5 s failures must leave time for B's point and its receipt.
+    // A longer outage must never release the expired point.
+    const expired = mode === "outage";
     assert.equal(sent.size, active.length * (expired ? 1 : 2));
     for (const s of active) {
       const entry = record(s), state = phones[s].state;

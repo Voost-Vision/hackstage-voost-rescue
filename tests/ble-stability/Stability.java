@@ -388,12 +388,13 @@ public final class Stability implements Radio.Events {
     private void beforeRegistration() throws Exception {
         // First failure at 5 s. A new identity on every scan removes the
         // wait for a known peer. Fast failures hit the scan limit as well.
+        int extra = slot == 1 ? 1000 : 0;
         for (int ms : new int[] {5000, 100, 6000}) {
             SystemClock.advance(ms);
             phone.onServicesDiscovered(link, 1);
             assert link.closed && link.calls == 0;
-            int delay = Math.max(1500, 7000 - ms) + (slot == 1 ? 3000 : 0);
-            scanAfter(delay);
+            scanAfter(Math.max(1500, 7000 - ms) + extra);
+            extra = 0;
             Peer fresh = new Peer();
             hear(fresh);
             connect(fresh);
@@ -408,7 +409,7 @@ public final class Stability implements Radio.Events {
         Gatt stale = link;
         SystemClock.advance(5000);
         phone.onServicesDiscovered(link, 1);
-        scanAfter(5000);
+        scanAfter(3000);
         hear(first); // known, retained as a fallback
         scanner.active.onScanResult(1, new ScanResult(second, ROOT, -75));
         SystemClock.advance(180);
@@ -427,7 +428,7 @@ public final class Stability implements Radio.Events {
     private void coldThrottle() {
         SystemClock.advance(12000); // no discovery callback
         assert link.closed;
-        scanAfter(4500);
+        scanAfter(2500);
         scanner.active.onScanFailed(ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY);
         scanAfter(30000);
         hear(second);
