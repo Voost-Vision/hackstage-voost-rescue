@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleExecutable</key><string>VoostBLEEnd</string>
+    <key>CFBundleIdentifier</key><string>ro.voost.lab.ble-mac-end</string>
+    <key>CFBundleName</key><string>Voost Lab Ecou BLE</string>
+    <key>CFBundleDisplayName</key><string>Voost Lab Ecou BLE</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>1.0</string>
+    <key>LSMinimumSystemVersion</key><string>11.0</string>
+    <key>LSUIElement</key><true/>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>Exercițiu Voost. Mac-ul primește și întoarce prin Bluetooth cadre fictive către releul de laborator.</string>
+    <key>NSBluetoothPeripheralUsageDescription</key>
+    <string>Exercițiu Voost. Mac-ul anunță capătul BLE de laborator și întoarce cadrele primite.</string>
+</dict>
+</plist>
