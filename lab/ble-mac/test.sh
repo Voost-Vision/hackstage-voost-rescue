@@ -7,6 +7,7 @@ work=$(mktemp -d build/test.XXXXXX)
 trap 'rm -rf "$work"' EXIT
 bash -n build.sh
 node --check run.mjs
+node tests/report.mjs
 cc -std=c11 -Wall -Wextra -Werror -pedantic Hop.c tests/check.c -o "$work/check"
 "$work/check"
 
