@@ -1,0 +1,178 @@
+--- BleRelay.java
++++ BleRelay.java
+@@ -34,5 +34,5 @@
+ final class BleRelay implements Closeable {
+     interface Events {
+-        void incoming(int fromPort, Frame frame);
++        void incoming(int fromPort, Frame frame, boolean fromRelay);
+         void status(int connectedMask, String state);
+         default void trace(String event, String code, Frame frame) {}
+@@ -47,7 +47,7 @@
+     }
+
+-    private static final UUID SERVICE = UUID.fromString("63c31e00-0b15-4f20-99e9-2b473c4e6300");
+-    private static final UUID WRITE = UUID.fromString("63c31e01-0b15-4f20-99e9-2b473c4e6300");
+-    private static final UUID NOTIFY = UUID.fromString("63c31e02-0b15-4f20-99e9-2b473c4e6300");
++    private static final UUID SERVICE = Plan.ENTRY;
++    private static final UUID WRITE = Plan.WRITE;
++    private static final UUID NOTIFY = Plan.NOTIFY;
+     private static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
+     private static final int SUCCESS = BluetoothGatt.GATT_SUCCESS;
+@@ -93,5 +93,5 @@
+         // UUID words in big-endian order. The unused suffix stays zero.
+         ByteBuffer bytes = ByteBuffer.allocate(16);
+-        bytes.put((byte) 0x56).put((byte) 0x52).put((byte) 0x4d).put(path);
++        bytes.put((byte) 0xdb).put((byte) 0x71).put((byte) 0x4e).put(path);
+         return new UUID(bytes.getLong(0), bytes.getLong(8));
+     }
+@@ -197,5 +197,6 @@
+                     BluetoothGattService.SERVICE_TYPE_PRIMARY);
+             service.addCharacteristic(new BluetoothGattCharacteristic(WRITE,
+-                    BluetoothGattCharacteristic.PROPERTY_WRITE, BluetoothGattCharacteristic.PERMISSION_WRITE));
++                    BluetoothGattCharacteristic.PROPERTY_READ | BluetoothGattCharacteristic.PROPERTY_WRITE,
++                    BluetoothGattCharacteristic.PERMISSION_READ | BluetoothGattCharacteristic.PERMISSION_WRITE));
+             output.addDescriptor(new BluetoothGattDescriptor(CCCD,
+                     BluetoothGattDescriptor.PERMISSION_READ | BluetoothGattDescriptor.PERMISSION_WRITE));
+@@ -525,5 +526,16 @@
+         @Override public void onCharacteristicReadRequest(BluetoothDevice device, int id, int offset,
+                 BluetoothGattCharacteristic characteristic) {
+-            post(() -> respond(device, id, BluetoothGatt.GATT_READ_NOT_PERMITTED, 0, null));
++            post(() -> {
++                if (!WRITE.equals(characteristic.getUuid())) respond(device, id, REJECT, 0, null);
++                else if (offset != 0) respond(device, id, BluetoothGatt.GATT_INVALID_OFFSET, 0, null);
++                else {
++                    int mask = 1;
++                    if (Build.VERSION.SDK_INT >= 26) {
++                        if (adapter.isLe2MPhySupported()) mask |= 2;
++                        if (adapter.isLeCodedPhySupported()) mask |= 4;
++                    }
++                    respond(device, id, SUCCESS, 0, new byte[]{(byte) mask});
++                }
++            });
+         }
+
+@@ -563,5 +575,5 @@
+                 report();
+                 if (fromDesk && !closed) events.deskContact(copy.length == 2);
+-                if (frame != null && !closed) events.incoming(links.sendingPort(device), frame);
++                if (frame != null && !closed) events.incoming(links.sendingPort(device), frame, links.fromRelay(device));
+             });
+         }
+--- BleRelayProtocol.java
++++ BleRelayProtocol.java
+@@ -156,4 +156,6 @@
+     }
+
++    boolean fromRelay(D device) { return peers.get(device).requiresPath; }
++
+     int sendingPort(D device) {
+         Peer peer = peers.get(device);
+@@ -171,4 +173,5 @@
+         if (value.length < 2) throw new IOException("Înregistrare incompletă");
+         int port = value[1] & 0xff;
++        if (port != Frame.COMBINED) throw new IOException("Terminal grupat obligatoriu");
+         boolean extended = value.length > 2;
+         if (peer.port >= 0 && (peer.port != port || peer.requiresPath != extended)) {
+@@ -241,5 +244,6 @@
+         }
+         int slot = header & 1;
+-        boolean request = header < 2 && peer.port != Frame.DESK;
++        // A grouped client can resume with the desk reply as its first frame.
++        boolean request = header < 2 || !owners.containsKey(slot);
+         if (path != null) {
+             if (request) {
+--- Central.java
++++ Central.java
+@@ -42,7 +42,7 @@
+ // run on one worker. Never reuse a scanner callback or GATT across attempts.
+ final class Central extends BluetoothGattCallback implements Closeable {
+-    private static final UUID SERVICE = UUID.fromString("63c31e00-0b15-4f20-99e9-2b473c4e6300");
+-    private static final UUID WRITE = UUID.fromString("63c31e01-0b15-4f20-99e9-2b473c4e6300");
+-    private static final UUID NOTIFY = UUID.fromString("63c31e02-0b15-4f20-99e9-2b473c4e6300");
++    private static final UUID SERVICE = Plan.ENTRY;
++    private static final UUID WRITE = Plan.WRITE;
++    private static final UUID NOTIFY = Plan.NOTIFY;
+     private static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
+     private static final int TIMEOUT_MS = 12000;
+@@ -68,5 +68,5 @@
+     private BluetoothGatt link;
+     private PeerWatch watch;
+-    private boolean discoveryStarted;
++    private boolean discoveryStarted, capabilityRead;
+     private BluetoothGattCharacteristic tx;
+     private BluetoothGattCharacteristic rx;
+@@ -107,10 +107,10 @@
+             UUID id = parcel == null ? null : parcel.getUuid();
+             if (service.equals(id)) present = true;
+-            if (id == null || id.getMostSignificantBits() >>> 40 != 0x56524dL) continue;
++            if (id == null || id.getMostSignificantBits() >>> 40 != 0xdb714eL) continue;
+             if (path != null) return -1;
+             path = id;
+         }
+         if (path == null) return 0;
+-        if (!present || path.getMostSignificantBits() >>> 32 != 0x56524d72L) return -1;
++        if (!present || path.getMostSignificantBits() >>> 32 != 0xdb714e72L) return -1;
+         int root = (int) path.getMostSignificantBits();
+         int second = (int) (path.getLeastSignificantBits() >>> 32);
+@@ -207,5 +207,5 @@
+                 UUID id = parcel.getUuid();
+                 if (service.equals(id)) matchingService = true;
+-                else if (id != null && id.getMostSignificantBits() >>> 40 == 0x56524dL) {
++                else if (id != null && id.getMostSignificantBits() >>> 40 == 0xdb714eL) {
+                     if (route != null) return false;
+                     route = id;
+@@ -214,10 +214,10 @@
+             if (!matchingService || route == null) return false;
+             // Android has already decoded the BLE wire order. In Java UUID
+-            // order the envelope is VRM, mode, then three big-endian slots.
++            // order the envelope is DB714E, mode, then three big-endian slots.
+             ByteBuffer ids = ByteBuffer.allocate(16)
+                     .putLong(route.getMostSignificantBits()).putLong(route.getLeastSignificantBits());
+             int root = ids.getInt(4);
+             int relay = ids.getInt(8);
+-            if (ids.get(3) != mode || root == 0 || root == self || relay == root || relay == self
++            if (ids.get(3) != mode || !Plan.accepts(self, root, relay)
+                     || ids.getInt(12) != 0) return false; // no room to append self
+             // A silent route may bypass one hop to its own root. Never
+@@ -611,5 +611,26 @@
+             }
+             subscription = rx.getDescriptor(CCCD);
+-            return subscription != null && gatt.setCharacteristicNotification(rx, true) && subscribe();
++            return subscription != null && (tx.getProperties() & BluetoothGattCharacteristic.PROPERTY_READ) != 0
++                    && gatt.readCharacteristic(tx);
++        });
++    }
++
++    @SuppressWarnings("deprecation")
++    @Override public void onCharacteristicRead(BluetoothGatt gatt, BluetoothGattCharacteristic c, int status) {
++        if (Build.VERSION.SDK_INT < 33) {
++            byte[] value = c.getValue();
++            onCharacteristicRead(gatt, c, value == null ? null : value.clone(), status);
++        }
++    }
++
++    @Override public void onCharacteristicRead(BluetoothGatt gatt, BluetoothGattCharacteristic c, byte[] value, int status) {
++        if (defer(() -> onCharacteristicRead(gatt, c, value, status))) return;
++        if (closed || link != gatt || tx != c || channel != null || capabilityRead) return;
++        request(() -> {
++            if (status != BluetoothGatt.GATT_SUCCESS || value == null || value.length != 1
++                    || (value[0] & ~6) != 1) return false;
++            capabilityRead = true;
++            events.trace("phy", "mask_" + value[0], null);
++            return gatt.setCharacteristicNotification(rx, true) && subscribe();
+         });
+     }
+@@ -624,5 +645,5 @@
+     @Override public void onDescriptorWrite(BluetoothGatt gatt, BluetoothGattDescriptor descriptor, int status) {
+         if (defer(() -> onDescriptorWrite(gatt, descriptor, status))) return;
+-        if (closed || link != gatt || descriptor != subscription || (channel != null && afterSubscribe == null)) return;
++        if (closed || link != gatt || !capabilityRead || descriptor != subscription || (channel != null && afterSubscribe == null)) return;
+         if (tablet) events.trace(status == 0 ? "subscribe" : "error",
+                 (afterSubscribe == null ? "subscribe_" : "renew_") + status, null);
+@@ -874,5 +895,5 @@
+         stopScan();
+         if (choice != null) choice.disconnected(closed);
+-        discoveryStarted = false;
++        discoveryStarted = capabilityRead = false;
+         channel = null;
+         tx = rx = null;
