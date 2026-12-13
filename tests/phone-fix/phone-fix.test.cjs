@@ -26,6 +26,10 @@ test("Participant Android cu servicii și WebView simulate", async t => {
     first:"primul punct nou, inclusiv după preluare, o singură dată",
     accessible:"confirmare accesibilă imediată și punct înainte de activarea BLE",
     permission:"permisiune după SOS, pauză, refuz și ieșire în fundal în timpul dialogului",
+    bluetooth:"locație autorizată, primul dialog Bluetooth, punct după revenire",
+    early:"punct la 1 ms după SOS, înainte de primul dialog Bluetooth",
+    twoDialogs:"Bluetooth și locație pe rând, refuz și reîncercare în timpul dialogului",
+    bluetoothLimits:"oprire, termen, acord retras, gest invalid și retransmitere în pauză",
     revoke:"oprire inclusiv după citire, schimbări de context și termen monotonic",
     edge:"gest peste limita pregătirii și răspuns întârziat de la proba anterioară"
   };
@@ -33,9 +37,11 @@ test("Participant Android cu servicii și WebView simulate", async t => {
     for (const [scenario, label] of Object.entries(scenarios)) {
       await t.test("API " + api + " · " + label, async t => {
         const output = run(api, scenario);
-        if (scenario === "first") {
+        if (scenario === "first" || scenario === "bluetooth" || scenario === "early") {
+          const fixes = fixture(output);
           for (const chosen of [0, 1]) {
-            await t.test("punct după preluarea " + "AB"[chosen], () => checkLateExchange(chosen, fixture(output)));
+            const fix = scenario === "first" ? fixes : fixes[chosen];
+            await t.test("completare după preluarea " + "AB"[chosen], () => checkLateExchange(chosen, fix));
           }
           return;
         }
@@ -94,7 +100,7 @@ async function checkLateExchange(chosen, fix) {
     assert.equal(phone.state.taken !== null, phone === selected);
     if (entry.lateGeo) {
       assert.equal(entry.lateGeo.accuracy, 25.1);
-      assert.equal(entry.lateGeo.ageMs, 1);
+      assert.equal(entry.lateGeo.ageMs, fix.ageMs);
     }
   }
 }

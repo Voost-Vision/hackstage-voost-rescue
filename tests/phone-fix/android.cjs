@@ -288,10 +288,10 @@ module.exports = dir => {
     void send(int slot,String packet){throw new AssertionError();}
   }`);
   local(`class Central {
-    static int starts;
+    static int starts, sends;
     Central(MainActivity h,int role,Radio.Events events){}
     void start(){starts++;} void close(){} void requireDeskPath(int depth){}
-    void confirmed(int slot,String packet){} void send(int port,int slot,String packet){}
+    void confirmed(int slot,String packet){} void send(int port,int slot,String packet){sends++;}
   }`);
   return sources;
 };
