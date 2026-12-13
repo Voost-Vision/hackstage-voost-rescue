@@ -1,35 +1,52 @@
-# Poziția opțională la SOS pe Android
+# SOS cu locație pe Android
 
-În exercițiu, participantul poate pregăti poziția reală înainte de SOS. Refuzul, lipsa unui punct recent sau pierderea semnalului GPS lasă disponibilă trimiterea fără poziție. **Poziția disponibilă pe telefon nu dovedește primirea alertei.** Numai răspunsul dispeceratului confirmă primirea și numai operatorul poate prelua cazul.
+În [exercițiu](../../docs/adr/0004-sos-cu-locatie.md) poți trimite un singur punct de pe telefon. SOS-ul pleacă și când poziția lipsește. **Numai dispeceratul poate confirma înregistrarea punctului.** Primirea alertei, preluarea ei și confirmarea poziției ulterioare sunt trei informații distincte.
 
-Acest ghid acoperă [activitatea Android](../../android/src/MainActivity.java) și [pregătirea poziției](../../android/src/PhoneFix.java). Vezi și [butonul din pagină](../../web/sos-fix.js) și [formatul mesajului criptat](../geo-packet/README.md).
+## Probă pe telefon după integrarea paginii
 
-## Probă pe telefon
-
-1. Pe un Android 12 sau mai nou alege **Participant** și codul individual A sau B. Alege **Doar Bluetooth**. În modul avion reactivează Bluetooth. Lasă aplicația în prim-plan. Simularea locală, măsurarea distanței, rolurile grupate, releul, dispeceratul și telefonul cu rută IP rămân fără acces la poziție prin această funcție.
-2. Înainte de SOS, apasă **Include locația**. Dacă Android cere acordul, poți permite accesul precis, accepta doar poziția aproximativă sau refuza. Un punct aproximativ poate acoperi o zonă mare. GPS poate funcționa fără internet. În interior sau la prima pornire e posibil să lipsească un punct recent.
-3. Trimite SOS când ai nevoie în exercițiu. Poți continua și fără să aștepți localizarea. La trimitere, telefonul folosește cel mult un punct disponibil atunci, vechi de cel mult 30 de secunde. Reia aceeași alertă cu mesajul inițial.
-4. Pentru a renunța înainte de SOS, apasă **Renunță la locație** sau ieși din aplicație. La revenire e necesară o acțiune nouă. Dialogul de permisiune Android poate întrerupe ecranul. După răspuns, pregătirea poate începe numai în prim-plan, dacă cererea e încă valabilă. Pregătirea expiră la 120 de secunde de la cerere, inclusiv timpul petrecut în dialog.
-5. În proba A/B, refuză localizarea pe B. Trimite două alerte. După ambele primiri întrerupe legătura, preia doar A și reconectează. Verifică **Alertă preluată** pe A, **Alertă primită** pe B și două cazuri la stație. Repetă cu B preluat. Folosește [resetarea exercițiului](../../android/README.md) la final. Evită capturile sau jurnalele cu coordonate.
+1. Pe Android 12 sau mai nou alege **Participant**, codul individual A sau B și **Doar Bluetooth**. Ține aplicația în prim-plan. Simularea, măsurarea distanței, rolurile grupate, releul, dispeceratul și participantul cu rută IP nu au acces la această funcție.
+2. Ține apăsat **SOS cu locație** două secunde sau folosește confirmarea în doi pași. Cu permisiunea deja acordată, căutarea poate începe chiar la apăsare. Dacă ridici degetul prea devreme, alerta nu pleacă. Poți și să pregătești separat locația până la 120 s, inclusiv timpul petrecut în dialogul Android.
+3. La SOS telefonul poate folosi un punct vechi de cel mult 30 s. Dacă lipsește, încearcă să adauge primul punct nou în primele 30 s după SOS. Dialogul pentru locație poate apărea după trimitere. Poți accepta poziția precisă sau aproximativă ori refuza. Un punct aproximativ poate acoperi o zonă mare.
+4. Poți opri separat completarea. Ieșirea din aplicație o încheie definitiv pentru acest SOS. Revenirea în aplicație și reluarea alertei nu pornesc o nouă căutare. O completare deja expediată poate fi în tranzit.
+5. În proba A/B trimite ambele alerte fără punct. După ambele primiri întrerupe legătura, preia doar A și reconectează. Cât timp mai sunt secunde disponibile, permite pe A completarea după preluare. Verifică **Alertă preluată** pe A, **Alertă primită** pe B și două cazuri la stație. Repetă cu B preluat. Folosește [resetarea exercițiului](../../android/README.md) la final. Evită capturile sau jurnalele cu coordonate.
 
 ## Contract pentru pagina ambalată
 
-Numai pagina locală `https://mesh.invalid/index.html` are fluxul de pregătire. WebView blochează încărcările din rețea și geolocalizarea web. Lista de scripturi permise include și `trial-log.js` și `sos-fix.js`. Păstrează politica paginii care exclude cadrele și scripturile externe. Obiectul Android este vizibil tuturor cadrelor încărcate în WebView.
+[Activitatea Android](../../android/src/MainActivity.java) servește pagina locală `https://mesh.invalid/index.html`. WebView blochează încărcările din rețea și geolocalizarea web. Păstrează politica paginii care exclude cadrele și scripturile externe. Obiectul Android este vizibil tuturor cadrelor încărcate în WebView.
+
+La terminarea încărcării, activitatea instalează în pagina principală un ascultător pentru evenimentele de încredere ale browserului. Acesta verifică butonul activat, vizibilitatea paginii și alegerea explicită `data-sos-fix="1"` pe `#sos` și `#orbitSubmit`. La renunțare, pagina scoate atributul. Prima atingere poate avea `navigator.userActivation.isActive` fals. Pentru confirmare este necesară deschiderea dialogului `#orbitSheet` prin `#alternative` sau activarea accesibilă a `#sos`, apoi apăsarea efectivă a `#orbitSubmit`.
+
+Pagina verifică și ea `event.isTrusted` și apelează direct puntea în același eveniment. Marcajul intern `fixInput` se schimbă la încărcare, este consumat o dată, se șterge după eveniment și este refuzat după 500 ms. Filtrul presupune integritatea paginii ambalate. Nu poate deosebi un dispozitiv automat care generează evenimente de încredere pentru sistem de o persoană.
 
 | Apel | Efect |
 | --- | --- |
-| `Voost.prepareFix(slot)` | Apelează direct din acțiunea explicită a participantului, înainte de gestul SOS. Doar slotul individual configurat, 0 sau 1, este eligibil. WebView trebuie să raporteze o acțiune recentă prin `navigator.userActivation.isActive`. Nu porni la încărcare, la reluare sau în timpul unei alerte. |
-| `window.meshFix(slot, state)` | Funcție opțională definită de pagină. Primește doar slotul și starea. `ready` indică un punct și o pregătire care, la verificare, mai acoperă o apăsare de 2 s. `preparing` include dialogul, căutarea și situația în care termenul e prea apropiat pentru o nouă apăsare. `denied` arată refuzul, `unavailable` indisponibilitatea, `expired` expirarea pregătirii și `idle` oprirea sau consumul. |
-| `Voost.takeFix(slot)` | Apelează o dată la trimiterea unui SOS nou, inclusiv în timpul pregătirii, înainte de `setActive`. Întoarce sincron un șir JSON cu exact patru numere, `lat` și `lon` în grade, `accuracy` în metri și `ageMs` în milisecunde. Șirul gol înseamnă trimitere fără punct. Apelul încheie pregătirea chiar și la slot greșit. |
-| `Voost.cancelFix()` | Renunță fără citire. Schimbarea rolului, alegerea IP, activarea alertei, părăsirea paginii și pauza unei localizări active o anulează și nativ. |
+| `Voost.prepareFix(slot)` | Opțional, în clicul explicit pe `#fixToggle` pentru pregătirea manuală de 120 s. Numai slotul configurat, 0 sau 1, este eligibil. Poate deschide dialogul Android. |
+| `window.meshFix(slot, state)` | Starea pregătirii manuale. `ready` indică un punct și o pregătire care încă acoperă o apăsare de 2 s. `preparing` include dialogul și căutarea. Stările finale sunt `idle`, `expired`, `denied` și `unavailable`. |
+| `Voost.takeFix(slot)` | Compatibilitate pentru pregătirea manuală. Citește o singură dată și încheie cererea, inclusiv la slot greșit. Nu deschide fereastra de completare. |
+| `Voost.beginSosFix(slot, token)` | Apel sincron la `pointerdown` pe SOS sau la clicul de confirmare în doi pași, înainte de închiderea dialogului. Folosește un întreg pozitiv nou pentru fiecare gest, inclusiv după pregătirea manuală. Nu cere permisiune. |
+| `Voost.cancelSosFix(token)` | La abandon, oprește doar căutarea începută pentru gest. Păstrează pregătirea manuală în termenul ei inițial. |
+| `Voost.takeSosFix(slot, token)` | O dată, la finalul celor 2 s sau direct la confirmarea accesibilă, înainte de activarea BLE. Consumă punctul inițial. În lipsa lui, începe termenul de 30 s. Nu așteaptă interfața Android, GPS sau permisiuni. |
+| `Voost.followSosFix(slot, token)` | Numai după SOS nou trimis fără punct și `setActive(slot, true, until)`. Permite dialogul Android și livrarea primului punct nou. Repetarea activării la preluare nu mută termenul. Oprirea BLE închide fereastra. |
+| `window.meshSosFix(slot, token, state)` | Fără coordonate. `preparing` înseamnă căutare ori permisiune în așteptare. `ready` anunță primul punct nou, fixat definitiv. `denied` indică refuzul sau pierderea permisiunii, `unavailable` indisponibilitatea, `expired` termenul atins și `idle` oprirea. Ignoră notificările altui gest. |
+| `Voost.takeLateFix(slot, token)` | La `ready`, consumă o singură dată punctul ulterior. Senzorii se opresc la primul punct valid, chiar dacă citirea întârzie. Citirea reușită lasă deschisă numai posibilitatea retransmiterii aceluiași pachet. |
+| `Voost.isSosFixActive(slot, token)` | După citirea punctului ulterior verifică sincron înainte de fiecare trimitere a completării și după operații asincrone. Devine fals la oprire, ieșire în fundal sau expirare, inclusiv după citire. |
+| `Voost.cancelFix()` | Închide imediat orice pregătire, căutare sau fereastră de retransmisie. Folosește la oprire, eroare de salvare, părăsirea paginii, schimbarea participantului, probei ori traseului. |
 
-Interfața alege explicit gestul de consimțământ și momentul SOS. Verificarea activării în WebView semnalează o interacțiune recentă, fără să identifice butonul apăsat. Folosește răspunsul sincron direct la construirea alertei. Păstrează coordonatele în afara jurnalelor și a stocării web. Menține ruta exclusiv Bluetooth și la repetarea unei alerte cu poziție. După predarea punctului, modulul nativ de localizare nu controlează pachetul criptat, retransmisiile și configurarea releelor.
+Cele trei citiri întorc un șir JSON cu exact patru numere, `lat` și `lon` în grade, `accuracy` în metri și `ageMs` în milisecunde. Șirul gol indică lipsa punctului. Nu păstra coordonatele în jurnal, notificări sau stocarea paginii.
+
+### Oprirea după citire
+
+În [Mesh](../late-fix/README.md), oprește sincron completarea cu `phone.stopLateGeo()` dacă verificarea nativă este falsă, la orice stare finală, la `document.hidden`, `pagehide` și la oprire explicită. Abandonează inclusiv rezultatul unei criptări în curs. Păstrează separat SOS-ul inițial. După preluare, BLE poate rămâne activ până la `phone.lateGeoUntil` pentru aceeași completare. La confirmarea punctului încheie fereastra nativă.
+
+[PhoneFix](../../android/src/PhoneFix.java) șterge punctul la citire. Până la termen, notifică `idle` la oprire sau pauză și `expired` la expirare, inclusiv după `takeLateFix`. O pagină dispărută poate pierde notificarea. La revenire nu restaura acordul sau pachetul suplimentar. Modulul de poziționare nu poate retrage un pachet deja predat radioului.
+
+Dialogul Android poate provoca o pauză. Numai o cerere de permisiune fără punct și fără senzori poate supraviețui acestei pauze. Citirea așteaptă atât răspunsul, cât și revenirea în prim-plan. În această pauză, `isSosFixActive` este temporar fals. Nu condiționa de el SOS-ul inițial sau așteptarea permisiunii. Pentru SOS, `onStop` încheie chiar și cererea aflată în dialog. Timpul din dialog intră în termenul inițial.
 
 ## Precizie și limite
 
-După **Include locația**, cu permisiune Android și aplicația în prim-plan, telefonul verifică mai întâi punctele memorate pentru furnizorul combinat (`FUSED_PROVIDER`), GPS, furnizorul pasiv și cel de rețea. Pentru `NETWORK_PROVIDER` citește doar memoria. Cât timp caută un punct, verifică din nou memoria pe un fir separat, la intervale de circa 900 ms. Într-un gest de 2 s pot încăpea două recitiri, chiar când un furnizor nu trimite notificări. O poziție apărută doar în memorie după ultima citire poate lipsi din SOS.
+Cu permisiune Android și aplicația în prim-plan, telefonul verifică mai întâi punctele memorate pentru furnizorul combinat (`FUSED_PROVIDER`), GPS, furnizorul pasiv și cel de rețea. Pentru `NETWORK_PROVIDER` citește doar memoria. Cât timp caută un punct, verifică din nou memoria pe un fir separat, la intervale de circa 900 ms. Într-un gest de 2 s pot încăpea două recitiri, chiar când un furnizor nu trimite notificări. O poziție apărută doar în memorie după ultima citire poate lipsi din SOS.
 
-Aplicația cere separat furnizorului combinat și GPS-ului o poziție curentă și actualizări continue. Cererea punctuală durează cel mult 2 s și folosește opțiunea de precizie ridicată doar cu permisiunea precisă. Pentru actualizări solicită un interval de 500 ms. Acceptă și observații mai apropiate în timp, inclusiv de la furnizorul pasiv. Toate cererile se încadrează în cele 120 s de pregătire. Dacă o cerere eșuează, celelalte rămân independente.
+Aplicația cere separat furnizorului combinat și GPS-ului o poziție curentă și actualizări continue. Cererea punctuală durează cel mult 2 s și folosește opțiunea de precizie ridicată doar cu permisiunea precisă. Pentru actualizări solicită un interval de 500 ms. Acceptă și observații mai apropiate în timp, inclusiv de la furnizorul pasiv. Dacă pagina nu încheie gestul în 5 s, acesta nu mai poate autoriza o citire. Pregătirea manuală durează cel mult 120 s. O apăsare explicită începută spre sfârșitul pregătirii poate continua separat până la SOS. Dacă o cerere eșuează, celelalte rămân independente.
 
 Android decide ce surse combină, cât de des răspunde și ce precizie permite. Aceste intervale sunt cele solicitate de aplicație. În interior sau în modul avion poate lipsi orice punct recent. Cererile mai dese și precizia ridicată pot consuma mai multă energie. Modulul nu deschide conexiuni de rețea și nu solicită acces în fundal.
 
@@ -37,21 +54,28 @@ Dacă singurul punct are 29 s, aplicația continuă să caute. Un SOS care se î
 
 În timpul pregătirii, codul nativ reține în memorie numai valorile necesare ale punctelor încă utile. Alege precizia raportată în metri cu valoarea cea mai mică, apoi punctul cel mai recent la egalitate. Verifică din nou vechimea la SOS cu ceasul monoton, inclusiv dacă temporizatorul interfeței întârzie. Respinge marcajele de timp nule sau viitoare, vechimea peste 30 s, coordonatele în afara limitelor, precizia absentă, nepozitivă sau infinită, valorile nenumerice și punctele marcate de Android ca simulate. Marcajul platformei nu dovedește autenticitatea unui punct.
 
-Modulul preia punctul primit de la Android înainte să ceară actualizarea interfeței. La SOS citește numai ce are deja, fără să aștepte GPS sau să interogheze furnizorii. La consum sau anulare invalidează cererea și golește lista înainte să întoarcă rezultatul. Firul interfeței oprește recitirile, anulează cererile punctuale și încheie abonamentele. Un răspuns întârziat nu poate modifica alerta trimisă sau activa următoarea pregătire. Nu există istoric pe disc sau jurnal de poziții în acest modul. Memoria internă a furnizorilor Android rămâne sub controlul sistemului.
+Modulul preia punctul primit de la Android înainte să ceară actualizarea interfeței. La SOS citește numai ce are deja, fără să aștepte GPS sau să interogheze furnizorii. Dacă nu există un punct la SOS, acceptă ulterior numai prima observație validă măsurată strict după SOS și primită înainte de împlinirea celor 30 s. Un punct mai precis sosit după aceasta nu o înlocuiește. La consum sau anulare golește lista înainte să întoarcă rezultatul. Firul interfeței oprește recitirile, anulează cererile punctuale și încheie abonamentele. Un răspuns întârziat al unei cereri închise nu poate activa următoarea pregătire. Nu există istoric pe disc sau jurnal de poziții în acest modul. Memoria internă a furnizorilor Android rămâne sub controlul sistemului.
 
 ## Verificare locală cu date inventate
 
-Din rădăcina proiectului, cu JDK 17 și Node.js cu Web Crypto, rulează
+Din rădăcina proiectului, cu JDK 17, Android SDK 33, Google Chrome, Node.js cu Web Crypto și istoricul local necesar [probei de compatibilitate](../late-fix/README.md), rulează
 
 ```sh
-node --test --test-concurrency=1 tests/phone-fix/phone-fix.test.cjs tests/mesh.test.cjs tests/Central.test.cjs tests/BleRelay.test.cjs tests/geo-packet/*.test.cjs
+node --test --test-concurrency=2 tests/phone-fix/*.test.* tests/mesh.test.cjs tests/Central.test.cjs tests/BleRelay.test.cjs tests/geo-packet/*.test.cjs tests/late-fix/*.test.cjs
+bash android/build.sh --java-only
 ```
 
-[Proba Java](PhoneFixTest.java) pornește activitatea din proiect cu [dubluri Android](android.cjs). Verifică pagina și scripturile, rolurile, gestul, ruta IP, refuzul, permisiunea aproximativă, dezactivarea localizării, pierderea acordului, dialogul în ambele ordini față de reluare, anularea, consumul unic, selecția punctului, limitele de timp și repornirea Bluetooth. Dublurile înlocuiesc inclusiv ceasul, WebView, permisiunile și radioul.
+La `89b8e31`, pe 13 decembrie 2026, au trecut cele 80 de teste din prima comandă și probele Java `Frames` și `Combined` din a doua. Am verificat separat conversia în DEX cu D8 și `--min-api 23`, fără semnare. În ambele alegeri A/B, telefonul ales a primit preluarea și confirmarea punctului ulterior. Celălalt a păstrat doar primirea. Stația a păstrat două cazuri.
+
+[Proba Java](PhoneFixTest.java) pornește activitatea din proiect cu [dubluri Android](android.cjs). Verifică pagina și scripturile, rolurile, gestul, ruta IP, refuzul, permisiunea aproximativă, dezactivarea localizării, pierderea acordului, dialogul în ambele ordini față de reluare, anularea, consumul unic, selecția punctului, limitele de timp și repornirea Bluetooth. Dublurile înlocuiesc inclusiv ceasul, WebView, permisiunile și radioul. Pentru schimbul cu Mesh, Java verifică punctul fictiv și transmite către Node numai numărul probei, precizia și vechimea.
+
+[Proba Chrome mobil](gesture.test.mjs) execută scriptul de captură extras din activitatea compilată pe o pagină de probă locală. Verifică prima apăsare cu activarea tranzitorie falsă, gesturile sintetice, atingerea în altă zonă, renunțarea și confirmarea în doi pași. Atingerile vin din Chrome DevTools Protocol. Nu verifică integrarea cu pagina finală sau un WebView Android real.
+
+Pe API 31 și 33 simulate, [probele native și Mesh](phone-fix.test.cjs) verifică și punctul sosit după preluare. În două exerciții distincte operatorul alege A, apoi B. Pierdem prima confirmare a completării și retransmitem același pachet. Stația trebuie să păstreze două cazuri și o singură preluare, iar celălalt telefon să păstreze doar primirea. Restul probelor includ oprirea după citire, revenirea din dialog în ambele ordini, primul punct mai puțin precis decât al doilea și gestul început cu 100 ms înainte de expirarea pregătirii.
 
 ### Înainte și după corecție · 13 decembrie 2026
 
-La `2daf457` treceau cele 25 de teste inițiale. La `c812e34`, fără schimbarea codului aplicației, `node --test tests/phone-fix/phone-fix.test.cjs` reproduce cele șase eșecuri de mai jos atât pe API 31, cât și pe API 33 simulate. La `5dd823f` trec toate cele 42 de teste ale comenzii extinse de mai sus. Compilarea cu SDK 33 și probele Java `Frames` și `Combined` trec cu `bash android/build.sh --java-only`. Conversia în DEX cu D8 și `--min-api 23` a reușit fără semnare.
+La `2daf457` treceau cele 25 de teste inițiale. La `c812e34`, fără schimbarea codului aplicației, `node --test tests/phone-fix/phone-fix.test.cjs` reproduce cele șase eșecuri de mai jos atât pe API 31, cât și pe API 33 simulate. La `5dd823f` treceau toate cele 42 de teste ale suitei de atunci, înainte de adăugarea probelor pentru completare. Compilarea cu SDK 33 și probele Java `Frames` și `Combined` trec cu `bash android/build.sh --java-only`. Conversia în DEX cu D8 și `--min-api 23` a reușit fără semnare.
 
 | Situație simulată | Înainte | După |
 | --- | --- | --- |
@@ -70,7 +94,7 @@ Ceasul, ordinea livrărilor și întârzierile sunt impuse de probe. Simularea a
 
 ## Surse și contribuții
 
-OpenAI Codex (GPT-6.3 Astra) a scris în acest proiect integrarea Android, testele, datele sintetice și ghidul la cererea lui Radu. Fără biblioteci sau date externe adăugate. Verificarea locală a folosit Eclipse Temurin OpenJDK 17.0.21+9 cu `--release 8` (GPLv2 cu Classpath Exception), Android SDK Platform 33 revizia 3 și Build Tools 34.0.0 cu D8 8.2.2-dev (Android SDK License) și Node.js 26.14.0 (MIT și licențele componentelor incluse).
+OpenAI Codex (GPT-6.3 Astra) a scris în acest proiect integrarea Android, testele, datele sintetice și ghidul la cererea lui Radu. Fără biblioteci sau date externe adăugate. Verificarea locală a folosit Eclipse Temurin OpenJDK 17.0.21+9 cu `--release 8` (GPLv2 cu Classpath Exception), Android SDK Platform 33 revizia 3 și Build Tools 34.0.0 cu D8 8.2.2-dev (Android SDK License) și Node.js 26.14.0 (MIT și licențele componentelor incluse). Proba gesturilor a folosit Google Chrome 158.0.8127.107 (licența Google Chrome) și [instrumentul local al proiectului](../ui/chrome.mjs).
 
 Documentație oficială consultată pe 12 și 13 decembrie 2026, fără preluare de cod sau texte
 
