@@ -58,10 +58,10 @@ globalThis.Orbit = (() => {
       ${icon('<path d="M6.5 11a6 6 0 1 1 10-4M10 15V7.5a1.6 1.6 0 1 1 3.2 0V12l4.8 1.3a3 3 0 0 1 2 3.3L19 22h-9l-5-6a1.6 1.6 0 0 1 2.3-2.2L10 16"/>')}
       Trimite în doi pași ${icon('<path d="m9 6 6 6-6 6"/>')}
     </button>
-    <dialog id="orbitSheet" aria-labelledby="orbitConfirm">
+    <dialog id="orbitSheet" aria-labelledby="orbitConfirm" aria-describedby="orbitDetail">
       <small>Exercițiu · <span id="orbitMode"></span></small>
       <h2 id="orbitConfirm">Trimiți alerta de exercițiu?</h2>
-      <p id="orbitDetail"></p>
+      <p id="orbitDetail" role="status" aria-atomic="true"></p>
       <button id="orbitSubmit" class="primary">Trimite alerta SOS</button>
       <button id="orbitCancel">Renunță</button>
     </dialog>`;
@@ -76,6 +76,15 @@ globalThis.Orbit = (() => {
   function bind(send, detail) {
     const button = $("sos");
     const sheet = $("orbitSheet");
+    const fix = $("fixStatus");
+    const refresh = () => {
+      $("orbitDetail").textContent = detail();
+      if (fix) $("orbitDetail").dataset.status = fix.dataset.status;
+    };
+    if (fix) {
+      for (const action of [button, $("alternative")]) action.setAttribute("aria-describedby", "fixStatus");
+      fix.addEventListener("fixchange", () => { if (sheet.open) refresh(); });
+    }
     let pointer, holdTimer;
     const stop = event => {
       if (pointer == null || (event && event.pointerId !== pointer)) return;
@@ -93,16 +102,17 @@ globalThis.Orbit = (() => {
       if (event.cancelable) event.preventDefault();
     };
     button.onpointerdown = event => {
-      if (event.button !== 0 || !event.isPrimary || pointer != null || sheet.open) return;
+      if (event.button !== 0 || !event.isPrimary || pointer != null || button.disabled || sheet.open || document.hidden) return;
       pointer = event.pointerId;
       button.setPointerCapture(pointer);
       $("orbitHold").textContent = "Menține apăsat";
       button.parentElement.classList.add("holding");
-      holdTimer = setTimeout(() => {
-        if (pointer == null || document.hidden || !button.isConnected) return;
+      const timer = setTimeout(() => {
+        if (timer !== holdTimer || pointer == null || document.hidden || !button.isConnected) return;
         stop();
         send(button);
       }, 2000);
+      holdTimer = timer;
     };
     button.onpointermove = event => {
       if (event.pointerId !== pointer) return;
@@ -115,20 +125,22 @@ globalThis.Orbit = (() => {
       if (event.detail === 0 && !sheet.open) $("alternative").click();
     };
     $("alternative").onclick = () => {
+      if (button.disabled || !button.isConnected || document.hidden) return;
       stop();
       $("orbitMode").textContent = $("mode").textContent;
-      $("orbitDetail").textContent = detail();
+      refresh();
       sheet.showModal();
       $("orbitCancel").focus({preventScroll: true});
     };
     $("orbitCancel").onclick = () => sheet.close();
     $("orbitSubmit").onclick = () => {
-      if (!sheet.open) return;
+      if (!sheet.open || document.hidden) return;
       sheet.close();
       send(button);
     };
   }
   window.addEventListener("blur", () => cancel());
+  window.addEventListener("pagehide", () => cancel());
   document.addEventListener("visibilitychange", () => cancel());
 
   // A web view may deliver the next tap without a compatibility click after SOS.
@@ -153,8 +165,9 @@ globalThis.Orbit = (() => {
       active ? "waiting" : "unconfirmed";
     const [title, note] = phases[phase];
     root.dataset.phase = phase;
-    const position = geo ? `<div class="fix-receipt">
-        <strong>${s?.geo || s?.hadFix ? "Locație inclusă la SOS" : "SOS fără locație"}</strong>
+    const included = !!s?.geo || s?.hadFix === true;
+    const position = geo ? `<div class="fix-receipt" data-included="${included}">
+        <strong id="fixReceipt">${included ? "Locație inclusă la SOS" : "SOS fără locație"}</strong>
         <span>${s ? Mesh.reasons[s.reason] : ""}</span></div>` : `<div class="orbit-address">${pin}
         <small>Poziție fictivă</small><strong id="orbitPlace"></strong>
         <span id="orbitFix"></span><span id="orbitReason"></span>
@@ -164,7 +177,7 @@ globalThis.Orbit = (() => {
       return `<li class="${at !== null ? "confirmed" : ""}"><i></i><strong>${owner}</strong>
         <div>${label} ${at === null ? "neconfirmată" : 'confirmată<small>' + time(at) + ' · după ' + seconds(at - s.sent) + '</small>'}</div></li>`;
     }
-    const route = s ? `<ol id="orbitRoute">
+    const route = s ? `${geo ? position : ""}<ol id="orbitRoute">
       ${line("Dispecerat", "Primire", s.received)}
       ${line("Operator", "Preluare", s.taken)}
       </ol><p class="fine">Trimitere inițiată la ${time(s.sent)}</p>
@@ -172,11 +185,11 @@ globalThis.Orbit = (() => {
         s.taken !== null ? "" : '<p class="fine">Încercare oprită. Dacă a fost primit, cazul rămâne la dispecerat.</p><button class="primary" data-resume="'+ i +'">Reia aceeași alertă</button>'}
       ${s.stops.map(stop => '<small>Oprire anterioară · ' + (stop.received ? "Fără preluare confirmată" : "Fără răspuns") +
         " după " + seconds(stop.at - s.sent) + " de la trimitere.</small>").join("")}
-      ${position}${geo ? "" : '<p class="fine">' + Mesh.locationLabel(s) + '</p>'}` : `
+      ${geo ? "" : position + '<p class="fine">' + Mesh.locationLabel(s) + '</p>'}` : `
         ${geo ? `<section class="share-fix">
-          <div><button id="fixToggle" type="button" aria-describedby="fixPrivacy fixStatus">Include locația</button>
-            <span id="fixStatus" role="status"></span></div>
-          <p id="fixPrivacy">O singură poziție, la SOS. Rămâne la dispecerat până la resetare.</p>
+          <div id="fixStatus" role="status" aria-atomic="true"><strong></strong> <span></span></div>
+          <button id="fixToggle" type="button" aria-describedby="fixStatus fixPrivacy">Include locația</button>
+          <p id="fixPrivacy">Doar la acest SOS. Punctul rămâne la dispecerat până la resetare.</p>
         </section>` : ""}
         ${twoSteps}
         ${geo ? '<div class="fix-reason">' + fields + '</div>' :
@@ -189,7 +202,8 @@ globalThis.Orbit = (() => {
           '<button id="sos" type="button" aria-label="Ține apăsat 2 secunde pentru SOS sau apasă Enter pentru confirmare"><strong>SOS</strong><span id="orbitHold">Ține apăsat 2 s</span></button>'}
       </div>${route}`;
     if (!s) bind(send, detail);
-    else if (!geo) preview(s.place, s.reason, s.point);
+    else if (geo) $("orbitTitle").setAttribute("aria-describedby", "fixReceipt");
+    else preview(s.place, s.reason, s.point);
   }
   return { draw, preview, dismiss };
 })();
