@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothGattCallback;
 import android.bluetooth.BluetoothGattCharacteristic;
 import android.bluetooth.BluetoothGattDescriptor;
 import android.bluetooth.le.BluetoothLeScanner;
+import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanRecord;
 import android.bluetooth.le.ScanResult;
 import android.content.Context;
@@ -403,6 +404,39 @@ public final class Stability implements Radio.Events {
         phone.close();
     }
 
+    private void coldAlternative() throws Exception {
+        Gatt stale = link;
+        SystemClock.advance(5000);
+        phone.onServicesDiscovered(link, 1);
+        scanAfter(5000);
+        hear(first); // known, retained as a fallback
+        scanner.active.onScanResult(1, new ScanResult(second, ROOT, -75));
+        SystemClock.advance(180);
+        discoveryFailed(second, 5000);
+        SystemClock.advance(249);
+        assert first.link == stale;
+        SystemClock.advance(1);
+        connect(first);
+        phone.onServicesDiscovered(stale, 0);
+        assert register();
+        SystemClock.advance(10000);
+        assert scanner.starts.size() == 2 && !link.closed;
+        phone.close();
+    }
+
+    private void coldThrottle() {
+        SystemClock.advance(12000); // no discovery callback
+        assert link.closed;
+        scanAfter(4500);
+        scanner.active.onScanFailed(ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY);
+        scanAfter(30000);
+        hear(second);
+        discoveryFailed(second, 5000);
+        phone.close();
+        SystemClock.advance(30000);
+        assert scanner.starts.size() == 3 && scanner.active == null;
+    }
+
     private void changedPeer() throws Exception {
         assert register();
         phone.onConnectionStateChange(link, 0, 0);
@@ -466,6 +500,10 @@ public final class Stability implements Radio.Events {
             case "cold":
                 new Stability(0).beforeRegistration();
                 new Stability(1).beforeRegistration();
+                break;
+            case "fallback":
+                new Stability(1).coldAlternative();
+                new Stability(1).coldThrottle();
                 break;
             case "rediscovery":
                 new Stability(0).rediscovery();

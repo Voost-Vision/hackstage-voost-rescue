@@ -16,12 +16,15 @@ const trials = {
   cut: 0, renew: 0, alternative: 0, silent: 0, unanswered: 0
 };
 
-async function exercise(t, chosen, mode, restart = false) {
+async function exercise(t, chosen, mode, { restart = false, cold = false, skew = 0, rotate = "", solo = false } = {}) {
+  const active = solo ? [1] : slots;
   const target = ids[chosen], reject = trials[mode] ?? 0;
-  const radio = restart ? ["-Dphone=36", "-Dtablet=33", "-Ddiscovery=" + mode] : ["-Dphone=33", "-Dtablet=25"];
+  const radio = restart || cold ? ["-Dphone=36", "-Dtablet=33", "-Ddiscovery=" + mode] : ["-Dphone=33", "-Dtablet=25"];
+  if (cold) radio.push("-Dcold=true", "-Dskew=" + skew, "-Drotate=" + rotate, "-Dsolo=" + solo);
   const child = spawn("java", ["-Xmx128m", "-Djava.library.path=" + build, ...radio,
     "-Dtarget=" + target, "-Dreject=" + reject, "-cp", build + "/radio",
-    "android.bluetooth.Field", build + "/apps"], { stdio: ["pipe", "pipe", "inherit"], timeout: 30000 });
+    cold ? "android.bluetooth.ColdField" : "android.bluetooth.Field", build + "/apps"],
+    { stdio: ["pipe", "pipe", "inherit"], timeout: 30000 });
   const exit = once(child, "close");
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   t.after(async () => {
@@ -29,7 +32,8 @@ async function exercise(t, chosen, mode, restart = false) {
     assert.deepEqual(await exit, [0, null]);
   });
 
-  let time = 0, decision, firstFix, firstReceipt, resumed;
+  let time = 0, decision, firstReceipt, resumed;
+  const fixes = [], readyAt = [2300, 2000];
   const now = () => time;
   const codes = slots.map(s => Mesh.newCode(s));
   const phones = codes.map(c => new Mesh.Phone(c, null, undefined, now));
@@ -40,12 +44,16 @@ async function exercise(t, chosen, mode, restart = false) {
   const count = prefix => events.filter(line => line.startsWith(target + " " + prefix)).length;
   const record = s => desk.state.find(c => c.slot === s);
 
-  for (const p of phones) assert.ok(await p.sendGeo(0, null, { allowLateGeo: !restart && p === selected }));
+  for (const s of active) assert.ok(await phones[s].sendGeo(0, null, { allowLateGeo: cold || (!restart && s === chosen) }));
   async function step() {
-    for (const s of slots) {
+    for (const s of active) {
       if (!connected.has(s) || time < next[s]) continue;
       const packet = phones[s].outgoing();
       if (!packet) continue;
+      if (cold && packet !== phones[s].state.packet) {
+        assert.notEqual(phones[s].state.received, null);
+        assert.ok(time < Mesh.lateGeoWindowMs);
+      }
       next[s] = time + 1500;
       sent.set(packet, s);
       commands.push(`send ${ids[s]} ${packet}`);
@@ -75,8 +83,8 @@ async function exercise(t, chosen, mode, restart = false) {
         const reply = await desk.receive(s, packet);
         assert.ok(reply);
         if (s === chosen) requests.push(packet);
-        if (record(s).lateGeo) firstFix ??= time;
-        if (mode === "alternating" && s === chosen && time === firstFix) continue;
+        if (record(s).lateGeo) fixes[s] ??= time;
+        if (mode === "alternating" && s === chosen && time === fixes[s]) continue;
         if (s === chosen && (mode === "unanswered" || (mode === "silent" && p.state.received !== null))) continue;
         pending.set(reply, s);
         commands.push(`reply D ${s} ${reply}`);
@@ -100,7 +108,16 @@ async function exercise(t, chosen, mode, restart = false) {
   }
 
   while (time < Mesh.windowMs) {
-    if (selected.state.received !== null && !firstReceipt) {
+    if (cold) {
+      for (const s of active) {
+        if (time === readyAt[s]) {
+          const point = { lat: 1 + s, lon: -2, accuracy: 10, ageMs: 100 };
+          assert.ok(await phones[s].addLateGeo(point));
+          assert.equal(await phones[s].addLateGeo({ ...point, lat: 3 }), false);
+        }
+        if (time === Mesh.lateGeoWindowMs) assert.equal(phones[s].lateGeoUntil, null);
+      }
+    } else if (selected.state.received !== null && !firstReceipt) {
       firstReceipt = time;
       if (restart) {
         assert.ok(phones.every(p => p.state.received !== null));
@@ -115,32 +132,98 @@ async function exercise(t, chosen, mode, restart = false) {
       resumed = time;
       commands.push(restart ? "start L" : "restore " + target + "L");
     }
-    const observed = mode === "unanswered" ? desk.state : phones.map(p => p.state);
-    if (!decision && observed.length === 2 && observed.every(p => p.received !== null && time >= p.received + 2000)) {
+    const observed = mode === "unanswered" ? desk.state : active.map(s => phones[s].state);
+    if (!decision && observed.length === active.length && observed.every(p => p.received !== null && time >= p.received + 2000)) {
       decision = time;
       assert.ok(desk.take(selected.state.id, chosen));
     }
     await step();
-    if (selected.state.taken !== null && (restart || selected.state.lateGeoConfirmed)
-        && last[1 - chosen] > selected.state.taken) break;
+    if (selected.state.taken !== null && (restart || selected.lateGeoUntil === null)
+        && (solo || last[1 - chosen] > selected.state.taken)) break;
   }
 
   const p = selected.state;
+  const firstFix = fixes[chosen];
   const drops = count("status retry");
-  t.diagnostic(`ms simulate · stație ${record(chosen)?.received} · primire ${p.received ?? "–"} · operator ${decision}` +
+  t.diagnostic(`ms simulate · stație ${record(chosen)?.received ?? "–"} · primire ${p.received ?? "–"} · operator ${decision ?? "–"}` +
     ` · preluare ${p.taken ?? "–"} · retur ${p.taken === null ? "–" : p.taken - decision}` +
     ` · punct ${firstFix ?? "–"} · dovadă ${p.lateGeoConfirmed ?? "–"} · retry ${drops}`);
-  assert.equal(desk.state.length, 2);
-  assert.notEqual(phones[0].state.id, phones[1].state.id);
+  if (cold) {
+    const deskReady = events.indexOf("D status ready");
+    assert.ok(deskReady >= 0 && active.every(s => deskReady < events.indexOf(ids[s] + " scan")));
+    assert.equal(events.includes("A scan"), !solo);
+    assert.equal(events.filter(line => line === "D registered L f002").length, 1);
+    const starts = active.map(s => {
+      const state = phones[s].state;
+      const times = events.filter(line => line.startsWith(ids[s] + " discovery ")).map(line => +line.split(" ")[2]);
+      t.diagnostic(`${ids[s]} · descoperiri ${times.join(", ")} · stație ${record(s)?.received ?? "–"}` +
+        ` · primire ${state.received ?? "–"} · punct ${fixes[s] ?? "–"} · dovadă ${state.lateGeoConfirmed ?? "–"}`);
+      assert.equal(state.lateGeoReady, readyAt[s]);
+      assert.equal(events.filter(line => line === ids[s] + " new_handle").length,
+        rotate.includes(ids[s]) ? times.length : 0);
+      return times;
+    });
+    if (!solo) assert.equal(starts[1][0] - starts[0][0], skew);
+    if (mode === "persistent") {
+      assert.equal(time, Mesh.windowMs);
+      assert.equal(desk.state.length, 0);
+      assert.equal(sent.size, 0);
+      for (const phone of phones) {
+        assert.equal(phone.outgoing(), null);
+        assert.equal(phone.state.received, null);
+        assert.equal(phone.state.taken, null);
+        assert.equal(phone.state.lateGeoConfirmed, undefined);
+      }
+      return;
+    }
+    if (mode === "clean") {
+      assert.ok(starts.every(a => a.length === 1));
+      assert.ok(active.every(s => phones[s].state.received !== null && phones[s].state.received < 1000));
+    }
+    if (mode === "once") assert.equal(count("empty "), 1);
+    if (mode === "three") assert.equal(count("empty "), 3);
+    if (mode === "overlap") {
+      assert.equal(desk.state.length, 2, "Ambele SOS-uri trebuie să ajungă la dispecerat");
+      assert.deepEqual(starts.map(a => a.length), [2, 2]);
+      assert.equal(events.filter(line => line.includes(" empty ")).length, 2);
+      assert.ok(Math.abs(starts[1][1] - starts[0][1]) >= 500);
+    }
+  }
+  assert.equal(desk.state.length, active.length);
+  if (!solo) {
+    assert.notEqual(phones[0].state.id, phones[1].state.id);
+    assert.equal(phones[1 - chosen].state.taken, null);
+  }
   assert.ok(decision);
-  for (const s of slots) {
+  for (const s of active) {
     assert.equal(record(s).id, phones[s].state.id);
     assert.equal(record(s).taken, s === chosen ? decision : null);
     if (s === chosen && mode === "unanswered") assert.equal(phones[s].state.received, null);
     else assert.ok(phones[s].state.received >= record(s).received);
     assert.ok(events.includes(ids[s] + " registered L f00" + s));
   }
-  assert.equal(phones[1 - chosen].state.taken, null);
+  if (cold) {
+    assert.ok(p.taken > decision && (solo || last[1 - chosen] > p.taken));
+    // Measure the cost of three independent failures on B. In either
+    // version an expired point must stay local when the route recovers.
+    const expired = mode === "outage" || (mode === "three" && p.received >= Mesh.lateGeoWindowMs);
+    assert.equal(sent.size, active.length * (expired ? 1 : 2));
+    for (const s of active) {
+      const entry = record(s), state = phones[s].state;
+      assert.equal(entry.geo, null);
+      if (expired) {
+        assert.ok(entry.received >= Mesh.lateGeoWindowMs);
+        assert.equal(entry.lateGeo, undefined);
+        assert.equal(state.lateGeoConfirmed, undefined);
+      } else {
+        assert.deepEqual(entry.lateGeo, { lat: 1 + s, lon: -2, accuracy: 10.1, ageMs: 100, delayMs: readyAt[s] });
+        assert.equal(entry.lateGeoId, state.lateGeoId);
+        assert.ok(state.received < fixes[s] && fixes[s] < state.lateGeoConfirmed);
+        assert.ok(state.lateGeoConfirmed < Mesh.lateGeoWindowMs);
+      }
+    }
+    return;
+  }
   if (restart) {
     assert.equal(events.includes("L rotated"), mode === "rotated");
     const attempts = slots.map(s => {
@@ -196,5 +279,15 @@ for (const mode of Object.keys(trials)) {
 }
 for (const mode of ["clean", "once", "overlap", "rotated", "persistent"]) {
   for (const slot of slots) test(`API 36/33 · restart ${mode} · operatorul alege numai ${ids[slot]}`,
-    t => exercise(t, slot, mode, true));
+    t => exercise(t, slot, mode, { restart: true }));
+}
+for (const [mode, skew, rotate = ""] of [
+  ["clean", 210], ["overlap", 210], ["overlap", 0], ["overlap", 210, "AB"], ["overlap", -210, "AB"],
+  ["overlap", -210, "B"], ["outage", 210], ["persistent", 210]
+]) {
+  for (const slot of slots) test(`API 36/33 · cold ${mode} · B−A ${skew} ms · ID nou ${rotate || "–"} · preluare ${ids[slot]}`,
+    t => exercise(t, slot, mode, { cold: true, skew, rotate }));
+}
+for (const mode of ["clean", "once", "three"]) {
+  test(`API 36/33 · cold ${mode} · B singur`, t => exercise(t, 1, mode, { cold: true, solo: true }));
 }
