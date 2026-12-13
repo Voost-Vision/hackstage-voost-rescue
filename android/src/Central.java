@@ -89,8 +89,8 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private final Retry[] recent = new Retry[Frame.DESK], previous = new Retry[Frame.DESK];
     private boolean renewed;
     private long nextShortcut;
-    private BluetoothDevice lastRegistered;
-    private int failedDiscoveries;
+    // Enabled only after B has successfully registered in this session.
+    private int failedDiscoveries = -1;
 
     // Depth zero selects the participant's automatic BLE route. Positive
     // depths are reserved for supervised measurements. Set before start().
@@ -814,10 +814,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
         byte[] next = channel.written();
         if (registering) {
             if (route != null) route.accepted();
-            if (role == 1) {
-                lastRegistered = watch.peer;
-                failedDiscoveries = 0;
-            }
+            if (role == 1) failedDiscoveries = 0;
             events.status(role == Frame.COMBINED ? 7 : 1 << role, 0, "ready");
             if (watch != null) worker.post(watch);
         }
@@ -896,7 +893,6 @@ final class Central extends BluetoothGattCallback implements Closeable {
         deferredWrite = null;
         if (watch != null) worker.removeCallbacks(watch);
         watch = null;
-        if (closed) lastRegistered = null;
         afterSubscribe = null;
         phoneRequest = null;
         Arrays.fill(recent, null);
@@ -921,12 +917,12 @@ final class Central extends BluetoothGattCallback implements Closeable {
 
     private void reset(String status) {
         // After a shared outage A and B can keep rediscovering in lockstep.
-        // B skips one retry interval only on its second failed discovery of
-        // the previously registered peer. A fresh alternative still goes first.
+        // Count failures since registration even if the relay now advertises
+        // under a different address. A fresh alternative still goes first.
         boolean stagger = false;
-        if ("retry".equals(status) && discoveryStarted && tx == null && watch != null
-                && watch.peer.equals(lastRegistered)) {
+        if (failedDiscoveries >= 0 && "retry".equals(status) && discoveryStarted && tx == null) {
             stagger = ++failedDiscoveries == 2;
+            if (stagger) failedDiscoveries = -1;
         }
         release();
         if (closed) return;

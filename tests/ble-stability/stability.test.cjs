@@ -38,7 +38,9 @@ for (const [mode, title] of Object.entries({
   deadline: "ocupat repetat, callback lipsă la 12 s și revenire prin alt releu",
   disconnect: "închidere sau pierdere în pauză, scanare temporizată și același releu",
   renew: "SOS și poziție alternante, reabonare și fragment refuzate pe rând",
-  alternative: "numai verdictul pentru slotul corect anulează schimbarea între cadre"
+  alternative: "numai verdictul pentru slotul corect anulează schimbarea între cadre",
+  rediscovery: "o singură decalare la B între două înregistrări, cu prioritate pentru alternativa recentă",
+  rotated: "după primirea unui ready, două eșecuri la identificatori noi decalează numai B"
 })) test(title, () => {
   execFileSync(tool("java"), [...args, mode], { stdio: "inherit" });
 });

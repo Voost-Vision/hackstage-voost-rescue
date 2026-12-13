@@ -351,6 +351,81 @@ public final class Stability implements Radio.Events {
         phone.close();
     }
 
+    private void scanAfter(int ms) {
+        SystemClock.advance(ms - 1);
+        assert scanner.active == null;
+        SystemClock.advance(1);
+        assert scanner.active != null;
+    }
+
+    private void discoveryFailed(Peer peer, int ms) {
+        connect(peer);
+        SystemClock.advance(ms);
+        phone.onServicesDiscovered(link, 1);
+        assert link.closed && link.calls == 0;
+    }
+
+    private void rediscovery() throws Exception {
+        assert register();
+        for (int outage = 0; outage < 2; outage++) {
+            phone.onConnectionStateChange(link, 0, 0);
+            scanAfter(outage == 0 ? 7000 : 5000);
+            for (int attempt = 1; attempt <= 3; attempt++) {
+                hear(first);
+                SystemClock.advance(2000);
+                discoveryFailed(first, 5000);
+                scanAfter(slot == 1 && attempt == 2 ? 3000 : 1500);
+            }
+            hear(first);
+            SystemClock.advance(2000);
+            connect(first);
+            assert register();
+        }
+        phone.close();
+    }
+
+    private void changedPeer() throws Exception {
+        assert register();
+        phone.onConnectionStateChange(link, 0, 0);
+        scanAfter(7000);
+        hear(second);
+        discoveryFailed(second, 6000);
+        scanAfter(1500);
+        Peer third = new Peer();
+        hear(third);
+        discoveryFailed(third, 5000);
+        // A's 1500 ms wait is extended by the 7000 ms scan interval.
+        scanAfter(slot == 1 ? 3000 : 2000);
+        hear(third);
+        SystemClock.advance(2000);
+        connect(third);
+        assert register();
+        phone.close();
+    }
+
+    private void recentPeer() throws Exception {
+        assert register();
+        phone.onConnectionStateChange(link, 0, 0);
+        scanAfter(7000);
+        hear(second);
+        discoveryFailed(second, 6000);
+        scanAfter(1500);
+
+        // Both have failed. Try the oldest first. The other offer is still
+        // fresh when discovery fails a second time in this session.
+        Gatt other = link;
+        hear(first);
+        hear(second);
+        SystemClock.advance(2000);
+        discoveryFailed(first, 3000);
+        SystemClock.advance(249);
+        assert second.link == other;
+        SystemClock.advance(1);
+        connect(second);
+        assert register() && scanner.starts.size() == 3;
+        phone.close();
+    }
+
     public static void main(String[] args) throws Exception {
         if (!Stability.class.desiredAssertionStatus()) throw new AssertionError("Folosește -ea");
         switch (args[0]) {
@@ -368,6 +443,15 @@ public final class Stability implements Radio.Events {
             case "alternative":
                 new Stability(0).alternative(true);
                 new Stability(1).alternative(false);
+                break;
+            case "rediscovery":
+                new Stability(0).rediscovery();
+                new Stability(1).rediscovery();
+                new Stability(1).recentPeer();
+                break;
+            case "rotated":
+                new Stability(0).changedPeer();
+                new Stability(1).changedPeer();
                 break;
             default: throw new AssertionError(args[0]);
         }
