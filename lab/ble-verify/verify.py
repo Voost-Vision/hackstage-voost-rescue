@@ -16,6 +16,10 @@ class Incomplete(Exception):
     """Proba nu are toate dovezile necesare."""
 
 
+class NotSent(Incomplete):
+    """Rezultat coerent, fără legătură stabilită și fără SOS trimis."""
+
+
 def unique(pairs):
     fields = {}
     for key, value in pairs:
@@ -56,7 +60,10 @@ def read_result(path):
 
 
 def report_terminal(path, pick):
-    row = read_result(path)
+    report_terminal_row(read_result(path), pick)
+
+
+def report_terminal_row(row, pick):
     status = row["result"]
     if status in ("indisponibil", "observație_lipsă"):
         raise Incomplete("Observație indisponibilă. Nu putem stabili starea alertelor.")
@@ -109,7 +116,8 @@ def report_terminal(path, pick):
         raise Incomplete("Terminalul a respins cadre. Verificarea A/B nu a trecut.")
     if status != "ok" or cases != 2 or selected != pick or taken[pick] != end:
         reason = "Timp expirat" if status == "expirat" else "Probă neîncheiată cu succes"
-        raise Incomplete(f"{reason} · confirmarea selectivă rămâne neverificată.")
+        failure = NotSent if link == sent == -1 and status != "ok" else Incomplete
+        raise failure(f"{reason} · confirmarea selectivă rămâne neverificată.")
     print(f"Confirmare selectivă verificată pe terminal · numai {pick}.")
 
 
@@ -159,23 +167,12 @@ STEPS = {
 }
 
 
-def read_relay(path, last):
-    rows = last_session(path, last)
+def session_events(rows):
+    """Validează sesiunea întreagă în ordinea locală, fără a reface secvența."""
     first = rows[0]
     node, size, mode = first["node"], first["size"], first["mode"]
     platform = first.get("platform", "android")
-    if not (1 <= node <= size <= 3 and mode in ("fixed", "auto", "end")):
-        raise Ambiguous("Configurație de releu invalidă.")
-    if platform not in ("android", "macos"):
-        raise Ambiguous("Platformă de releu necunoscută.")
-    if platform == "macos" and not (mode == "fixed" and node == size and size in (2, 3)):
-        raise Ambiguous("Mac poate fi doar capătul fix R2 din 2 sau R3 din 3.")
-    frames = defaultdict(list)
-    entries = []
-    traffic = []
-    previous, announcement = -1, None
-    announced = False
-    interrupted = False
+    previous = -1
     for seq, row in enumerate(rows, 1):
         if row.get("platform", "android") != platform:
             raise Ambiguous("Platforme diferite în aceeași sesiune.")
@@ -195,6 +192,27 @@ def read_relay(path, last):
                     or ref or slot != -1 or port != -1):
                 raise Incomplete(f"R{node} · jurnal incomplet. Verifică începutul și oprirea sesiunii.")
             continue
+        yield side, event, code, ref, slot, port
+
+
+def read_relay(path, last):
+    rows = last_session(path, last)
+    first = rows[0]
+    node, size, mode = first["node"], first["size"], first["mode"]
+    platform = first.get("platform", "android")
+    if not (1 <= node <= size <= 3 and mode in ("fixed", "auto", "end")):
+        raise Ambiguous("Configurație de releu invalidă.")
+    if platform not in ("android", "macos"):
+        raise Ambiguous("Platformă de releu necunoscută.")
+    if platform == "macos" and not (mode == "fixed" and node == size and size in (2, 3)):
+        raise Ambiguous("Mac poate fi doar capătul fix R2 din 2 sau R3 din 3.")
+    frames = defaultdict(list)
+    entries = []
+    traffic = []
+    announcement = None
+    announced = False
+    interrupted = False
+    for side, event, code, ref, slot, port in session_events(rows):
         if platform == "macos":
             if event == "notify" or code == "notify_0":
                 raise Incomplete(f"R{node} · notificare Android incompatibilă cu un capăt Mac.")
