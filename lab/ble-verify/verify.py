@@ -118,6 +118,7 @@ class Relay:
     node: int
     size: int
     mode: str
+    platform: str
     announced: bool
     frames: dict
     entries: list
@@ -153,6 +154,7 @@ STEPS = {
     "reply": "răspunsul de la următorul releu",
     "return": "punerea în coada de retur",
     "notify": "ultima notificare de retur",
+    "accepted": "acceptarea locală CoreBluetooth",
     "drop": "abandonarea cadrului",
 }
 
@@ -161,8 +163,13 @@ def read_relay(path, last):
     rows = last_session(path, last)
     first = rows[0]
     node, size, mode = first["node"], first["size"], first["mode"]
+    platform = first.get("platform", "android")
     if not (1 <= node <= size <= 3 and mode in ("fixed", "auto", "end")):
         raise Ambiguous("Configurație de releu invalidă.")
+    if platform not in ("android", "macos"):
+        raise Ambiguous("Platformă de releu necunoscută.")
+    if platform == "macos" and not (mode == "fixed" and node == size and size in (2, 3)):
+        raise Ambiguous("Mac poate fi doar capătul fix R2 din 2 sau R3 din 3.")
     frames = defaultdict(list)
     entries = []
     traffic = []
@@ -170,6 +177,8 @@ def read_relay(path, last):
     announced = False
     interrupted = False
     for seq, row in enumerate(rows, 1):
+        if row.get("platform", "android") != platform:
+            raise Ambiguous("Platforme diferite în aceeași sesiune.")
         if (any(type(row[k]) is not int for k in ("v", "seq", "t", "node", "size", "slot", "port"))
                 or row["v"] != 1 or (row["node"], row["size"], row["mode"]) != (node, size, mode)):
             raise Ambiguous("Format sau configurație schimbată în aceeași sesiune.")
@@ -186,6 +195,12 @@ def read_relay(path, last):
                     or ref or slot != -1 or port != -1):
                 raise Incomplete(f"R{node} · jurnal incomplet. Verifică începutul și oprirea sesiunii.")
             continue
+        if platform == "macos":
+            if event == "notify" or code == "notify_0":
+                raise Incomplete(f"R{node} · notificare Android incompatibilă cu un capăt Mac.")
+            if event == "route" and (announced or side != "app" or code != f"path_{node}"
+                                     or ref or slot != -1 or port != -1):
+                raise Incomplete(f"R{node} · anunț incompatibil cu traseul fix pe Mac.")
         if (side, event) == ("app", "route"):
             if not re.fullmatch(r"path_[123]{1,3}", code):
                 raise Ambiguous("Anunț de traseu invalid.")
@@ -214,30 +229,38 @@ def read_relay(path, last):
         frames[ref].append(step)
         # Also keep local order across frames and the path active at each event.
         traffic.append((announcement, ref, step))
-    return Relay(node, size, mode, announced, frames, entries, traffic)
+    return Relay(node, size, mode, platform, announced, frames, entries, traffic)
 
 
 def destination(slot, port):
     return slot if port == 2 else 2
 
 
-def ordered_steps(suffix, kind, slot, port):
+def ordered_steps(suffix, kind, slot, port, platform):
     dest = destination(slot, port)
     yield "in", "receive", kind + "_" + suffix, port, slot
     if len(suffix) > 1:
         yield "out", "send", "offer", port, slot
         yield "out", "reply", "ok", dest, slot
     yield "in", "return", "queued", dest, slot
-    yield "in", "notify", "notify_0", -1, slot
+    if platform == "macos":
+        yield "in", "accepted", "corebluetooth", -1, slot
+    else:
+        yield "in", "notify", "notify_0", -1, slot
 
 
 def check_frame(relays, entry, name, shortcut):
     ref, route, slot, port = entry
-    for i, label in enumerate(route):
+    # Show local acceptance even when the adjacent Android has no matching reply.
+    mac = relays[int(route[-1])].platform == "macos"
+    indices = range(len(route))
+    for i in reversed(indices) if mac else indices:
+        label = route[i]
+        relay = relays[int(label)]
         kind = "via" if i else ("shortcut" if shortcut else "entry")
-        observed = relays[int(label)].frames.get(ref, [])
+        observed = relay.frames.get(ref, [])
         suffix = route[i:]
-        steps = list(ordered_steps(suffix, kind, slot, port))
+        steps = list(ordered_steps(suffix, kind, slot, port, relay.platform))
         # The local write callback and the incoming reply are independent.
         intermediate = len(suffix) > 1
         ordered = [s for s in observed if s[1] != "write"] if intermediate else observed
@@ -246,6 +269,8 @@ def check_frame(relays, entry, name, shortcut):
                 raise Incomplete(f"{name} · R{label} · jurnal incomplet sau incorect la {STEPS[step[1]]}.")
         if len(ordered) > len(steps):
             raise Incomplete(f"{name} · R{label} · evenimente suplimentare pentru același cadru.")
+        if relay.platform == "macos":
+            print(f"  {name} · R{label} Mac · CoreBluetooth a acceptat local cele 4 fragmente.")
         if intermediate:
             write = ("out", "write", "ok", -1, slot)
             # receive and send must precede the only write for this frame.
@@ -256,6 +281,8 @@ def check_frame(relays, entry, name, shortcut):
                 previous = ordered[position - 1][1]
                 print(f"  {name} · R{label} · write ok după {previous} · "
                       "confirmarea locală a scrierii a fost înregistrată mai târziu decât răspunsul.")
+            if mac and len(suffix) == 2:
+                print(f"  {name} · R{label} Android · răspuns corelat cu returul de pe Mac.")
 
 
 def report_branch(relay, route, entries):
@@ -295,10 +322,15 @@ def report_route(paths, pick, last):
     print("Ordine fixă" if fixed else "Alegere automată")
     for node, r in sorted(relays.items()):
         role = "capăt" if node == end else "configurat ca intermediar"
+        if r.platform == "macos":
+            role += " Mac"
         if r.entries:
             role += " · intrare de la terminal"
         traffic = "cadre observate" if r.frames else "anunț fără trafic" if r.announced else "fără traseu sau trafic"
         print(f"  R{node} · {role} · {traffic}")
+    if relays[end].platform == "macos":
+        print("Acceptarea locală pe Mac nu dovedește livrarea. Verificăm separat răspunsul pe Android "
+              "și confirmările pe terminal.")
 
     entries = [e for r in logs for e in r.entries]
     if not entries:

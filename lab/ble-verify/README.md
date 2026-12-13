@@ -38,6 +38,22 @@ python3 lab/ble-verify/verify.py --last B rezultat.txt r1.jsonl r2.jsonl r3.json
 
 `--last` ia ultimul bloc local din fiecare fișier, în ordinea înregistrării. O sesiune finală trunchiată rămâne incompletă. Verificatorul nu caută o reușită mai veche. Refuză blocurile intercalate, iar pentru sesiunea aleasă cere început, oprire, configurație constantă și secvență continuă de la 1. Timpul local nu poate merge înapoi. Dacă lipsesc ultimele scrieri, repetă exportul. Pentru o probă mai veche folosește exporturile păstrate la încheierea ei. Dacă nu poți delimita proba, repet-o în sesiuni noi.
 
+## Cu Mac la capătul traseului fix
+
+Cu două porturi USB, Sunmi furnizează rezultatul A/B, Motorola jurnalul R1, iar Mac își salvează local jurnalul R2. Pentru trei relee mai ai nevoie de jurnalul unui Android R2, iar Mac devine R3. Folosește câte o rundă izolată pentru fiecare alegere.
+
+```sh
+python3 -B lab/ble-verify/test_verify.py --demo-mac
+python3 lab/ble-verify/verify.py A sunmi.txt motorola.jsonl mac-r2.jsonl
+python3 lab/ble-verify/verify.py B sunmi.txt motorola.jsonl r2.jsonl mac-r3.jsonl
+```
+
+Prima comandă simulează ambele alegeri și un retur incomplet. În ultima simulare Mac a acceptat local toate cele cinci cadre, dar pe Motorola lipsește ultimul răspuns. Raportul verifică doar patru cadre, iar pe Sunmi atât A cât și B rămân la **Alertă primită**.
+
+1. **Mac** declară `platform=macos` pe fiecare rând, `mode=fixed`, `node=size` de 2 sau 3 și un singur anunț `path_2` sau `path_3`. Pentru fiecare amprentă cerem în ordine `in/receive via_2` sau `via_3` pe portul sursă, `in/return queued` pe portul destinație și `in/accepted corebluetooth` cu `port=-1`. Ultimul eveniment declară că `updateValue` a acceptat local cele patru fragmente. Jurnalul nu permite numărarea lor independentă. Pe Mac refuzăm `notify_0`. Diagnosticele de congestie fără amprentă și cu `slot=-1` nu adaugă dovezi.
+2. **Android** de lângă Mac trebuie să înregistreze `out/reply ok` pentru același cadru, slot și port de retur. Toate releele Android păstrează verificările de mai jos, inclusiv `notify_0`. Lipsa câmpului `platform` indică Android. Schimbarea platformei în aceeași sesiune invalidează exportul.
+3. **Sunmi** trebuie să confirme primirea pentru ambele alerte și preluarea doar pentru cea aleasă. Acceptarea locală și chiar returul complet pe relee nu pot înlocui această probă.
+
 ## Cum citești raportul
 
 | Observație | Ce poți spune |
@@ -53,7 +69,7 @@ Codul de ieșire **0** cere simultan o rută completă și confirmarea selectiv�
 
 ## Ce anume corelăm
 
-- **Între relee** urmărim intern aceeași amprentă scurtă a cadrului criptat, slotul A/B, direcția, porturile de retur și porțiunea de traseu rămasă. De exemplu, pentru R3 → R1 → R2 trebuie să existe intrarea efectivă pe R3, trecerea pe R1 spre R2 și sosirea pe R2. Pe intermediari cerem în ordine `receive → send → reply → return → notify`, plus o singură scriere reușită după `send`. La capăt cerem primirea, coada și notificarea. Evenimentele unor cadre distincte se pot intercala.
+- **Între relee** urmărim intern aceeași amprentă scurtă a cadrului criptat, slotul A/B, direcția, porturile de retur și porțiunea de traseu rămasă. De exemplu, pentru R3 → R1 → R2 trebuie să existe intrarea efectivă pe R3, trecerea pe R1 spre R2 și sosirea pe R2. Pe intermediari cerem în ordine `receive → send → reply → return → notify`, plus o singură scriere reușită după `send`. La capătul Android cerem primirea, coada și notificarea. Evenimentele unor cadre distincte se pot intercala.
 - **Confirmarea locală a scrierii** și răspunsul de la următorul releu vin prin două apeluri separate în aplicația Android. De exemplu, la `receive → send → reply → return → write ok → notify`, raportul indică releul și cadrul cu `write ok după return`. Acceptăm și confirmarea după `reply` sau după `notify` în aceeași sesiune. Decalajul arată ordinea înregistrării locale. Din el nu putem deduce momentul transmisiei radio. O scriere lipsă, eșuată, repetată, anterioară trimiterii sau asociată altui cadru ori slot invalidează dovada.
 - **Pe ramura suplimentară** cerem o cale anunțată activă care se unește cu traseul indicat și exact cinci perechi `out reply ok → in drop no_peer_or_full`, în ordinea cadrelor de la intrare. Verificăm aceleași amprente și sloturi, portul de retur pentru fiecare răspuns și portul `-1` la abandon. Orice pereche incompletă, cadru străin sau alt eveniment de cadru împiedică validarea scurtăturii. Un `drop` fără amprentă rămâne necorelabil. Pe R1 → R3, aceste evenimente de pe R2 nu pot completa o dovadă lipsă pe R1 sau R3. Codul `no_peer_or_full` nu distinge lipsa unui destinatar de o coadă plină. Cu toate cele cinci cadre verificate pe R1 și R3, raportul indică **2 din 3 relee**, cu ieșire **1**.
 - **Într-o singură sesiune** așteptăm exact cinci cadre distincte în ordinea terminalului grupat. Cele două SOS-uri A și B sunt urmate de răspunsurile pentru A și B, apoi de încă un răspuns pentru cel ales. Releele nu citesc mesajul. Semnificația răspunsurilor vine din rezultatul terminalului. Repetările, cadrele în plus, schimbarea căii sau o întrerupere între cadre împiedică validarea. O sesiune poate cuprinde mai multe runde chiar dacă apare o singură pornire. Verificatorul nu încearcă să extragă din ea un grup convenabil de cinci cadre.
@@ -68,3 +84,5 @@ Codul de ieșire **0** cere simultan o rută completă și confirmarea selectiv�
 La cererea lui Radu, OpenAI Codex (GPT-6.3 Astra) a scris în acest repo [verificatorul](verify.py), testele, datele sintetice și ghidul. Contractele citite la versiunea `a58f171` provin din [jurnal](../../chain/src/TraceLog.java), [releu](../ble-route/src/Relay.java), [roluri](../ble-route/src/Plan.java), [client](../ble-hop/src/Main.java), [runda A/B](../ble-hop/src/Trial.java), [controlul terminalului](../ble-hop/hop.py) și [transportul Android](../../android/src/). Instrumentul folosește exclusiv biblioteca standard Python, verificată local cu CPython 3.12.3 (PSF License Version 2). Nu se redistribuie alte componente.
 
 Pornind de la `01406f0`, Codex (GPT-6.3 Astra) a separat verificarea scrierii locale de ordinea returului, a adăugat raportarea ramurii suplimentare, probele A/B și exemplele din ghid. Echipa a descris ordinea cu `write ok` după `return` și perechile `reply → drop no_peer_or_full` de pe R2 în probe Android 13 pe emulatoare. Am verificat în cod [cele două apeluri Android](../../android/src/Central.java), [portul de retur](../../android/src/CentralChannel.java) și [evenimentele releului](../ble-route/src/Relay.java). Simulările combină aceste situații și testează inclusiv alte ordini ale releelor, preluări greșite și trafic necorelat. Folosesc exclusiv exporturi fictive generate aici, fără acces la jurnalele probei, emulatoare sau aparate.
+
+Pornind de la `bdb1f51`, OpenAI Codex (GPT-6.3 Astra) a adăugat verificarea capătului Mac, simulările A/B, controalele negative și ghidul pe baza contractului de export TraceLog v1 comunicat de echipă. Datele sunt fictive, generate aici cu aceeași bibliotecă standard Python. Probele nu validează implementarea exportatorului Mac, apelurile CoreBluetooth sau transferul radio între aparate.

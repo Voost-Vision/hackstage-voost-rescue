@@ -28,7 +28,7 @@ def result(pick="A", raw=True, **changes):
     return line + "high=False warm=False observate=1 ok=1\n"
 
 
-def traces(route="123", pick="A", fixed=True, size=None, trial=1, branch=False):
+def traces(route="123", pick="A", fixed=True, size=None, trial=1, branch=False, mac=False):
     """Create independent relay files, including unused automatic relays."""
     size = size or len(route)
     logs = []
@@ -44,6 +44,8 @@ def traces(route="123", pick="A", fixed=True, size=None, trial=1, branch=False):
             rows.append(dict(v=1, session=f"privat-{trial}-{node}", node=node, mode=mode, size=size,
                              seq=seq, wall=100000 * (4 - node) + seq, t=seq // 2, ms=-1, battery=42,
                              side=side, event=event, code=code, port=port, slot=slot, ref=ref))
+            if mac and end:
+                rows[-1]["platform"] = "macos"
 
         index = route.find(label)
         suffix = route[index:] if index >= 0 else label + route[-1]
@@ -67,7 +69,13 @@ def traces(route="123", pick="A", fixed=True, size=None, trial=1, branch=False):
                     append("out", "write", "ok", -1, slot, ref)
                     append("out", "reply", "ok", dest, slot, ref)
                 append("in", "return", "queued", dest, slot, ref)
-                append("in", "notify", "notify_0", -1, slot, ref)
+                if mac and end:
+                    if n == 1:
+                        append("in", "congestion", "busy")
+                        append("in", "status", "ready")
+                    append("in", "accepted", "corebluetooth", -1, slot, ref)
+                else:
+                    append("in", "notify", "notify_0", -1, slot, ref)
         append("app", "stop", "ok")
     return logs
 
@@ -139,6 +147,104 @@ class Proof(unittest.TestCase):
             rows.insert(first + 1, rows.pop(second))
             resequence(rows)
         self.report(0, logs, result("B").replace("pick=B", "pick=manual"), "B")
+
+    def test_fixed_mac_end_and_android_reply(self):
+        for route, pick in itertools.product(("12", "123"), "AB"):
+            with self.subTest(route=route, pick=pick):
+                logs = traces(route, pick, mac=True)
+                move_write(logs[-2], "notify", frame=4)
+                text = self.report(0, logs[::-1], result(pick, raw=pick == "A"), pick)
+                self.assertIn(f"R{route[-1]} · capăt Mac", text)
+                self.assertIn("nu dovedește livrarea", text)
+                self.assertEqual(text.count("CoreBluetooth a acceptat local"), 5)
+                self.assertEqual(text.count(f"R{route[-2]} Android · răspuns corelat"), 5)
+                self.assertEqual(text.count("dus și retur verificate"), 5)
+                self.assertIn("write ok după notify", text)
+                self.assertIn(f"{pick} · Alertă preluată", text)
+                other = "B" if pick == "A" else "A"
+                self.assertIn(f"{other} · Alertă primită", text)
+
+    def test_mac_local_acceptance_cannot_replace_android_or_terminal_evidence(self):
+        for route, pick in itertools.product(("12", "123"), "AB"):
+            with self.subTest(route=route, pick=pick):
+                logs = traces(route, pick, mac=True)
+                for changes in (dict(takenA_ms=650, takenB_ms=650),
+                                dict(takenA_ms=-1, takenB_ms=-1, return_ms=-1, result="expirat"),
+                                dict(takenA_ms=650 if pick == "B" else -1, takenB_ms=650 if pick == "A" else -1)):
+                    text = self.report(1, logs, result(pick, **changes), pick)
+                    self.assertIn("Rută completă pe relee", text)
+                    self.assertNotIn("Confirmare selectivă verificată", text)
+                for event in ("reply", "write", "notify"):
+                    rows = logs[-2]
+                    missing = max(i for i, row in enumerate(rows) if row["event"] == event)
+                    partial = resequence([r.copy() for i, r in enumerate(rows) if i != missing])
+                    text = self.report(1, logs[:-2] + [partial, logs[-1]], pick=pick)
+                    self.assertEqual(text.count("CoreBluetooth a acceptat local"), 5)
+                    self.assertIn("4 din 5 cadre", text)
+                    self.assertNotIn("Rută completă", text)
+                next(r for r in logs[-2] if r["event"] == "reply")["port"] = 0
+                self.report(1, logs, pick=pick)
+
+    def test_mac_platform_and_role_are_constant(self):
+        self.report(2, traces("1", mac=True))
+        self.report(2, traces("12", fixed=False, mac=True))
+        for node, platform in ((0, "macos"), (1, "macos"), (2, "mesaj_secret")):
+            logs = traces()
+            for row in logs[node]:
+                row["platform"] = platform
+            self.report(2, logs)
+        for index in (0, 1, 4, -1):
+            logs = traces("12", mac=True)
+            row = logs[-1][index]
+            row.pop("platform")
+            self.report(2, logs)
+            row["platform"] = "android"
+            self.report(2, logs)
+        logs = traces("12", mac=True)
+        logs[0][2]["platform"] = "macos"
+        self.report(2, logs)
+        old = traces("12", trial=2)[-1]
+        logs = traces("12", mac=True)
+        mixed = [logs[0], old + logs[-1]]
+        self.report(2, mixed)
+        self.report(0, mixed, last=True)
+        self.report(1, [logs[0], mixed[-1][:-1]], last=True)
+
+    def test_mac_requires_exact_evidence_for_each_frame(self):
+        for route, pick in itertools.product(("12", "123"), "AB"):
+            logs = traces(route, pick, mac=True)
+            rows = logs[-1]
+            for i, row in enumerate(rows):
+                if row["ref"] or row["event"] == "route":
+                    with self.subTest(route=route, pick=pick, missing=i):
+                        partial = resequence([r.copy() for n, r in enumerate(rows) if n != i])
+                        self.report(1, logs[:-1] + [partial], pick=pick)
+            self.report(1, logs[:-1] + [traces(route, pick, trial=2, mac=True)[-1]], pick=pick)
+            self.report(1, logs[:-1] + [traces(route, "B" if pick == "A" else "A", mac=True)[-1]], pick=pick)
+
+    def test_mac_refuses_wrong_ports_paths_and_substituted_callbacks(self):
+        for event, changes in (
+                ("route", dict(code="path_23")), ("receive", dict(code="via_2")),
+                ("receive", dict(port=2)), ("return", dict(port=0)), ("return", dict(code="fail")),
+                ("accepted", dict(code="busy")), ("accepted", dict(port=2)), ("accepted", dict(slot=1)),
+                ("accepted", dict(side="out")), ("accepted", dict(ref="abcd0000000000ff")),
+                ("accepted", dict(event="notify", code="notify_0")), ("accepted", dict(ref="", slot=-1)),
+                ("congestion", dict(event="notify", code="notify_0")), ("congestion", dict(slot=0))):
+            with self.subTest(event=event, changes=changes):
+                logs = traces(mac=True)
+                next(r for r in logs[-1] if r["event"] == event).update(changes)
+                self.report(1, logs)
+        logs = traces("12", mac=True)
+        rows = logs[-1]
+        i = next(i for i, r in enumerate(rows) if r["event"] == "accepted")
+        rows.insert(i, rows[i].copy())
+        self.report(1, [logs[0], resequence(rows)])
+        rows.pop(i)
+        rows[i], rows[i - 1] = rows[i - 1], rows[i]
+        self.report(1, [logs[0], resequence(rows)])
+        logs = traces("12")
+        next(r for r in logs[-1] if r["event"] == "notify").update(event="accepted", code="corebluetooth")
+        self.report(1, logs)
 
     def test_write_can_follow_the_reply_on_the_same_frame(self):
         for pick in "AB":
@@ -410,6 +516,21 @@ class Proof(unittest.TestCase):
         self.assertNotRegex(stream.getvalue(), "mesaj_secret|privat")
 
 
+def demo_mac():
+    for route, pick in (("12", "A"), ("123", "B")):
+        print(f"\nSIMULARE · date fictive · {len(route)} relee cu Mac la capăt")
+        if execute(pick, result(pick), traces(route, pick, mac=True)) != 0:
+            raise SystemExit(1)
+    print("\nSIMULARE · date fictive · ultimul răspuns lipsește pe R1 și pe terminal")
+    android, mac = traces("12", mac=True)
+    last_ref = mac[-2]["ref"]
+    android = resequence([r for r in android if r["ref"] != last_ref
+                          or r["event"] not in ("reply", "return", "notify")])
+    timeout = result(result="expirat", takenA_ms=-1, return_ms=-1, observed_ms=15000)
+    if execute("A", timeout, [android, mac]) != 1:
+        raise SystemExit(1)
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["--demo"]:
         for pick, route, fixed, branch in (("A", "123", True, False), ("B", "32", False, False),
@@ -421,5 +542,7 @@ if __name__ == "__main__":
             code = execute(pick, result(pick), logs)
             if code != (0 if fixed else 1):
                 raise SystemExit(1)
+    elif sys.argv[1:] == ["--demo-mac"]:
+        demo_mac()
     else:
         unittest.main()
