@@ -289,7 +289,7 @@ globalThis.Mesh = (() => {
       }
     }
 
-    outgoing() {
+    outgoing({ canSendLateGeo = true } = {}) {
       const s = this.state;
       if (!s) return null;
       if (s.until !== null && this.now() >= s.until) {
@@ -300,11 +300,13 @@ globalThis.Mesh = (() => {
       // even if an older station ignores every supplementary frame.
       if (this.lateGeoUntil !== null && s.received !== null && this.#late.packet) {
         const late = this.#late;
-        if (late.attempts < lateGeoAttempts && (s.taken !== null || !late.baseNext)) {
+        if (canSendLateGeo && late.attempts < lateGeoAttempts && (s.taken !== null || !late.baseNext)) {
           late.attempts++;
           late.baseNext = true;
           return late.packet;
         }
+        // A lost link also ends this alternation. On reconnect the pending
+        // point goes first, with the original deadline and remaining attempts.
         late.baseNext = false;
       }
       return s.until === null ? null : s.packet;

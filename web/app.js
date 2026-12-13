@@ -679,7 +679,7 @@
   function attempt(phone) {
     const active = phone.state && phone.state.until !== null;
     if (phone.state) globalThis.SosFix?.check(phone);
-    const packet = phone.outgoing();
+    const packet = phone.outgoing({ canSendLateGeo: !!(mask & (1 << phone.slot)) });
     activate(phone, radioUntil(phone));
     if (packet) {
       // Only a supplementary frame requires the live foreground grant.
