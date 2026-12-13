@@ -161,7 +161,7 @@ if [[ $mode == browser ]]; then
     node --test network/mac/relaunch/relaunch.test.cjs
     python3 -B -m unittest -v network.mac.continuity.test_screen
     section 'Chrome local · simulator A/B, poziție, Orbită, rază, dispecerat și sală'
-    late_ui=(tests/phone-fix/gesture.test.mjs tests/late-flow/flow.test.mjs)
+    late_ui=(tests/phone-fix/{gesture,renderer}.test.mjs tests/late-flow/flow.test.mjs)
     if compgen -G 'tests/ui/sos-late*.test.mjs' >/dev/null; then
         late_ui+=(tests/ui/sos-late*.test.mjs)
     else
