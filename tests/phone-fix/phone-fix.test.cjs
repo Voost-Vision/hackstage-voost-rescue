@@ -34,6 +34,8 @@ test("Participant Android cu servicii și WebView simulate", async t => {
     failed:"toate cererile eșuează temporar, apoi revine GPS",
     worker:"SOS-ul pleacă înaintea lucrului cu furnizorii, oprire în timp ce aceștia așteaptă",
     pendingStart:"o singură pornire când confirmarea accesibilă precede firul de lucru",
+    pendingFollow:"fără cereri noi între trimitere și activarea completării",
+    changedPermission:"permisiunea trece de la aproximativă la precisă și înapoi înaintea citirii",
     outage:"furnizorul revine în ultima secundă și jumătate, înainte de expirare",
     queuedOutage:"răspunsurile vechi sunt ignorate din clipa dezactivării furnizorului",
     budget:"cereri limitate în 30 s, fără reînnoirea abonamentelor funcționale",

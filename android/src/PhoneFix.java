@@ -271,9 +271,15 @@ final class PhoneFix {
         }
 
         boolean permissionValid() {
-            if (permission == null || granted(permission)) return true;
-            finish(-1, "denied");
-            return false;
+            if (permission == null) return true;
+            if (!granted(permission)) {
+                finish(-1, "denied");
+                return false;
+            }
+            // Once Android may deliver precise points, losing that grant
+            // invalidates this attempt even if approximate access remains.
+            if (COARSE.equals(permission) && granted(FINE)) permission = FINE;
+            return true;
         }
 
         void begin() {
@@ -384,6 +390,10 @@ final class PhoneFix {
 
             boolean active() { return this == providers && live(); }
 
+            // A running request can supply an early fix while the page seals
+            // the SOS. Only follow() can start new work after transmission.
+            boolean canRequest() { return active() && (!sent() || following); }
+
             void renew() {
                 // While starting, onLooperPrepared will see the new deadline.
                 if (worker == null) return;
@@ -404,18 +414,17 @@ final class PhoneFix {
             }
 
             void search(boolean renew) {
-                if (!active() || !permissionValid()) return;
+                if (!canRequest() || !enabled()) return;
                 if (renew || "preparing".equals(state)) {
-                    if (!enabled()) return;
                     // Read even a provider whose subscription is unavailable.
                     for (Source source : sources) {
-                        if (!active()) return;
+                        if (!canRequest()) return;
                         try {
                             deliver(manager.getLastKnownLocation(source.name), this::active);
                         } catch (RuntimeException ignored) {}
                     }
                     for (Source source : sources) {
-                        if (!active()) return;
+                        if (!canRequest()) return;
                         source.subscribe(renew);
                     }
                 }
@@ -460,7 +469,7 @@ final class PhoneFix {
                             return;
                         }
                     } catch (RuntimeException unavailable) { return; }
-                    if (once && active()) {
+                    if (once && canRequest()) {
                         cancelSingle();
                         try {
                             long remaining = deadline - SystemClock.elapsedRealtime();
@@ -473,7 +482,7 @@ final class PhoneFix {
                             manager.getCurrentLocation(name, request, next.signal, Runnable::run, next::receive);
                         } catch (RuntimeException unavailable) { cancelSingle(); }
                     }
-                    if (!active() || (!renew && updates != null)) return;
+                    if (!canRequest() || (!renew && updates != null)) return;
                     try {
                         long interval = passive ? LocationRequest.PASSIVE_INTERVAL : UPDATE_MS;
                         LocationRequest request = new LocationRequest.Builder(interval).setMinUpdateIntervalMillis(0)
@@ -489,11 +498,11 @@ final class PhoneFix {
 
                     void receive(Location point) {
                         if (this != single || answered) return;
-                        answered = true;
                         deliver(point, () -> {
                             Updates stream = updates;
                             return active() && this == single && (stream == null || !stream.disabled);
                         });
+                        answered = true;
                     }
                 }
 

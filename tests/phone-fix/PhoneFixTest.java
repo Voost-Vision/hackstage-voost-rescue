@@ -744,6 +744,41 @@ public final class PhoneFixTest {
         t.empty();
     }
 
+    private static void pendingFollow() {
+        PhoneFixTest t = isolated(1, "network");
+        Looper.deferWorker = true;
+        t.begin("confirm");
+        assert t.send().isEmpty();
+        Looper.deferWorker = false;
+        SystemClock.advance(400);
+        assert t.host.gps.accesses == 0 : "cerere nouă înainte de activarea completării";
+        t.follow();
+        assert t.host.gps.singles.get("network").request.duration == 29_600;
+        t.call("cancelFix");
+        t.empty();
+    }
+
+    private static void changedPermission(boolean beforeFollow) {
+        PhoneFixTest t = isolated(1, "network");
+        t.begin("hold");
+        Pending old = t.host.gps.singles.get("network");
+        SystemClock.advance(2000);
+        assert t.send().isEmpty();
+        if (beforeFollow) t.host.grants.add("fine");
+        t.follow();
+        if (!beforeFollow) t.host.grants.add("fine");
+        Pending current = t.host.gps.singles.get("network");
+        SystemClock.advance(30);
+        old.deliver(new Location());
+        assert t.late().isEmpty();
+        current.respond(new Location());
+        t.sosState("ready");
+        t.host.grants.remove("fine");
+        assert t.late().isEmpty() && !t.active() : "punct disponibil după pierderea acordului precis";
+        t.sosState("denied");
+        t.empty();
+    }
+
     private static void outage(boolean queued) {
         PhoneFixTest t = isolated(0, "network");
         t.sendWithoutPoint();
@@ -1569,6 +1604,8 @@ public final class PhoneFixTest {
                 case "networkHold": networkHold(); return;
                 case "worker": worker(); return;
                 case "pendingStart": pendingStart(); return;
+                case "pendingFollow": pendingFollow(); return;
+                case "changedPermission": changedPermission(true); changedPermission(false); return;
                 case "outage": outage(false); return;
                 case "queuedOutage": outage(true); return;
                 case "budget": budget(); return;
