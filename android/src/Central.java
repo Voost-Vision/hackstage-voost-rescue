@@ -89,6 +89,8 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private final Retry[] recent = new Retry[Frame.DESK], previous = new Retry[Frame.DESK];
     private boolean renewed;
     private long nextShortcut;
+    private BluetoothDevice lastRegistered;
+    private int failedDiscoveries;
 
     // Depth zero selects the participant's automatic BLE route. Positive
     // depths are reserved for supervised measurements. Set before start().
@@ -812,6 +814,10 @@ final class Central extends BluetoothGattCallback implements Closeable {
         byte[] next = channel.written();
         if (registering) {
             if (route != null) route.accepted();
+            if (role == 1) {
+                lastRegistered = watch.peer;
+                failedDiscoveries = 0;
+            }
             events.status(role == Frame.COMBINED ? 7 : 1 << role, 0, "ready");
             if (watch != null) worker.post(watch);
         }
@@ -890,6 +896,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
         deferredWrite = null;
         if (watch != null) worker.removeCallbacks(watch);
         watch = null;
+        if (closed) lastRegistered = null;
         afterSubscribe = null;
         phoneRequest = null;
         Arrays.fill(recent, null);
@@ -913,6 +920,14 @@ final class Central extends BluetoothGattCallback implements Closeable {
     }
 
     private void reset(String status) {
+        // After a shared outage A and B can keep rediscovering in lockstep.
+        // B skips one retry interval only on its second failed discovery of
+        // the previously registered peer. A fresh alternative still goes first.
+        boolean stagger = false;
+        if ("retry".equals(status) && discoveryStarted && tx == null && watch != null
+                && watch.peer.equals(lastRegistered)) {
+            stagger = ++failedDiscoveries == 2;
+        }
         release();
         if (closed) return;
         events.status(0, 0, status);
@@ -921,7 +936,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
             BluetoothDevice other = route != null ? route.lost()
                     : choice != null && choice.automatic() && "retry".equals(status)
                         ? choice.next(SystemClock.uptimeMillis()) : null;
-            if (other == null) worker.postDelayed(retry, 1500);
+            if (other == null) worker.postDelayed(retry, stagger ? 3000 : 1500);
             else worker.postDelayed(() -> {
                 if (closed) return;
                 events.status(0, 0, "dial");

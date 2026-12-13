@@ -22,6 +22,12 @@ chain=../../chain/tests
 # Reject one submission before the virtual controller can forward it or
 # schedule its callback. The counter spans reconnections in this JVM.
 sed -i '
+    /worker.postDelayed(.*onServicesDiscovered/c\
+        Discovery.start(client, worker, () -> callback.onServicesDiscovered(this, 0), () -> {\
+            service = null;\
+            callback.onServicesDiscovered(this, 0);\
+        });
+    s/return id.equals(service.getUuid())/return service != null \&\& id.equals(service.getUuid())/
     /public final class BluetoothGatt {/a\
     private static int submissions;
     /if (type != BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)/a\
@@ -33,7 +39,7 @@ sed -i '
 ' "$tmp/BluetoothGatt.java"
 javac --release 8 -encoding UTF-8 -h "$tmp" -d "$tmp/radio" "$tmp"/*.java \
     "$chain"/topology/radio/{BluetoothDevice,BluetoothGattServer,Context,Handler,Looper,PhoneOrTablet}.java \
-    "$chain"/recovery/Mac.java "$chain"/central-resume/Fault.java
+    "$chain"/recovery/Mac.java "$chain"/central-resume/Fault.java Discovery.java
 javac --release 8 -encoding UTF-8 -cp "$tmp/radio" -d "$tmp/apps" \
     "$chain"/recovery/Unit.java ../../chain/src/ChainService.java "$central" \
     ../../android/src/{CentralChannel,RelayChoice,Radio,Frame,BleRelay,BleRelayProtocol}.java

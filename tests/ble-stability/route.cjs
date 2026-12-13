@@ -16,9 +16,10 @@ const trials = {
   cut: 0, renew: 0, alternative: 0, silent: 0, unanswered: 0
 };
 
-async function exercise(t, chosen, mode) {
-  const target = ids[chosen], reject = trials[mode];
-  const child = spawn("java", ["-Xmx128m", "-Djava.library.path=" + build, "-Dphone=33", "-Dtablet=25",
+async function exercise(t, chosen, mode, restart = false) {
+  const target = ids[chosen], reject = trials[mode] ?? 0;
+  const radio = restart ? ["-Dphone=36", "-Dtablet=33", "-Ddiscovery=" + mode] : ["-Dphone=33", "-Dtablet=25"];
+  const child = spawn("java", ["-Xmx128m", "-Djava.library.path=" + build, ...radio,
     "-Dtarget=" + target, "-Dreject=" + reject, "-cp", build + "/radio",
     "android.bluetooth.Field", build + "/apps"], { stdio: ["pipe", "pipe", "inherit"], timeout: 30000 });
   const exit = once(child, "close");
@@ -39,7 +40,7 @@ async function exercise(t, chosen, mode) {
   const count = prefix => events.filter(line => line.startsWith(target + " " + prefix)).length;
   const record = s => desk.state.find(c => c.slot === s);
 
-  for (const p of phones) assert.ok(await p.sendGeo(0, null, { allowLateGeo: p === selected }));
+  for (const p of phones) assert.ok(await p.sendGeo(0, null, { allowLateGeo: !restart && p === selected }));
   async function step() {
     for (const s of slots) {
       if (!connected.has(s) || time < next[s]) continue;
@@ -101,15 +102,18 @@ async function exercise(t, chosen, mode) {
   while (time < Mesh.windowMs) {
     if (selected.state.received !== null && !firstReceipt) {
       firstReceipt = time;
-      assert.ok(await selected.addLateGeo({ lat: 1, lon: -2, accuracy: 10, ageMs: 100 }));
+      if (restart) {
+        assert.ok(phones.every(p => p.state.received !== null));
+        commands.push("stop L");
+      } else assert.ok(await selected.addLateGeo({ lat: 1, lon: -2, accuracy: 10, ageMs: 100 }));
       if (mode === "cut") commands.push("cut " + target + "L");
       if (mode === "renew") commands.push("fault " + target + "L subscription");
       if (mode === "alternative") commands.push("fault " + target + "L mute", "fault " + target + "R shortcut");
     }
-    if (mode === "cut" && time === firstReceipt + 3000) {
+    if ((mode === "cut" || restart) && time === firstReceipt + 3000) {
       assert.ok(decision && selected.state.taken === null);
       resumed = time;
-      commands.push("restore " + target + "L");
+      commands.push(restart ? "start L" : "restore " + target + "L");
     }
     const observed = mode === "unanswered" ? desk.state : phones.map(p => p.state);
     if (!decision && observed.length === 2 && observed.every(p => p.received !== null && time >= p.received + 2000)) {
@@ -117,7 +121,8 @@ async function exercise(t, chosen, mode) {
       assert.ok(desk.take(selected.state.id, chosen));
     }
     await step();
-    if (selected.state.taken !== null && selected.state.lateGeoConfirmed && last[1 - chosen] > selected.state.taken) break;
+    if (selected.state.taken !== null && (restart || selected.state.lateGeoConfirmed)
+        && last[1 - chosen] > selected.state.taken) break;
   }
 
   const p = selected.state;
@@ -136,6 +141,24 @@ async function exercise(t, chosen, mode) {
     assert.ok(events.includes(ids[s] + " registered L f00" + s));
   }
   assert.equal(phones[1 - chosen].state.taken, null);
+  if (restart) {
+    for (const s of slots) {
+      const times = events.filter(line => line.startsWith(ids[s] + " discovery ")).map(line => +line.split(" ")[2]);
+      t.diagnostic(ids[s] + " · redescoperiri la " + times.join(", ") + " ms");
+      assert.ok(times.length);
+      if (mode === "persistent") {
+        assert.equal(time, 120000);
+        assert.equal(phones[s].outgoing(), null);
+        assert.equal(phones[s].state.taken, null);
+        assert.equal(last[s], firstReceipt);
+      } else {
+        assert.equal(times.length, { clean: 1, once: 2, overlap: 3 }[mode]);
+        assert.ok(last[s] > resumed);
+      }
+    }
+    if (mode !== "persistent") assert.ok(p.taken > resumed && last[1 - chosen] > p.taken);
+    return;
+  }
   assert.ok(last[1 - chosen] > (p.taken ?? decision));
   assert.equal(record(chosen).lateGeo?.delayMs, firstReceipt);
   assert.equal(record(1 - chosen).lateGeo, undefined);
@@ -165,4 +188,8 @@ async function exercise(t, chosen, mode) {
 for (const mode of Object.keys(trials)) {
   for (const slot of slots) test(`API 33/25 · ${mode} · operatorul alege numai ${ids[slot]}`,
     t => exercise(t, slot, mode));
+}
+for (const mode of ["clean", "once", "overlap", "persistent"]) {
+  for (const slot of slots) test(`API 36/33 · restart ${mode} · operatorul alege numai ${ids[slot]}`,
+    t => exercise(t, slot, mode, true));
 }
