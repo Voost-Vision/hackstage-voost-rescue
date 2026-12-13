@@ -12,3 +12,4 @@ for file in Frame CentralChannel BleRelayProtocol; do
 done
 javac -encoding UTF-8 --release 8 -d "$work/classes" "$work"/*.java src/*.java tests/*.java
 java -ea -cp "$work/classes" ro.voost.blehop.Probe
+python3 -B -m unittest discover -s tests -p "test_*.py"
