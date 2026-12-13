@@ -45,7 +45,20 @@ Ambele telefoane, releul și dispeceratul sunt simulate într-o singură pagină
 
 OpenAI Codex a scris în acest proiect probele, controlul Chrome și acest ghid, pornind de la scenariul proiectului, deciziile din [docs/adr](../../docs/adr/), [cerințele demonstrației](../../docs/PROMPT.md) și interfața din [web](../../web/). Datele sunt opțiunile fictive din simulator. Rularea documentată a folosit biblioteca standard Node.js 26.14.0 (MIT, cu licențele componentelor incluse) și Google Chrome 158.0.8127.107 instalat local (licența Google Chrome). Niciunul dintre executabile nu este redistribuit.
 
-## Un singur punct la SOS
+## Un singur SOS pe Android prin Bluetooth
+
+Rulează `node --test tests/ui/sos-late.test.mjs`. Pentru resurse extrase local dintr-un APK, setează `SOS_WEB_INDEX` la calea fișierului `assets/index.html`. Chrome încarcă fișierele prin [driverul local](chrome.mjs), fără server. Proba folosește Web Crypto și interfețele participantului și dispeceratului. Gesturile, tastatura, permisiunile, punctele, răspunsurile Android și transportul Bluetooth sunt simulate.
+
+1. Alege motivul dacă vrei să îl schimbi. Ține apăsat **SOS** două secunde. Dacă ridici degetul mai devreme sau îl glisezi în afară, gestul se anulează. Cu tastatura sau tehnologia asistivă, activează același buton (Enter la tastatură), apoi alege **Trimite SOS**. La deschiderea dialogului este selectat **Renunță**.
+2. Telefonul pornește alerta imediat. Dacă ai dat deja permisiunea, poate căuta un punct încă din timpul apăsării. Dacă are nevoie de permisiune, Android o cere după pornirea alertei. Alerta rămâne activă și când refuzi sau când telefonul nu obține poziția.
+3. Telefonul include cel mult un punct, la trimiterea inițială sau pe același caz în primele 30 s de la SOS. Ține aplicația în prim-plan. **Oprește localizarea** închide doar această încercare de completare. Ieșirea din aplicație o închide definitiv.
+4. Urmărește separat **Alertă primită** și **Alertă preluată**. La dispecerat, **Poziție după SOS** apare pe același caz, inclusiv după preluare. Deschide **Jurnal SOS** pe telefon pentru a vedea ce a plecat inițial și când a fost pregătit și confirmat punctul ulterior. Jurnalul se deschide la cerere și nu conține coordonate.
+
+Proba A/B folosește câte o singură notificare de conectare pe telefon. Operatorul preia doar A, apoi doar B într-o rundă nouă. În ambele runde, primul răspuns livrat telefonului ales confirmă direct preluarea. A obține punctul după această confirmare. B îl are deja pregătit când primește confirmarea. În fiecare rundă, celălalt telefon rămâne la primire. Verificăm și pierderea răspunsului, expirarea pe ceasul monoton, revenirea în aplicație, schimbarea traseului și oprirea în timpul criptării. Verificăm dimensiunile și accesul la SOS, motiv, dialog și oprirea localizării de la 320 × 480 la 412 × 892 px, inclusiv 480 × 320 și 568 × 320 px pe orizontală.
+
+OpenAI Codex (GPT-6.3 Astra) a scris în proiect modificările web, probele și aceste instrucțiuni pentru fluxul cu un singur buton cerut de Radu. Datele sunt fictive. Am folosit versiunile Node.js și Chrome de mai sus și, pentru împachetarea resurselor, Android SDK Build Tools 34.0.0 (`aapt2`, licența Android SDK). Dialogurile sistemului, TalkBack și transmiterea prin radio necesită verificări pe telefon.
+
+## Compatibilitate cu puntea Android care oferă doar pregătire manuală
 
 Rulează `node --test tests/ui/sos-fix.test.mjs`. Chrome încarcă pagina ambalată din memorie, în profiluri separate. Pagina, gesturile procesate de Chrome și criptarea Web Crypto folosesc codul aplicației. Atingerile, punctele, permisiunile, puntea Android și transportul sunt simulate. Nu se deschide un server.
 

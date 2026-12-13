@@ -137,6 +137,19 @@ export async function openSimulator(t, viewport, startURL, initScript, packaged 
     }
   }
 
+  async function enter(selector) {
+    await evaluate(selector => {
+      const control = document.querySelector(selector);
+      control?.focus();
+      if (!control || document.activeElement !== control) throw new Error("Control inaccesibil " + selector);
+    }, selector);
+    for (const type of ["keyDown", "keyUp"]) {
+      await send("Input.dispatchKeyEvent", {
+        type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: type === "keyDown" ? "\r" : "",
+      });
+    }
+  }
+
   async function reset(accept) {
     const dialog = waitFor("Page.javascriptDialogOpening").then(({ params }) => {
       if (params.type !== "confirm") throw new Error("Dialog de resetare neașteptat");
@@ -149,5 +162,5 @@ export async function openSimulator(t, viewport, startURL, initScript, packaged 
     return Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64");
   }
 
-  return { evaluate, click, center, touch, reset, capture, reload: () => load("Page.reload") };
+  return { evaluate, click, enter, center, touch, reset, capture, reload: () => load("Page.reload") };
 }
