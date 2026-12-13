@@ -26,6 +26,20 @@ test("Participant Android cu servicii și WebView simulate", async t => {
     age:"punctul expiră în timpul următoarei apăsări",
     window:"acordul expiră în timpul următoarei apăsări",
     single:"răspuns imediat în lipsa actualizărilor continue",
+    networkHold:"doar o actualizare de rețea la 1 ms înainte de SOS",
+    networkSingle:"doar o cerere punctuală de rețea după SOS",
+    singleDuration:"doar o cerere punctuală la 7,5 s după SOS",
+    singleRetry:"răspuns nul sau măsurat la SOS, apoi punct nou doar la cerere",
+    restored:"furnizorul dezactivat revine după SOS",
+    failed:"toate cererile eșuează temporar, apoi revine GPS",
+    worker:"SOS-ul pleacă înaintea lucrului cu furnizorii, oprire în timp ce aceștia așteaptă",
+    pendingStart:"o singură pornire când confirmarea accesibilă precede firul de lucru",
+    pendingFollow:"fără cereri noi între trimitere și activarea completării",
+    changedPermission:"permisiunea trece de la aproximativă la precisă și înapoi înaintea citirii",
+    outage:"furnizorul revine în ultima secundă și jumătate, înainte de expirare",
+    queuedOutage:"răspunsurile vechi sunt ignorate din clipa dezactivării furnizorului",
+    budget:"cereri limitate în 30 s, fără reînnoirea abonamentelor funcționale",
+    revokeDuringRetry:"acord retras, localizare dezactivată, oprire, pagină, rol sau pauză înainte de reîncercare",
     again:"a doua probă după pauză, anulare, retragerea permisiunii",
     consent:"dialog la limită, răspuns întârziat după SOS fără punct",
     blocked:"niciun acces la simpla navigare, reluare ori apel fără gest",
@@ -44,7 +58,8 @@ test("Participant Android cu servicii și WebView simulate", async t => {
     for (const [scenario, label] of Object.entries(scenarios)) {
       await t.test("API " + api + " · " + label, async t => {
         const output = run(api, scenario);
-        if (scenario === "first" || scenario === "bluetooth" || scenario === "early") {
+        if (["first", "bluetooth", "early", "networkSingle", "singleDuration", "singleRetry",
+          "restored", "failed"].includes(scenario)) {
           const fixes = fixture(output);
           for (const chosen of [0, 1]) {
             const fix = scenario === "first" ? fixes : fixes[chosen];
@@ -52,7 +67,7 @@ test("Participant Android cu servicii și WebView simulate", async t => {
           }
           return;
         }
-        if (scenario !== "busy" && scenario !== "hold") return;
+        if (!["busy", "hold", "networkHold"].includes(scenario)) return;
         const fixes = fixture(output);
         assert.deepEqual(fixes, [{lat:10, lon:-20, accuracy:25, ageMs:1}, null]);
         for (const chosen of [0, 1]) await checkExchange(chosen, fixes);
