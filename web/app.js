@@ -138,12 +138,20 @@
 
   function activate(phone, until) {
     if (session.role !== "phone" || !native?.setActive || activeUntil === until) return;
+    // Taking a case can shorten the deadline to the remaining location
+    // window without disconnecting the relay or losing its current mask.
+    if (activeUntil === null || until === null) {
+      radioEpoch++;
+      mask = 0;
+      status = "dial";
+    }
     activeUntil = until;
-    radioEpoch++;
-    mask = 0;
-    status = "dial";
     native.setActive(phone.slot, until !== null, until ?? 0);
     drawLink();
+  }
+
+  function radioUntil(phone) {
+    return phone.state?.until ?? phone.lateGeoUntil ?? null;
   }
 
   function configure() {
@@ -161,7 +169,8 @@
     activeUntil = null;
     if (session.role === "phone") {
       const phone = phones[role];
-      if (phone.state?.until > Date.now()) activate(phone, phone.state.until);
+      const until = radioUntil(phone);
+      if (until > Date.now()) activate(phone, until);
       else drawLink();
     }
   }
@@ -490,7 +499,11 @@
       }
     }
     if (!focused) root.innerHTML = html;
-    if (!s && geo) SosFix.mount(i);
+    if (geo && s) globalThis.SosFix?.receipt(phone);
+    if (geo && !s) SosFix.mount(i);
+    if (session.role === "phone" && $("routes")) {
+      $("routes").hidden = s?.place === null || session.previousReceipt?.place === null;
+    }
     if (!s && !geo) {
       if (previous) {
         $("place" + i).value = previous.place;
@@ -518,7 +531,7 @@
       " · " + (taken === 1 ? "1 preluat" : taken + " preluate");
     $("cases").innerHTML = cases.length ? cases.map((c, i) => `<article class="case stack">
       <div class="row"><h3>Caz ${name(c.slot)}</h3><span class="fine">Primit la ${time(c.received)}</span></div>
-      <div><strong>${c.place === null ? (c.geo ? "Locul SOS" : "") : Mesh.places[c.place]}</strong><p>${Mesh.reasons[c.reason]}</p><p class="fine location-text">${c.place === null && !c.geo ? "" : Mesh.locationLabel(c)}</p></div>
+      <div><strong>${c.place === null ? (c.geo ? "Locul SOS" : "") : Mesh.places[c.place]}</strong><p>${Mesh.reasons[c.reason]}</p><p class="fine location-text">${c.place === null && !c.geo && !c.lateGeo ? "" : Mesh.locationLabel(c)}</p></div>
       ${c.taken === null ? '<button class="main" data-take="' + i + '">Preiau cazul ' + name(c.slot) + '</button>' :
         '<div class="good"><strong>Preluat la ' + time(c.taken) + '</strong><small class="stamp">Reacție operator · ' +
         seconds(c.taken - c.received) + '</small></div>'}
@@ -554,14 +567,15 @@
     const radio = radioEpoch;
     try {
       if (port === 2 && desk) {
-        const before = desk.state.length;
+        const before = desk.state;
         const reply = await desk.receive(slot, packet);
         if (!reply || g !== generation) return;
-        if (desk.state.length !== before) drawDesk();
+        if (desk.state !== before) drawDesk();
         if (simulation && slot === 0 && !first) first = reply;
         if (epoch === linkEpoch) transmit(2, slot, reply);
       } else if (port === slot && phones[slot]) {
         const phone = phones[slot];
+        const waiting = phone.state?.received === null;
         const changed = await phone.confirm(packet, () => {
           if (via === "ble" && session.role === "phone" && activeUntil !== null &&
               g === generation && radio === radioEpoch && phone === phones[slot]) {
@@ -569,11 +583,19 @@
           }
         });
         if (changed && g === generation) {
-          if (phone.state.until === null) activate(phone, null);
+          globalThis.SosFix?.check(phone);
+          activate(phone, radioUntil(phone));
           drawPhone(phone);
+          if (waiting && phone.state.received != null && phone.state.lateGeoReady != null &&
+              phone.lateGeoUntil != null) attempt(phone);
         }
       }
-    } catch { if (g === generation) failure(); }
+    } catch {
+      if (g === generation) {
+        globalThis.SosFix?.stop("unavailable");
+        failure();
+      }
+    }
   };
 
   window.meshRelay = (enabled, bits, packets, state) => {
@@ -602,11 +624,11 @@
     if (simulation || !canRoute) return;
     if (state === "invalid") {
       pendingOrigin = null;
+      if (session.role === "phone" && !phones[orbitSlot].state) drawPhone(phones[orbitSlot]);
       error("Folosește o adresă HTTPS sau un IP privat cu HTTP, fără cale, cont sau parametri.");
       return;
     }
     if ((state === "configured" || state === "off") && pendingOrigin !== null) {
-      const changed = !!session.origin !== !!pendingOrigin;
       persist({ ...session, origin: pendingOrigin, trialRoute: 0 });
       native.setTrialDepth?.(0);
       pendingOrigin = null;
@@ -614,14 +636,14 @@
       $("mode").textContent = session.origin ? "BLE + IP" : "Bluetooth";
       layout();
       if ($("origin")) $("origin").value = session.origin;
-      if (changed && session.role === "phone" && !phones[orbitSlot].state) {
+      if (session.role === "phone" && !phones[orbitSlot].state) {
         globalThis.SosFix?.close();
         drawPhone(phones[orbitSlot]);
       }
       drawLink();
       tick();
     }
-    if ($("network")) $("network").textContent = ({
+    if ($("network")) $("network").textContent = !session.origin ? "" : ({
       off: "Ruta IP este oprită.", configured: "Adresă salvată. Conexiunea se verifică la trimitere.",
       ready: "Stația IP a răspuns. Confirmările apar separat pe telefon.", retry: "Încă nu avem un răspuns IP valid."
     })[state] || "";
@@ -653,11 +675,22 @@
 
   function attempt(phone) {
     const active = phone.state && phone.state.until !== null;
+    if (phone.state) globalThis.SosFix?.check(phone);
     const packet = phone.outgoing();
-    activate(phone, packet ? phone.state.until : null);
-    if (packet) transmit(phone.slot, phone.slot, packet);
-    else if (active) drawPhone(phone);
+    activate(phone, radioUntil(phone));
+    if (packet) {
+      // Only a supplementary frame requires the live foreground grant.
+      if (packet === phone.state.packet || (geographic() && globalThis.SosFix.check(phone)))
+        transmit(phone.slot, phone.slot, packet);
+    } else if (active) drawPhone(phone);
     timer(phone);
+  }
+
+  function locationChanged(phone, ready) {
+    if (phones[phone.slot] !== phone || !phone.state) return;
+    SosFix.receipt(phone);
+    if (ready) attempt(phone);
+    else activate(phone, radioUntil(phone));
   }
 
   function tick() {
@@ -673,29 +706,35 @@
       return;
     }
     pending[slot] = button.disabled = true;
-    const toggle = geographic() ? $("fixToggle") : null;
-    if (toggle) toggle.disabled = true;
+    const geo = geographic();
+    const controls = geo ? [$("fixToggle"), $("fixChoice")].filter(Boolean) : [];
+    for (const control of controls) control.disabled = true;
     try {
       const reason = Number($("reason" + slot).value);
-      const sent = geographic()
-        ? await phone.sendGeo(reason, SosFix.take(slot))
+      const sent = geo
+        ? await SosFix.send(phone, reason)
         : await phone.send(Number($("place" + slot).value), reason, locate(slot));
       if (sent && phones[slot] === phone) {
         drawPhone(phone);
         attempt(phone);
+        if (geo && activeUntil !== null) SosFix.follow(phone, ready => locationChanged(phone, ready));
         if (orbitSlot === slot) {
           window.scrollTo(0, 0);
           $("orbitTitle").focus({preventScroll: true});
         }
       }
     } catch (problem) {
-      if (phones[slot] === phone) throw problem;
+      if (phones[slot] === phone) {
+        if (geo) SosFix.stop("unavailable");
+        throw problem;
+      }
     } finally {
       pending[slot] = button.disabled = false;
-      if (toggle?.isConnected && !phone.state && phones[slot] === phone) {
+      if (geo && button.isConnected && !phone.state && phones[slot] === phone) {
         // Saving may have failed after the one-time position was consumed.
         // Leave the user free to opt in again without implying a fix remains.
-        toggle.disabled = false;
+        for (const control of controls) control.disabled = false;
+        SosFix.close();
         SosFix.mount(slot);
       }
     }
@@ -711,7 +750,11 @@
       try { Mesh.slotOf(code); } catch (e) { error(e.message); return; }
       return choose("phone", code);
     }
-    if (id === "permission") return configure();
+    if (id === "permission") {
+      if (session.role === "phone" && activeUntil !== null)
+        return native.setActive(orbitSlot, true, activeUntil);
+      return configure();
+    }
     if (id === "optIn") return native.setRelay(!relay);
     if (id === "saveRoute" || id === "removeRoute") {
       if (session.role === "phone" && (busy[orbitSlot] || pendingOrigin !== null)) return;
@@ -721,18 +764,30 @@
         return;
       }
       pendingOrigin = id === "removeRoute" ? "" : $("origin").value.trim();
+      if (session.role === "phone" && !phones[orbitSlot].state) {
+        Orbit.dismiss();
+        globalThis.SosFix?.close();
+        for (const id of ["sos", "alternative", "fixToggle", "fixChoice"]) {
+          if ($(id)) $(id).disabled = true;
+        }
+      }
       native.setRoute(pendingOrigin);
       return;
     }
     if (id === "trialPath") {
-      if ($("trialPath").hidden || session.role !== "phone" || session.origin || busy[orbitSlot]) return;
+      if ($("trialPath").hidden || session.role !== "phone" || session.origin || busy[orbitSlot] || pendingOrigin !== null) return;
+      Orbit.cancelGesture();
+      if (geographic() && !phones[orbitSlot].state) {
+        SosFix.close();
+        SosFix.mount(orbitSlot);
+      }
       persist({ ...session, trialRoute: trialDepth() ? 0 : 3 });
       native.setTrialDepth(trialDepth());
       trialControl();
       return;
     }
     if (id === "backSOS" || id === "nextTrial" || id === "previousReceipt") {
-      if (session.role !== "phone" || busy[orbitSlot] || button.hidden) return;
+      if (session.role !== "phone" || busy[orbitSlot] || pendingOrigin !== null || button.hidden) return;
       const phone = phones[orbitSlot];
       const state = phone.state;
       const next = { ...session };
@@ -757,6 +812,7 @@
         delete next[key];
       }
       persist(next);
+      globalThis.SosFix?.stop();
       activate(phone, null);
       start();
       window.scrollTo(0, 0);
@@ -768,6 +824,7 @@
         ? "Ștergi legătura cu stația și alerta de pe acest telefon? Va fi nevoie de o configurare nouă."
         : "Ștergi datele acestei runde de pe acest dispozitiv?";
       if (!confirm(question)) return;
+      globalThis.SosFix?.close();
       if (canRelay) native.setRelay(false);
       if (canRoute) native.setRoute("");
       localStorage.removeItem(storageKey);
@@ -814,6 +871,7 @@
     if (data.send !== undefined) return sendAlert(phones[Number(data.send)], button);
     if (data.stop !== undefined || data.resume !== undefined) {
       const phone = phones[Number(data.stop ?? data.resume)];
+      globalThis.SosFix?.stop();
       if (data.stop !== undefined) phone.stop();
       else phone.resume();
       drawPhone(phone);
