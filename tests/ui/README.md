@@ -47,7 +47,18 @@ OpenAI Codex a scris în acest proiect probele, controlul Chrome și acest ghid,
 
 ## Un singur punct la SOS
 
-`node --test tests/ui/sos-fix.test.mjs` verifică trimiterea pe Bluetooth, cele două alegeri A/B, refuzul, anularea, expirarea, lipsa unui punct recent, o eroare de salvare și reluarea fără trecere la IP. Pagina și Web Crypto sunt reale. Poziția, puntea Android și transportul sunt simulate.
+Rulează `node --test tests/ui/sos-fix.test.mjs`. Chrome încarcă pagina ambalată din memorie, în profiluri separate. Pagina, gesturile procesate de Chrome și criptarea Web Crypto folosesc codul aplicației. Atingerile, punctele, permisiunile, puntea Android și transportul sunt simulate. Nu se deschide un server.
+
+1. La fiecare probă nouă, telefonul arată **Fără locație**. Apasă **Include locația** doar dacă vrei să adaugi un punct la acest SOS.
+2. **Caut locația…** înseamnă că SOS poate pleca fără punct. **Oprește căutarea** retrage acordul. La **Locație pregătită**, telefonul are un punct pe care îl verifică din nou la trimitere. Îl poți elimina cu **Scoate locația**.
+3. Ține SOS apăsat două secunde sau alege **Trimite în doi pași** și confirmă. Poți trimite oricând. Dacă starea se schimbă în timpul gestului sau în dialog, contează punctul disponibil la trimitere.
+4. Verifică **Locație inclusă la SOS** sau **SOS fără locație**. Acest mesaj descrie conținutul alertei de pe telefon. Urmărește separat primirea la dispecerat și preluarea de către operator. **Reia aceeași alertă** păstrează conținutul inițial.
+
+Proba A/B întrerupe legătura după ambele primiri și preia câte un singur caz. La reconectare, verifică preluarea doar pe telefonul ales, pe rând A și B. Verifică și o confirmare veche după începerea probei următoare. Alte probe acoperă refuzul, ieșirea din prim-plan, expirarea, datele invalide, salvarea eșuată și poziția butoanelor între 320 × 480 și 412 × 892 px, inclusiv 568 × 320 px pe orizontală.
+
+Apelul local `SosFix.lastOutcome()` întoarce doar rezultatul ultimei citiri. Valoarea se șterge la o probă nouă. Un răspuns gol după **Locație pregătită** indică indisponibilitatea la trimitere. Telefonul nu poate deduce cauza exactă din acel răspuns.
+
+Probele din 13 decembrie 2026 folosesc aceleași instrumente și licențe descrise mai sus. OpenAI Codex (GPT-6.3 Astra) a scris în proiect modificările interfeței, probele și acest ghid, cu date fictive și fără dependențe noi. Dialogul sistemului Android, TalkBack, poziția și legătura Bluetooth pe Motorola necesită o probă pe aparat.
 
 ## Orbită
 
