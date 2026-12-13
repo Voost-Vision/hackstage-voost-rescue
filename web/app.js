@@ -118,7 +118,10 @@
       const participant = session.role === "phone" && key === "phone" + orbitSlot;
       const isNew = !session[key];
       persist({ ...session, [key]: value });
-      if (participant) globalThis.TrialLog?.observe(value, isNew ? "send" : "sync");
+      if (participant) {
+        try { globalThis.TrialLog?.observe(value, isNew ? "send" : "sync"); }
+        catch { /* Jurnalul opțional nu poate anula salvarea SOS. */ }
+      }
     };
   }
 

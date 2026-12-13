@@ -21,10 +21,10 @@ function participant(code = Mesh.newCode(0), storage = {}) {
   let state = null, now = start;
   const page = {
     at(ms) { now = start + ms; },
-    data,
+    data, fix: {},
     rows: () => JSON.parse(data.get(key) ?? "[]"),
     reload(previous = state) {
-      const context = { sessionStorage, Date: class extends Date { static now() { return now; } } };
+      const context = { sessionStorage, SosFix: page.fix, Date: class extends Date { static now() { return now; } } };
       script.runInNewContext(context);
       page.log = context.TrialLog;
       state = previous;
@@ -39,6 +39,59 @@ function participant(code = Mesh.newCode(0), storage = {}) {
   page.reload();
   return page;
 }
+
+test("Fiecare SOS are propriul rezultat, chiar în aceeași milisecundă. Se păstrează doar valori cunoscute", () => {
+  const page = participant();
+  const state = { sent: start, received: null, taken: null, until: start + 120000, stops: [], place: null, geo: null };
+  page.log.observe({ ...state, place: 1 }, "send");
+  const [legacy] = page.rows();
+  const expected = [legacy];
+  function send(outcome) {
+    page.log.observe(state, "send");
+    expected.push({ ...legacy, n: expected.length + 1, fixOutcome: outcome });
+  }
+  send("unknown"); // Gazdă fără lastOutcome.
+  for (const reason of ["off", "cancelled", "preparing", "denied", "expired", "unavailable", "invalid"]) {
+    page.fix.lastOutcome = () => reason;
+    send(reason);
+  }
+  for (const value of ["included", "__proto__", "toString", "mesaj liber", ["off"], { lat: 12, lon: 34 }]) {
+    page.fix.lastOutcome = () => value;
+    send("unknown");
+  }
+  page.fix.lastOutcome = () => { throw Error("Diagnostic indisponibil"); };
+  send("unknown");
+  page.fix.lastOutcome = () => "denied";
+  page.log.observe({ ...state, place: 1 }, "send");
+  expected.push({ ...legacy, n: expected.length + 1 });
+  page.reload();
+  assert.deepEqual(page.rows(), expected);
+  assert.deepEqual([...page.data.keys()], [key]);
+  page.log.reset();
+  page.reload();
+  assert.equal(page.data.size, 0);
+});
+
+test("La sincronizare, jurnalul vechi rămâne lizibil și nicio alertă nu moștenește motivul curent", () => {
+  const page = participant();
+  const state = { sent: start, received: null, taken: null, until: start + 120000, stops: [] };
+  page.log.observe(state, "send");
+  const [legacy] = page.rows();
+  let reads = 0;
+  page.fix.lastOutcome = () => { reads++; return "expired"; };
+  const geo = { ...state, place: null, geo: null };
+  page.reload(geo);
+  page.log.observe({ ...geo, received: start });
+  assert.deepEqual(page.rows(), [{ ...legacy, received: start }]);
+  // Sesiune nouă. Gazda a șters punctul din starea salvată pe disc.
+  page.data.clear();
+  page.reload({ ...geo, hadFix: true });
+  assert.deepEqual(page.rows(), [{ ...legacy, fixOutcome: "included" }]);
+  page.data.clear();
+  page.reload(geo);
+  assert.deepEqual(page.rows(), [{ ...legacy, fixOutcome: "unknown" }]);
+  assert.equal(reads, 0);
+});
 
 for (const chosen of [0, 1]) {
   test("Preluare exclusiv pe " + (chosen ? "B" : "A") + ", după revenirea legăturii", async () => {
@@ -212,6 +265,8 @@ test("Date deteriorate, câmpuri străine sau evenimente inventate nu se propag�
   page.log.observe(state, "send");
   const [row] = page.rows();
   for (const raw of ["{", "x".repeat(40000), JSON.stringify([{ ...row, taken: start }]),
+    JSON.stringify([{ ...row, fixOutcome: "constructor" }]), JSON.stringify([{ ...row, fixOutcome: ["denied"] }]),
+    JSON.stringify([{ ...row, fixOutcome: "expired", geo: {} }]),
     JSON.stringify([{ ...row, note: "conținut" }]), JSON.stringify([{ ...row, events: [["text", start]] }])]) {
     page.data.set(key, raw);
     page.reload();

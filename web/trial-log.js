@@ -15,6 +15,18 @@ globalThis.TrialLog = (() => {
     timeout: "Termen expirat · fără confirmare",
     timeoutReceived: "Termen expirat · fără preluare confirmată"
   };
+  const fixLabels = {
+    included: "Locație inclusă în SOS",
+    off: "SOS fără locație · opțiunea era oprită",
+    cancelled: "SOS fără locație · ai renunțat la partajare",
+    preparing: "SOS fără locație · telefonul încă o căuta",
+    denied: "SOS fără locație · permisiune refuzată",
+    expired: "SOS fără locație · poziția expirase",
+    unavailable: "SOS fără locație · poziție indisponibilă",
+    invalid: "SOS fără locație · date de poziție nevalide",
+    unknown: "SOS fără locație · motiv necunoscut"
+  };
+  const validFixOutcome = value => typeof value === "string" && Object.prototype.hasOwnProperty.call(fixLabels, value);
   let rows;
   let warning = "";
   let panel, heading, body;
@@ -28,7 +40,9 @@ globalThis.TrialLog = (() => {
   }
 
   function validRow(row) {
-    return row && Object.keys(row).length === 10 && validTimes(row) &&
+    const hasOutcome = row && Object.prototype.hasOwnProperty.call(row, "fixOutcome");
+    return row && Object.keys(row).length === (hasOutcome ? 11 : 10) &&
+      (!hasOutcome || validFixOutcome(row.fixOutcome)) && validTimes(row) &&
       Number.isSafeInteger(row.n) && row.n > 0 && row.n < Number.MAX_SAFE_INTEGER &&
       Number.isSafeInteger(row.stopCount) && row.stopCount >= 0 &&
       typeof row.trimmed === "boolean" && typeof row.lateReceipt === "boolean" &&
@@ -86,6 +100,18 @@ globalThis.TrialLog = (() => {
     row.events.push([kind, at]);
   }
 
+  function fixOutcome(state, event) {
+    // Telefonul știe dacă pachetul a inclus punctul, inclusiv după reîncărcare.
+    if (state.geo || state.hadFix === true) return "included";
+    if (event === "send") {
+      try {
+        const outcome = globalThis.SosFix?.lastOutcome?.();
+        if (validFixOutcome(outcome) && outcome !== "included") return outcome;
+      } catch { /* Păstrăm proba chiar dacă motivul lipsește. */ }
+    }
+    return "unknown";
+  }
+
   function observe(state, event = "sync") {
     try {
       load();
@@ -128,6 +154,8 @@ globalThis.TrialLog = (() => {
         lateReceipt: !!old?.lateReceipt || (late && old.received === null && received !== null),
         lateTake: late && taken !== null
       };
+      if (old?.fixOutcome) row.fixOutcome = old.fixOutcome;
+      else if (!old && state.place === null) row.fixOutcome = fixOutcome(state, event);
       for (let i = Math.max(old?.stopCount ?? 0, stops.length - eventLimit); i < stops.length; i++) {
         const stop = stops[i];
         if (!time(stop.at) || stop.at < sent || typeof stop.received !== "boolean") return;
@@ -168,6 +196,7 @@ globalThis.TrialLog = (() => {
     const date = new Date(sent);
     card.append(element("h3", "Proba " + row.n + " · " + pad(date.getDate()) + "." + pad(date.getMonth() + 1)),
       element("p", "Trimitere · " + clock(sent), "stamp"));
+    if (row.fixOutcome) card.append(element("p", "Pe telefon · " + fixLabels[row.fixOutcome], "fine"));
     function line(label, at, tag = "p") {
       card.append(element(tag, label + " · " + clock(at) + " (+" + seconds(at - sent) + ")", "stamp"));
     }
