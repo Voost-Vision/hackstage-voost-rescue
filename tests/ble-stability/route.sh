@@ -16,6 +16,11 @@ if [[ -n ${BLE_CENTRAL_REF:-} ]]; then
     git show "$ref:android/src/Central.java" > "$central"
     echo "Central.java din $ref"
 fi
+if [[ -n ${BLE_MESH_REF:-} ]]; then
+    ref=$(git rev-parse --verify --end-of-options "$BLE_MESH_REF^{commit}")
+    git show "$ref:web/mesh.js" > "$tmp/mesh.js"
+    echo "mesh.js din $ref"
+fi
 
 chain=../../chain/tests
 (cd "$chain/central-resume" && node doubles.cjs "$tmp")

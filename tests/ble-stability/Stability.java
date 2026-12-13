@@ -407,9 +407,11 @@ public final class Stability implements Radio.Events {
 
     private void coldAlternative() throws Exception {
         Gatt stale = link;
-        SystemClock.advance(5000);
-        phone.onServicesDiscovered(link, 1);
-        scanAfter(3000);
+        phone.onServicesDiscovered(link, 0);
+        assert link.descriptor;
+        // A subscription error must not trigger the discovery offset.
+        phone.onDescriptorWrite(link, link.service.rx.cccd, 1);
+        scanAfter(7000);
         hear(first); // known, retained as a fallback
         scanner.active.onScanResult(1, new ScanResult(second, ROOT, -75));
         SystemClock.advance(180);
@@ -419,9 +421,17 @@ public final class Stability implements Radio.Events {
         SystemClock.advance(1);
         connect(first);
         phone.onServicesDiscovered(stale, 0);
+        assert link.calls == 0;
+        // The fresh alternative did not consume the one cold rescan.
+        SystemClock.advance(5000);
+        phone.onServicesDiscovered(link, 1);
+        scanAfter(2500);
+        Peer fresh = new Peer();
+        hear(fresh);
+        connect(fresh);
         assert register();
         SystemClock.advance(10000);
-        assert scanner.starts.size() == 2 && !link.closed;
+        assert scanner.starts.size() == 3 && !link.closed;
         phone.close();
     }
 

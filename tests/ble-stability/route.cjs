@@ -5,11 +5,12 @@ const { spawn } = require("node:child_process");
 const { once } = require("node:events");
 const { createInterface } = require("node:readline");
 const { test } = require("node:test");
-require("../../web/mesh.js");
 
 const ids = "AB";
 const slots = [0, 1];
 const build = process.env.BLE_ROUTE;
+require(process.env.BLE_MESH_REF ? build + "/mesh.js" : "../../web/mesh.js");
+const coldWindowMs = 30000;
 // Count characteristic submissions on the selected phone, starting at registration.
 const trials = {
   normal: 0, register: 1, sos: 4, position: 8, alternating: 16,
@@ -33,7 +34,7 @@ async function exercise(t, chosen, mode, { restart = false, cold = false, skew =
   });
 
   let time = 0, decision, firstReceipt, resumed;
-  const fixes = [], readyAt = [2300, 2000];
+  const fixes = [], readyAt = [2300, 2000], deliveryUntil = [];
   const now = () => time;
   const codes = slots.map(s => Mesh.newCode(s));
   const phones = codes.map(c => new Mesh.Phone(c, null, undefined, now));
@@ -52,7 +53,7 @@ async function exercise(t, chosen, mode, { restart = false, cold = false, skew =
       if (!packet) continue;
       if (cold && packet !== phones[s].state.packet) {
         assert.notEqual(phones[s].state.received, null);
-        assert.ok(time < Mesh.lateGeoWindowMs);
+        assert.ok(time < deliveryUntil[s]);
       }
       next[s] = time + 1500;
       sent.set(packet, s);
@@ -113,9 +114,11 @@ async function exercise(t, chosen, mode, { restart = false, cold = false, skew =
         if (time === readyAt[s]) {
           const point = { lat: 1 + s, lon: -2, accuracy: 10, ageMs: 100 };
           assert.ok(await phones[s].addLateGeo(point));
+          deliveryUntil[s] = phones[s].lateGeoUntil;
+          assert.ok(deliveryUntil[s] >= coldWindowMs);
           assert.equal(await phones[s].addLateGeo({ ...point, lat: 3 }), false);
         }
-        if (time === Mesh.lateGeoWindowMs) assert.equal(phones[s].lateGeoUntil, null);
+        if (time === deliveryUntil[s]) assert.equal(phones[s].lateGeoUntil, null);
       }
     } else if (selected.state.received !== null && !firstReceipt) {
       firstReceipt = time;
@@ -204,22 +207,23 @@ async function exercise(t, chosen, mode, { restart = false, cold = false, skew =
   }
   if (cold) {
     assert.ok(p.taken > decision && (solo || last[1 - chosen] > p.taken));
-    // Three 5 s failures must leave time for B's point and its receipt.
-    // A longer outage must never release the expired point.
-    const expired = mode === "outage";
-    assert.equal(sent.size, active.length * (expired ? 1 : 2));
+    // Measure cold recovery against a fixed 30 s target even when the
+    // endpoint allows a prepared point to remain active for longer.
     for (const s of active) {
       const entry = record(s), state = phones[s].state;
+      if (mode === "outage") assert.ok(entry.received >= coldWindowMs);
+      const expired = mode === "outage" && entry.received >= deliveryUntil[s];
+      assert.equal([...sent.values()].filter(slot => slot === s).length, expired ? 1 : 2);
       assert.equal(entry.geo, null);
       if (expired) {
-        assert.ok(entry.received >= Mesh.lateGeoWindowMs);
         assert.equal(entry.lateGeo, undefined);
         assert.equal(state.lateGeoConfirmed, undefined);
       } else {
         assert.deepEqual(entry.lateGeo, { lat: 1 + s, lon: -2, accuracy: 10.1, ageMs: 100, delayMs: readyAt[s] });
         assert.equal(entry.lateGeoId, state.lateGeoId);
         assert.ok(state.received < fixes[s] && fixes[s] < state.lateGeoConfirmed);
-        assert.ok(state.lateGeoConfirmed < Mesh.lateGeoWindowMs);
+        assert.ok(state.lateGeoConfirmed < deliveryUntil[s]);
+        if (mode !== "outage") assert.ok(state.lateGeoConfirmed < coldWindowMs);
       }
     }
     return;
