@@ -337,10 +337,10 @@ public final class MainActivity extends Activity implements RelayService.Observe
         @JavascriptInterface public synchronized void setActive(int slot, boolean enabled, double until) {
             if (retired) return;
             fixAction = null;
-            fix.radio(slot, enabled && until > System.currentTimeMillis());
+            long deadline = fix.radio(slot, enabled ? (long) until : 0);
             post(() -> {
                 if (slot != role || slot < 0 || slot >= Frame.DESK) return;
-                activeUntil = enabled ? (long) until : 0;
+                activeUntil = deadline;
                 if (activeUntil > System.currentTimeMillis()) startRadio(true);
                 else stopRadio();
             });

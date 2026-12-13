@@ -99,18 +99,22 @@ final class PhoneFix {
         return attempt.send();
     }
 
-    // Both initial transmission and acceptance may change the BLE deadline.
-    // Neither grants permission nor moves the location deadline.
-    void radio(int slot, boolean enabled) {
+    // Taking the case can shorten BLE to the search window. Sealing the
+    // point may restore the original end, never start another 120 seconds.
+    long radio(int slot, long until) {
         Attempt attempt = current.get();
-        if (attempt == null) return;
-        if (enabled && attempt.slot == slot && attempt.sent()) attempt.radio = true;
-        else cancel();
+        if (attempt == null) return until;
+        if (until <= System.currentTimeMillis() || attempt.slot != slot || !attempt.sent()) {
+            cancel();
+            return until;
+        }
+        if (attempt.radioLimit == 0) attempt.radioLimit = until;
+        return Math.min(until, attempt.radioLimit);
     }
 
     void follow(int slot, int token) {
         Attempt attempt = matching(slot, token);
-        if (attempt == null || !attempt.sent() || !attempt.radio) {
+        if (attempt == null || !attempt.sent() || attempt.radioLimit == 0) {
             host.runOnUiThread(() -> host.sosFixStatus(slot, token, "unavailable"));
             return;
         }
@@ -162,7 +166,7 @@ final class PhoneFix {
 
     void radioDialog() {
         Attempt attempt = current.get();
-        if (attempt == null || !attempt.sent() || !attempt.radio) return;
+        if (attempt == null || !attempt.sent() || attempt.radioLimit == 0) return;
         // Keep only this SOS's deadline and, if already available, its first
         // unread point. Detach the providers before Android can pause us.
         attempt.suspended = true;
@@ -241,8 +245,8 @@ final class PhoneFix {
         volatile long deadline;
         volatile int token;
         long holdUntil, gestureDeadline;
-        volatile long sentAt;
-        volatile boolean radio, following, frozen, consumed, suspended;
+        volatile long sentAt, radioLimit;
+        volatile boolean following, frozen, consumed, suspended;
         final Handler timer = new Handler(Looper.getMainLooper());
         final ArrayList<Point> points = new ArrayList<>();
         final Runnable refresh = this::refresh;

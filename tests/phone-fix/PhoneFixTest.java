@@ -12,8 +12,11 @@ import android.os.SystemClock;
 import android.webkit.JsResult;
 import android.webkit.WebView;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 
 public final class PhoneFixTest {
     private final MainActivity host = new MainActivity();
@@ -614,7 +617,15 @@ public final class PhoneFixTest {
     private String send() { return (String) call("takeSosFix", slot, token); }
     private String late() { return (String) call("takeLateFix", slot, token); }
     private boolean active() { return (boolean) call("isSosFixActive", slot, token); }
+    private void sendLate() { call("sendLateFix", slot, token, "late"); }
     private void radioOn(int ms) { call("setActive", slot, true, System.currentTimeMillis() + (double) ms); }
+    private long radioDeadline() {
+        try {
+            Field field = MainActivity.class.getDeclaredField("activeUntil");
+            field.setAccessible(true);
+            return field.getLong(host);
+        } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
+    }
     private void follow() {
         radioOn(120_000);
         call("followSosFix", slot, token);
@@ -840,6 +851,150 @@ public final class PhoneFixTest {
         t.follow();
         SystemClock.advance(30_001);
         assert t.host.gps.accesses == reads;
+        t.empty();
+    }
+
+    private static void retryLimits() {
+        PhoneFixTest t = isolated(1, "gps");
+        t.sendWithoutPoint();
+        long until = t.radioDeadline();
+        t.call("setActive", t.slot, true, (double) until - 90_000); // Taken before the point.
+        assert t.radioDeadline() == until - 90_000;
+        SystemClock.advance(29_999);
+        LocationListener previous = t.host.gps.listeners.get("gps");
+        Pending pending = t.host.gps.singles.get("gps");
+        previous.onLocationChanged(new Location());
+        t.sosState("ready");
+        t.sendLate(); // A notification alone does not grant retries.
+        assert Central.sends == 0;
+        assert t.late().contains("\"ageMs\":0") && t.late().isEmpty();
+        t.empty();
+        Map<String, Integer> operations = new HashMap<>(t.host.gps.attempts);
+        t.call("setActive", t.slot, true, (double) until); // The page sealed the frame.
+        assert t.radioDeadline() == until && Central.starts == 1;
+        t.sendLate();
+        assert Central.sends == 1;
+        SystemClock.advance(1);
+        t.sendLate();
+        assert Central.sends == 2 && t.active();
+        previous.onLocationChanged(new Location());
+        previous.onProviderDisabled("gps");
+        pending.deliver(new Location());
+        t.call("followSosFix", t.slot, t.token);
+        t.call("sendLateFix", 0, t.token, "wrong slot");
+        t.call("sendLateFix", t.slot, t.token + 1, "wrong token");
+        assert Central.sends == 2 && t.late().isEmpty();
+        SystemClock.advance(89_999);
+        t.call("setActive", t.slot, true, (double) until + 90_000);
+        assert t.radioDeadline() == until : "BLE prelungit după termenul SOS";
+        t.sendLate();
+        assert Central.sends == 3 && t.active();
+        t.host.defer = true;
+        t.sendLate();
+        SystemClock.now += 1_000_000L; // Queue and expiration callback both delayed.
+        t.host.drain();
+        t.sendLate();
+        assert Central.sends == 3 && !t.active() && t.late().isEmpty();
+        SystemClock.advance(0);
+        t.sosState("expired");
+        assert operations.equals(t.host.gps.attempts) && t.host.request == -1;
+        t.empty();
+    }
+
+    private static void unreadLimits() {
+        for (String phase : new String[]{"waiting", "queued", "ready"}) {
+            PhoneFixTest t = isolated(0, "gps");
+            t.sendWithoutPoint();
+            SystemClock.advance(29_999);
+            LocationListener listener = t.host.gps.listeners.get("gps");
+            t.host.defer = phase.equals("queued");
+            Location sample = new Location();
+            if (!phase.equals("waiting")) listener.onLocationChanged(sample);
+            if (phase.equals("ready")) t.sosState("ready");
+            SystemClock.now += 1_000_000L;
+            listener.onLocationChanged(sample);
+            assert t.late().isEmpty() && !t.active() : phase;
+            t.host.drain();
+            SystemClock.advance(0);
+            t.sosState("expired");
+            t.radioOn(120_000);
+            t.sendLate();
+            assert !t.active() && Central.sends == 0;
+            t.empty();
+            t.host.onDestroy();
+        }
+    }
+
+    private static void revokeAfterRead() {
+        for (String end : new String[]{"coarse", "fine", "off", "cancel", "pause", "stop", "role",
+                "route", "radio", "reload", "destroy"}) {
+            PhoneFixTest t = participant(0);
+            t.host.grants.add("coarse");
+            if (!end.equals("coarse")) t.host.grants.add("fine");
+            t.sendWithoutPoint();
+            SystemClock.advance(1);
+            t.host.gps.emit("gps", new Location());
+            assert !t.late().isEmpty();
+            SystemClock.advance(49_999);
+            int sends = Central.sends;
+            int reads = t.host.gps.accesses;
+            t.host.defer = true;
+            t.sendLate();
+            assert t.host.tasks.size() == 1;
+            switch (end) {
+                case "fine": t.host.grants.remove("fine"); break;
+                case "coarse": t.host.grants.remove("coarse"); break;
+                case "off": t.host.gps.enabled = false; break;
+                case "cancel": t.call("cancelFix"); break;
+                case "pause": t.host.onPause(); t.host.onResume(); break;
+                case "stop": t.host.onPause(); t.host.onStop(); t.host.onStart(); t.host.onResume(); break;
+                case "role": t.call("configure", 1); break;
+                case "route": t.call("setRoute", "https://desk.invalid"); break;
+                case "radio": t.call("setActive", t.slot, false, 0d); break;
+                case "reload": t.page.loadUrl(t.page.url); break;
+                case "destroy": t.host.onDestroy(); break;
+            }
+            t.host.drain();
+            if (end.equals("fine") || end.equals("coarse")) t.sosState("denied");
+            if (end.equals("off")) t.sosState("unavailable");
+            t.host.grants.addAll(Arrays.asList("coarse", "fine"));
+            t.host.gps.enabled = true;
+            if (end.equals("route")) t.call("setRoute", "");
+            if (end.equals("role")) t.call("configure", 0);
+            t.radioOn(120_000);
+            t.sendLate();
+            assert !t.active() && t.late().isEmpty() && Central.sends == sends : end;
+            assert t.host.gps.accesses == reads;
+            if (!end.equals("destroy")) {
+                t.call("send", 0, 0, "base");
+                assert Central.sends == sends + 1 : end;
+                t.host.onDestroy();
+            }
+            t.empty();
+        }
+    }
+
+    private static void queuedSession() {
+        PhoneFixTest t = isolated(0, "gps");
+        t.sendWithoutPoint();
+        SystemClock.advance(5);
+        t.host.gps.emit("gps", new Location());
+        assert !t.late().isEmpty();
+        t.host.defer = true;
+        t.sendLate();
+        t.host.defer = false;
+        t.call("cancelFix");
+        t.call("setActive", 0, false, 0d);
+        t.token--; // Same bridge, slot and token. Only the native attempt differs.
+        t.sendWithoutPoint();
+        SystemClock.advance(5);
+        t.host.gps.emit("gps", new Location());
+        assert !t.late().isEmpty();
+        t.host.drain();
+        assert t.active() && Central.sends == 0;
+        t.sendLate();
+        assert Central.sends == 1;
+        t.host.onDestroy();
         t.empty();
     }
 
@@ -1621,6 +1776,10 @@ public final class PhoneFixTest {
                 case "outage": outage(false); return;
                 case "queuedOutage": outage(true); return;
                 case "budget": budget(); return;
+                case "retryLimits": retryLimits(); return;
+                case "unreadLimits": unreadLimits(); return;
+                case "revokeAfterRead": revokeAfterRead(); return;
+                case "queuedSession": queuedSession(); return;
                 case "revokeDuringRetry": revokeDuringRetry(); return;
                 case "networkSingle":
                 case "singleDuration":
