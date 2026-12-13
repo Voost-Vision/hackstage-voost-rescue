@@ -17,6 +17,9 @@ test("Participant Android cu servicii și WebView simulate", async t => {
       "o singură revenire automată la pagina locală"), () => run(api, "renderer"));
   }
   const scenarios = {
+    rendererFix:"închiderea gestului, citirii și completării la pierderea paginii",
+    rendererDialog:"pagina dispare în primul dialog Bluetooth sau de locație, în ambele ordini",
+    rendererRadio:"o singură sesiune după revenire, fără evenimente BLE, IP sau apeluri vechi",
     interval:"a doua poziție după doar 100 ms",
     busy:"punct primit cu 1 ms înainte de SOS, interfață ocupată",
     cache:"memoria Android se actualizează în timpul gestului",

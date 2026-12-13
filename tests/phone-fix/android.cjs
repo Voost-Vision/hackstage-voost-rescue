@@ -274,6 +274,7 @@ module.exports = dir => {
     public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){return null;}
   }`);
   web(`class WebView {
+    public static boolean finishLoad=true;
     public WebViewClient client;
     public WebChromeClient chrome;
     public android.view.ViewGroup parent;
@@ -292,7 +293,10 @@ module.exports = dir => {
     public void setBlockNetworkLoads(boolean b){assert b;blocked=b;}
     public void setWebViewClient(WebViewClient c){client=c;} public void setWebChromeClient(WebChromeClient c){chrome=c;}
     public void addJavascriptInterface(Object b,String name){assert name.equals("Voost");bridge=b;}
-    public void loadUrl(String s){url=s;client.onPageStarted(this,s,null);client.onPageFinished(this,s);}
+    public void loadUrl(String s){
+      url=s;client.onPageStarted(this,s,null);
+      if(finishLoad)client.onPageFinished(this,s);
+    }
     public String getUrl(){assert !destroyed;return url;}
     public android.view.ViewGroup getParent(){return parent;}
     public void destroy(){assert parent==null && !destroyed;destroyed=true;}
@@ -316,21 +320,24 @@ module.exports = dir => {
 
   local(`class RelayService {
     interface Observer {void relay(boolean enabled,int mask,int count,String state);void route(String state);}
+    static int changes;
     static boolean enabled(MainActivity h){return false;} static void listen(Observer o){}
-    static void detach(Observer o){} static void configure(MainActivity h,boolean b,String origin){}
+    static void detach(Observer o){} static void configure(MainActivity h,boolean b,String origin){changes++;}
   }`);
   local(`class NetworkRoute {
     interface Listener {void reply(int slot,String packet);void status(String state);}
-    static int starts;
-    NetworkRoute(String origin,Listener l){starts++;}
-    static boolean valid(String value){return true;} void close(){}
+    static int starts,open;
+    static Listener listener;
+    NetworkRoute(String origin,Listener l){listener=l;starts++;open++;}
+    static boolean valid(String value){return true;} void close(){open--;}
     void send(int slot,String packet){throw new AssertionError();}
   }`);
   local(`class Central {
-    static int starts, sends;
-    Central(MainActivity h,int role,Radio.Events events){}
-    void start(){starts++;} void close(){} void requireDeskPath(int depth){}
-    void confirmed(int slot,String packet){} void send(int port,int slot,String packet){sends++;}
+    static int starts, sends, confirms, open;
+    static Radio.Events events;
+    Central(MainActivity h,int role,Radio.Events listener){events=listener;}
+    void start(){starts++;open++;} void close(){open--;} void requireDeskPath(int depth){}
+    void confirmed(int slot,String packet){confirms++;} void send(int port,int slot,String packet){sends++;}
   }`);
   return sources;
 };

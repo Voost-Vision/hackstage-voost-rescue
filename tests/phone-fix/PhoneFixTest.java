@@ -1176,6 +1176,20 @@ public final class PhoneFixTest {
             t.host.onDestroy();
             return;
         }
+        MainActivity startup = new MainActivity();
+        WebView.finishLoad = false;
+        startup.onCreate(null);
+        WebView loading = startup.contentView;
+        assert loading.marker == null;
+        assert loading.client.onRenderProcessGone(loading, null) : "Renderer pierdut la pornire";
+        WebView.finishLoad = true;
+        startup.onStart();
+        startup.onResume();
+        SystemClock.advance(0);
+        assert loading.destroyed && startup.pages == 2 && startup.contentView.marker != null;
+        assert startup.request == -1 && startup.gps.accesses == 0;
+        startup.onDestroy();
+
         assert t.page.chrome.onJsConfirm(t.page, t.page.url, "reset", new JsResult() {
             @Override public void confirm() { throw new AssertionError("Resetare veche"); }
         });
@@ -1196,8 +1210,11 @@ public final class PhoneFixTest {
         assert t.page.destroyed && t.host.pages == 2 && t.host.retry != null;
         t.host.retry.performClick();
         assert t.host.pages == 3 && t.host.contentView.url.equals(old.url);
+        WebView manual = t.host.contentView;
+        assert manual.client.onRenderProcessGone(manual, null);
+        SystemClock.advance(120_000);
+        assert t.host.pages == 3 && t.host.retry != null && manual.destroyed;
         t.host.onDestroy();
-        assert t.host.contentView.destroyed;
 
         PhoneFixTest closing = participant(1);
         assert closing.page.client.onRenderProcessGone(closing.page, null);
@@ -1205,6 +1222,132 @@ public final class PhoneFixTest {
         SystemClock.advance(0);
         assert closing.host.pages == 1;
         assert Central.starts == 0 && NetworkRoute.starts == 0;
+    }
+
+    private static void rendererFix() {
+        for (String phase : new String[]{"hold", "search", "queued", "ready", "read"}) {
+            PhoneFixTest t = participant(0);
+            t.host.grants.add("fine");
+            t.begin("hold");
+            LocationListener listener = t.host.gps.listeners.get("gps");
+            Pending single = t.host.gps.singles.get("fused");
+            if (!phase.equals("hold")) {
+                SystemClock.advance(2000);
+                assert t.send().isEmpty();
+                t.follow();
+                assert t.active();
+                SystemClock.advance(1);
+                if (!phase.equals("search")) {
+                    t.host.defer = phase.equals("queued");
+                    listener.onLocationChanged(new Location());
+                    t.host.defer = false;
+                    if (phase.equals("read")) assert !t.late().isEmpty();
+                }
+            }
+            int accesses = t.host.gps.accesses;
+            WebView old = t.recover();
+            t.empty();
+            assert Central.open == 0 && t.host.request == -1;
+            assert !t.active() && t.late().isEmpty() && t.send().isEmpty();
+            t.call("beginSosFix", 0, t.token); // No gesture on the new page.
+            call(old, "fixInput", t.page.marker, "confirm");
+            call(old, "beginSosFix", 0, t.token);
+            t.host.drain();
+            assert t.host.gps.accesses == accesses && t.page.states.isEmpty() : phase;
+
+            // Deliberately reuse the token. Neither the old bridge nor an
+            // Android delivery to its listener can touch this new gesture.
+            t.input("confirm");
+            old.client.onPageStarted(old, old.url, null);
+            old.client.doUpdateVisitedHistory(old, old.url, true);
+            call(old, "cancelFix");
+            t.call("beginSosFix", 0, t.token);
+            call(old, "cancelSosFix", t.token);
+            assert t.send().isEmpty();
+            t.follow();
+            SystemClock.advance(1);
+            assert t.active() && !(boolean)call(old, "isSosFixActive", 0, t.token);
+            single.deliver(new Location());
+            listener.onLocationChanged(new Location());
+            assert t.late().isEmpty();
+            t.host.gps.emit("gps", new Location());
+            assert call(old, "takeLateFix", 0, t.token).equals("");
+            assert !t.late().isEmpty();
+            t.host.onDestroy();
+            t.empty();
+        }
+    }
+
+    private static void rendererDialog() {
+        for (boolean bluetooth : new boolean[]{true, false}) {
+            for (boolean resumeFirst : new boolean[]{true, false}) {
+                PhoneFixTest t = bluetooth ? new PhoneFixTest(1) : participant(1);
+                if (bluetooth) t.host.grants.add("fine");
+                t.begin("confirm");
+                assert t.send().isEmpty();
+                t.follow();
+                assert t.host.request == (bluetooth ? 10 : PhoneFix.REQUEST);
+                t.host.onPause();
+                int reads = t.host.gps.accesses;
+                WebView old = t.recover();
+                t.radioOn(120_000); // Restored base alert, no follow-up.
+                if (resumeFirst) t.host.onResume();
+                if (bluetooth) t.answer("scan", "connect");
+                else t.answer("coarse");
+                if (!resumeFirst) t.host.onResume();
+                call(old, "followSosFix", t.slot, t.token);
+                SystemClock.advance(30_001);
+                assert t.host.request == -1 && t.host.gps.accesses == reads;
+                assert t.page.states.isEmpty() && !t.active() && t.late().isEmpty();
+                assert Central.open == 1;
+                t.empty();
+                t.host.onDestroy();
+                assert Central.open == 0;
+            }
+        }
+    }
+
+    private static void rendererRadio() {
+        PhoneFixTest t = participant(0);
+        t.call("setRoute", "https://desk.invalid");
+        t.radioOn(120_000);
+        assert Central.open == 1 && NetworkRoute.open == 1;
+        Radio.Events oldRadio = Central.events;
+        NetworkRoute.Listener oldRoute = NetworkRoute.listener;
+        t.host.defer = true;
+        t.call("send", 0, 0, "queued");
+        t.call("confirmed", 0, "queued");
+        t.call("setRelay", false);
+        t.call("setActive", 0, false, 0d);
+        t.call("configureProbe", true, 1);
+        oldRadio.packet(0, 0, "queued");
+        oldRoute.reply(0, "queued");
+        t.host.defer = false;
+        WebView old = t.recover();
+        assert Central.open == 0 && NetworkRoute.open == 0;
+        t.radioOn(120_000);
+        assert Central.starts == 2 && Central.open == 1 && NetworkRoute.open == 0;
+        int scripts = t.page.scripts.size();
+        t.host.drain();
+        call(old, "configure", Frame.DESK);
+        call(old, "setRoute", "https://desk.invalid");
+        call(old, "setTrialDepth", 3);
+        call(old, "setActive", 0, true, System.currentTimeMillis() + 120_000d);
+        call(old, "send", 0, 0, "old");
+        oldRadio.status(1, 0, "ready");
+        oldRadio.signal(-45);
+        oldRadio.packet(0, 0, "old");
+        oldRoute.reply(0, "old");
+        oldRoute.status("ready");
+        assert t.page.scripts.size() == scripts;
+        assert Central.sends == 0 && Central.confirms == 0 && RelayService.changes == 0;
+        assert Central.starts == 2 && Central.open == 1 && NetworkRoute.starts == 1;
+        t.call("send", 0, 0, "original");
+        assert Central.sends == 1;
+        Central.events.packet(0, 0, "current");
+        assert t.page.scripts.get(scripts).equals("window.meshFrame?.(0,0,'current','ble')");
+        t.host.onDestroy();
+        assert Central.open == 0 && NetworkRoute.open == 0;
     }
 
     public static void main(String[] args) {
@@ -1231,6 +1374,9 @@ public final class PhoneFixTest {
                 case "revoke": revoke(); return;
                 case "edge": edge(); return;
                 case "renderer": renderer(); return;
+                case "rendererFix": rendererFix(); return;
+                case "rendererDialog": rendererDialog(); return;
+                case "rendererRadio": rendererRadio(); return;
                 case "script": System.out.print(new PhoneFixTest(0).page.capture); return;
                 default: throw new AssertionError(args[1]);
             }
