@@ -79,6 +79,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private long nextSample;
     private int requiredDepth;
     private byte[] afterSubscribe;
+    private String phoneRequest;
     private final String[] requests = new String[Frame.DESK];
     private final long[] firstSend = new long[Frame.DESK], lastSend = new long[Frame.DESK];
     private boolean renewed;
@@ -699,10 +700,17 @@ final class Central extends BluetoothGattCallback implements Closeable {
 
     private void write(byte[] value) {
         if (value == null) return;
-        String packet = channel.startingPacket();
-        if (choice != null && packet != null) {
+        String request = channel.startingPacket();
+        if (choice != null && request != null) {
+            // The automatic phone owns one alert per session. Its SOS and
+            // optional fix share the same route and authenticated replies.
+            // Use the first frame only as a key, never for the actual write.
+            if (choice.automatic()) {
+                if (phoneRequest == null) phoneRequest = request;
+                request = phoneRequest;
+            }
             long now = SystemClock.uptimeMillis();
-            if (choice.beginRequest(packet, now)) stopScan();
+            if (choice.beginRequest(request, now)) stopScan();
             else if (choice.needsSearch(now)) scan(true);
             if (channel == null) return;
             // Give previously missed peers time to yield to a new one.
@@ -714,8 +722,8 @@ final class Central extends BluetoothGattCallback implements Closeable {
                 return;
             }
         }
-        if (packet != null && ((choice != null && choice.automatic()) || (route != null && route.mode == 0x72))
-                && repairReturn(channel.current().slot, packet, value)) return;
+        if (request != null && ((choice != null && choice.automatic()) || (route != null && route.mode == 0x72))
+                && repairReturn(channel.current().slot, request, value)) return;
         writeFragment(value);
     }
 
@@ -823,6 +831,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
         if (watch != null) worker.removeCallbacks(watch);
         watch = null;
         afterSubscribe = null;
+        phoneRequest = null;
         Arrays.fill(requests, null);
         renewed = false;
         nextShortcut = 0;

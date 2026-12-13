@@ -42,6 +42,33 @@ Cele 40 de eșecuri inițiale includ 12 reveniri abia la trafic, 8 runde cu prim
 - Pe telefonul cu alegere automată și pe intermediarul cu rută automată de dispecerat, urmărim repetarea aceluiași pachet pe fiecare slot. O pauză peste 6 s întrerupe seria acelui slot. După 12 s de repetări fără retur se reactivează notificările locale și se rescrie o dată descriptorul de abonare, între cadre. Rămân înregistrarea, coada și termenul de 12 s pentru fiecare operație. Telefonul folosește verdictul autentificat al terminalului. Pe intermediar, orice cadru complet de retur oprește încercarea de schimbare pentru a proteja și cealaltă persoană.
 - După 24 s de repetări fără retur, numai un intermediar cu încă două tablete în față și alegere liberă poate căuta o legătură directă la același capăt. Caută cel mult 3 s, la intervale de minimum 15 s. Păstrează legătura curentă în timpul căutării. Schimbă la o nouă repetare, cu un candidat recent și în lipsa returului. Folosește retragerea obișnuită a intrării, înregistrarea cu verificarea căii și repetările terminalelor. Rămân aceleași cadre, reguli de selecție inițială și restricții de adâncime.
 
+## Poziția după SOS
+
+Aceste runde suplimentare folosesc [același simulator](resume.cjs) cu gazda Android simulată și terminalele Mesh din proiect. Rulează din rădăcină. Prima comandă reproduce regresia pe API 31/25 și iese cu eroare. A doua verifică și API 33/33. Se schimbă doar `Central.java`.
+
+```bash
+chain/tests/central-resume/run.sh --central-ref bc0a21b --test-name-pattern='31/25 · geo '
+chain/tests/central-resume/run.sh --test-name-pattern=' · geo '
+```
+
+În fiecare rundă A și B trimit SOS-uri geografice fără punct. Stația le primește la 0,1 s și ambele telefoane află la 0,2 s. La 0,3 s simulăm pierderea notificărilor pe legătura telefonului ales cu L. Scrierile continuă. În varianta cu punct, telefonul îl obține la 0,4 s, începe alternarea la 1,5 s și stația îl salvează la 1,6 s. Operatorul preia doar un caz la 2 s. Repetăm cu celălalt caz. Observăm 45 s, în pași de 100 ms.
+
+| Legătura participantului | Reabonare de la SOS | Preluare de la SOS | Retur după acțiunea operatorului | Dovada punctului pe telefon |
+| --- | ---: | ---: | ---: | --- |
+| Doar SOS, înainte și după | 13,6 s | 13,7 s | 11,7 s | Fără punct |
+| SOS și punct, înainte | 42,1 s | 42,2 s | 40,2 s | Lipsește la 45 s |
+| SOS și punct, după | 13,6 s | 13,7 s | 11,7 s | 13,7 s |
+
+Înainte, fiecare schimbare de cadru repornea măsurarea tăcerii și căutarea unei alternative pierdea istoricul cererii. Pe [telefonul automat](../../../android/CENTRAL.md) urmărim acum încercarea pe întreaga legătură. Păstrăm inclusiv răspunsul venit înainte de trimiterea următorului cadru până când WebView îl poate autentifica, în limita celor opt răspunsuri. Pachetele rămân distincte în coadă și la stație.
+
+Alte trei probe pe fiecare telefon verifică limitele intervenției.
+
+- În `mute`, notificările rămân blocate după reabonare, iar telefonul poate descoperi R direct. Preluarea ajunge la 15,3 s cu dovada punctului, față de 39,3 s fără dovadă înainte.
+- În `invalid`, răspunsurile modificate pe retur până la 13,5 s nu confirmă nimic și nu împiedică reabonarea. Primul răspuns autentic după pierdere aduce ambele dovezi la 13,7 s.
+- În `healthy`, stația ignoră completarea, dar răspunde la SOS. Verdictul autentificat revine după pornirea cadrului următor. Chiar cu R vizibil, nu apar scanări, reabonări sau schimbări de legătură. Operatorul alege cazul la 20 s și telefonul află la 21,2 s. Punctul rămâne neconfirmat.
+
+În cele 20 de runde pentru telefon am verificat că stația păstrează două cazuri, că numai telefonul ales vede preluarea și că celălalt primește în continuare răspunsuri. Ceasul, gestul, furnizarea punctului și radioul sunt simulate. Nu am măsurat timpi fizici sau interfața WebView. Fără un retur funcțional în fereastra de 30 s, punctul poate rămâne fără dovadă chiar dacă stația l-a salvat.
+
 ## Limite și probă de teren
 
 [Pierderile simulate](Fault.java) și [adaptările dublurilor](doubles.cjs) separă starea conexiunilor, succesul scrierilor și livrarea notificărilor. În `first` și `subscription` am presupus explicit că rescrierea cu succes a descriptorului restabilește returul. În `mute` această operație nu ajută. Pe o singură cale, cu profil rămas conectat și retur definitiv blocat, alerta poate expira. O listă înghețată sau care nu a inclus niciodată vecinul poate ascunde pierderea. Trei omisiuni eronate în repaus pot provoca o reconectare. O întârziere completă de peste 24 s la stație poate provoca o scurtare inutilă dacă există o cale directă. Schimbarea întrerupe intrarea comună și poate pierde cadre din coadă. Termenele sunt alegeri de prototip.
@@ -63,6 +90,8 @@ bash chain/tests/auto-server/compile.sh
 ```
 
 ## Surse și contribuții
+
+Pentru poziția după SOS, OpenAI Codex (GPT-6.3 Astra) a reprodus local observația din proba temporară a echipei realizată cu GPT-6.2 Sol pe sursele acestui proiect. Astra a scris aici corecția, scenariile permanente, datele sintetice și ghidul. Testele folosesc [contractul completării](../../../tests/late-fix/README.md) și instrumentele de mai jos. Nu depind de proba temporară.
 
 Cerințele sunt ale lui Radu. OpenAI Codex (GPT-6.3 Astra) a scris în acest proiect modificarea clientului, scenariile, datele fictive și ghidul și a rulat probele. Folosim [ChainService](../../src/ChainService.java), [clasele Android](../../../android/src/), [terminalele Mesh](../../../web/mesh.js) și [DeskWire](../../../network/mac/radio/DeskWire.h). [Topologia](../topology/README.md) furnizează dublurile Android și ceasul, iar [proba de reconectare](../recovery/README.md) furnizează câmpul radio, gazda, stația Mac simulată și puntea JNI. Interfața, Android, CoreBluetooth și întârzierile sunt simulate. Nu am folosit date de control sau biblioteci externe noi.
 
