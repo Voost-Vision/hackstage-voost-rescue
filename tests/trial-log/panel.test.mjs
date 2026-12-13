@@ -91,6 +91,45 @@ test("Panou la cerere, în ordine inversă, cu timpi locali și stări lizibile 
   assert.equal(await page.evaluate(() => sessionStorage.length), 0);
 });
 
+test("Punctul pregătit după preluare rămâne neconfirmat până la răspunsul propriu", async t => {
+  const page = await openSimulator(t, viewport, url);
+  const sent = await page.evaluate(() => {
+    TrialLog.mount(document.getElementById("trialLog"));
+    const sent = new Date(2026, 11, 12, 21, 0, 0).getTime();
+    const initial = { sent, place: null, geo: null, received: null, taken: null, until: sent + 120000, stops: [] };
+    for (const reason of ["cancelled", "expired", "preparing"]) {
+      window.SosFix = { lastOutcome: () => reason };
+      TrialLog.observe(initial, "send");
+    }
+    const taken = { ...initial, received: sent + 1000, taken: sent + 2000, until: null };
+    TrialLog.observe(taken);
+    TrialLog.observe({ ...taken, lateGeoReady: sent + 3500, lateGeoId: "amprentă privată" });
+    return sent;
+  });
+  const pending = await openPanel(page);
+  assert.equal(pending.overflow, false);
+  assert.match(pending.cards[2], /partajare oprită/);
+  assert.match(pending.cards[1], /poziția sau acordul a expirat/);
+  assert.doesNotMatch(pending.text, /ai renunțat|amprentă privată|confirmată de dispecerat/);
+  assert.match(pending.cards[0], /La trimiterea inițială · SOS fără locație · telefonul încă o căuta/);
+  assert.match(pending.cards[0], /Preluare confirmată · 21:00:02,000/);
+  assert.match(pending.cards[0], /Poziție după SOS · pregătită pe telefon · 21:00:03,500 \(\+3,5 s\)/);
+  assert.match(pending.cards[0], /Poziție după SOS · fără confirmare de la dispecerat/);
+  await page.reload();
+  await page.evaluate(sent => {
+    TrialLog.mount(document.getElementById("trialLog"));
+    TrialLog.observe({ sent, place: null, geo: null, received: sent + 1000, taken: sent + 2000,
+      until: null, stops: [], lateGeoReady: sent + 3500, lateGeoConfirmed: sent + 43000 });
+  }, sent);
+  const { cards, overflow } = await openPanel(page);
+  assert.equal(overflow, false);
+  assert.equal(cards.length, 3);
+  assert.match(cards[0], /Poziție după SOS · confirmată de dispecerat · 21:00:43,000 \(\+43 s\)/);
+  assert.doesNotMatch(cards[0], /fără confirmare|târziu/);
+  assert.ok(cards[0].indexOf("Preluare confirmată") < cards[0].indexOf("pregătită pe telefon"));
+  assert.ok(cards[0].indexOf("pregătită pe telefon") < cards[0].indexOf("confirmată de dispecerat"));
+});
+
 test("Jurnal disponibil în memorie când se umple stocarea. SOS are stocare separată", async t => {
   const page = await openSimulator(t, viewport, url);
   await page.evaluate(() => {
@@ -103,11 +142,14 @@ test("Jurnal disponibil în memorie când se umple stocarea. SOS are stocare sep
     TrialLog.mount(document.getElementById("trialLog"));
     const sent = Date.now();
     window.SosFix = { lastOutcome() { throw Error("Diagnostic indisponibil"); } };
-    TrialLog.observe({ sent, received: null, taken: null, until: sent + 120000, stops: [], place: null, geo: null }, "send");
+    const state = { sent, received: null, taken: null, until: sent + 120000, stops: [], place: null, geo: null };
+    TrialLog.observe(state, "send");
+    TrialLog.observe({ ...state, lateGeoReady: sent });
   });
   const result = await openPanel(page);
   assert.match(result.text, /doar în memorie/);
   assert.match(result.cards[0], /SOS fără locație · motiv necunoscut/);
+  assert.match(result.cards[0], /Poziție după SOS · fără confirmare de la dispecerat/);
   assert.match(result.cards[0], /În așteptare · Fără confirmare/);
   assert.equal(result.overflow, false);
   assert.equal(await page.evaluate(() => {
@@ -203,7 +245,7 @@ for (const chosen of [0, 1]) {
         [0, slot === chosen ? "Alertă preluată" : "Alertă primită"]);
       const { cards, overflow } = await openPanel(page);
       assert.equal(overflow, false);
-      assert.match(cards[0], slot ? /Pe telefon · SOS fără locație · permisiune refuzată/ : /Pe telefon · Locație inclusă în SOS/);
+      assert.match(cards[0], slot ? /La trimiterea inițială · SOS fără locație · permisiune refuzată/ : /La trimiterea inițială · Locație inclusă în SOS/);
       assert.match(cards[0], /Primire confirmată/);
       assert.equal(cards[0].includes("Preluare confirmată"), slot === chosen);
     }
