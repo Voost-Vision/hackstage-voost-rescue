@@ -176,6 +176,7 @@ source("app", "Activity", `extends Context {
         onRequestPermissionsResult(n, p, new int[] {-1});
     }
     public android.widget.FrameLayout frame;
+    public final List<android.widget.TextView> labels = new ArrayList<>();
     public void setContentView(android.widget.FrameLayout v) { frame = v; }
     public int targetSdkVersion = 36;
     public Activity getApplicationInfo() { return this; }
@@ -187,7 +188,7 @@ source("app", "Activity", `extends Context {
     public Intent getIntent() { return new Intent(); }
 }`);
 source("widget", "TextView", `{
-    public TextView(Context c) {}
+    public TextView(Context c) { ((android.app.Activity)c).labels.add(this); }
     private String text = "";
     public void setText(String s) { text = s; }
     public String getText() { return text; }
@@ -200,7 +201,9 @@ source("widget", "Button", `extends TextView {
     public Button(Context c) { super(c); }
     public void setAllCaps(boolean v) {}
     public void setSingleLine(boolean v) {}
-    public void setOnClickListener(java.util.function.Consumer<Button> click) {}
+    private java.util.function.Consumer<Button> click;
+    public void setOnClickListener(java.util.function.Consumer<Button> listener) { click = listener; }
+    public void performClick() { click.accept(this); }
 }`);
 source("widget", "LinearLayout", `extends android.view.View {
     public static final int HORIZONTAL = 0, VERTICAL = 1;

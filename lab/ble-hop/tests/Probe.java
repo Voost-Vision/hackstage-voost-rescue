@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.os.Looper;
 import android.util.Log;
 import android.view.WindowInsets;
+import android.widget.Button;
 import android.widget.FrameLayout;
 import java.nio.file.Files;
 import java.nio.file.Paths;
@@ -55,6 +56,38 @@ public final class Probe {
 
     private static void command(Main app, String cmd, Intent extras) {
         app.hardware.main.run(() -> app.onNewIntent(extras.putExtra("cmd", cmd)));
+    }
+
+    private static void tap(Main app, String label) {
+        Button button = (Button) app.labels.stream()
+                .filter(v -> v instanceof Button && label.equals(v.getText()))
+                .findFirst().orElseThrow(() -> new AssertionError(label));
+        app.hardware.main.run(button::performClick);
+    }
+
+    private static void buttons(int api, int serverApi) {
+        pair(api, serverApi);
+        tap(relay, "Pornește releul");
+        Looper.advance(20);
+        for (String pick : new String[]{"A", "B"}) {
+            Log.lines.clear();
+            boolean first = pick.equals("A");
+            tap(client, first ? "Trimite SOS A și B · la rece" : "Repetă pe legătura deschisă");
+            Looper.advance(2000);
+            assert client.labels.stream().anyMatch(v -> v.getText().contains(
+                    "A   Alertă primită\nB   Alertă primită\nDispecerat · 2 cazuri · niciunul preluat"));
+            tap(client, "Preiau " + pick);
+            Looper.advance(1000);
+            verify(result(), pick);
+            String states = first ? "A   Alertă preluată\nB   Alertă primită" : "A   Alertă primită\nB   Alertă preluată";
+            assert client.labels.stream().anyMatch(v -> v.getText().contains(
+                    states + "\nDispecerat · 2 cazuri · " + pick + " preluat"));
+        }
+        tap(client, "Oprește proba și radioul");
+        tap(relay, "Oprește proba și radioul");
+        assert client.labels.stream().anyMatch(v -> v.getText().startsWith("Radio oprit\n"));
+        assert relay.labels.stream().anyMatch(v -> v.getText().startsWith("Radio oprit\n"));
+        System.out.println("OK · butoane și stări A/B simulate · API " + api + " → " + serverApi);
     }
 
     private static String result() {
@@ -423,10 +456,12 @@ public final class Probe {
         assert Probe.class.desiredAssertionStatus();
         if (args.length == 1 && "api25".equals(args[0])) {
             run(25, 25, false, "auto", 0);
-            System.out.println("OK · API 25 simulat · A/B la rece și la cald fără clasele AdvertisingSet");
+            System.out.println("OK · API 25 simulat · A/B la rece și la cald fără AdvertisingSet și clasele noi de ecran");
             return;
         }
         screen();
+        buttons(25, 36);
+        buttons(36, 25);
         for (boolean high : new boolean[] {false, true}) {
             run(25, 37, high, "auto", 0);
             run(25, 37, high, "2M", 0);

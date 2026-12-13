@@ -28,7 +28,7 @@ trial="${1:-../ble-hop/src/Trial.java}"
 if [[ -f "$trial" ]]; then
     sed 's/^package ro\.voost\.blehop;$/package ro.voost.lab.route;/' "$trial" > "$temp/Trial.java"
     javac --release 8 -encoding UTF-8 -cp "$temp/classes" -d "$temp/classes" "$temp/Trial.java" tests/TrialProbe.java
-    for api in 25 37; do java -ea -cp "$temp/classes" ro.voost.lab.route.TrialProbe "$api"; done
+    for api in 25 36 37; do java -ea -cp "$temp/classes" ro.voost.lab.route.TrialProbe "$api"; done
 else
     echo "Fără Trial.java din ble-hop în copie · am verificat doar terminalele web/mesh.js"
     [[ $# -eq 0 ]]
