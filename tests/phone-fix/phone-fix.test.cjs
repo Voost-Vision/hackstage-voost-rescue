@@ -2,23 +2,16 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { execFileSync } = require("node:child_process");
-const { mkdtempSync, rmSync, existsSync } = require("node:fs");
-const { homedir, tmpdir } = require("node:os");
-const { join } = require("node:path");
-const android = require("./android.cjs");
+const { compile } = require("./android.cjs");
 require("../../web/mesh.js");
 
+function fixture(output) {
+  return JSON.parse(output, (_, value) => value?.fixture === 1
+    ? {lat:10, lon:-20, accuracy:value.accuracy, ageMs:value.ageMs} : value);
+}
+
 test("Participant Android cu servicii și WebView simulate", async t => {
-  const dir = mkdtempSync(join(tmpdir(), "voost-fix-"));
-  t.after(() => rmSync(dir, {recursive:true, force:true}));
-  const home = process.env.JAVA_HOME || join(homedir(), ".local/opt/jdk-17.0.21+9");
-  const tool = name => existsSync(join(home, "bin", name)) ? join(home, "bin", name) : name;
-  execFileSync(tool("javac"), ["--release", "8", "-encoding", "UTF-8", "-d", dir, ...android(dir),
-    ...["Frame", "Radio", "MainActivity", "PhoneFix"].map(file => join(__dirname, "../../android/src", file+".java")),
-    join(__dirname, "PhoneFixTest.java")]);
-  const run = (...args) => execFileSync(tool("java"),
-    ["-ea", "-cp", dir, "ro.voost.mesh.PhoneFixTest", ...args], {encoding:"utf8", stdio:"pipe"});
+  const run = compile(t);
   const scenarios = {
     interval:"a doua poziție după doar 100 ms",
     busy:"punct primit cu 1 ms înainte de SOS, interfață ocupată",
@@ -27,21 +20,34 @@ test("Participant Android cu servicii și WebView simulate", async t => {
     window:"acordul expiră în timpul următoarei apăsări",
     single:"răspuns imediat în lipsa actualizărilor continue",
     again:"a doua probă după pauză, anulare, retragerea permisiunii",
-    consent:"dialog la limită, răspuns întârziat după SOS fără punct"
+    consent:"dialog la limită, răspuns întârziat după SOS fără punct",
+    blocked:"niciun acces la simpla navigare, reluare ori apel fără gest",
+    hold:"apăsare de 2 s, anulare, pregătire manuală și A/B în ambele variante",
+    first:"primul punct nou, inclusiv după preluare, o singură dată",
+    accessible:"confirmare accesibilă imediată și punct înainte de activarea BLE",
+    permission:"permisiune după SOS, pauză, refuz și ieșire în fundal în timpul dialogului",
+    revoke:"oprire inclusiv după citire, schimbări de context și termen monotonic",
+    edge:"gest peste limita pregătirii și răspuns întârziat de la proba anterioară"
   };
   for (const api of ["31", "33"]) {
     for (const [scenario, label] of Object.entries(scenarios)) {
-      await t.test("API " + api + " · " + label, async () => {
+      await t.test("API " + api + " · " + label, async t => {
         const output = run(api, scenario);
-        if (scenario !== "busy") return;
-        const fixes = JSON.parse(output);
+        if (scenario === "first") {
+          for (const chosen of [0, 1]) {
+            await t.test("punct după preluarea " + "AB"[chosen], () => checkLateExchange(chosen, fixture(output)));
+          }
+          return;
+        }
+        if (scenario !== "busy" && scenario !== "hold") return;
+        const fixes = fixture(output);
         assert.deepEqual(fixes, [{lat:10, lon:-20, accuracy:25, ageMs:1}, null]);
         for (const chosen of [0, 1]) await checkExchange(chosen, fixes);
       });
     }
   }
   await t.test("A cu poziție combinată la 30 s, B fără punct", async t => {
-    const fixes = JSON.parse(run());
+    const fixes = fixture(run());
     assert.deepEqual(fixes, [{lat:10, lon:-20, accuracy:25, ageMs:30000}, null]);
     for (const chosen of [0, 1]) {
       await t.test("preluare doar " + "AB"[chosen], () => checkExchange(chosen, fixes));
@@ -53,6 +59,44 @@ for (const chosen of [0, 1]) {
   test("SOS fără punct, preluare doar " + "AB"[chosen] + " în pauza legăturii simulate", async () => {
     await checkExchange(chosen);
   });
+}
+
+async function checkLateExchange(chosen, fix) {
+  const codes = [Mesh.newCode(0), Mesh.newCode(1)];
+  const phones = codes.map(code => new Mesh.Phone(code));
+  const desk = new Mesh.Desk(codes);
+  const selected = phones[chosen], other = phones[1-chosen];
+  for (const phone of phones) {
+    assert.ok(await phone.sendGeo(0, null, {allowLateGeo:phone === selected}));
+    assert.ok(await phone.confirm(await desk.receive(phone.slot, phone.outgoing())));
+  }
+  assert.ok(desk.take(selected.state.id, chosen));
+  const taken = await desk.receive(chosen, selected.outgoing());
+  assert.equal(await other.confirm(taken), false);
+  assert.ok(await selected.confirm(taken));
+  assert.equal(selected.outgoing(), null);
+  assert.ok(await selected.addLateGeo(fix));
+  const packet = selected.outgoing();
+  await desk.receive(chosen, packet); // Lose the first receipt.
+  assert.equal(selected.outgoing(), packet);
+  const reply = await desk.receive(chosen, packet);
+  assert.equal(await other.confirm(reply), false);
+  assert.ok(await selected.confirm(reply));
+  assert.equal(selected.outgoing(), null);
+  assert.notEqual(selected.state.lateGeoConfirmed, null);
+  assert.equal(desk.state.length, 2);
+  for (const phone of phones) {
+    const entry = desk.state.find(row => row.slot === phone.slot);
+    assert.equal(entry.geo, null);
+    assert.equal(!!entry.lateGeo, phone === selected);
+    assert.equal(entry.taken !== null, phone === selected);
+    assert.notEqual(phone.state.received, null);
+    assert.equal(phone.state.taken !== null, phone === selected);
+    if (entry.lateGeo) {
+      assert.equal(entry.lateGeo.accuracy, 25.1);
+      assert.equal(entry.lateGeo.ageMs, 1);
+    }
+  }
 }
 
 async function checkExchange(chosen, fixes) {

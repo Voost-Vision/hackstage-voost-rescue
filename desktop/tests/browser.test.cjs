@@ -184,7 +184,7 @@ test("Chrome local, confirmări din tastatură și separarea simulării", { time
   assert.deepEqual(current.cases, []);
 });
 
-test("Chrome pe 127.0.0.1, releu GATT simulat în pagina consolei", { timeout: 30000 }, async t => {
+async function connectedConsole(t) {
   const server = spawn(process.env.PYTHON || "python3", [path.join(desktop, "serve.py"), "0"]);
   t.after(() => server.kill());
   const url = await new Promise((resolve, reject) => {
@@ -194,7 +194,8 @@ test("Chrome pe 127.0.0.1, releu GATT simulat în pagina consolei", { timeout: 3
   });
   assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/desktop\/$/);
   assert.equal((await fetch(new URL("../README.md", url))).status, 404);
-  const { send, evaluate, until, ready, activate, content, navigate } = await consolePage(t);
+  const page = await consolePage(t);
+  const { send, evaluate, until, ready, activate, content, navigate } = page;
   await send("Page.addScriptToEvaluateOnNewDocument", { source: `
     const reader = new EventTarget();
     reader.startNotifications = async () => {};
@@ -227,6 +228,11 @@ test("Chrome pe 127.0.0.1, releu GATT simulat în pagina consolei", { timeout: 3
   await until("writes.length === 1");
   assert.equal(await content("#link"), "Conectat");
   assert.deepEqual(await evaluate("[...writes[0]]"), [240, 2]);
+  return page;
+}
+
+test("Chrome pe 127.0.0.1, releu GATT simulat în pagina consolei", { timeout: 30000 }, async t => {
+  const { evaluate, until, activate, content } = await connectedConsole(t);
   await evaluate(`(async () => {
     const codes = JSON.parse(localStorage.getItem(Station.key)).codes;
     window.participant = new Mesh.Phone(codes[0]);
@@ -248,4 +254,48 @@ test("Chrome pe 127.0.0.1, releu GATT simulat în pagina consolei", { timeout: 3
   assert.ok(await evaluate("confirmReply(participant)"));
   assert.ok(await evaluate("participant.state.taken"));
   assert.equal(await content("#all span"), "1");
+});
+
+test("Chrome · poziția ajunge în timpul confirmării și rămâne după reîncărcare", { timeout: 30000 }, async t => {
+  const { send, evaluate, until, ready, activate, content, navigate } = await connectedConsole(t);
+  await evaluate(`(async () => {
+    const codes = JSON.parse(localStorage.getItem(Station.key)).codes;
+    window.now = Date.now();
+    window.participant = new Mesh.Phone(codes[0], null, undefined, () => now);
+    await participant.sendGeo(0, null, {allowLateGeo:true});
+    transmit(participant);
+  })()`);
+  await until("writes.length === 5");
+  assert.ok(await evaluate("confirmReply(participant)"));
+  assert.equal(await evaluate("participant.state.taken"), null);
+  assert.ok(await evaluate('document.querySelector(".place").hidden'));
+  const notice = await content("#notice");
+  await activate("#cases button");
+  assert.doesNotMatch(await content("#description"), /poziție|locație/i);
+  assert.ok(await evaluate(`(async () => {
+    const fix = {lat:44.123456, lon:26.123456, accuracy:9.9, ageMs:900};
+    now += 7000;
+    if (!await participant.addLateGeo(fix)) return false;
+    transmit(participant);
+    return true;
+  })()`));
+  await until("writes.length === 9");
+  assert.ok(await evaluate("confirmReply(participant)"));
+  assert.ok(await evaluate("participant.state.lateGeoConfirmed"));
+  assert.equal(await content("#notice"), notice);
+  assert.match(await content("#description"), /Poziție după SOS/);
+  assert.match(await content("#cases .place"), /44\.123456, 26\.123456/);
+  await activate("#approve");
+  await until('document.querySelector("#taken span").textContent === "1"');
+  assert.equal(await evaluate("participant.state.taken"), null);
+  await evaluate("transmit(participant)");
+  await until("writes.length === 13");
+  assert.ok(await evaluate("confirmReply(participant)"));
+  assert.ok(await evaluate("participant.state.taken"));
+  assert.equal(await content("#all span"), "1");
+  await navigate(() => send("Page.reload"));
+  await ready();
+  assert.equal(await content("#taken span"), "1");
+  assert.match(await content("#cases .place"), /Poziție după SOS/);
+  assert.doesNotMatch(await content("#cases .place"), /locul SOS|la SOS/i);
 });

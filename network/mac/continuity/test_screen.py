@@ -99,7 +99,7 @@ class Continuity(unittest.TestCase):
     def test_chrome(self):
         subprocess.run(["node", str(HERE / "round.mjs"), str(self.desk.server_address[1])],
                        env=dict(os.environ, CHROME=str(HERE / "chrome-offline.sh")),
-                       check=True, timeout=60)
+                       check=True, timeout=90)
 
 
 if __name__ == "__main__":

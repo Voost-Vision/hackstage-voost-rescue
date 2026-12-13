@@ -1,7 +1,9 @@
 "use strict";
 
 const { join } = require("node:path");
-const { writeFileSync } = require("node:fs");
+const { writeFileSync, mkdtempSync, rmSync, existsSync } = require("node:fs");
+const { execFileSync } = require("node:child_process");
+const { homedir, tmpdir } = require("node:os");
 
 // JVM doubles for the Android entry points used by the real activity. Neither
 // radio connects to anything. No emulator, server or Android installation.
@@ -243,6 +245,7 @@ module.exports = dir => {
     public WebViewClient client;
     public Object bridge;
     public String url;
+    public String capture, marker;
     public boolean gesture=true;
     public List<String> states=new ArrayList<>();
     public WebView(android.app.Activity a){}
@@ -257,9 +260,14 @@ module.exports = dir => {
     public String getUrl(){return url;}
     public void destroy(){}
     public void evaluateJavascript(String script,ValueCallback<String> result) {
-      if(result!=null){
-        assert script.contains("navigator.userActivation.isActive");
-        result.onReceiveValue(Boolean.toString(gesture));
+      assert result==null;
+      if(script.contains("Voost.fixInput(")){
+        int start=script.indexOf("Voost.fixInput('")+"Voost.fixInput('".length();
+        marker=script.substring(start,script.indexOf("'",start));
+        capture=script.replace(marker,"test-document");
+      } else if(script.startsWith("window.meshSosFix")){
+        assert script.matches("window[.]meshSosFix[?][.][(][01],[0-9]+,'(preparing|ready|idle|expired|denied|unavailable)'[)]");
+        states.add(script);
       } else if(script.startsWith("window.meshFix")){
         assert script.matches("window[.]meshFix[?][.][(][01],'(preparing|ready|idle|expired|denied|unavailable)'[)]");
         states.add(script);
@@ -274,8 +282,10 @@ module.exports = dir => {
   }`);
   local(`class NetworkRoute {
     interface Listener {void reply(int slot,String packet);void status(String state);}
-    NetworkRoute(String origin,Listener l){throw new AssertionError();}
-    static boolean valid(String value){return true;} void close(){} void send(int slot,String packet){}
+    static int starts;
+    NetworkRoute(String origin,Listener l){starts++;}
+    static boolean valid(String value){return true;} void close(){}
+    void send(int slot,String packet){throw new AssertionError();}
   }`);
   local(`class Central {
     static int starts;
@@ -284,4 +294,16 @@ module.exports = dir => {
     void confirmed(int slot,String packet){} void send(int port,int slot,String packet){}
   }`);
   return sources;
+};
+
+module.exports.compile = t => {
+  const dir = mkdtempSync(join(tmpdir(), "voost-fix-"));
+  t.after(() => rmSync(dir, {recursive:true, force:true}));
+  const home = process.env.JAVA_HOME || join(homedir(), ".local/opt/jdk-17.0.21+9");
+  const tool = name => existsSync(join(home, "bin", name)) ? join(home, "bin", name) : name;
+  execFileSync(tool("javac"), ["--release", "8", "-encoding", "UTF-8", "-d", dir, ...module.exports(dir),
+    ...["Frame", "Radio", "MainActivity", "PhoneFix"].map(file => join(__dirname, "../../android/src", file+".java")),
+    join(__dirname, "PhoneFixTest.java")]);
+  return (...args) => execFileSync(tool("java"),
+    ["-ea", "-cp", dir, "ro.voost.mesh.PhoneFixTest", ...args], {encoding:"utf8", stdio:"pipe"});
 };

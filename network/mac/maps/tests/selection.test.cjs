@@ -13,7 +13,7 @@ require("../../../../web/mesh.js");
 function simulatedMap() {
   const elements = {};
   const element = id => elements[id] ??= {
-    classList: {toggle() {}}, setAttribute() {},
+    classList: {toggle(name, set) { this[name] = set; }}, setAttribute(name, value) { this[name] = value; },
     style: {setProperty(name, value) { this[name] = value; }}
   };
   class Empty {}
@@ -32,6 +32,7 @@ function simulatedMap() {
     getPosition() { return this.position; }
   }
   let view, marker;
+  const others = [];
   const ol = {
     View, Overlay,
     Map: class {
@@ -42,10 +43,18 @@ function simulatedMap() {
     proj: {transformExtent: b => b, fromLonLat: p => p, getPointResolution: (_, r) => r},
     extent: {getCenter: () => [26, 44]},
     format: {MVT: Empty}, control: {ScaleLine: Empty},
-    style: {Style: Empty, Circle: Empty, Fill: Empty, Stroke: Empty},
-    source: {VectorTile: class { on() {} }, Vector: class { clear() {} }},
+    Feature: class { setStyle(style) { this.style = style; } }, geom: {Point: Empty},
+    style: {Style: class {
+      constructor(options) { Object.assign(this, options); }
+      getImage() { return this.image; }
+    }, Text: class { constructor({text}) { this.text = text; } }, Circle: Empty, Fill: Empty, Stroke: Empty},
+    source: {VectorTile: class { on() {} }, Vector: class {
+      clear() { others.length = 0; }
+      addFeature(feature) { others.push(feature); }
+    }},
     layer: {VectorTile: Empty, Vector: class {
-      constructor({source}) { this.source = source; }
+      constructor({source, style}) { this.source = source; this.style = style; }
+      getStyle() { return this.style; }
       getSource() { return this.source; }
     }}
   };
@@ -53,7 +62,7 @@ function simulatedMap() {
   const file = path.join(__dirname, "../streets.js");
   vm.runInNewContext(fs.readFileSync(file, "utf8"), context, {filename: file});
   context.Streets.show(null, []);
-  return {show: context.Streets.show, elements, view, marker,
+  return {show: context.Streets.show, elements, view, marker, others,
     camera: () => ({center: view.center, zoom: view.zoom})};
 }
 
@@ -128,4 +137,37 @@ for (const chosen of [0, 1]) test("Hartă simulată · A cu punct → B fără p
   assert.equal(elements.geoMarker.hidden, true);
   assert.equal(elements.geoFallback.hidden, false);
   assert.equal(elements.fallbackTitle.textContent, "Punct în afara hărții locale");
+});
+
+test("Completarea pe hartă păstrează selecția, scara și momentul fiecărui punct", () => {
+  const {show, camera, marker, elements, others} = simulatedMap();
+  const initial = {lat: 44.412, lon: 26.1, ageMs: 200, accuracy: 5};
+  const a = {name: "Caz A · #1", key: "a", geo: initial, action: "Preiau"};
+  const b = {name: "Caz B · #2", key: "b", geo: null, action: "Preiau"};
+  show(a, [a, b]);
+  elements.geoMinus.onclick();
+  const manual = camera();
+  b.lateGeo = {...initial, delayMs: 7250, accuracy: 9.3, lat: 44.411};
+  show(a, [a, b]);
+  assert.deepEqual(camera(), manual);
+  assert.equal(others[0].style.text.text, "#2 · 7,25 s după SOS · ±10 m");
+  assert.equal(elements.geoFlag.textContent, "SOS #1");
+  assert.deepEqual(marker.getPosition(), [26.1, 44.412]);
+  show(b, [a, b]);
+  assert.deepEqual(camera().center, [26.1, 44.411]);
+  assert.deepEqual(marker.getPosition(), camera().center);
+  assert.equal(elements.mapHeading.textContent, "Poziție după SOS · #2");
+  assert.equal(elements.mapInfo.textContent, "7,25 s · Precizie ±10 m");
+  assert.equal(elements.geoFlag.textContent, "#2 · 7,25 s după SOS");
+  assert.match(elements.geoHome["aria-label"], /după SOS/);
+  assert.ok(parseFloat(elements.geoMarker.style["--diameter"]) > 0);
+  const taken = {...b, action: ""};
+  show(taken, [a, taken]);
+  assert.equal(elements.geoMarker.classList.accepted, true);
+  assert.deepEqual(marker.getPosition(), [26.1, 44.411]);
+  show({...b, lateGeo: {...b.lateGeo, lat: 46}}, []);
+  assert.equal(elements.geoMarker.hidden, true);
+  assert.equal(marker.getPosition(), undefined);
+  assert.equal(elements.fallbackTitle.textContent, "Punct în afara hărții locale");
+  assert.doesNotMatch(elements.fallbackNote.textContent, /la SOS|la trimitere/i);
 });

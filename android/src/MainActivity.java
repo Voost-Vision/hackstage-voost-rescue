@@ -8,10 +8,10 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.JsResult;
-import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -22,28 +22,32 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.UUID;
 
 public final class MainActivity extends Activity implements RelayService.Observer {
     // Serve only the packaged files under a secure Web Crypto origin.
     private static final String ORIGIN = "https://mesh.invalid/";
     private static final String INDEX = ORIGIN + "index.html";
     private WebView page;
-    private boolean localPage;
+    private volatile boolean localPage;
+    private volatile String fixPage;
+    private volatile String fixAction;
+    private long fixActionTime;
     private PhoneFix fix;
     private boolean deferredRadioRequest;
     private Central session;
     private NetworkRoute network;
-    private String origin = "";
-    private boolean configured;
+    private volatile String origin = "";
+    private volatile boolean configured;
     private boolean requestedRelay;
     private boolean askedForNotifications;
-    private int role = -1;
-    private boolean foreground;
-    private boolean requesting;
+    private volatile int role = -1;
+    private volatile boolean foreground;
+    private volatile boolean requesting;
     private int generation;
     private String probeStamp = "";
-    private long activeUntil;
-    private int trialDepth;
+    private volatile long activeUntil;
+    private volatile int trialDepth;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -79,17 +83,22 @@ public final class MainActivity extends Activity implements RelayService.Observe
 
             @Override public void onPageStarted(WebView view, String url, Bitmap icon) {
                 localPage = false;
+                fixPage = null;
+                fixAction = null;
                 fix.cancel();
             }
 
             @Override public void onPageFinished(WebView view, String url) {
                 localPage = INDEX.equals(url) && INDEX.equals(view.getUrl());
                 if (!localPage) fix.cancel();
+                else if (fixPage == null) watchFixActions();
             }
 
             @Override public void doUpdateVisitedHistory(WebView view, String url, boolean reload) {
-                if (!INDEX.equals(url)) {
+                if (reload || !INDEX.equals(url)) {
                     localPage = false;
+                    fixPage = null;
+                    fixAction = null;
                     fix.cancel();
                 }
             }
@@ -120,10 +129,79 @@ public final class MainActivity extends Activity implements RelayService.Observe
         page.loadUrl(INDEX);
     }
 
+    // Capture trusted events before the page handler. The first touchscreen
+    // pointerdown often has no transient user activation. A later DOM query
+    // could see a different screen, especially after accessible confirmation.
+    private void watchFixActions() {
+        fixPage = UUID.randomUUID().toString();
+        page.evaluateJavascript(
+                "(() => {" +
+                "if (window !== top) return;" +
+                "const mark = action => Voost.fixInput('" + fixPage + "',action);" +
+                "const byId = id => document.getElementById(id);" +
+                "let dialog, pointer;" +
+                "function capture(e) {" +
+                " if (!e.isTrusted || document.hidden) return;" +
+                " const button = e.target.closest?.('button'), sheet = byId('orbitSheet');" +
+                " if (!button || button.disabled || !button.isConnected) return;" +
+                " const opted = button.dataset.sosFix === '1';" +
+                " if (e.type === 'pointerdown') {" +
+                "   if (!opted || button !== byId('sos') || sheet?.open || !e.isPrimary || e.button !== 0) return;" +
+                "   pointer = e.pointerId; mark('hold');" +
+                " } else if (button === byId('fixToggle')) mark('manual');" +
+                " else if (sheet && !sheet.open && (button === byId('alternative') ||" +
+                "          (button === byId('sos') && e.detail === 0))) {" +
+                "   dialog = sheet; sheet.addEventListener('close', () => {dialog = null}, {once:true}); return;" +
+                " } else if (opted && button === byId('orbitSubmit') && sheet?.open && dialog === sheet) {" +
+                "   dialog = null; mark('confirm');" +
+                " } else return;" +
+                " setTimeout(() => mark('clear'), 0);" +
+                "}" +
+                "function release(e) {" +
+                " if (e.isTrusted && pointer === e.pointerId) {pointer = undefined; mark('release')}" +
+                "}" +
+                "addEventListener('pointerdown', capture, true);" +
+                "addEventListener('click', capture, true);" +
+                "addEventListener('pointerup', release, true);" +
+                "addEventListener('pointercancel', release, true);" +
+                "addEventListener('pagehide', () => Voost.cancelFix());" +
+                "document.addEventListener('visibilitychange', () => {if (document.hidden) Voost.cancelFix()});" +
+                "})()", null);
+    }
+
     private final class Bridge {
-        @JavascriptInterface public void prepareFix(int slot) { fix.prepare(slot); }
+        // Only the capture listener in this document knows the page marker.
+        // All input and consume calls run on WebView's single bridge thread.
+        @JavascriptInterface public void fixInput(String document, String action) {
+            if (document == null || !document.equals(fixPage) || !localPage) return;
+            fixAction = action;
+            fixActionTime = SystemClock.elapsedRealtime();
+            if ("release".equals(action)) fix.release();
+        }
+
+        private String consumeInput(int slot) {
+            String action = fixAction;
+            fixAction = null;
+            return canPrepareFix(slot, false) && SystemClock.elapsedRealtime() - fixActionTime < 500
+                    ? action : null;
+        }
+
+        @JavascriptInterface public void prepareFix(int slot) {
+            if ("manual".equals(consumeInput(slot))) fix.prepare(slot);
+            else runOnUiThread(() -> fixStatus(slot, "unavailable"));
+        }
         @JavascriptInterface public String takeFix(int slot) { return fix.take(slot); }
-        @JavascriptInterface public void cancelFix() { fix.cancel(); }
+        @JavascriptInterface public void cancelFix() { fixAction = null; fix.cancel(); }
+        @JavascriptInterface public void beginSosFix(int slot, int token) {
+            String action = consumeInput(slot);
+            if ("hold".equals(action) || "confirm".equals(action))
+                fix.beginSos(slot, token, "hold".equals(action), fixActionTime);
+        }
+        @JavascriptInterface public void cancelSosFix(int token) { fix.cancelSos(token); }
+        @JavascriptInterface public String takeSosFix(int slot, int token) { return fix.takeSos(slot, token); }
+        @JavascriptInterface public void followSosFix(int slot, int token) { fix.follow(slot, token); }
+        @JavascriptInterface public String takeLateFix(int slot, int token) { return fix.takeLate(slot, token); }
+        @JavascriptInterface public boolean isSosFixActive(int slot, int token) { return fix.active(slot, token); }
 
         @JavascriptInterface public void configure(int requested) {
             configureRole(requested, "");
@@ -137,7 +215,7 @@ public final class MainActivity extends Activity implements RelayService.Observe
 
         private void configureRole(int requested, String stamp) {
             if (requested < -1 || requested > Frame.COMBINED) return;
-            fix.cancel();
+            cancelFix();
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 stopRadio();
@@ -152,13 +230,15 @@ public final class MainActivity extends Activity implements RelayService.Observe
 
         @JavascriptInterface public void setTrialDepth(int depth) {
             if (depth != 0 && depth != 3) return;
+            if (depth != trialDepth) cancelFix();
             runOnUiThread(() -> {
                 if (!isDestroyed()) trialDepth = depth;
             });
         }
 
         @JavascriptInterface public void setActive(int slot, boolean enabled, double until) {
-            fix.cancel();
+            fixAction = null;
+            fix.radio(slot, enabled && until > System.currentTimeMillis());
             runOnUiThread(() -> {
                 if (isDestroyed() || slot != role || slot < 0 || slot >= Frame.DESK) return;
                 activeUntil = enabled ? (long) until : 0;
@@ -184,7 +264,7 @@ public final class MainActivity extends Activity implements RelayService.Observe
         }
 
         @JavascriptInterface public void setRoute(String value) {
-            if (!"".equals(value)) fix.cancel();
+            if (!"".equals(value) || !origin.isEmpty()) cancelFix();
             runOnUiThread(() -> {
                 if (value == null || value.length() > 255 || (!value.isEmpty() && !NetworkRoute.valid(value))) {
                     route("invalid");
@@ -217,20 +297,25 @@ public final class MainActivity extends Activity implements RelayService.Observe
         if (foreground && !isDestroyed()) page.evaluateJavascript("window." + js, null);
     }
 
-    boolean canPrepareFix(int slot) {
-        return Build.VERSION.SDK_INT >= 31 && foreground && configured && !requesting &&
-                slot >= 0 && slot < Frame.DESK && role == slot && origin.isEmpty() && network == null &&
-                activeUntil <= System.currentTimeMillis() && localPage && !isFinishing() && !isDestroyed() &&
-                INDEX.equals(page.getUrl());
+    boolean canPrepareFix(int slot, boolean sent) {
+        return Build.VERSION.SDK_INT >= 31 && foreground && configured && (sent || !requesting) &&
+                slot >= 0 && slot < Frame.DESK && role == slot && origin.isEmpty() &&
+                (sent || activeUntil <= System.currentTimeMillis()) && localPage && !isFinishing() && !isDestroyed();
     }
 
-    void checkFixGesture(ValueCallback<String> result) {
-        page.evaluateJavascript("window.top === window && !document.hidden && " +
-                "navigator.userActivation && navigator.userActivation.isActive", result);
-    }
+    boolean radioPermissionPending() { return requesting; }
+
+    // Called on the activity thread only. The synchronous bridge uses the
+    // navigation flags above so it never waits on the WebView thread.
+    boolean onFixPage() { return network == null && INDEX.equals(page.getUrl()); }
 
     void fixStatus(int slot, String state) {
         if (localPage && role == slot) script("meshFix?.(" + slot + ",'" + state + "')");
+    }
+
+    void sosFixStatus(int slot, int token, String state) {
+        if (localPage && role == slot)
+            script("meshSosFix?.(" + slot + "," + token + ",'" + state + "')");
     }
 
     @Override public void relay(boolean enabled, int mask, int count, String state) {
@@ -357,6 +442,7 @@ public final class MainActivity extends Activity implements RelayService.Observe
         if (code != 10) return;
         requesting = false;
         startRadio(false);
+        fix.radioResult();
     }
 
     private void resumeRadioRequest() {
@@ -381,11 +467,13 @@ public final class MainActivity extends Activity implements RelayService.Observe
     }
 
     @Override protected void onPause() {
+        fixAction = null;
         fix.pause();
         super.onPause();
     }
 
     @Override protected void onStop() {
+        fix.stop();
         foreground = false;
         RelayService.detach(this);
         stopRadio();

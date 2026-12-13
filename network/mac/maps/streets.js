@@ -8,6 +8,8 @@ globalThis.Streets = (() => {
   let mode = "standby";
   const metres = metres => Math.ceil(metres).toLocaleString("ro-RO") + " m";
   const number = c => c?.name.match(/#\d+$/)?.[0] || "";
+  const delay = f => f.delayMs < 1000 ? "sub 1 s" : (f.delayMs / 1000).toLocaleString("ro-RO") + " s";
+  const lateFlag = c => number(c) + " · " + delay(c.lateGeo) + " după SOS";
   const bounds = globalThis.offlineBounds;
   const inside = f => !!bounds && f.lon >= bounds[0] && f.lon <= bounds[2] &&
     f.lat >= bounds[1] && f.lat <= bounds[3];
@@ -161,23 +163,26 @@ globalThis.Streets = (() => {
   }
 
   function show(c, entries) {
-    const fix = c?.geo;
+    const fix = c?.geo ?? c?.lateGeo;
+    const late = c?.lateGeo;
     const heading = $("mapHeading");
     const info = $("mapInfo");
     const available = !!(bounds && globalThis.ol && (!fix || inside(fix)));
     $("mapCredit").hidden = !available;
     $("geoTools").hidden = !available;
     $("streets").hidden = !available;
-    $("geoHome").setAttribute("aria-label", fix ? "Recentrează pe locul SOS" : "Recentrează harta");
-    heading.textContent = fix ? "Punct SOS · " + number(c) : "Hartă locală";
-    info.textContent = fix ? "Precizie ±" + metres(fix.accuracy) : c ? "" : "Nicio alertă activă";
+    $("geoHome").setAttribute("aria-label", late ? "Recentrează pe poziția de după SOS" :
+      fix ? "Recentrează pe locul SOS" : "Recentrează harta");
+    heading.textContent = fix ? (late ? "Poziție după SOS · " : "Punct SOS · ") + number(c) : "Hartă locală";
+    info.textContent = fix ? (late ? delay(late) + " · " : "") + "Precizie ±" + metres(fix.accuracy) :
+      c ? "" : "Nicio alertă activă";
     if (!available) {
       hide();
       $("geoTools").hidden = $("mapCredit").hidden = $("streets").hidden = true;
       if (c && !fix) {
         banner("", "");
       } else if (fix && bounds && !inside(fix)) {
-        banner("Punct în afara hărții locale", "Coordonatele de la trimitere sunt afișate mai jos.");
+        banner("Punct în afara hărții locale", "Coordonatele sunt afișate mai jos.");
       } else {
         banner("Harta locală nu este disponibilă", fix ? "Poziția a sosit. Coordonatele sunt afișate mai jos." :
           "Recepția alertelor prin Bluetooth funcționează independent de hartă.");
@@ -197,13 +202,26 @@ globalThis.Streets = (() => {
         overlay.setPosition(ol.proj.fromLonLat([fix.lon, fix.lat]));
         $("geoMarker").hidden = false;
         $("geoMarker").classList.toggle("accepted", !c.action);
+        $("geoMarker").classList.toggle("late", !!late);
         let same = 0;
         for (const other of entries) {
-          if (!other.geo || !other.action || c.key === other.key || !inside(other.geo)) continue;
-          if (other.geo.lat === fix.lat && other.geo.lon === fix.lon) { same++; continue; }
-          others.addFeature(new ol.Feature(new ol.geom.Point(ol.proj.fromLonLat([other.geo.lon,other.geo.lat]))));
+          const point = other.geo ?? other.lateGeo;
+          if (!point || !other.action || c.key === other.key || !inside(point)) continue;
+          if (point.lat === fix.lat && point.lon === fix.lon) { same++; continue; }
+          const feature = new ol.Feature(new ol.geom.Point(ol.proj.fromLonLat([point.lon, point.lat])));
+          if (other.lateGeo) {
+            feature.setStyle(new ol.style.Style({
+              image: sideLayer.getStyle().getImage(),
+              text: new ol.style.Text({
+                text: lateFlag(other) + " · ±" + metres(point.accuracy), offsetY: -24,
+                font: "700 13px Arial, sans-serif", fill: new ol.style.Fill({color:"#fff0dc"}),
+                stroke: new ol.style.Stroke({color:"#142633", width:4})
+              })
+            }));
+          }
+          others.addFeature(feature);
         }
-        $("geoFlag").textContent = "SOS " + number(c) + (same ? " · +" + same : "");
+        $("geoFlag").textContent = (late ? lateFlag(c) : "SOS " + number(c)) + (same ? " · +" + same : "");
       } else {
         overlay.setPosition(undefined);
         $("geoMarker").hidden = true;

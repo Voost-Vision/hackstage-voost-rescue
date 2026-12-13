@@ -296,3 +296,164 @@ test("SOS, primirea și preluarea continuă când stocarea jurnalului refuză op
   page.log.reset();
   assert.equal(page.phone.state.taken, start + 2200);
 });
+
+const point = { lat: 11.123456, lon: -37.654321, accuracy: 18, ageMs: 120 };
+const initial = { sent: start, place: null, geo: null, received: null, taken: null, until: start + 120000, stops: [] };
+
+for (const chosen of [0, 1]) {
+  test("Punct după preluare pe " + "AB"[chosen] + ", răspuns după oprire pe celălalt telefon", async () => {
+    const codes = [Mesh.newCode(0), Mesh.newCode(1)];
+    const desk = new Mesh.Desk(codes);
+    const pages = codes.map(code => participant(code));
+    const replies = [];
+    for (const [i, page] of pages.entries()) {
+      page.fix.lastOutcome = () => "preparing";
+      const phone = page.phone;
+      assert.ok(await phone.sendGeo(0, null, { allowLateGeo: true }));
+      const receipt = await desk.receive(i, phone.outgoing());
+      if (i !== chosen) {
+        page.at(500);
+        assert.ok(await phone.addLateGeo(point));
+        assert.equal(page.rows()[0].received, null);
+        assert.equal(page.rows()[0].lateGeoReady, start + 500);
+      }
+      page.at(1000);
+      assert.ok(await phone.confirm(receipt));
+      if (i === chosen) {
+        assert.ok(desk.take(desk.state[i].id, i));
+        page.at(2000);
+        assert.ok(await phone.confirm(await desk.receive(i, phone.outgoing())));
+        assert.equal(page.rows()[0].lateGeoConfirmed, undefined);
+        page.at(3000);
+        assert.ok(await phone.addLateGeo(point));
+      }
+      assert.equal(await phone.addLateGeo(point), false);
+      replies[i] = await desk.receive(i, phone.outgoing());
+      assert.ok(desk.state[i].lateGeo);
+      page.at(4000);
+      if (i !== chosen) phone.stop();
+      page.reload();
+      assert.equal(page.rows()[0].lateGeoConfirmed, null);
+      assert.equal(page.rows()[0].lateGeoReady, start + (i === chosen ? 3000 : 500));
+    }
+    assert.equal(desk.state.length, 2);
+    assert.deepEqual(desk.state.map(c => c.taken !== null), [chosen === 0, chosen === 1]);
+    for (const [i, page] of pages.entries()) {
+      page.at(35000);
+      assert.equal(await page.phone.confirm(replies[1 - i]), false);
+      assert.equal(page.rows()[0].lateGeoConfirmed, null);
+      assert.ok(await page.phone.confirm(replies[i]));
+      page.at(39000);
+      assert.equal(await page.phone.confirm(replies[i]), false);
+      page.reload();
+      assert.deepEqual(page.rows(), [{
+        n: 1, sent: start, received: start + 1000, taken: i === chosen ? start + 2000 : null,
+        until: null, stopCount: i === chosen ? 0 : 1, trimmed: false, lateReceipt: false, lateTake: false,
+        events: i === chosen ? [] : [["stopReceived", start + 4000]], fixOutcome: "preparing",
+        lateGeoReady: start + (i === chosen ? 3000 : 500), lateGeoConfirmed: start + 35000
+      }]);
+      assert.deepEqual([...page.data.keys()], [key]);
+      page.data.clear();
+      page.reload();
+      const [restored] = page.rows();
+      assert.equal(restored.fixOutcome, "unknown");
+      assert.equal(restored.lateGeoConfirmed, start + 35000);
+      assert.equal(restored.taken, i === chosen ? start + 2000 : null);
+    }
+  });
+}
+
+test("La expirare același răspuns aduce preluarea și confirmarea punctului, chiar fără stocare", async () => {
+  const fail = () => { throw Error("Fără stocare"); };
+  for (const storage of [{}, { getItem: fail, setItem: fail, removeItem: fail }]) {
+    const code = Mesh.newCode(0);
+    const page = participant(code, storage);
+    const desk = new Mesh.Desk([code]);
+    const phone = page.phone;
+    assert.ok(await phone.sendGeo(1, null, { allowLateGeo: true }));
+    assert.ok(await phone.confirm(await desk.receive(0, phone.outgoing())));
+    page.at(29999);
+    assert.ok(await phone.addLateGeo(point));
+    assert.ok(desk.take(desk.state[0].id, 0));
+    const reply = await desk.receive(0, phone.outgoing());
+    page.at(120001);
+    assert.ok(await phone.confirm(reply));
+    assert.equal(phone.state.lateGeoConfirmed, start + 120001);
+    assert.equal(phone.state.taken, start + 120001);
+    page.reload();
+    if (storage.getItem) assert.deepEqual(page.rows(), []);
+    else {
+      const [row] = page.rows();
+      assert.equal(row.lateGeoReady, start + 29999);
+      assert.equal(row.lateGeoConfirmed, row.taken);
+      assert.equal(row.lateTake, true);
+      assert.deepEqual(row.events, [["timeoutReceived", start + 120000]]);
+    }
+  }
+});
+
+test("Fișă veche deja preluată, fără motiv. Dovezile noi rămân la prima oră și nu conțin amprenta", () => {
+  const page = participant();
+  const taken = { ...initial, received: start, taken: start, until: null };
+  page.log.observe({ ...taken, place: 0 });
+  const [legacy] = page.rows();
+  const state = { ...taken, lateGeoReady: start, lateGeoConfirmed: start + 1 };
+  Object.defineProperty(state, "lateGeoId", { get() { throw Error("Amprentă citită"); } });
+  page.fix.lastOutcome = () => "denied";
+  page.reload(state);
+  page.log.observe(taken);
+  page.log.observe({ ...state, lateGeoConfirmed: start + 2 });
+  page.log.observe({ ...state, lateGeoReady: start + 1, lateGeoConfirmed: start + 3 });
+  page.log.observe({ ...state, taken: start + 4 });
+  page.reload();
+  assert.deepEqual(page.rows(), [{ ...legacy, fixOutcome: "unknown", lateGeoReady: start, lateGeoConfirmed: start + 1 }]);
+});
+
+test("Ore invalide sau incompatibile nu confirmă punctul și nu blochează primirea SOS-ului", () => {
+  const page = participant();
+  page.log.observe(initial, "send");
+  const [row] = page.rows();
+  const ready = start + 500;
+  const received = start + 1000;
+  for (const lateGeoReady of [undefined, start - 1, start + 30000, "text", 0.1]) {
+    page.log.observe({ ...initial, lateGeoReady, lateGeoConfirmed: received });
+  }
+  page.log.observe({ ...initial, hadFix: true, lateGeoReady: ready });
+  assert.deepEqual(page.rows(), [row]);
+  page.log.observe({ ...initial, lateGeoReady: ready, lateGeoConfirmed: received });
+  assert.equal(page.rows()[0].lateGeoConfirmed, null);
+  for (const lateGeoConfirmed of [ready - 1, received - 1, "texte", {}]) {
+    page.log.observe({ ...initial, received, lateGeoReady: ready, lateGeoConfirmed });
+  }
+  const pending = { ...row, received, lateGeoReady: ready, lateGeoConfirmed: null };
+  assert.deepEqual(page.rows(), [pending]);
+  for (const invalid of [
+    { ...row, lateGeoConfirmed: received }, { ...row, lateGeoReady: ready },
+    { ...pending, lateGeoConfirmed: received - 1 }, { ...pending, lateGeoConfirmed: ["date"] },
+    { ...pending, lateGeoReady: start + 30000 }, { ...pending, fixOutcome: "included" },
+    { ...pending, lateGeoId: "amprentă" }, { ...pending, lateGeoReady: null }
+  ]) {
+    page.data.set(key, JSON.stringify([invalid]));
+    page.reload();
+    assert.deepEqual(page.rows(), []);
+  }
+});
+
+test("La limita sesiunii, cele 16 schimbări nu elimină orele poziției din ultimele 20 de probe", () => {
+  const page = participant();
+  for (let i = 0; i < 21; i++) {
+    page.log.observe(initial, "send");
+    const state = { ...initial, received: start, lateGeoReady: start, lateGeoConfirmed: start + 1 };
+    page.log.observe(state);
+    for (let j = 0; j < 10; j++) {
+      page.at(200 + j);
+      page.log.observe(state, "down");
+      page.log.observe(state, "up");
+    }
+  }
+  page.reload();
+  assert.equal(page.rows().length, 20);
+  assert.equal(page.rows()[0].n, 2);
+  assert.ok(page.rows().every(row => row.events.length === 16 && row.trimmed &&
+    row.lateGeoReady === start && row.lateGeoConfirmed === start + 1));
+});

@@ -6,22 +6,21 @@
   let connected = false;
   const age = ms => ms < 1000 ? "sub 1 s" : Math.ceil(ms / 1000) + " s";
   const coordinates = f => f.lat.toFixed(6) + ", " + f.lon.toFixed(6);
-  const description = f => "La SOS · precizie estimată ±" +
-    Math.ceil(f.accuracy).toLocaleString("ro-RO") + " m · vechime la trimitere " + age(f.ageMs);
-  function normalize([key, name, stamp, site, detail, reason, action, note, latest, geo]) {
-    if (geo !== undefined) {
-      // /screen validează schema și limitele. Fișa și comanda de preluare
-      // rămân independente de codul de cartografie și de pachetul local.
-      const fix = geo && Number.isFinite(geo.lat) && Number.isFinite(geo.lon) &&
-        Number.isFinite(geo.accuracy) && Number.isFinite(geo.ageMs) ? geo : null;
-      return {key, name, stamp, reason, action, note, latest, geographic: true, geo: fix,
-        site: fix ? "Poziție la SOS" : "",
-        detail: fix ? description(fix) : ""};
+  function normalize([key, name, stamp, , , reason, action, note, latest, geo, lateGeo]) {
+    // /screen validează punctele. Textele din rundele vechi, inclusiv
+    // reperele fictive, nu devin coordonate sau marcaje pe hartă.
+    const entry = {key, name, stamp, reason, action, note, latest, geographic: geo !== undefined,
+      geo, lateGeo, site: "", detail: ""};
+    const fix = geo ?? lateGeo;
+    if (fix) {
+      const precision = "±" + Math.ceil(fix.accuracy).toLocaleString("ro-RO") + " m";
+      const when = lateGeo ? "Poziție după SOS · " + (lateGeo.delayMs < 1000 ? "sub 1 s" :
+        "+" + (lateGeo.delayMs / 1000).toLocaleString("ro-RO") + " s") : "";
+      entry.site = (when || "Locul SOS") + " · " + precision;
+      entry.detail = (when || "La SOS") + " · precizie estimată " + precision +
+        (lateGeo ? " · vechime la completare " : " · vechime la trimitere ") + age(fix.ageMs);
     }
-    // Older exercise cases contain a fictional landmark only. It never
-    // becomes a coordinate or a marker on the operator's street map.
-    return {key, name, stamp, reason, action, note, latest, geographic: false, geo: null,
-      site: "", detail: ""};
+    return entry;
   }
 
   function item(c) {
@@ -34,7 +33,7 @@
     time.textContent = c.stamp.replace(/^Primit la /, "");
     top.append(c.name, time);
     const place = document.createElement("strong");
-    place.textContent = c.geo ? "Locul SOS · ±" + Math.ceil(c.geo.accuracy) + " m" : c.site;
+    place.textContent = c.site;
     const reason = document.createElement("small");
     reason.textContent = c.reason;
     button.append(top, place, reason);
@@ -55,17 +54,22 @@
     });
     $("caseName").textContent = c ? c.name : "Recepție";
     $("stamp").textContent = c?.stamp || "";
-    $("landmark").textContent = c?.geo ? coordinates(c.geo) : c?.site ?? "Aștept o alertă";
-    $("landmark").classList.toggle("coordinates", !!c?.geo);
-    $("mapPrivacy").hidden = !!c && !c.geo;
-    $("location").textContent = c ? c.detail.replace(/^Poziție fictivă · /, "") : "Locul trimiterii apare aici dacă telefonul transmite o poziție.";
+    const fix = c?.geo ?? c?.lateGeo;
+    $("landmark").textContent = fix ? coordinates(fix) : c ? "" : "Aștept o alertă";
+    $("landmark").classList.toggle("coordinates", !!fix);
+    $("mapPrivacy").hidden = !fix;
+    $("location").textContent = c?.detail || "";
     $("reason").textContent = c?.reason || "";
     $("taken").hidden = !c || !!c.action;
     $("taken").textContent = c?.note || "";
     // Bind one element to a single opaque identity. A press begun on a
     // different case cannot migrate to a new case arriving in the meantime.
-    const action = $("take").cloneNode(false);
-    $("take").replaceWith(action);
+    let action = $("take");
+    if (action.voostId !== c?.key) {
+      action = action.cloneNode(false);
+      action.voostId = c?.key;
+      $("take").replaceWith(action);
+    }
     action.hidden = !c?.action;
     action.disabled = !!pending || !connected;
     action.textContent = pending ? "Se confirmă…" : c?.action || "";
@@ -86,7 +90,7 @@
       $("mapHeading").textContent = "Hartă indisponibilă";
       $("mapInfo").textContent = c?.name || "Recepție";
       $("fallbackTitle").textContent = "Harta nu a putut fi afișată";
-      $("fallbackNote").textContent = c?.geo ? "Coordonatele de la SOS sunt afișate mai jos." :
+      $("fallbackNote").textContent = fix ? "Coordonatele sunt afișate mai jos." :
         "Poți primi alerte în continuare.";
       $("geoFallback").hidden = false;
     }
@@ -126,7 +130,7 @@
     const focused = document.activeElement?.classList.contains("item")
       ? document.activeElement.firstChild.firstChild.textContent : null;
     $("openCount").textContent = String(open.length);
-    $("total").textContent = view.total;
+    if ($("total").textContent !== view.total) $("total").textContent = view.total;
     $("queue").replaceChildren(...open.map(item));
     $("past").replaceChildren(...past.map(item));
     $("history").hidden = !past.length;
