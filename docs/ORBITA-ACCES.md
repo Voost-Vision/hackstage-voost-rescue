@@ -9,7 +9,7 @@ Deschide [pagina locală](../web/index.html) în Chrome și alege **Deschide Orb
 
 ## Un singur buton pe Android prin Bluetooth
 
-În modul **Participant** cu **Doar Bluetooth**, ține apăsat **SOS** două secunde. Pentru trimitere cu tastatura, apasă Enter pe același buton, apoi alege **Trimite SOS** sau **Renunță**. Android poate cere permisiunea de localizare. Ține aplicația în prim-plan dacă vrei să poată completa cazul în primele 30 s.
+În modul **Participant** cu **Doar Bluetooth**, ține apăsat **SOS** două secunde. Pentru trimitere cu tastatura, apasă Enter pe același buton, apoi alege **Trimite SOS** sau **Renunță**. Android poate cere permisiunea de localizare. Ține aplicația în prim-plan. Telefonul poate căuta un punct în primele 30 s și îl poate trimite pe același caz până la două minute de la SOS. Poți opri separat căutarea sau trimiterea poziției.
 
 Pe [Motorola, în cazurile #48 și #49](PROBE.md#un-singur-sos-pe-motorola-și-poziția-pe-mac), am folosit Enter pentru deschidere și o atingere pe **Trimite SOS** pentru confirmare. Utilizarea cu TalkBack rămâne de verificat.
 

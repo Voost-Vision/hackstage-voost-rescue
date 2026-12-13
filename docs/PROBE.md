@@ -385,3 +385,75 @@ La 05:28:55, ora telefonului, am trimis #50. Fișa a afișat **Locul SOS** de la
 | #50 | `e796ae3` | `ce26f50ccc0a21bd9359cf3e661d80b925c261629f4a5a75c0c0bc1208d2e7de` |
 
 Pentru toate cele patru probe am folosit aceleași fișiere ale stației ca la `e19701f`. Am păstrat aplicația nativă de pe Mac și versiunea instalată a releului. OpenAI Codex (GPT-6.3 Astra) a operat probele autorizate de Radu, a citit stările, timpii și precizia și a comparat fișele local. Am omis coordonatele, codurile și identificatorii aparatelor.
+
+## Revenirea releului și poziția în emulator
+
+Pe **13 decembrie 2026** am rulat **Voost · Exercițiu** pe patru dispozitive Android virtuale distincte. A și B aveau API 36 și WebView 133.0.6943.137. Releul și dispeceratul aveau API 33 și WebView 101.0.4951.61. Toate aplicațiile au rămas în prim-plan, cu permisiunile acordate. Pozițiile și radioul Bluetooth erau simulate. Aceste runde măsoară comportamentul aplicației în emulator. Nu stabilesc raza sau latența unei legături între Motorola, Sunmi și Mac.
+
+Tabelul de mai jos descrie primele cinci runde, cu termenul anterior de 30 s pentru livrarea punctului. [Probele cu termenul actual de 120 s](#un-punct-obținut-la-timp-ajunge-după-reconectare) urmează separat. În fiecare rând, A și B au pornit câte un SOS prin apăsarea butonului timp de două secunde. La început, niciunul nu avea un punct recent. Am citit lista dispeceratului, apoi am verificat **Jurnal SOS** pe fiecare telefon. Valorile A / B sunt **secunde de la trimiterea propriului SOS**, pe ceasul fiecărui participant. Ultima coloană include timpul de așteptare și acțiunea operatorului. De fiecare dată au rămas exact două cazuri, cu o singură preluare. Celălalt telefon a rămas la **Alertă primită**.
+
+| Momentul întreruperii și alegerea operatorului | Primire A / B | Punct pregătit A / B | Punct confirmat A / B | Preluare pe telefonul ales |
+|---|---:|---:|---:|---:|
+| După ambele primiri, B preluat în pauză | 8,083 / 8,112 | 4,418 / 5,139 | 9,739 / 10,348 | B la 35,152 |
+| După ambele primiri, A preluat în pauză | 1,471 / 1,450 | 2,187 / 2,185 | 2,545 / 2,571 | A la 37,374 |
+| Releu oprit înainte de SOS, apoi B | 15,274 / 13,080 | 1,753 / 2,531 | 15,685 / 13,601 | B la 21,447 |
+| Releu oprit înainte de SOS, apoi A | 11,318 / 12,482 | 2,406 / 2,132 | 11,677 / 12,842 | A la 15,976 |
+| Releu oprit peste 30 s de la SOS, apoi A | 51,147 / 52,290 | 2,300 / 2,024 | niciunul | A la 56,256 |
+
+**Preluare în pauză.** Am oprit releul după primirea celor două alerte. Înainte de repornire, am verificat pe ambele telefoane că preluarea încă lipsea. În prima rundă am observat preluarea lui B la prima citire, la 3,5 s de la repornire. În a doua, la 17,9 s ambele afișau doar primirea. La 21,0 s A confirma și preluarea. Acestea sunt momente de citire ale calculatorului. După două redescoperiri fără abonare, Android a raportat scanarea următoare la 1,505 s pe A și la 3,003 s pe B de la ultimul sfârșit de descoperire. Ambele s-au abonat la următoarea conectare.
+
+**Pornire fără releu.** Cu releul oprit am văzut **Aștept confirmarea** pe ambele telefoane și zero cazuri la dispecerat. După repornire nu am apăsat din nou SOS. În cele două runde scurte am văzut **Poziție după SOS** pe fiecare fișă. În runda lungă, ambele puncte erau pregătite în primele trei secunde, dar la confirmarea primirii termenul de 30 s pentru completare expirase deja. Cazurile au ajuns fără poziție. Niciun telefon nu a afișat o confirmare falsă a punctului.
+
+**Control cu poziția inclusă la trimitere.** Într-o probă separată cu APK-ul din `9f93dc9`, am pornit două alerte noi la aceeași stație virtuală la aproximativ 20 s după prima pereche. Telefoanele aveau deja câte un punct recent. La o nouă pauză de peste 30 s, ambele fișe noi au afișat **Locul SOS**. A a confirmat primirea după 41,652 s, iar B după 39,907 s. Punctul inclus în SOS a călătorit odată cu alerta, fără să depindă de termenul pentru un punct ulterior.
+
+La prima acțiune, comanda de test a selectat prima fișă a lui B, mai veche cu un minut pe ceasul dispeceratului. Cele două alerte noi au rămas la primire. Am verificat orele, am selectat noua fișă B și am citit preluarea pe B la 82,352 s de la al doilea SOS. A a rămas la primire până la termenul de 120 s. Dispeceratul virtual avea patru cazuri distincte, cu cele două fișe B preluate.
+
+**Încercări anterioare și limite.** Într-o rundă de control cu APK-ul folosit la #50, după repornirea releului ambele telefoane au rămas la primire până la termenul de 120 s. Reluarea manuală a acelorași alerte a adus preluarea doar pe B. Și o versiune intermediară a depășit termenul cu A ales. Într-o altă rundă intermediară am observat preluarea pe A la 36 s după repornire. Am văzut în jurnalele Android descoperiri repetate de circa 5 s și erori ATT. Nu am stabilit cauza lor. [Decalarea unei singure reîncercări pe B](../android/CENTRAL.md#un-refuz-temporar-și-două-alerte) poate costa până la 1,5 s dacă B este singur. Probele nu garantează recuperarea la orice întrerupere.
+
+**Reproducere.** Folosește patru emulatoare cu Bluetooth virtual comun, fără rută IP. Alege rolurile **Releu**, **Dispecerat** și doi **Participanți**. Înscrie separat A și B și pornește fiecare rundă dintr-un dispecerat virtual gol. Pentru primele două runde pornește releul înaintea ambelor alerte. Pentru următoarele două, pornește-l după ce ambele telefoane au pregătit punctele. În ultima rundă așteaptă cel puțin 35 s de la al doilea SOS. Preia numai cazul indicat și verifică fișele și ambele jurnale. Pentru limitele exacte ale ceasului și refuzurile GATT, folosește [probele locale reproductibile](../tests/OFFLINE.md#legătura-și-poziția-după-o-întrerupere).
+
+Am verificat în primele două runde APK-ul de integrare `dde5cc5efe9f5bf20f40ab45e007bbcf07732f62e79e122b42612ee1db8e5835` și în următoarele trei APK-ul din `9f93dc9`, SHA-256 `624eebb828edc7abf4e07ff325aa34b685c5ac38eafa128e7e3ec7a2b318a928`. Manifestul, codul DEX, resursele și fișierele web din ele sunt identice. Am verificat certificatul local și aceleași permisiuni ca în proba #50. OpenAI Codex (GPT-6.3 Astra) a controlat interfețele prin ADB local, a injectat poziții fictive și a citit ecranele și evenimentele Bluetooth. [Instrumentele și licențele](../README.md) sunt consemnate separat.
+
+### Un punct obținut la timp ajunge după reconectare
+
+În primele 13 runde din [jurnalele A și B](probe-ble/emulator-pozitie.csv), telefonul renunța și la expedierea punctului după 30 s. În rundele 5 și 13, am pornit cu releul oprit. Cele patru poziții erau pregătite în mai puțin de 2,4 s, dar niciuna nu a ajuns. Am păstrat [30 s pentru obținerea punctului și 120 s pentru trimiterea lui](adr/0006-punctul-la-reconectare.md). Ambele termene curg de la SOS. Am repetat pauza cu releul oprit peste 40 s, aplicația în prim-plan și acordul de localizare activ.
+
+| Runda și gestul operatorului | Primire A / B (s) | Punct confirmat A / B (s) | Preluare pe telefonul ales (s) |
+| --- | ---: | ---: | ---: |
+| 17 · releu oprit la SOS, preia A | 52,843 / 54,712 | 53,175 / 54,992 | A la 60,064 |
+| 18 · releu oprit la SOS, preia B | 53,836 / 53,786 | 54,147 / 54,074 | B la 63,455 |
+| 19 · B oprește trimiterea punctului în pauză, apoi operatorul preia B | 47,842 / 47,059 | 48,453 / oprit | B la 59,028 |
+| 20 · după ambele primiri, preia A în pauză | 10,169 / 11,116 | 10,549 / 11,419 | A la 51,218 |
+| 21 · după ambele primiri, preia B în pauză | 10,465 / 11,400 | 10,837 / 11,922 | B la 54,237 |
+
+În rundele 17 și 18 au ajuns **toate cele patru puncte**, fiecare pe fișa inițială. În runda 19 am apăsat **Oprește trimiterea poziției** pe B după 30 s de la SOS, înainte să repornim releul. B a putut primi preluarea cu fișa fără poziție. În rundele 20 și 21 am verificat ambele telefoane în timpul pauzei. Preluarea a apărut numai după reconectare și numai pe telefonul ales. În fiecare dintre cele cinci runde au rămas două cazuri, cu o singură preluare.
+
+**Alte observații.** În runda 7, cu SOS-uri la 217 ms distanță, pe ambele telefoane primirea a durat peste 77 s și punctele au expirat. În runda 8, primirile au venit în mai puțin de 22 s. În 9–12 am încercat [o altă temporizare la pornire](../android/CENTRAL.md). În 14, cu noua perioadă de trimitere, punctele au fost confirmate după 58,161 s și 60,757 s. În 15 și 16 am verificat pornirea aproape simultană cu o singură amânare suplimentară de o secundă pe B dacă prima descoperire eșuează. În runda 15 am repetat citirea interfeței după ce automatizarea nu a găsit titlul. Am păstrat aceleași alerte. Aceste măsurători nu izolează cauza întârzierilor.
+
+**Citirea tabelului CSV.** Fiecare pereche de rânduri reprezintă două SOS-uri, unul de pe fiecare telefon. Orele sunt cele ale telefoanelor. Duratele în milisecunde sunt diferențele față de trimiterea proprie. O celulă goală indică o etapă care nu s-a aplicat sau o confirmare care nu apare în jurnalul citit. În runda 6, ambele puncte erau incluse la trimitere. Fișierul conține numai măsurători, fără coordonate sau identificatori de dispozitiv.
+
+| Runde | Versiunea verificată | SHA-256 al APK-ului |
+| --- | --- | --- |
+| 6–8 | `9f93dc9` | `624eebb828edc7abf4e07ff325aa34b685c5ac38eafa128e7e3ec7a2b318a928` |
+| 9–13 | `c87e328`, trimitere până la 30 s | `b8536be25e7e4695251698c7a65737cf71fb14f8c97ed0b801edd767ac7ef510` |
+| 14 | `c87e328` și `285ff33`, trimitere până la 120 s | `1fc8b6b1e3b72d3acab84df7beb20d4b22322f666972e212b2bcf531c40add27` |
+| 15–16 | `73c179e` și `6ccad1b` | `5a1438d62cf24ac3c838f0b099be31badf4911c024cb54343efd1fb066215fe8` |
+| 17–21 | `73c179e` și `6f2bcce`, conținutul aplicației din `462cf1a` | `0126f0308b170be666a1e85cc43bc5488d0fe8cce9edeea1f7b0c613244cf9be` |
+
+În 14–21 am folosit și pagina `7d92a55` cu Mesh `43f497a`. Am comparat toate fișierele din APK-ul ultimei serii cu cel instalat pe Motorola la #53, inclusiv manifestul, DEX și resursele web, în afara metadatelor de semnare. Conținutul comparat a fost identic. Codex a controlat interfețele și a calculat diferențele din jurnale. Pentru o repetare cu varianta actuală, folosește pașii de mai sus și verifică distinct oprirea poziției pe B și cele două alegeri ale operatorului.
+
+## Trei alerte de pe Motorola cu poziția pe Mac
+
+Pe **13 decembrie 2026**, la începutul seriei, stația avea deja 51 de cazuri. Am trimis trei alerte de exercițiu de pe același Motorola, cu permisiunea de localizare precisă acordată. La fiecare probă am verificat primirea și preluarea pe telefon și existența punctului pe fișa corespunzătoare de pe Mac. Duratele sunt citite din **Jurnal SOS** pe Motorola, de la trimitere. Preluarea include reacția operatorului.
+
+| Caz | Ora trimiterii pe telefon | Primire | Preluare | Poziție pe aceeași fișă |
+| --- | --- | ---: | ---: | --- |
+| #52 | 08:34:47,827 | 3,462 s | 3,942 s | Pregătită la 0,045 s și confirmată la 5,682 s |
+| #53 | 08:49:04,920 | 11,905 s | 12,385 s | Inclusă în SOS |
+| #54 | 08:50:32,656 | 2,379 s | 2,832 s | Pregătită la 0,037 s și confirmată la 3,733 s |
+
+La #52 și #54 dovada punctului a sosit **după preluare**. La final, Mac-ul avea 54 de cazuri preluate, iar verificarea fișelor inițiale a confirmat că cele 51 au rămas neschimbate. Am omis pozițiile reale și identificatorii aparatelor. Am folosit un singur participant fizic. Nu am stabilit câte relee au traversat mesajele sau distanța dintre ele. Aceste trei probe nu demonstrează livrarea după o pauză de peste 30 s sau disponibilitatea permanentă a unei poziții.
+
+La #52 am folosit APK-ul `9f93dc9` din tabel. Pentru #53 și #54 am actualizat aplicația pe loc la `462cf1a`, SHA-256 `b8dbf7fc000f7ad95212bf2d53752a6befae28c772812adf6896b82890e4bea2`. Stația a folosit Mesh din `bfbd223`, care acceptă prima completare în primele 30 s de la primirea alertei pe Mac. Pentru întârzieri mai mari după primire, actualizează și [stația](../network/mac/README.md). [Proba cu patru emulatoare](#un-punct-obținut-la-timp-ajunge-după-reconectare) a folosit și dispeceratul actualizat.
+
+Radu a autorizat cele trei probe. OpenAI Codex (GPT-6.3 Astra) a operat telefonul și dispeceratul local, a verificat jurnalele, fișele și pachetele și a pregătit acest raport.

@@ -12,7 +12,7 @@ Poziția pe care telefonul o include automat când participantul trimite **SOS**
 
 **Poziție după SOS**
 
-Un singur punct obținut în primele 30 de secunde, dacă poziția inițială a lipsit și participantul a păstrat aplicația în prim-plan. Apare pe același caz, cu întârzierea față de trimitere. Persoana s-ar fi putut deplasa între timp. În ambele situații, operatorul vede cel mult un punct fix.
+Un singur punct obținut în primele 30 de secunde, dacă poziția inițială a lipsit. Cu acordul participantului și aplicația în prim-plan, telefonul poate încerca [trimiterea acelui punct](docs/adr/0006-punctul-la-reconectare.md) până la 120 de secunde de la SOS. Pe fișă apare întârzierea dintre SOS și obținerea punctului. Persoana s-ar fi putut deplasa între timp. Operatorul vede cel mult un punct fix.
 
 **Releu**
 

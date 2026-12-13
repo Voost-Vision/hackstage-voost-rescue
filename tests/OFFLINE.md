@@ -43,7 +43,7 @@ Proba repetă alegerea A și alegerea B, întâi cu lista goală, apoi cu șase 
 
 Ambele moduri rulează [proba clientului GATT](../android/CENTRAL.md#un-refuz-temporar-și-două-alerte) și [preluarea A/B prin relee simulate](ble-stability/route.cjs). Verifică separat refuzul temporar al unei scrieri, o deconectare în timpul reîncercării, schimbarea releului și lipsa serviciului la revenire. Scriptul principal ignoră `BLE_CENTRAL_REF` pentru a testa clientul din copia curentă. Pentru comparația cu un client mai vechi, folosește comenzile individuale din ghidul GATT.
 
-Cu `--browser`, [proba de reconectare](late-flow/README.md) controlează ceasul paginii și disponibilitatea canalului. După confirmarea primirii, punctul pregătit trebuie să poată pleca la reconectare, inclusiv la 29 999 ms. O legătură absentă nu consumă încercările punctului. La 30 000 ms fereastra rămâne închisă. Doar răspunsul stației pentru punctul propriu îi confirmă salvarea.
+Cu `--browser`, [proba de reconectare](late-flow/README.md) controlează ceasul paginii și disponibilitatea canalului. După confirmarea primirii, punctul pregătit trebuie să poată pleca la reconectare, inclusiv la 51 000 ms sau 119 999 ms. O legătură absentă nu consumă încercările punctului. La 30 000 ms se închide căutarea. La 120 000 ms [se oprește și expedierea](../docs/adr/0006-punctul-la-reconectare.md). Doar răspunsul stației pentru punctul propriu îi confirmă salvarea.
 
 ## Cerințe
 
