@@ -806,6 +806,8 @@ public final class PhoneFixTest {
         current.onLocationChanged(new Location());
         assert !t.late().isEmpty() && t.late().isEmpty();
         SystemClock.advance(1);
+        assert t.active();
+        SystemClock.advance(90_000);
         assert !t.active();
         t.empty();
     }
@@ -1025,6 +1027,10 @@ public final class PhoneFixTest {
         assert t.active();
         t.radioOn(120_000);
         SystemClock.advance(1);
+        assert t.active() && t.late().isEmpty();
+        SystemClock.advance(89_999);
+        assert t.active();
+        SystemClock.advance(1);
         t.sosState("expired");
         assert !t.active() && t.host.gps.accesses == reads;
         t.empty();
@@ -1099,6 +1105,8 @@ public final class PhoneFixTest {
                 t.host.gps.emit("gps", new Location());
                 assert !t.late().isEmpty();
                 SystemClock.advance(1);
+                assert t.active();
+                SystemClock.advance(90_000);
                 t.sosState("expired");
             } else {
                 assert t.host.gps.accesses == 0;
@@ -1169,6 +1177,8 @@ public final class PhoneFixTest {
         SystemClock.advance(27_998);
         assert t.active();
         SystemClock.advance(1);
+        assert t.active();
+        SystemClock.advance(90_000);
         assert !t.active();
         t.sosState("expired");
         t.empty();
@@ -1228,6 +1238,8 @@ public final class PhoneFixTest {
                     t.host.gps.emit("gps", new Location());
                     assert !t.late().isEmpty() && t.late().isEmpty();
                     SystemClock.advance(1);
+                    assert t.active();
+                    SystemClock.advance(90_000);
                     t.sosState("expired");
                 }
                 t.empty();
@@ -1289,7 +1301,7 @@ public final class PhoneFixTest {
         t.host.gps.emit("fused", new Location());
         assert !t.late().isEmpty();
         t.host.defer = true;
-        t.call("send", 0, 0, "late");
+        t.call("sendLateFix", 0, t.token, "late");
         t.host.onPause();
         t.host.drain();
         assert Central.sends == sends + 1 && !t.active();

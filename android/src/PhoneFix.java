@@ -125,20 +125,31 @@ final class PhoneFix {
 
     boolean active(int slot, int token) {
         Attempt attempt = matching(slot, token);
-        if (attempt == null || !attempt.following || !attempt.validWindow() || !host.canPrepareFix(slot, true))
-            return false;
-        return attempt.permission != null && attempt.permissionValid();
+        return attempt != null && attempt.active();
     }
 
     String takeLate(int slot, int token) {
         Attempt attempt = matching(slot, token);
-        if (attempt == null || !attempt.frozen || !active(slot, token)) return "";
+        if (attempt == null || !attempt.frozen || attempt.consumed || !attempt.active()) return "";
+        String result;
         synchronized (attempt.points) {
             long now = SystemClock.elapsedRealtimeNanos();
             if (!attempt.validWindow() || attempt.points.isEmpty()) return "";
-            // Retain the revocation signal for retries, never the point.
-            return attempt.points.remove(0).json(now);
+            result = attempt.points.remove(0).json(now);
+            attempt.consumed = true;
         }
+        attempt.expireAtDeadline();
+        return result;
+    }
+
+    // The bridge and UI queues can run on opposite sides of a cancellation.
+    // Bind the work to this attempt even if a later page reuses the token.
+    void sendLate(int slot, int token, Runnable send) {
+        Attempt attempt = matching(slot, token);
+        if (attempt == null || !attempt.consumed || !attempt.active()) return;
+        host.runOnUiThread(() -> {
+            if (host.onFixPage() && attempt.active()) send.run();
+        });
     }
 
     void cancel() {
@@ -148,13 +159,6 @@ final class PhoneFix {
 
     boolean requestingPermission() { return requesting; }
     boolean isResumed() { return resumed; }
-
-    // Recheck on the UI thread in case onPause overtook a queued send.
-    // The base SOS can still travel during a prompt when no point exists.
-    boolean canSendSos() {
-        Attempt attempt = current.get();
-        return resumed || (attempt != null && attempt.sent() && !attempt.frozen);
-    }
 
     void radioDialog() {
         Attempt attempt = current.get();
@@ -238,7 +242,7 @@ final class PhoneFix {
         volatile int token;
         long holdUntil, gestureDeadline;
         volatile long sentAt;
-        volatile boolean radio, following, frozen, suspended;
+        volatile boolean radio, following, frozen, consumed, suspended;
         final Handler timer = new Handler(Looper.getMainLooper());
         final ArrayList<Point> points = new ArrayList<>();
         final Runnable refresh = this::refresh;
@@ -256,9 +260,13 @@ final class PhoneFix {
 
         boolean sent() { return sentAt != 0; }
 
+        // Providers always use deadline. Only consent to retry the encrypted
+        // frame survives the one-time read, measured from the original SOS.
+        long expiresAt() { return consumed ? sentAt / 1_000_000L + WINDOW_MS : deadline; }
+
         boolean eligible() {
             if (current.get() != this) return false;
-            if (SystemClock.elapsedRealtime() >= deadline) finish(-1, "expired");
+            if (SystemClock.elapsedRealtime() >= expiresAt()) finish(-1, "expired");
             else if (!resumed || !host.canPrepareFix(slot, sent()) || !host.onFixPage()) finish(-1, "unavailable");
             else return true;
             return false;
@@ -266,8 +274,8 @@ final class PhoneFix {
 
         void expireAtDeadline() {
             timer.postDelayed(() -> {
-                if (SystemClock.elapsedRealtime() >= deadline) finish(-1, "expired");
-            }, Math.max(0, deadline - SystemClock.elapsedRealtime()));
+                if (SystemClock.elapsedRealtime() >= expiresAt()) finish(-1, "expired");
+            }, Math.max(0, expiresAt() - SystemClock.elapsedRealtime()));
         }
 
         boolean permissionValid() {
@@ -350,7 +358,7 @@ final class PhoneFix {
         }
 
         void listen() {
-            if (!eligible()) return;
+            if (frozen || !eligible()) return;
             if (permission == null) permission = granted(FINE) ? FINE : COARSE;
             if (!permissionValid()) return;
             try {
@@ -364,7 +372,21 @@ final class PhoneFix {
         }
 
         boolean validWindow() {
-            return current.get() == this && resumed && !suspended && SystemClock.elapsedRealtime() < deadline;
+            return current.get() == this && resumed && !suspended && SystemClock.elapsedRealtime() < expiresAt();
+        }
+
+        boolean active() {
+            if (!following || !validWindow() || !host.canPrepareFix(slot, true) ||
+                    permission == null || !permissionValid()) return false;
+            if (frozen) {
+                // Check the system switch only. No provider, cache or fix request.
+                try {
+                    if (host.getSystemService(LocationManager.class).isLocationEnabled()) return validWindow();
+                } catch (RuntimeException unavailable) {}
+                finish(-1, "unavailable");
+                return false;
+            }
+            return validWindow();
         }
 
         boolean live() { return validWindow() && !frozen; }
@@ -579,7 +601,7 @@ final class PhoneFix {
             if (frozen) {
                 if (!permissionValid()) return;
                 stopListening();
-                if (following) report("ready");
+                if (following && !consumed) report("ready");
                 return;
             }
             long newest = 0;
@@ -631,7 +653,7 @@ final class PhoneFix {
             long now;
             Point point;
             synchronized (points) {
-                if ("expired".equals(result) && SystemClock.elapsedRealtime() < deadline) return "";
+                if ("expired".equals(result) && SystemClock.elapsedRealtime() < expiresAt()) return "";
                 if (!current.compareAndSet(this, null)) return "";
                 now = SystemClock.elapsedRealtimeNanos();
                 point = resumed && requested == slot && now / 1_000_000L < deadline ? best(now) : null;

@@ -296,6 +296,13 @@ public final class MainActivity extends Activity implements RelayService.Observe
         @JavascriptInterface public synchronized boolean isSosFixActive(int slot, int token) {
             return !retired && fix.active(slot, token);
         }
+        @JavascriptInterface public synchronized void sendLateFix(int slot, int token, String packet) {
+            if (retired) return;
+            fix.sendLate(slot, token, () -> {
+                if (!retired && session != null && activeUntil > System.currentTimeMillis())
+                    session.send(slot, slot, packet);
+            });
+        }
 
         @JavascriptInterface public void configure(int requested) {
             configureRole(requested, "");
@@ -378,7 +385,9 @@ public final class MainActivity extends Activity implements RelayService.Observe
             post(() -> {
                 if (!foreground || (role != Frame.COMBINED && role != port)) return;
                 if (role < Frame.DESK && activeUntil <= System.currentTimeMillis()) return;
-                if (role == slot && origin.isEmpty() && !fix.canSendSos()) return;
+                // The original SOS may travel while our permission sheet is open.
+                if (role == slot && origin.isEmpty() && !fix.isResumed() &&
+                        !requesting && !fix.requestingPermission()) return;
                 if (network != null && port == slot && port == role) network.send(slot, packet);
                 if (session != null) session.send(port, slot, packet);
             });
