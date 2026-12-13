@@ -178,7 +178,8 @@ globalThis.Orbit = (() => {
     const included = !!s?.geo || s?.hadFix === true;
     const automatic = geo && globalThis.SosFix?.automatic;
     const position = geo && !s ? "" : automatic ? `<p class="fine">${Mesh.reasons[s.reason]}</p>
-        <button id="fixStop" type="button" class="link" hidden>Oprește localizarea</button>` :
+        <p id="lateStatus" class="fine" role="status" hidden></p>
+        <button id="fixStop" type="button" class="link" aria-describedby="lateStatus" hidden></button>` :
       geo ? `<div class="fix-receipt" data-included="${included}">
         <strong id="fixReceipt">${included ? "Locație inclusă la SOS" : "SOS fără locație"}</strong>
         <span>${Mesh.reasons[s.reason]}</span></div>` : `<div class="orbit-address">${pin}
