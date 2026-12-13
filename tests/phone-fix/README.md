@@ -48,21 +48,25 @@ Cu accesul Bluetooth deja acordat, SOS-ul inițial poate circula în timp ce And
 
 ## Precizie și limite
 
-Cu permisiune Android și aplicația în prim-plan, telefonul verifică mai întâi punctele memorate pentru furnizorul combinat (`FUSED_PROVIDER`), GPS, furnizorul pasiv și cel de rețea. Pentru `NETWORK_PROVIDER` citește doar memoria. Cât timp caută un punct, verifică din nou memoria pe un fir separat, la intervale de circa 900 ms. Într-un gest de 2 s pot încăpea două recitiri, chiar când un furnizor nu trimite notificări. O poziție apărută doar în memorie după ultima citire poate lipsi din SOS.
+Cu permisiune Android și aplicația în prim-plan, telefonul verifică întâi punctele memorate pentru furnizorul combinat (`FUSED_PROVIDER`), GPS, furnizorul pasiv și cel de rețea (`NETWORK_PROVIDER`). Cât timp caută un punct, verifică din nou memoria la circa 900 ms. Într-un gest de 2 s pot încăpea două recitiri. O poziție apărută doar în memorie după ultima citire poate lipsi din SOS.
 
-Aplicația cere separat furnizorului combinat și GPS-ului o poziție curentă și actualizări continue. Cererea punctuală durează cel mult 2 s și folosește opțiunea de precizie ridicată doar cu permisiunea precisă. Pentru actualizări solicită un interval de 500 ms. Acceptă și observații mai apropiate în timp, inclusiv de la furnizorul pasiv. Dacă pagina nu încheie gestul în 5 s, acesta nu mai poate autoriza o citire. Pregătirea manuală durează cel mult 120 s. O apăsare explicită începută spre sfârșitul pregătirii poate continua separat până la SOS. Dacă o cerere eșuează, celelalte rămân independente.
+Aplicația cere separat furnizorului combinat, GPS-ului și furnizorului de rețea o poziție curentă și actualizări continue. Cererea punctuală folosește precizia ridicată numai cu permisiunea precisă. În timpul gestului cere cel mult 2 s. După activarea completării cere numai timpul rămas din cele 30 s de la SOS. Între trimitere și activare poate primi un punct de la o cerere deja pornită. Pentru actualizări solicită un interval de 500 ms și acceptă observații mai apropiate în timp. Furnizorul pasiv rămâne doar în ascultare.
 
-Android decide ce surse combină, cât de des răspunde și ce precizie permite. Aceste intervale sunt cele solicitate de aplicație. În interior sau în modul avion poate lipsi orice punct recent. Cererile mai dese și precizia ridicată pot consuma mai multă energie. Modulul nu deschide conexiuni de rețea și nu solicită acces în fundal.
+Dacă o cerere către un furnizor eșuează temporar, furnizorul lipsește sau răspunsul punctual nu oferă un punct utilizabil, aplicația poate încerca din nou la o recitire. După SOS, intervalele dintre încercări cresc de la 0,9 s la 1,8 s, 3,6 s și apoi 7,2 s. Aplicația păstrează abonamentele funcționale și cererile încă în așteptare. Când Android anunță dezactivarea unui furnizor, telefonul ignoră imediat răspunsurile lui vechi și îi poate verifica revenirea la următoarea recitire. Oprirea localizării la nivelul întregului sistem încheie căutarea când este detectată. Dacă telefonul a avut acces precis și îl pierde, închide încercarea chiar dacă accesul aproximativ rămâne acordat.
+
+Android decide ce surse combină, cât de des răspunde și ce precizie permite. Modulul folosește doar serviciul Android `LocationManager`. Nu deschide conexiuni de rețea, nu cere permisiuni suplimentare și nu solicită acces în fundal. Furnizorul de rețea depinde de serviciile și setările telefonului. În interior sau în modul avion poate lipsi orice punct recent. O revenire scurtă între două verificări poate trece neobservată. Consumul suplimentar al cererilor pe telefon rămâne de măsurat.
+
+Dacă pagina nu încheie gestul în 5 s, acesta nu mai poate autoriza o citire. Pregătirea manuală durează cel mult 120 s. O apăsare explicită începută spre sfârșitul pregătirii poate continua separat până la SOS.
 
 Dacă singurul punct are 29 s, aplicația continuă să caute. Un SOS care se încheie peste o jumătate de secundă încă îl poate folosi. La 30 s exact, punctul rămâne valid. La 30 s și o nanosecundă este exclus. Dacă mai există un punct mai nou, chiar mai puțin precis, telefonul îl poate păstra pentru momentul trimiterii.
 
 În timpul pregătirii, codul nativ reține în memorie numai valorile necesare ale punctelor încă utile. Alege precizia raportată în metri cu valoarea cea mai mică, apoi punctul cel mai recent la egalitate. Verifică din nou vechimea la SOS cu ceasul monoton, inclusiv dacă temporizatorul interfeței întârzie. Respinge marcajele de timp nule sau viitoare, vechimea peste 30 s, coordonatele în afara limitelor, precizia absentă, nepozitivă sau infinită, valorile nenumerice și punctele marcate de Android ca simulate. Marcajul platformei nu dovedește autenticitatea unui punct.
 
-Modulul preia punctul primit de la Android înainte să ceară actualizarea interfeței. La SOS citește numai ce are deja, fără să aștepte GPS sau să interogheze furnizorii. Dacă nu există un punct la SOS, acceptă ulterior numai prima observație validă măsurată strict după SOS și primită înainte de împlinirea celor 30 s. Un punct mai precis sosit după aceasta nu o înlocuiește. La consum sau anulare golește lista înainte să întoarcă rezultatul. Firul interfeței oprește recitirile, anulează cererile punctuale și încheie abonamentele. Un răspuns întârziat al unei cereri închise nu poate activa următoarea pregătire. Nu există istoric pe disc sau jurnal de poziții în acest modul. Memoria internă a furnizorilor Android rămâne sub controlul sistemului.
+Modulul preia punctul primit de la Android înainte să ceară actualizarea interfeței. La SOS citește numai ce are deja, fără să aștepte GPS sau să interogheze furnizorii. Dacă nu există un punct la SOS, acceptă ulterior numai prima observație validă măsurată strict după SOS și primită înainte de împlinirea celor 30 s. Un punct mai precis sosit după aceasta nu o înlocuiește. La consum sau anulare golește lista înainte să întoarcă rezultatul. La oprire, modulul invalidează imediat căutarea. Același fir separat care a deschis cererile oprește recitirile, anulează cererile punctuale și încheie abonamentele. Un răspuns întârziat al unei cereri închise nu poate activa următoarea pregătire. Nu există istoric pe disc sau jurnal de poziții în acest modul. Memoria internă a furnizorilor Android rămâne sub controlul sistemului.
 
 ## Verificare locală cu date inventate
 
-Din rădăcina proiectului, cu JDK 17, Android SDK 33, Google Chrome, Node.js cu Web Crypto și istoricul local necesar [probei de compatibilitate](../late-fix/README.md), rulează
+Din rădăcina proiectului, cu JDK 17 în `PATH`, Android SDK 33, Google Chrome, Node.js cu Web Crypto și istoricul local necesar [probei de compatibilitate](../late-fix/README.md), rulează
 
 ```sh
 node --test --test-concurrency=2 tests/phone-fix/*.test.* tests/mesh.test.cjs tests/Central.test.cjs tests/BleRelay.test.cjs tests/geo-packet/*.test.cjs tests/late-fix/*.test.cjs
@@ -76,6 +80,64 @@ La `89b8e31`, pe 13 decembrie 2026, au trecut cele 80 de teste din prima comand�
 [Proba Chrome mobil](gesture.test.mjs) execută scriptul de captură extras din activitatea compilată pe o pagină de probă locală. Verifică prima apăsare cu activarea tranzitorie falsă, gesturile sintetice, atingerea în altă zonă, renunțarea și confirmarea în doi pași. Atingerile vin din Chrome DevTools Protocol. Nu verifică integrarea cu pagina finală sau un WebView Android real.
 
 Pe API 31 și 33 simulate, [probele native și Mesh](phone-fix.test.cjs) verifică și punctul sosit după preluare. În două exerciții distincte operatorul alege A, apoi B. Pierdem prima confirmare a completării și retransmitem același pachet. Stația trebuie să păstreze două cazuri și o singură preluare, iar celălalt telefon să păstreze doar primirea. Restul probelor includ oprirea după citire, revenirea din dialog în ambele ordini, primul punct mai puțin precis decât al doilea și gestul început cu 100 ms înainte de expirarea pregătirii.
+
+### Recuperarea punctului pe același SOS · 13 decembrie 2026
+
+La `41aa2cd`, matricea existentă trecea 109/109. Am adăugat [probe JVM cu ceas și poziții fictive](PhoneFixTest.java). Am păstrat activitatea și dublurile identice între rulări și am schimbat doar [PhoneFix.java](../../android/src/PhoneFix.java). Pe fiecare dintre API 31 și 33 simulate, cele șase situații de mai jos au trecut de la **0/6 la 6/6**. Sunt cazuri alese pentru a reproduce pierderi. Rezultatele nu estimează probabilitatea obținerii poziției pe Motorola.
+
+| Probă și singura sursă utilă | `41aa2cd` | `e58c2e5` |
+| --- | --- | --- |
+| `networkHold` · actualizare de rețea cu 1 ms înainte de SOS, interfață ocupată | Fără abonament de rețea | SOS cu punct vechi de 1 ms |
+| `networkSingle` · răspuns de rețea doar la cerere, la 40 ms după SOS | Fără cerere punctuală de rețea | Completare unică |
+| `singleDuration` · GPS răspunde la 7,5 s după SOS, fără abonament | Cererea expirase la 2 s | Completare unică |
+| `singleRetry` · răspuns GPS inițial nul sau măsurat chiar la SOS | Lipsea a doua cerere | Completare cu punct nou la 2 s |
+| `restored` · GPS dezactivat la gest și SOS, disponibil din nou după 0,5 s | Recitea numai memoria goală | Actualizare la 2 s |
+| `failed` · citirile și cererile eșuează până la 0,5 s după SOS | Căutarea se închisese | Actualizare GPS la 2 s |
+
+În a șaptea probă, `worker`, am amânat pornirea firului de lucru. La `41aa2cd` activitatea apela deja furnizorii pe firul interfeței. La `e58c2e5` SOS-ul a plecat cu zero apeluri la furnizori, iar oprirea înainte de pornire a păstrat numărul la zero. Dublura alege ordinea operațiilor. Nu măsoară latența sau concurența reală din Android.
+
+Am verificat încă șapte situații. Cu toate cele 14 probe pe fiecare API, `7ca73da` trecea 9, `ba33225` trecea 12, iar `e58c2e5` trece toate 14.
+
+- `pendingStart` și `pendingFollow` verifică o singură pornire la confirmarea accesibilă și lipsa cererilor noi până la activarea completării. După 400 ms de așteptare rămân 29,6 s.
+- În `outage` și `queuedOutage`, Android anunță dezactivarea la 28,5 s. Furnizorul revine la 28,6 s. Am respins răspunsurile vechi inclusiv cât anularea aștepta în coadă, am consumat o dată punctul la 29,999 s și am verificat închiderea la 30 s.
+- `budget` lasă 30 s fără punct. Am verificat 34 de citiri ale memoriei GPS inclusiv prima, un singur abonament GPS și cel mult șapte încercări pentru fiecare operație care eșuează continuu la furnizorul de rețea. Furnizorul combinat a primit o singură cerere punctuală și un singur abonament. La furnizorul pasiv au fost zero cereri punctuale.
+- `changedPermission` și `revokeDuringRetry` verifică trecerea de la acces aproximativ la precis și înapoi, pierderea acordului, dezactivarea globală, oprirea, schimbarea paginii sau a rolului și pauza. Revenirea sau o nouă activare BLE nu redeschid căutarea închisă.
+
+La `e58c2e5` au trecut **157/157 de teste** în prima comandă din secțiunea de verificare. Au reușit și compilarea Java cu SDK 33, probele `Frames` și `Combined` și conversia D8 cu `--min-api 23`. Pentru fiecare dintre cele cinci completări noi, [schimbul Mesh](phone-fix.test.cjs) a primit punctul fictiv din Java și a repetat preluarea numai pentru A, apoi numai pentru B. Chiar cu prima confirmare a punctului pierdută, stația a păstrat două cazuri, iar numai participantul ales a primit preluarea și confirmarea completării. Am verificat separat ambele alegeri când A trimite punctul direct și B nu are punct.
+
+Comanda `node --test tests/late-flow/flow.test.mjs` a trecut 5/5 în Chrome cu stația locală, cu zero și șase cazuri anterioare. În această probă puntea de localizare și radioul sunt simulate. Nu am construit sau semnat un APK și nu am folosit emulator, telefon ori radio fizic pentru această comparație. Probele de sistem descrise mai jos aparțin versiunilor anterioare.
+
+Pentru a repeta comparația JVM din rădăcina proiectului, cu Bash, Git, Node.js și JDK 17, folosește o copie temporară a surselor de test. Fiecare linie afișează versiunea, API-ul și numele probelor eșuate, fără coordonate.
+
+```bash
+(
+  set -eu
+  proba=$(mktemp -d)
+  trap 'rm -rf "$proba"' EXIT
+  git archive e58c2e5 android/src/{Frame,Radio,MainActivity}.java tests/phone-fix/{PhoneFixTest.java,android.cjs} | tar -x -C "$proba"
+  for rev in 41aa2cd 7ca73da ba33225 e58c2e5; do
+    git show "$rev:android/src/PhoneFix.java" > "$proba/android/src/PhoneFix.java"
+    node - "$proba" "$rev" <<'JS'
+const clean = [];
+const run = require(process.argv[2] + '/tests/phone-fix/android.cjs').compile({after(fn) {clean.push(fn)}});
+const cases = ['networkHold', 'networkSingle', 'singleDuration', 'singleRetry', 'restored', 'failed', 'worker'];
+if (process.argv[3] !== '41aa2cd') cases.push('pendingStart', 'outage', 'queuedOutage', 'budget',
+  'revokeDuringRetry', 'pendingFollow', 'changedPermission');
+for (const api of ['31', '33']) {
+  const failed = [];
+  for (const name of cases) {
+    try {run(api, name)} catch (error) {
+      if (!error.stderr?.includes('java.lang.AssertionError')) throw error;
+      failed.push(name);
+    }
+  }
+  console.log(process.argv[3], api, cases.length - failed.length, '/', cases.length, failed.join(', '));
+}
+clean.forEach(fn => fn());
+JS
+  done
+)
+```
 
 ### Înainte și după corecție · 13 decembrie 2026
 
@@ -131,6 +193,8 @@ Am folosit un instrument de test Android separat, construit local cu `android.ap
 ## Surse și contribuții
 
 OpenAI Codex (GPT-6.3 Astra) a scris în acest proiect integrarea Android, testele, datele sintetice și ghidul la cererea lui Radu. Fără biblioteci sau date externe adăugate. Verificarea locală a folosit Eclipse Temurin OpenJDK 17.0.21+9 cu `--release 8` (GPLv2 cu Classpath Exception), Android SDK Platform 33 revizia 3 și Build Tools 34.0.0 cu D8 8.2.2-dev (Android SDK License) și Node.js 26.14.0 (MIT și licențele componentelor incluse). Proba gesturilor a folosit Google Chrome 158.0.8127.107 (licența Google Chrome) și [instrumentul local al proiectului](../ui/chrome.mjs).
+
+Pentru comparația furnizorilor, OpenAI Codex (GPT-6.3 Astra) a extins integrarea, dublurile, probele A/B și ghidul cu date inventate aici. Comparația folosește și Git 2.43.0 (GPLv2), iar stația locală din proba Chrome folosește Python 3.12.3 (PSF License Version 2).
 
 Probele de sistem au folosit Android Emulator 37.3.10 cu KVM, imaginea Android SDK System Image API 33 `default/x86_64` revizia 2 și Android SDK Platform Tools 37.0.3. Versiunile și licența Android SDK sunt cele din `source.properties` și `package.xml` ale pachetelor locale. Instrumentul separat și pozițiile fictive au fost create în acest proiect de OpenAI Codex (GPT-6.3 Astra). Nu fac parte din APK-ul pentru participant.
 
