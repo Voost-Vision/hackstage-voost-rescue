@@ -65,8 +65,8 @@
       // the participant sent SOS without an available fix.
       if (c.place === null) card.voostFix = c.geo ?? null;
       card.querySelector("strong").textContent = c.place === null
-        ? c.geo ? "Locul SOS" : "Fără locație" : Mesh.places[c.place];
-      card.querySelector(".location").textContent = Mesh.locationLabel?.(c) ?? "";
+        ? c.geo ? "Locul SOS" : "" : Mesh.places[c.place];
+      card.querySelector(".location").textContent = card.voostFix === null ? "" : Mesh.locationLabel?.(c) ?? "";
       card.querySelector("p").textContent = Mesh.reasons[c.reason];
       const button = card.querySelector("button");
       if (c.taken === null) {

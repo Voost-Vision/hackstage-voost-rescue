@@ -400,8 +400,8 @@ for (const chosen of [0, 1]) test("Chrome separat · hartă, listă, reconectare
     assert.ok(await phones[slot].confirm(await response(slot)));
     await map.until('byId("caseName").textContent === "Caz ' + "AB"[slot] + ' · #' + (slot + 1) + '"');
     assert.ok(await map.evaluate('byId("geoMarker").hidden'));
-    assert.equal(await map.evaluate('byId("landmark").textContent'), "Fără locație");
-    assert.ok(await map.evaluate('byId("location").textContent.includes("fără coordonate")'));
+    assert.equal(await map.evaluate('byId("landmark").textContent'), "");
+    assert.equal(await map.evaluate('byId("location").textContent'), "");
     assert.equal(await map.evaluate('document.body.innerText.includes("Licurici")'), false);
     if (slot === 0) await map.evaluate('window.oldButton=byId("take")');
   }
@@ -499,8 +499,11 @@ for (const chosen of [0, 1]) test("Recepție geografică · străzi, revenire ș
   }
   await send(1,chosen ? null : point,2);
   if (chosen) {
-    assert.ok(await map.evaluate('byId("geoMarker").hidden && !byId("geoFallback").hidden'));
-    assert.equal(await map.evaluate('byId("landmark").textContent'), "Fără locație");
+    assert.ok(await map.evaluate('byId("geoMarker").hidden && byId("geoFallback").hidden && byId("mapPrivacy").hidden'));
+    for (const id of ["landmark", "location", "mapInfo", "fallbackTitle", "fallbackNote"]) {
+      assert.equal(await map.evaluate('byId("' + id + '").textContent'), "");
+    }
+    assert.equal(await map.evaluate('document.body.innerText.includes("Fără locație")'), false);
     await map.size(1440,860,"no-point");
   } else if (covered) {
     assert.equal(await map.evaluate('byId("geoFlag").textContent'), "SOS #2 · +1");
@@ -521,7 +524,7 @@ for (const chosen of [0, 1]) test("Recepție geografică · străzi, revenire ș
   await map.until('byId("openCount").textContent==="1"');
   await map.evaluate('byId("history").open=true;document.querySelector("#past .item").click()');
   assert.ok(await map.evaluate('byId("taken").textContent.includes("Preluat")'));
-  assert.equal(await map.evaluate('byId("landmark").textContent'),chosen ? "Fără locație" : "44.435650, 26.102550");
+  assert.equal(await map.evaluate('byId("landmark").textContent'),chosen ? "" : "44.435650, 26.102550");
   await send(chosen,{...point,lat:-43.6,lon:172.6},3);
   assert.equal(await map.evaluate('byId("landmark").textContent'),"-43.600000, 172.600000");
   assert.ok(await map.evaluate('byId("geoMarker").hidden && !byId("geoFallback").hidden'));

@@ -15,13 +15,13 @@
       const fix = geo && Number.isFinite(geo.lat) && Number.isFinite(geo.lon) &&
         Number.isFinite(geo.accuracy) && Number.isFinite(geo.ageMs) ? geo : null;
       return {key, name, stamp, reason, action, note, latest, geographic: true, geo: fix,
-        site: fix ? "Poziție la SOS" : "Fără locație",
-        detail: fix ? description(fix) : "Telefonul nu a trimis o poziție. Poți prelua cazul."};
+        site: fix ? "Poziție la SOS" : "",
+        detail: fix ? description(fix) : ""};
     }
     // Older exercise cases contain a fictional landmark only. It never
     // becomes a coordinate or a marker on the operator's street map.
     return {key, name, stamp, reason, action, note, latest, geographic: false, geo: null,
-      site: "Fără locație", detail: "Exercițiu anterior · fără coordonate geografice."};
+      site: "", detail: ""};
   }
 
   function item(c) {
@@ -55,8 +55,9 @@
     });
     $("caseName").textContent = c ? c.name : "Recepție";
     $("stamp").textContent = c?.stamp || "";
-    $("landmark").textContent = c?.geo ? coordinates(c.geo) : c?.site || "Aștept o alertă";
+    $("landmark").textContent = c?.geo ? coordinates(c.geo) : c?.site ?? "Aștept o alertă";
     $("landmark").classList.toggle("coordinates", !!c?.geo);
+    $("mapPrivacy").hidden = !!c && !c.geo;
     $("location").textContent = c ? c.detail.replace(/^Poziție fictivă · /, "") : "Locul trimiterii apare aici dacă telefonul transmite o poziție.";
     $("reason").textContent = c?.reason || "";
     $("taken").hidden = !c || !!c.action;

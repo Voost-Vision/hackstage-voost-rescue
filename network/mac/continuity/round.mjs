@@ -100,7 +100,9 @@ for (const chosen of [0, 1]) test(count + " de cazuri salvate, apoi doar " + "AB
   assert.equal(await list.evaluate(sel => document.querySelector(sel + " h3").textContent, latest),
     "Caz " + "AB"[chosen] + " · #" + (count + 2));
   assert.equal(await list.evaluate(sel => document.querySelector(sel + " strong").textContent, latest),
-    chosen ? "Fără locație" : "Locul SOS");
+    chosen ? "" : "Locul SOS");
+  assert.equal(await list.evaluate(sel => document.querySelector(sel + " .location").textContent === "", latest),
+    chosen === 1);
 
   // Prima apăsare nu ajunge la serviciu. A doua ajunge, însă răspunsul
   // către stație este eliberat abia după ce fereastra de așteptare s-a închis.

@@ -59,10 +59,10 @@
     const key = JSON.stringify(view.cards);
     if (key === previous) return;
     previous = key;
-    const cards = view.cards.map(([id, name, stamp, place, location, reason, action, note, latest]) => {
+    const cards = view.cards.map(([id, name, stamp, place, location, reason, action, note, latest, fix]) => {
       const card = $("case").content.firstElementChild.cloneNode(true);
-      for (const [selector, value] of [["h3",name],[".fine",stamp],["strong",place],
-            [".location",location],["p",reason],[".good",note]])
+      for (const [selector, value] of [["h3",name],[".fine",stamp],["strong",fix === null ? "" : place],
+            [".location",fix === null ? "" : location],["p",reason],[".good",note]])
         card.querySelector(selector).textContent = value;
       if (latest) card.dataset.latest = latest;
       const button = card.querySelector("button");

@@ -170,12 +170,12 @@ globalThis.Streets = (() => {
     $("streets").hidden = !available;
     $("geoHome").setAttribute("aria-label", fix ? "Recentrează pe locul SOS" : "Recentrează harta");
     heading.textContent = fix ? "Punct SOS · " + number(c) : "Hartă locală";
-    info.textContent = fix ? "Precizie ±" + metres(fix.accuracy) : c ? "Fără poziție" : "Nicio alertă activă";
+    info.textContent = fix ? "Precizie ±" + metres(fix.accuracy) : c ? "" : "Nicio alertă activă";
     if (!available) {
       hide();
       $("geoTools").hidden = $("mapCredit").hidden = $("streets").hidden = true;
       if (c && !fix) {
-        banner("Fără locație la SOS", "Alerta a sosit. Telefonul nu a transmis un punct.");
+        banner("", "");
       } else if (fix && bounds && !inside(fix)) {
         banner("Punct în afara hărții locale", "Coordonatele de la trimitere sunt afișate mai jos.");
       } else {
@@ -185,8 +185,7 @@ globalThis.Streets = (() => {
       return;
     }
     try {
-      if (c && !fix) banner("Fără locație la SOS", "Alerta a sosit. Telefonul nu a transmis un punct.");
-      else banner("", "");
+      banner("", "");
       start();
       map.updateSize();
       mode = "map";

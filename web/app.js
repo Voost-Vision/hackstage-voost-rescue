@@ -515,7 +515,7 @@
       " · " + (taken === 1 ? "1 preluat" : taken + " preluate");
     $("cases").innerHTML = cases.length ? cases.map((c, i) => `<article class="case stack">
       <div class="row"><h3>Caz ${name(c.slot)}</h3><span class="fine">Primit la ${time(c.received)}</span></div>
-      <div><strong>${c.place === null ? (c.geo ? "Locul SOS" : "Fără locație") : Mesh.places[c.place]}</strong><p>${Mesh.reasons[c.reason]}</p><p class="fine location-text">${Mesh.locationLabel(c)}</p></div>
+      <div><strong>${c.place === null ? (c.geo ? "Locul SOS" : "") : Mesh.places[c.place]}</strong><p>${Mesh.reasons[c.reason]}</p><p class="fine location-text">${c.place === null && !c.geo ? "" : Mesh.locationLabel(c)}</p></div>
       ${c.taken === null ? '<button class="main" data-take="' + i + '">Preiau cazul ' + name(c.slot) + '</button>' :
         '<div class="good"><strong>Preluat la ' + time(c.taken) + '</strong><small class="stamp">Reacție operator · ' +
         seconds(c.taken - c.received) + '</small></div>'}
