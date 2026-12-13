@@ -88,6 +88,9 @@ final class RelayChoice<D> {
     }
 
     D next(long now) {
+        // Choosing with no live link starts recovery. A lost peer may
+        // return later, even after we have reconnected through a fallback.
+        if (current == null) pointPeers.clear();
         while (!options.isEmpty()) {
             Peer<D> peer = options.remove(0);
             if (peer.expires > now && !peer.device.equals(current)) return peer.device;
