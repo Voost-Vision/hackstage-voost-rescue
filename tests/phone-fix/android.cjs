@@ -39,9 +39,12 @@ module.exports = dir => {
     public static long elapsedRealtimeNanos() { return now; }
     public static long elapsedRealtime() { return now/1_000_000L; }
     public static void advance(long ms) {
-      now += ms*1_000_000L;
-      while (!Handler.queue.isEmpty() && Handler.queue.firstKey() <= elapsedRealtime())
+      long end = now + ms*1_000_000L;
+      while (!Handler.queue.isEmpty() && Handler.queue.firstKey() <= end/1_000_000L) {
+        now = Math.max(now, Handler.queue.firstKey()*1_000_000L);
         Handler.queue.pollFirstEntry().getValue().forEach(r -> r.action.run());
+      }
+      now = end;
     }
   }`);
   android("os", `class Handler {
@@ -60,6 +63,11 @@ module.exports = dir => {
     public void removeCallbacksAndMessages(Object token){removeCallbacks(null);}
   }`);
 
+  android("os", `class CancellationSignal {
+    boolean cancelled;
+    public void cancel(){cancelled=true;}
+    public boolean isCanceled(){return cancelled;}
+  }`);
   android("location", `class Location {
     public long time=SystemClock.now;
     public double lat=10, lon=-20;
@@ -78,15 +86,19 @@ module.exports = dir => {
   }`);
   android("location", `class LocationRequest {
     public static final long PASSIVE_INTERVAL=Long.MAX_VALUE;
-    public final long interval, duration;
-    LocationRequest(long interval,long duration){this.interval=interval;this.duration=duration;}
+    public static final int QUALITY_HIGH_ACCURACY=100, QUALITY_BALANCED_POWER_ACCURACY=102;
+    public final long interval, duration, min;
+    public final int quality;
+    LocationRequest(Builder b){interval=b.interval;duration=b.duration;min=b.min;quality=b.quality;}
     public static class Builder {
       final long interval;
-      long duration;
+      long duration, min=-1;
+      int quality=QUALITY_BALANCED_POWER_ACCURACY;
       public Builder(long interval){this.interval=interval;}
-      public Builder setMinUpdateIntervalMillis(long ms){return this;}
+      public Builder setQuality(int value){quality=value;return this;}
+      public Builder setMinUpdateIntervalMillis(long ms){min=ms;return this;}
       public Builder setDurationMillis(long ms){duration=ms;return this;}
-      public LocationRequest build(){return new LocationRequest(interval,duration);}
+      public LocationRequest build(){return new LocationRequest(this);}
     }
   }`);
   android("location", `class LocationManager {
@@ -94,6 +106,10 @@ module.exports = dir => {
       FUSED_PROVIDER="fused", NETWORK_PROVIDER="network";
     public final Map<String,Location> cache=new HashMap<>();
     public final Map<String,LocationListener> listeners=new HashMap<>();
+    public final Map<String,LocationRequest> requests=new HashMap<>();
+    public final Map<String,Executor> executors=new HashMap<>();
+    public final Map<String,Pending> singles=new HashMap<>();
+    private final Map<String,Long> delivered=new HashMap<>();
     public final Set<String> disabled=new HashSet<>();
     public final Map<String,RuntimeException> failures=new HashMap<>();
     public boolean enabled=true;
@@ -110,11 +126,42 @@ module.exports = dir => {
       accesses++;
       assert name.equals("gps") || name.equals("passive") || name.equals("fused");
       assert !disabled.contains(name);
-      assert request.interval==(name.equals("passive") ? LocationRequest.PASSIVE_INTERVAL : 1000);
+      assert name.equals("passive") ? request.interval==LocationRequest.PASSIVE_INTERVAL :
+          request.interval>0 && request.interval<=1000;
       assert request.duration>0 && request.duration<=120_000;
       check("request",name);
       if(name.equals("fused"))duration=request.duration;
+      requests.put(name,request);
+      executors.put(name,executor);
+      delivered.remove(name);
       listeners.put(name,l);
+    }
+    // Synthetic delivery policy: apply the explicit minimum with no jitter.
+    // Changes to the last-known cache are controlled separately by each case.
+    public void emit(String name,Location point){
+      LocationRequest request=requests.get(name);
+      if(delivered.containsKey(name) && point.time-delivered.get(name)<request.min*1_000_000L)return;
+      delivered.put(name,point.time);
+      LocationListener target=listeners.get(name);
+      executors.get(name).execute(() -> target.onLocationChanged(point));
+    }
+    public static class Pending {
+      public CancellationSignal signal;
+      public LocationRequest request;
+      Executor executor;
+      java.util.function.Consumer<Location> callback;
+      // Deliberately allow an already dispatched result through after cancellation.
+      public void deliver(Location value){executor.execute(() -> callback.accept(value));}
+    }
+    public void getCurrentLocation(String name,LocationRequest r,CancellationSignal signal,
+        Executor executor,java.util.function.Consumer<Location> callback){
+      accesses++;
+      assert name.equals("fused") || name.equals("gps");
+      assert r.duration>0 && r.duration<=120_000;
+      check("current",name);
+      Pending p=new Pending();
+      p.signal=signal;p.request=r;p.executor=executor;p.callback=callback;
+      singles.put(name,p);
     }
     public void removeUpdates(LocationListener listener){listeners.values().removeIf(l -> l==listener);}
   }`);
@@ -139,7 +186,7 @@ module.exports = dir => {
     public Activity getAssets(){return this;}
     public java.io.InputStream open(String name) throws java.io.IOException{return null;}
     public <T> T getSystemService(Class<T> type){return type.cast(gps);}
-    public Executor getMainExecutor(){return Runnable::run;}
+    public Executor getMainExecutor(){return this::runOnUiThread;}
     public int checkSelfPermission(String name){return grants.contains(name)?0:-1;}
     public void requestPermissions(String[] names,int code){
       assert request==-1; request=code; asked=Arrays.asList(names);

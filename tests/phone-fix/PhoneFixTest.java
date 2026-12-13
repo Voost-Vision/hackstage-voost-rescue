@@ -2,6 +2,7 @@ package ro.voost.mesh;
 
 import android.location.Location;
 import android.location.LocationListener;
+import android.location.LocationManager.Pending;
 import android.os.Build;
 import android.os.SystemClock;
 import android.webkit.WebView;
@@ -233,8 +234,8 @@ public final class PhoneFixTest {
         precise.accuracy = 5;
         t.host.gps.cache.put("gps", precise);
         t.prepare();
-        t.state("ready");
         t.host.gps.listeners.get("passive").onLocationChanged(new Location());
+        t.state("ready");
         SystemClock.advance(1000);
         assert t.take().equals("{\"lat\":10.0,\"lon\":-20.0,\"accuracy\":5.0,\"ageMs\":30000}");
         t.empty();
@@ -363,7 +364,175 @@ public final class PhoneFixTest {
         ready.empty();
     }
 
+    private static PhoneFixTest precise() {
+        PhoneFixTest t = new PhoneFixTest(0);
+        t.host.grants.add("fine");
+        return t;
+    }
+
+    private static void minimumInterval() {
+        for (String provider : new String[]{"fused", "gps", "passive"}) {
+            PhoneFixTest t = precise();
+            t.prepare();
+            SystemClock.advance(1800);
+            Location rejected = new Location();
+            rejected.mock = true;
+            t.host.gps.emit(provider, rejected);
+            SystemClock.advance(100);
+            t.host.gps.emit(provider, new Location());
+            SystemClock.advance(100);
+            assert t.take().contains("\"ageMs\":100") : provider + " lost the second sample";
+            t.empty();
+        }
+    }
+
+    private static void busyUi() {
+        PhoneFixTest a = precise();
+        a.prepare();
+        SystemClock.advance(1999);
+        a.host.defer = true; // Main executor will run only after the WebView bridge returns.
+        a.host.gps.emit("fused", new Location());
+        SystemClock.advance(1);
+        int reads = a.host.gps.accesses;
+        String point = a.take();
+        assert point.contains("\"ageMs\":1") : "point already delivered by Android was queued behind SOS";
+        assert a.host.gps.accesses == reads;
+        a.host.drain();
+        a.state("idle");
+        a.empty();
+
+        PhoneFixTest b = new PhoneFixTest(1);
+        b.prepare();
+        b.answer();
+        b.state("denied");
+        assert b.host.gps.accesses == 0;
+        b.empty();
+        System.out.println("[" + point + ",null]");
+    }
+
+    private static void lateCache() {
+        for (String provider : new String[]{"fused", "gps", "passive", "network"}) {
+            PhoneFixTest t = precise();
+            t.prepare();
+            SystemClock.advance(1700);
+            t.host.gps.cache.put(provider, new Location()); // No notification.
+            SystemClock.advance(300);
+            int reads = t.host.gps.accesses;
+            assert t.take().contains("\"ageMs\":300") : provider + " cache filled during SOS";
+            assert t.host.gps.accesses == reads;
+            SystemClock.advance(3000);
+            assert t.host.gps.accesses == reads;
+            t.empty();
+        }
+    }
+
+    private static void expiringPoint() {
+        PhoneFixTest t = precise();
+        Location old = new Location();
+        old.time -= 27_500_000_000L;
+        t.host.gps.cache.put("gps", old);
+        t.prepare();
+        t.state("ready");
+        SystemClock.advance(501);
+        t.state("preparing");
+        SystemClock.advance(1999);
+        assert t.take().contains("\"ageMs\":30000");
+        t.prepare();
+        t.state("preparing");
+        SystemClock.now++;
+        t.empty();
+
+        // A more precise nearly expired point must not hide a usable fallback.
+        Location precise = new Location();
+        precise.time -= 29_000_000_000L;
+        precise.accuracy = 2;
+        t.host.gps.cache.put("gps", precise);
+        t.host.gps.cache.put("fused", new Location());
+        t.prepare();
+        t.state("ready");
+        SystemClock.advance(2000);
+        t.state("ready");
+        assert t.take().contains("\"ageMs\":2000");
+    }
+
+    private static void expiringWindow() {
+        PhoneFixTest t = precise();
+        t.prepare();
+        SystemClock.advance(117_999);
+        t.host.gps.emit("fused", new Location());
+        t.state("ready");
+        SystemClock.advance(1);
+        t.state("preparing");
+        SystemClock.advance(2000);
+        t.state("expired");
+        t.empty();
+        t.prepare();
+        t.host.gps.emit("gps", new Location());
+        SystemClock.now += 120_000_000_000L; // Handler is late.
+        t.empty();
+    }
+
+    private static void single() {
+        for (String provider : new String[]{"fused", "gps"}) {
+            PhoneFixTest t = precise();
+            t.host.gps.failures.put("request."+provider, new SecurityException());
+            String other = provider.equals("gps") ? "fused" : "gps";
+            t.host.gps.failures.put("current."+other, new IllegalStateException());
+            t.prepare();
+            Pending pending = t.host.gps.singles.get(provider);
+            assert pending != null : "no immediate " + provider + " request";
+            assert t.host.gps.listeners.containsKey(other);
+            SystemClock.advance(40);
+            pending.deliver(new Location());
+            t.state("ready");
+            assert t.take().contains("\"ageMs\":0");
+            t.empty();
+        }
+    }
+
+    private static void secondAttempt() {
+        PhoneFixTest t = precise();
+        t.prepare();
+        LocationListener previous = t.host.gps.listeners.get("gps");
+        Pending old = t.host.gps.singles.get("fused");
+        t.host.gps.emit("gps", new Location());
+        t.host.onPause();
+        if (old != null) assert old.signal.isCanceled();
+        int reads = t.host.gps.accesses;
+        t.host.onStop();
+        t.host.onStart();
+        t.host.onResume();
+        SystemClock.advance(2000);
+        assert t.host.gps.accesses == reads;
+        t.empty();
+        t.prepare();
+        previous.onLocationChanged(new Location());
+        if (old != null) old.deliver(new Location());
+        t.state("preparing");
+        t.host.gps.emit("fused", new Location());
+        t.state("ready");
+        t.call("cancelFix");
+        t.empty();
+        t.prepare();
+        t.host.gps.emit("gps", new Location());
+        t.host.grants.clear();
+        t.empty();
+    }
+
     public static void main(String[] args) {
+        if (args.length > 0) {
+            Build.VERSION.SDK_INT = Integer.parseInt(args[0]);
+            switch (args[1]) {
+                case "interval": minimumInterval(); return;
+                case "busy": busyUi(); return;
+                case "cache": lateCache(); return;
+                case "age": expiringPoint(); return;
+                case "window": expiringWindow(); return;
+                case "single": single(); return;
+                case "again": secondAttempt(); return;
+                default: throw new AssertionError(args[1]);
+            }
+        }
         gate();
         dialog();
         fused();
