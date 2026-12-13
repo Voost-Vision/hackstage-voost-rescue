@@ -2,11 +2,16 @@ package ro.voost.blehop;
 
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothGatt;
+import android.bluetooth.le.ScanResult;
 import android.content.Intent;
 import android.os.Looper;
 import android.util.Log;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 
 public final class Probe {
     private static Main activity(String name, int api) {
@@ -58,16 +63,214 @@ public final class Probe {
     }
 
     private static Main client, relay;
-    private static void setup(int api, int serverApi) {
+    private static final List<String> observations = new ArrayList<>();
+    private static void pair(int api, int serverApi) {
         Looper.reset();
+        Log.lines.clear();
         client = activity("S", api);
         relay = activity("X", serverApi);
         client.hardware.join(relay.hardware, -61);
+    }
+
+    private static void setup(int api, int serverApi) {
+        pair(api, serverApi);
         command(relay, "relay", new Intent());
         Looper.advance(20);
         assert Log.lines.contains("releu=activ");
         assert Ble.SERVICE.toString().equals("db714d70-4c12-4aa9-bcd1-60ce441a0de7");
         Log.lines.clear();
+    }
+
+    private static Intent coded() {
+        return new Intent().putExtra("codedDiscovery", true).putExtra("timeout", 1000);
+    }
+
+    private static void codedRelay() {
+        command(relay, "relay", coded());
+        Looper.advance(20);
+        assert Log.lines.contains("releu=activ anunț=extins tx_dbm=1") : Log.lines;
+        Log.lines.clear();
+    }
+
+    private static String attempt(Intent intent) {
+        Log.lines.clear();
+        BluetoothGatt.writes = BluetoothGatt.notifies = 0;
+        command(client, "run", intent);
+        Looper.advance(3000);
+        return result();
+    }
+
+    private static void codedRounds(int api, int serverApi) {
+        pair(api, serverApi);
+        codedRelay();
+        BluetoothDevice device = client.hardware;
+        device.tx = device.rx = 3;
+        int rounds = 0;
+        for (String pick : new String[] {"A", "B"}) {
+            String line = attempt(coded().putExtra("pick", pick).putExtra("round", observations.size() + 1));
+            verify(line, pick);
+            observations.add(line);
+            assert line.contains("warm=false high=false phy_pref=Coded");
+            assert line.contains("discovery=Coded result=ok");
+            assert line.contains("scan_legacy=false scan_primary=Coded scan_secondary=Coded connect_phy_request=Coded");
+            assert line.contains("initial_tx=Coded initial_rx=Coded");
+            assert line.contains("before_tx=Coded before_rx=Coded exchange_tx=Coded exchange_rx=Coded");
+            rounds++;
+            assert device.scans == rounds && device.connections == rounds;
+            assert !device.settings.legacy && device.settings.phy == 3 && device.connectMask == 4;
+            assert BluetoothGatt.preference == 4 && BluetoothGatt.writes == 20 && BluetoothGatt.notifies == 20;
+            assert attempt(new Intent().putExtra("warm", true).putExtra("phy", "Coded")).contains("result=indisponibil");
+        }
+        command(relay, "stop", new Intent());
+        assert relay.hardware.sets == 1 && relay.hardware.stopped == 1;
+    }
+
+    private static void noTake(String line, String result) {
+        assert line.contains("result=" + result + " ") : line;
+        assert metric(line, "takenA_ms") == -1 && metric(line, "takenB_ms") == -1 : line;
+    }
+
+    private static void noSend(String line, String result) {
+        noTake(line, result);
+        assert metric(line, "sent_ms") == -1 && metric(line, "cases") == 0 : line;
+        assert metric(line, "receiptA_ms") == -1 && metric(line, "receiptB_ms") == -1 : line;
+        assert BluetoothGatt.writes == 0 && BluetoothGatt.notifies == 0;
+    }
+
+    private static void unavailable() {
+        pair(25, 25);
+        command(relay, "relay", coded());
+        assert Log.lines.contains("rol=releu discovery=Coded stare=coded_indisponibil");
+        assert attempt(coded()).contains("result=indisponibil reason=coded_indisponibil");
+        assert client.hardware.scans == 0 && relay.hardware.sets == 0;
+        command(relay, "relay", new Intent());
+        Looper.advance(20);
+        verify(attempt(new Intent()), "A");
+
+        pair(33, 37);
+        BluetoothDevice device = client.hardware;
+        device.enabled = false;
+        assert attempt(coded()).contains("result=indisponibil reason=bluetooth_oprit");
+        device.enabled = true;
+        device.deny = true;
+        assert attempt(coded()).contains("result=indisponibil reason=permisiune_refuzată");
+        device.deny = false;
+        assert attempt(coded().putExtra("warm", true)).contains("reason=opțiuni_incompatibile");
+        assert attempt(coded().putExtra("phy", "2M")).contains("reason=opțiuni_incompatibile");
+        for (boolean extended : new boolean[] {true, false}) {
+            device.extended = relay.hardware.extended = extended;
+            device.coded = relay.hardware.coded = !extended;
+            Log.lines.clear();
+            command(relay, "relay", coded());
+            assert Log.lines.contains("stare=coded_indisponibil") && relay.hardware.sets == 0;
+            noSend(attempt(coded()), "coded_indisponibil");
+            assert device.scans == 0;
+        }
+        device.coded = device.extended = relay.hardware.coded = relay.hardware.extended = true;
+        relay.hardware.adError = 5;
+        Log.lines.clear();
+        command(relay, "relay", coded());
+        Looper.advance(20);
+        assert Log.lines.contains("stare=anunț_extins_5");
+        assert Log.lines.stream().noneMatch(s -> s.startsWith("releu=activ"));
+        noSend(attempt(coded()), "expirat");
+        assert device.connections == 0;
+        relay.hardware.adError = 0;
+        codedRelay();
+        device.scanError = 4;
+        noSend(attempt(coded()), "scanare_4");
+        device.scanError = 0;
+        device.busy = true;
+        noSend(attempt(coded()), "gatt_deja_conectat");
+        assert device.connections == 0;
+        device.busy = false;
+        device.tx = device.rx = 3;
+        verify(attempt(coded()), "A");
+    }
+
+    private static void wrongDiscovery() {
+        setup(33, 37);
+        BluetoothDevice device = client.hardware;
+        device.tx = device.rx = 3;
+        noSend(attempt(coded()), "expirat");
+        assert Log.lines.stream().anyMatch(s -> s.startsWith("raport=ignorat scan_legacy=true"));
+        codedRelay();
+        for (Consumer<ScanResult> change : Arrays.<Consumer<ScanResult>>asList(
+                        r -> r.legacy = true, r -> r.primary = 1, r -> r.secondary = 2,
+                        r -> r.secondary = 0, r -> r.connectable = false, r -> r.timestamp--,
+                        r -> r.getScanRecord().getServiceUuids().clear())) {
+            device.report = change;
+            String line = attempt(coded());
+            noSend(line, "expirat");
+            assert line.contains("scan_primary=NA scan_secondary=NA connect_phy_request=nu");
+            assert Log.lines.stream().anyMatch(s -> s.startsWith("raport=ignorat"));
+            assert device.connections == 0;
+        }
+        // A later matching observation must still work during the same scan.
+        Log.lines.clear();
+        command(client, "run", coded().putExtra("pick", "B"));
+        Looper.advance(10);
+        device.report = r -> {};
+        device.main.run(() -> device.observe(relay.hardware));
+        Looper.advance(2000);
+        verify(result(), "B");
+        assert Log.lines.stream().anyMatch(s -> s.startsWith("raport=ignorat"));
+        assert Log.lines.stream().anyMatch(s -> s.startsWith("raport=acceptat"));
+        assert device.connections == 1;
+    }
+
+    private static void codedRefusal() {
+        pair(33, 37);
+        codedRelay();
+        BluetoothDevice device = client.hardware;
+        String fallback = attempt(coded());
+        noSend(fallback, "phy_neconfirmat");
+        assert fallback.contains("phy_request=nu") && fallback.contains("initial_tx=1M initial_rx=1M");
+        device.tx = device.rx = 3;
+        device.refusePreference = true;
+        noSend(attempt(coded()), "phy_refuzat");
+        device.refusePreference = false;
+        relay.hardware.coded = false;
+        noSend(attempt(coded()), "phy_refuzat");
+        relay.hardware.coded = true;
+        device.updateStatus = 1;
+        noSend(attempt(coded()), "phy_neconfirmat");
+        assert Log.lines.stream().noneMatch(s -> s.equals("stare=eroare_ble")) : Log.lines;
+        device.updateStatus = 0;
+        device.badRead = 1;
+        noSend(attempt(coded()), "phy_neconfirmat");
+        device.badRead = 0;
+        device.throwRead = 1;
+        noSend(attempt(coded()), "phy_indisponibil");
+        device.throwRead = 0;
+        device.skipRead = 1;
+        noSend(attempt(coded()), "expirat");
+        device.skipRead = 2;
+        noSend(attempt(coded()), "expirat");
+        device.skipRead = 3;
+        String missing = attempt(coded());
+        noTake(missing, "expirat");
+        assert metric(missing, "receiptA_ms") >= 0 && metric(missing, "receiptB_ms") >= 0;
+        assert metric(missing, "action_ms") == -1 && missing.contains("exchange_tx=NA exchange_rx=NA");
+        device.skipRead = 0;
+        device.changeRx = 2;
+        noSend(attempt(coded()), "phy_neconfirmat");
+        device.changeRx = 3;
+        String changed = attempt(coded());
+        noTake(changed, "phy_neconfirmat");
+        assert changed.contains("exchange_tx=Coded exchange_rx=1M") && metric(changed, "action_ms") == -1;
+        device.changeRx = 0;
+        BluetoothGatt.dropAfter = 19;
+        String lost = attempt(coded().putExtra("pick", "B"));
+        noTake(lost, "expirat");
+        assert metric(lost, "action_ms") >= 0 && metric(lost, "return_ms") == -1;
+        BluetoothGatt.dropAfter = -1;
+        verify(attempt(coded().putExtra("pick", "B")), "B");
+        command(relay, "relay", new Intent());
+        Looper.advance(20);
+        verify(attempt(new Intent().putExtra("phy", "Coded")), "A");
+        assert device.settings.legacy && device.connectMask == 1 && relay.hardware.stopped == 1;
+        verify(attempt(new Intent().putExtra("phy", "Coded").putExtra("warm", true).putExtra("pick", "B")), "B");
     }
 
     private static void run(int api, int serverApi, boolean high, String phy, int expectedMask) {
@@ -189,8 +392,13 @@ public final class Probe {
         assert next.cases() == 0 && !next.both() && next.rejected == 2;
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws java.io.IOException {
         assert Probe.class.desiredAssertionStatus();
+        if (args.length == 1 && "api25".equals(args[0])) {
+            run(25, 25, false, "auto", 0);
+            System.out.println("OK · API 25 simulat · A/B la rece și la cald fără clasele AdvertisingSet");
+            return;
+        }
         for (boolean high : new boolean[] {false, true}) {
             run(25, 37, high, "auto", 0);
             run(25, 37, high, "2M", 0);
@@ -202,6 +410,13 @@ public final class Probe {
         losses();
         manual();
         integrity();
+        codedRounds(26, 33);
+        codedRounds(37, 26);
+        unavailable();
+        wrongDiscovery();
+        codedRefusal();
+        if (args.length == 1) Files.write(Paths.get(args[0]), observations);
+        System.out.println("OK · Coded la rece simulat · A/B, descoperire, refuz, PHY diferit sau absent, oprire și revenire");
         System.out.println("OK · simulare JVM · 48 runde A/B la rece și la cald, implicit și prioritate mare");
         System.out.println("OK · pierderi, releu absent, operator manual, oprire, integritate, duplicate și expirare");
     }

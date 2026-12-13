@@ -28,15 +28,15 @@ import java.util.*;
 public class ${name} ${body}\n`);
 }
 
-methods("BluetoothDevice", `public static final int PHY_OPTION_NO_PREFERRED = 0;`);
+require("./coded.cjs")({ methods, replace, source });
 replace("BluetoothDevice", "System.out.println(name + \" \" + message);", "");
 methods("BluetoothAdapter", `
     public boolean isMultipleAdvertisementSupported() { return true; }
     public boolean isOffloadedFilteringSupported() { return true; }
     public boolean isOffloadedScanBatchingSupported() { return true; }
     public boolean isLe2MPhySupported() { assert Build.VERSION.SDK_INT >= 26; return true; }
-    public boolean isLeCodedPhySupported() { assert Build.VERSION.SDK_INT >= 26; return true; }
-    public boolean isLeExtendedAdvertisingSupported() { assert Build.VERSION.SDK_INT >= 26; return true; }
+    public boolean isLeCodedPhySupported() { assert Build.VERSION.SDK_INT >= 26; return host.coded; }
+    public boolean isLeExtendedAdvertisingSupported() { assert Build.VERSION.SDK_INT >= 26; return host.extended; }
     public boolean isLePeriodicAdvertisingSupported() { assert Build.VERSION.SDK_INT >= 26; return false; }
 `);
 methods("BluetoothGattCallback", `
@@ -53,7 +53,7 @@ methods("BluetoothGattCharacteristic", "public static final int PROPERTY_READ = 
 methods("BluetoothGattServer", `
     public void readPhy(BluetoothDevice d) {
         assert android.os.Build.VERSION.SDK_INT >= 26;
-        host.callbacks.post(() -> callback.onPhyRead(d, 1, 1, 0));
+        host.callbacks.post(() -> callback.onPhyRead(d, d.rx, d.tx, 0));
     }
 `);
 replace("BluetoothGattServer", "respond(id, status)", "respond(id, status, data)");
@@ -73,13 +73,21 @@ methods("BluetoothGatt", `
             client, id, 0, server.service.getCharacteristic(c.getUuid())), 1);
         return true;
     }
+    private int reads;
     public void readPhy() {
         assert Build.VERSION.SDK_INT >= 26;
-        worker.post(() -> callback.onPhyRead(this, 1, 1, 0));
+        if (++reads == client.skipRead) return;
+        if (reads == client.throwRead) throw new UnsupportedOperationException();
+        int status = reads == client.badRead ? 1 : 0;
+        int rx = reads == client.changeRx ? 1 : client.rx;
+        worker.post(() -> callback.onPhyRead(this, client.tx, rx, status));
     }
     public void setPreferredPhy(int tx, int rx, int options) {
         assert Build.VERSION.SDK_INT >= 26 && tx == rx && options == 0;
+        if (client.refusePreference) throw new UnsupportedOperationException();
         preference = tx;
+        if (client.updateStatus >= 0)
+            worker.post(() -> callback.onPhyUpdate(this, client.tx, client.rx, client.updateStatus));
     }
     public boolean requestConnectionPriority(int value) {
         assert value == CONNECTION_PRIORITY_HIGH;
@@ -125,7 +133,10 @@ source("app", "Activity", `extends Context {
     protected void onNewIntent(Intent i) {}
     protected void onStop() {}
     public void onRequestPermissionsResult(int n, String[] p, int[] r) {}
-    public void requestPermissions(String[] p, int n) { throw new AssertionError(); }
+    public void requestPermissions(String[] p, int n) {
+        assert hardware.deny;
+        onRequestPermissionsResult(n, p, new int[] {-1});
+    }
     public void setContentView(Object v) {}
     public Activity getResources() { return this; }
     public Activity getDisplayMetrics() { return this; }

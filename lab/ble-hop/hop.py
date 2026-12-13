@@ -11,6 +11,7 @@ import time
 from collections import defaultdict
 
 ACTIVITY = "ro.voost.blehop/.Main"
+CODED_EXTRA = ("--ez", "codedDiscovery", "true")
 NUMBERS = ("link_ms", "sent_ms", "deskA_ms", "deskB_ms", "receiptA_ms", "receiptB_ms",
            "action_ms", "reaction_ms", "takenA_ms", "takenB_ms", "return_ms", "observed_ms",
            "cases", "rejected")
@@ -19,6 +20,14 @@ OPTIONS = {
     "phy_request": {"nu", "cerut", "indisponibil", "eroare"},
     "selected": {"A", "B", "-"},
 }
+CODED_REPORT = {
+    "scan_legacy": "false", "scan_primary": "Coded", "scan_secondary": "Coded",
+    "connect_phy_request": "Coded", "initial_tx": "Coded", "initial_rx": "Coded",
+    "before_tx": "Coded", "before_rx": "Coded",
+    "exchange_tx": "Coded", "exchange_rx": "Coded",
+}
+UNAVAILABLE = {"coded_indisponibil", "bluetooth_oprit", "permisiune_refuzată",
+               "opțiuni_incompatibile", "scanare_indisponibilă", "scanare_4", "gatt_deja_conectat"}
 
 
 def adb(*args):
@@ -43,12 +52,33 @@ def read_result(lines, number, expected=None):
     line = next((s for s in reversed(lines) if s.startswith(prefix)), None)
     if not line:
         return None
-    fields = dict(pair.split("=", 1) for pair in line.split()[1:] if "=" in pair)
+    pairs = [pair.split("=", 1) for pair in line.split()[1:] if "=" in pair]
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise RuntimeError("rezultat ambiguu")
     if expected and any(fields.get(k) != v for k, v in expected.items()):
         raise RuntimeError("parametrii raportați diferă de cei trimiși")
     status = fields.get("result")
     row = {"result": status if status in {"ok", "expirat", "oprit", "indisponibil"} else "eroare"}
-    if status == "indisponibil":
+    if "discovery" in fields:
+        if fields["discovery"] != "Coded" or (expected and "discovery" not in expected):
+            raise RuntimeError("mod de descoperire neașteptat")
+        row["discovery"] = "Coded"
+        reason = fields.get("reason") if status == "indisponibil" else status
+        if reason in UNAVAILABLE:
+            row.update(result="indisponibil", reason=reason)
+        if row["result"] == "indisponibil":
+            return row
+        if status in {"phy_neconfirmat", "phy_refuzat", "phy_indisponibil"}:
+            row["result"] = status
+        for key in CODED_REPORT:
+            value = fields.get(key)
+            row[key] = value if value in {"1M", "2M", "Coded", "false", "true", "nu"} else "NA"
+        if status == "ok" and (fields.get("warm") != "false" or fields.get("phy_pref") != "Coded"
+                               or fields.get("phy_request") != "cerut"
+                               or any(row[k] != v for k, v in CODED_REPORT.items())):
+            row["result"] = "phy_neconfirmat"
+    elif status == "indisponibil":
         return row
     for key in NUMBERS:
         if not re.fullmatch(r"-?\d{1,8}", fields.get(key, "")):
@@ -69,6 +99,8 @@ def read_result(lines, number, expected=None):
 def verify(row, pick):
     if row["result"] != "ok":
         return False
+    if row.get("discovery") == "Coded" and row["selected"] != pick:
+        return False
     other = "B" if pick == "A" else "A"
     return (row["cases"] == 2 and row["rejected"] == 0 and row["selected"] in (pick, "NA")
             and all(0 <= row["link_ms"] <= row["sent_ms"] <= row[f"desk{s}_ms"]
@@ -83,10 +115,14 @@ def exercise(args, number, pick, high, warm):
     expected = {"pick": pick, "warm": str(warm).lower(), "high": str(high).lower(),
                 "phy_pref": args.phy, "meters": str(args.meters), "timeout_ms": str(args.timeout),
                 "delay_ms": str(args.delay)}
+    extra = ()
+    if getattr(args, "coded_discovery", False):
+        expected["discovery"] = "Coded"
+        extra = CODED_EXTRA
     start("run", "--ei", "round", str(number), "--es", "pick", pick,
           "--ei", "meters", str(args.meters), "--ei", "timeout", str(args.timeout),
           "--ei", "delay", str(args.delay), "--es", "phy", args.phy,
-          "--ez", "high", str(high).lower(), "--ez", "warm", str(warm).lower())
+          "--ez", "high", str(high).lower(), "--ez", "warm", str(warm).lower(), *extra)
     deadline = time.monotonic() + args.timeout / 1000 + 5
     while time.monotonic() < deadline:
         time.sleep(1)
@@ -105,7 +141,7 @@ def plan(args):
     else:
         for index in range(args.repeat):
             for high in ([True, False] if index % 2 else [False, True]):
-                for warm in [False, True]:
+                for warm in ([False] if args.coded_discovery else [False, True]):
                     for pick in "AB":
                         yield pick, high, warm
 
@@ -135,12 +171,18 @@ def main():
     parser.add_argument("--timeout", type=int, default=20000)
     parser.add_argument("--delay", type=int, default=300)
     parser.add_argument("--phy", choices=["auto", "1M", "2M", "Coded"], default="auto")
+    parser.add_argument("--coded-discovery", action="store_true",
+                        help="anunț sau scanare extinsă Coded, exclusiv la rece, cu verificare PHY")
     parser.add_argument("--repeat", type=int, default=1)
     args = parser.parse_args()
     if not os.getenv("ANDROID_SERIAL"):
         parser.error("setează ANDROID_SERIAL pentru aparatul vizat")
+    if args.coded_discovery:
+        if args.command == "stop" or args.warm or args.phy not in ("auto", "Coded"):
+            parser.error("--coded-discovery cere relay, A, B sau series la rece și PHY Coded")
+        args.phy = "Coded"
     if args.command in ("relay", "stop"):
-        start(args.command)
+        start(args.command, *(CODED_EXTRA if args.coded_discovery else ()))
         print("Comandă trimisă. Verifică starea pe ecran sau în VoostHop.")
         return 0
     if not (-1 <= args.meters <= 10000 and 250 <= args.timeout <= 300000
@@ -159,6 +201,8 @@ def main():
         row = {"round": first + index, "meters": args.meters, "pick": pick,
                "warm": warm, "high": high, "phy_pref": args.phy,
                "timeout_ms": args.timeout, "delay_ms": args.delay}
+        if args.coded_discovery:
+            row["discovery"] = "Coded"
         try:
             row.update(exercise(args, first + index, pick, high, warm))
         except RuntimeError:

@@ -1,8 +1,9 @@
 """Probes for the controller. No adb subprocess or device is used."""
 import io
+import os
 import sys
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stdout, redirect_stderr
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -17,6 +18,14 @@ def fake_log(number=42, pick="A"):
             f"reaction_ms=300 takenA_ms={1400 if pick == 'A' else -1} "
             f"takenB_ms={1400 if pick == 'B' else -1} return_ms=70 rejected=0 observed_ms=1400",
             f"rssi_legătură=-61 round={number}"]
+
+
+def coded_log(number=42, pick="A"):
+    base = fake_log(number, pick)[0].replace("phy_pref=auto", "phy_pref=Coded")
+    return base.replace("phy_request=nu", "phy_request=cerut") + (
+        " discovery=Coded scan_legacy=false scan_primary=Coded scan_secondary=Coded"
+        " connect_phy_request=Coded initial_tx=Coded initial_rx=Coded"
+        " before_tx=Coded before_rx=Coded exchange_tx=Coded exchange_rx=Coded")
 
 
 class Control(unittest.TestCase):
@@ -84,6 +93,84 @@ class Control(unittest.TestCase):
         with patch.object(hop, "adb", return_value=""), patch.object(hop.time, "monotonic", side_effect=[0, 7]):
             with self.assertRaisesRegex(RuntimeError, "lipsește"):
                 hop.exercise(args, 42, "A", False, True)
+
+    def test_coded_evidence(self):
+        for pick in "AB":
+            line = coded_log(pick=pick)
+            self.assertTrue(hop.verify(hop.read_result([line], 42), pick))
+            self.assertFalse(hop.verify(hop.read_result([line.replace("selected=" + pick, "")], 42), pick))
+            for key, value in (("warm", "true"), ("scan_legacy", "true"), ("phy_request", "nu"),
+                               ("scan_primary", "1M"), ("scan_secondary", "NA"), ("connect_phy_request", "nu"),
+                               ("initial_rx", "2M"), ("initial_tx", "1M"), ("before_tx", "NA"),
+                               ("before_rx", "1M"), ("exchange_tx", "2M"), ("exchange_rx", "NA")):
+                token = next(pair for pair in line.split() if pair.startswith(key + "="))
+                for bad in (line.replace(token, key + "=" + value), line.replace(token, "")):
+                    row = hop.read_result([line, bad], 42)
+                    self.assertFalse(hop.verify(row, pick), bad)
+                    self.assertEqual(row["result"], "phy_neconfirmat")
+                    self.assertIn("pentru_mediane=0", hop.summarize([row]))
+            with self.assertRaises(RuntimeError):
+                hop.read_result([line + " scan_primary=1M"], 42)
+            with self.assertRaises(RuntimeError):
+                hop.read_result([line], 42, {"phy_pref": "Coded"})
+            with self.assertRaises(RuntimeError):
+                hop.read_result(fake_log(), 42, {"discovery": "Coded"})
+
+    @unittest.skipUnless(os.getenv("HOP_JVM_RESULTS"), "rulează ./test.sh pentru rezultatele JVM")
+    def test_jvm_results(self):
+        with open(os.environ["HOP_JVM_RESULTS"], encoding="utf-8") as source:
+            lines = source.read().splitlines()
+        self.assertEqual(len(lines), 4)
+        for number, (line, pick) in enumerate(zip(lines, "ABAB"), 1):
+            expected = {"pick": pick, "warm": "false", "discovery": "Coded"}
+            self.assertTrue(hop.verify(hop.read_result([line], number, expected), pick))
+
+    def test_coded_unavailable(self):
+        rows = []
+        for cause in ("coded_indisponibil", "scanare_4", "gatt_deja_conectat", "permisiune_refuzată"):
+            status = "indisponibil reason=" + cause if cause == "permisiune_refuzată" else cause
+            row = hop.read_result(["RESULT round=42 discovery=Coded result=" + status], 42)
+            self.assertEqual(row, {"result": "indisponibil", "reason": cause, "discovery": "Coded"})
+            rows.append(row)
+        self.assertIn("observate=0 indisponibile=4 ok=0 primiri_lipsă=0", hop.summarize(rows))
+
+    def test_coded_commands(self):
+        calls = []
+
+        def fake_adb(*args):
+            if args[0] == "shell":
+                self.assertEqual(args[-3:], ("--ez", "codedDiscovery", "true"))
+                calls.append({args[i]: args[i + 1] for i in range(6, len(args), 3)})
+                return ""
+            call = calls[-1]
+            self.assertEqual(call["cmd"], "run")
+            self.assertEqual((call["warm"], call["phy"]), ("false", "Coded"))
+            line = coded_log(call["round"], call["pick"])
+            if call["high"] == "true":
+                line = line.replace("high=false", "high=true").replace("priority=implicit", "priority=cerută")
+            return line
+
+        def run(*args):
+            out = io.StringIO()
+            with patch.object(hop, "adb", fake_adb), patch.object(hop.time, "sleep"), \
+                    patch.dict(hop.os.environ, ANDROID_SERIAL="fictiv"), \
+                    patch.object(sys, "argv", ["hop.py", *args, "--coded-discovery"]), \
+                    redirect_stdout(out), redirect_stderr(out):
+                self.assertEqual(hop.main(), 0)
+            self.assertNotIn("fictiv", out.getvalue())
+            return out.getvalue()
+
+        for invalid in [("stop",), ("A", "--warm"), ("B", "--phy", "1M"), ("relay", "--phy", "2M")]:
+            with self.assertRaises(SystemExit):
+                run(*invalid)
+        self.assertEqual(calls, [])
+        run("relay")
+        self.assertEqual(calls.pop(), {"cmd": "relay", "codedDiscovery": "true"})
+        report = run("series", "3")
+        self.assertEqual([c["pick"] for c in calls], list("ABAB"))
+        self.assertEqual([c["high"] for c in calls], ["false", "false", "true", "true"])
+        self.assertEqual(report.count("exchange_rx=Coded"), 4)
+        self.assertEqual(report.count("mediană_return_ms=70"), 2)
 
 
 if __name__ == "__main__":
