@@ -46,6 +46,7 @@ private final class Lab: NSObject, NSApplicationDelegate, CBCentralManagerDelega
     var start = DispatchTime.now()
     var phase = Phase.boot
     var scanRSSI = 127, linkRSSI = 127, mask = -1
+    var pendingSample: Int?
     var measured: Int32 = -1
     let clock = DispatchSource.makeTimerSource(queue: .main)
     var manager: CBCentralManager!
@@ -198,6 +199,10 @@ private final class Lab: NSObject, NSApplicationDelegate, CBCentralManagerDelega
         if hop_complete(&trial) {
             measured = now
             phase = .sample
+            // CoreBluetooth doesn't tag RSSI callbacks. Never overlap two reads,
+            // even when an older round's optional 400 ms window has expired.
+            guard pendingSample == nil else { return finish(.success) }
+            pendingSample = round
             p.readRSSI()
             return
         }
@@ -219,7 +224,10 @@ private final class Lab: NSObject, NSApplicationDelegate, CBCentralManagerDelega
     }
 
     func peripheral(_ p: CBPeripheral, didReadRSSI RSSI: NSNumber, error: Error?) {
-        guard p === peer, phase == .sample else { return }
+        guard p === peer else { return }
+        let owner = pendingSample
+        pendingSample = nil
+        guard phase == .sample, owner == round else { return }
         if error == nil { linkRSSI = readDBM(RSSI) }
         finish(.success)
     }
@@ -252,7 +260,9 @@ private final class Lab: NSObject, NSApplicationDelegate, CBCentralManagerDelega
     }
 
     func finish(_ result: Failure) {
-        do { try record(result) } catch { shutdown(2) }
+        // A disconnect during optional RSSI sampling cannot undo the five returns.
+        let outcome: Failure = measured >= 0 ? .success : result
+        do { try record(outcome) } catch { shutdown(2) }
         if result == .success && round + 1 < picks.count && peer?.state == .connected
             && output?.isNotifying == true {
             round += 1
@@ -266,7 +276,7 @@ private final class Lab: NSObject, NSApplicationDelegate, CBCentralManagerDelega
             hop_ready(&trial, 0)
             pump()
         } else {
-            shutdown(result == .success && round + 1 == picks.count ? 0 : 1)
+            shutdown(outcome == .success && round + 1 == picks.count ? 0 : 1)
         }
     }
 
