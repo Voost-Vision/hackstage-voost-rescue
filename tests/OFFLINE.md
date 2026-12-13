@@ -39,6 +39,12 @@ Proba repetă alegerea A și alegerea B, întâi cu lista goală, apoi cu șase 
 
 [Pagina participantului](../web/index.html), [Mesh](../web/mesh.js), [FastBLE](../network/fast/fast.js) și schimbul HTTP al stației rulează din sursele proiectului. [Proba Android](phone-fix/android.cjs) compilează activitatea și extrage scriptul de captură a gestului pentru API 33 simulat. [Punțile de probă](late-flow/bridges.mjs) simulează accesul la GPS și transportul BLE. Chrome generează evenimentele tactile și de tastatură. Proba nu măsoară radioul, senzorii, dialogurile de permisiune sau comportamentul WebView pe aparat.
 
+## Legătura și poziția după o întrerupere
+
+Ambele moduri rulează [proba clientului GATT](../android/CENTRAL.md#un-refuz-temporar-și-două-alerte) și [preluarea A/B prin relee simulate](ble-stability/route.cjs). Verifică separat refuzul temporar al unei scrieri, o deconectare în timpul reîncercării, schimbarea releului și lipsa serviciului la revenire. Scriptul principal ignoră `BLE_CENTRAL_REF` pentru a testa clientul din copia curentă. Pentru comparația cu un client mai vechi, folosește comenzile individuale din ghidul GATT.
+
+Cu `--browser`, [proba de reconectare](late-flow/README.md) controlează ceasul paginii și disponibilitatea canalului. După confirmarea primirii, punctul pregătit trebuie să poată pleca la reconectare, inclusiv la 29 999 ms. O legătură absentă nu consumă încercările punctului. La 30 000 ms fereastra rămâne închisă. Doar răspunsul stației pentru punctul propriu îi confirmă salvarea.
+
 ## Cerințe
 
 - Linux cu Bash 4 sau mai nou (`globstar`), utilitarele uzuale de shell, Node.js cu Web Crypto global, `fetch`, `node --test` și `--test-skip-pattern`, Python 3 cu `unittest` și un compilator C11 (`cc`) și un JDK 17 cu `java`, `javac`, `keytool` și antetele JNI. JDK-ul se caută în `JAVA_HOME`, apoi în `~/.local/opt/jdk-17.0.21+9`, apoi în `PATH`. Un `JAVA_HOME` explicit trebuie să indice un JDK valid.

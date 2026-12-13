@@ -47,7 +47,7 @@ export PATH="$work:$PATH" PYTHONDONTWRITEBYTECODE=1
 for tool in adb ssh; do
     [[ $(command -v "$tool") == "$work/$tool" ]] || fail "Protecția pentru $tool nu este activă. Verifică TMPDIR."
 done
-unset CAPTURE ORBIT_SHOTS SOS_WEB_INDEX PYTHON NODE_USE_ENV_PROXY STABILITY_FAULT DESK_IDLE_CONTROL
+unset CAPTURE ORBIT_SHOTS SOS_WEB_INDEX PYTHON NODE_USE_ENV_PROXY STABILITY_FAULT DESK_IDLE_CONTROL BLE_CENTRAL_REF
 export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
 
 section "Voost · $mode · alerte fictive, legături simulate și HTTP pe 127.0.0.1"
@@ -95,6 +95,7 @@ GIT_ALLOW_PROTOCOL='' node --test "${late_options[@]}" \
 section 'Mesh A/B, BLE, dispecerat, laborator, sală, protocolul și jurnalul lanțului'
 node --test --test-concurrency=3 tests/mesh.test.cjs tests/trial-log/trial-log.test.mjs \
     tests/{geo-packet,phone-fix}/*.test.cjs tests/{BleRelay,Central,RelayChoice}.test.cjs \
+    tests/ble-stability/*.test.cjs \
     desktop/tests/receiver.test.cjs lab/*.test.mjs hall/formulas.test.mjs \
     hall/auto/model.test.mjs presentation/replay/trace.test.cjs tests/latency/lab.test.mjs \
     network/fast/fast.test.cjs network/mac/radio/tests/radio.test.cjs \
@@ -115,6 +116,7 @@ bash chain/tests/signal/run.sh
 RECOVERY_STRICT=1 bash chain/tests/recovery/run.sh
 bash chain/tests/root-loss/run.sh
 bash chain/tests/central-resume/run.sh
+bash tests/ble-stability/route.sh
 bash chain/tests/relay-health/run.sh
 bash chain/tests/desk-idle/run.sh
 bash chain/tests/geo-route/run.sh
@@ -161,7 +163,7 @@ if [[ $mode == browser ]]; then
     node --test network/mac/relaunch/relaunch.test.cjs
     python3 -B -m unittest -v network.mac.continuity.test_screen
     section 'Chrome local · simulator A/B, poziție, Orbită, rază, dispecerat și sală'
-    late_ui=(tests/phone-fix/{gesture,renderer}.test.mjs tests/late-flow/flow.test.mjs)
+    late_ui=(tests/phone-fix/{gesture,renderer}.test.mjs tests/late-flow/{flow,reconnect}.test.mjs)
     if compgen -G 'tests/ui/sos-late*.test.mjs' >/dev/null; then
         late_ui+=(tests/ui/sos-late*.test.mjs)
     else
