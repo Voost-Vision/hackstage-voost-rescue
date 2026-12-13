@@ -16,17 +16,24 @@ globalThis.TrialLog = (() => {
     timeoutReceived: "Termen expirat · fără preluare confirmată"
   };
   const fixLabels = {
-    included: "Locație inclusă în SOS",
-    off: "SOS fără locație · opțiunea era oprită",
-    cancelled: "SOS fără locație · partajare oprită",
-    preparing: "SOS fără locație · telefonul încă o căuta",
-    denied: "SOS fără locație · permisiune refuzată",
-    expired: "SOS fără locație · poziția sau acordul a expirat",
-    unavailable: "SOS fără locație · poziție indisponibilă",
-    invalid: "SOS fără locație · date de poziție nevalide",
-    unknown: "SOS fără locație · motiv necunoscut"
+    included: "telefonul a inclus poziția",
+    off: "partajarea poziției era oprită",
+    cancelled: "partajare oprită",
+    preparing: "telefonul căuta încă poziția",
+    denied: "permisiune de localizare refuzată",
+    expired: "poziția sau acordul a expirat",
+    unavailable: "poziție indisponibilă",
+    invalid: "date de poziție nevalide",
+    unknown: "poziție lipsă · motiv necunoscut"
+  };
+  const searchLabels = {
+    denied: "permisiune refuzată",
+    unavailable: "poziție indisponibilă",
+    expired: "timpul de căutare a expirat",
+    cancelled: "căutare oprită"
   };
   const validFixOutcome = value => typeof value === "string" && Object.prototype.hasOwnProperty.call(fixLabels, value);
+  const validSearchEnd = value => typeof value === "string" && Object.prototype.hasOwnProperty.call(searchLabels, value);
   let rows;
   let warning = "";
   let panel, heading, body;
@@ -51,8 +58,12 @@ globalThis.TrialLog = (() => {
   function validRow(row) {
     const hasOutcome = row && Object.prototype.hasOwnProperty.call(row, "fixOutcome");
     const hasLate = row && Object.prototype.hasOwnProperty.call(row, "lateGeoReady");
-    return row && Object.keys(row).length === (hasOutcome ? 11 : 10) + (hasLate ? 2 : 0) &&
+    const hasEnd = row && Object.prototype.hasOwnProperty.call(row, "searchEnd");
+    return row && Object.keys(row).length === (hasOutcome ? 11 : 10) + (hasLate ? 2 : 0) + (hasEnd ? 1 : 0) &&
       (!hasOutcome || validFixOutcome(row.fixOutcome)) && validTimes(row) &&
+      (!hasEnd || (!hasLate && row.fixOutcome === "preparing" && Array.isArray(row.searchEnd) &&
+        row.searchEnd.length === 2 && validSearchEnd(row.searchEnd[0]) &&
+        time(row.searchEnd[1]) && row.searchEnd[1] >= row.sent)) &&
       (!hasLate || (hasOutcome && row.fixOutcome !== "included" && validReady(row.lateGeoReady, row.sent) &&
         (row.lateGeoConfirmed === null || validConfirmation(row.lateGeoConfirmed, row.lateGeoReady, row.received)))) &&
       Number.isSafeInteger(row.n) && row.n > 0 && row.n < Number.MAX_SAFE_INTEGER &&
@@ -128,6 +139,7 @@ globalThis.TrialLog = (() => {
     const result = {};
     if (old?.fixOutcome) result.fixOutcome = old.fixOutcome;
     else if (!old && state.place === null) result.fixOutcome = fixOutcome(state, event);
+    if (old?.searchEnd) result.searchEnd = old.searchEnd;
     if (old?.lateGeoReady != null) {
       result.lateGeoReady = old.lateGeoReady;
       result.lateGeoConfirmed = old.lateGeoConfirmed;
@@ -138,10 +150,23 @@ globalThis.TrialLog = (() => {
 
     // O fișă veche poate primi dovada fără să mai știm motivul inițial.
     result.fixOutcome ??= "unknown";
+    delete result.searchEnd;
     result.lateGeoReady = state.lateGeoReady;
     result.lateGeoConfirmed ??= validConfirmation(state.lateGeoConfirmed, state.lateGeoReady, state.received)
       ? state.lateGeoConfirmed : null;
     return result;
+  }
+
+  // Căutarea se poate încheia și după preluare, fără o nouă salvare a alertei.
+  function watchSearch({ n, sent }) {
+    globalThis.SosFix?.onSearchEnd?.(reason => {
+      const last = rows[rows.length - 1];
+      const at = Date.now();
+      if (last?.n !== n || last.sent !== sent || last.fixOutcome !== "preparing" ||
+          last.searchEnd || last.lateGeoReady != null || !validSearchEnd(reason) || !time(at) || at < sent) return;
+      last.searchEnd = [reason, at];
+      save();
+    });
   }
 
   function observe(state, event = "sync") {
@@ -206,6 +231,7 @@ globalThis.TrialLog = (() => {
       rows.push(row);
       if (rows.length > limit) rows.shift();
       save();
+      if (event === "send" && row.fixOutcome === "preparing") watchSearch(row);
     } catch { /* O eroare de diagnostic nu trebuie să oprească SOS. */ }
   }
 
@@ -244,14 +270,16 @@ globalThis.TrialLog = (() => {
       timeline.splice(index < 0 ? timeline.length : index, 0, ["receipt", received]);
     }
     if (taken !== null) timeline.push(["take", taken]);
+    if (row.searchEnd) timeline.push(["searchEnd", row.searchEnd[1]]);
     if (row.lateGeoReady != null) {
       timeline.push(["ready", row.lateGeoReady]);
       if (row.lateGeoConfirmed !== null) timeline.push(["confirmed", row.lateGeoConfirmed]);
-      timeline.sort((a, b) => a[1] - b[1]);
     }
+    if (row.searchEnd || row.lateGeoReady != null) timeline.sort((a, b) => a[1] - b[1]);
     for (const [kind, at] of timeline) {
       if (kind === "receipt") line(row.lateReceipt ? "Primire confirmată târziu" : "Primire confirmată", at, "strong");
       else if (kind === "take") line(row.lateTake ? "Preluare confirmată târziu" : "Preluare confirmată", at, "strong");
+      else if (kind === "searchEnd") line("Localizare după SOS · " + searchLabels[row.searchEnd[0]], at);
       else if (kind === "ready") line("Poziție după SOS · pregătită pe telefon", at);
       else if (kind === "confirmed") line("Poziție după SOS · confirmată de dispecerat", at, "strong");
       else line(labels[kind], at);

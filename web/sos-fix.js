@@ -22,7 +22,7 @@ globalThis.SosFix = (() => {
   let slot = null, status = "idle", outcome = null;
   let attempt = null;
   const windowMs = 120000;
-  let request = null, stopped = null;
+  let request = null, stopped = null, searchEnd = null;
   // An old WebView callback should not match the first press after reload.
   let token = automatic ? crypto.getRandomValues(new Uint32Array(1))[0] : 0;
 
@@ -60,7 +60,7 @@ globalThis.SosFix = (() => {
     slot = null;
     cancel();
     stop();
-    outcome = stopped = null;
+    outcome = stopped = searchEnd = null;
     status = "idle";
   }
 
@@ -167,7 +167,7 @@ globalThis.SosFix = (() => {
     if (!automatic || slot === null || request || document.hidden ||
         !event.isTrusted || event.currentTarget.dataset.sosFix !== "1") return;
     token = token % 0x7fffffff + 1;
-    stopped = null;
+    stopped = searchEnd = null;
     request = {slot, token};
     try { bridge.beginSosFix(slot, token); }
     catch { stop("unavailable"); }
@@ -181,6 +181,14 @@ globalThis.SosFix = (() => {
     catch { cancelNative(); }
   }
 
+  // The journal subscribes only when the initial SOS has been saved. A
+  // cancellation can arrive earlier, while Mesh is sealing that same SOS.
+  function onSearchEnd(listener) {
+    if (!automatic || outcome !== "preparing") return;
+    if (request?.phone) request.onSearchEnd = listener;
+    else if (searchEnd) listener(searchEnd);
+  }
+
   function stop(state = "cancelled") {
     const current = request;
     if (!current) return;
@@ -190,6 +198,13 @@ globalThis.SosFix = (() => {
     stopped = state;
     cancelNative();
     current.notify?.();
+    try {
+      // A local failure (e.g. saving the point) is not an Android diagnosis.
+      if (current.phone && current.phone.state?.lateGeoReady == null) {
+        searchEnd ??= state === "expired" ? "expired" : "cancelled";
+        current.onSearchEnd?.(searchEnd);
+      }
+    } catch { /* Diagnostics cannot interrupt the SOS or its cancellation. */ }
   }
 
   function send(phone, reason, notify) {
@@ -266,10 +281,12 @@ globalThis.SosFix = (() => {
   function updateSos(from, id, state) {
     const current = request;
     if (!current || current.slot !== from || current.token !== id) return;
+    const final = state === "expired" || state === "denied" || state === "unavailable";
+    if (final) searchEnd = state;
     if (document.hidden || state === "idle") {
       stop();
       Orbit.cancelGesture();
-    } else if (state === "expired" || state === "denied" || state === "unavailable") {
+    } else if (final) {
       stop(state);
     } else if (state === "ready" && current.phone) {
       current.ready = true;
@@ -294,6 +311,6 @@ globalThis.SosFix = (() => {
     document.addEventListener("visibilitychange", () => { if (document.hidden) leave(); }, true);
     window.addEventListener("pagehide", leave, true);
   }
-  return {supported, automatic, mount, close, take, description, lastOutcome: () => outcome,
+  return {supported, automatic, mount, close, take, description, lastOutcome: () => outcome, onSearchEnd,
     begin, abandon, send, follow, stop, check, receipt};
 })();

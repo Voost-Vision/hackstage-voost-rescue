@@ -300,6 +300,85 @@ test("SOS, primirea și preluarea continuă când stocarea jurnalului refuză op
 const point = { lat: 11.123456, lon: -37.654321, accuracy: 18, ageMs: 120 };
 const initial = { sent: start, place: null, geo: null, received: null, taken: null, until: start + 120000, stops: [] };
 
+test("Rezultatul căutării aparține unei singure probe, chiar la trimiteri în aceeași milisecundă", () => {
+  const page = participant();
+  const listeners = [];
+  page.fix.lastOutcome = () => "preparing";
+  page.fix.onSearchEnd = listener => listeners.push(listener);
+  page.log.observe(initial, "send");
+  page.log.observe(initial, "send");
+  const [first, second] = page.rows();
+  listeners[0]("denied");
+  for (const reason of ["constructor", "__proto__", ["denied"], point, "mesaj liber", "included", "confirmed"]) {
+    listeners[1](reason);
+  }
+  page.at(-1);
+  listeners[1]("expired");
+  assert.deepEqual(page.rows(), [first, second]);
+  page.at(1200);
+  listeners[1]("unavailable");
+  page.at(1500);
+  listeners[1]("denied");
+  const received = start + 1500;
+  const state = { ...initial, received };
+  page.log.observe(state);
+  for (let i = 0; i < 10; i++) {
+    page.at(1600 + i);
+    page.log.observe(state, "down");
+    page.log.observe(state, "up");
+  }
+  const taken = { ...state, taken: start + 2000, until: null };
+  page.log.observe(taken);
+  page.reload(taken);
+  const [old, current] = page.rows();
+  assert.deepEqual(old, first);
+  assert.equal(current.fixOutcome, "preparing");
+  assert.deepEqual(current.searchEnd, ["unavailable", start + 1200]);
+  assert.equal(current.taken, taken.taken);
+  assert.equal(current.events.length, 16);
+  assert.equal(current.trimmed, true);
+  assert.equal(listeners.length, 2);
+  assert.deepEqual([...page.data.keys()], [key]);
+});
+
+test("Închiderea căutării după preluare nu inventează un punct și nu ascunde o dovadă validă", () => {
+  const page = participant();
+  let finish;
+  page.fix.lastOutcome = () => "preparing";
+  page.fix.onSearchEnd = listener => { finish = listener; };
+  page.log.observe(initial, "send");
+  const taken = { ...initial, received: start, taken: start + 600, until: null };
+  page.log.observe(taken);
+  const [row] = page.rows();
+  page.at(30001);
+  finish("expired");
+  page.reload(taken);
+  assert.deepEqual(page.rows(), [{ ...row, searchEnd: ["expired", start + 30001] }]);
+  const late = { ...taken, lateGeoReady: start + 800, lateGeoConfirmed: start + 40000 };
+  page.log.observe(late);
+  page.reload(late);
+  assert.deepEqual(page.rows(), [{ ...row, lateGeoReady: late.lateGeoReady, lateGeoConfirmed: late.lateGeoConfirmed }]);
+});
+
+test("Jurnalul respinge rezultate străine, incomplete sau incompatibile cu poziția salvată", () => {
+  const page = participant();
+  page.fix.lastOutcome = () => "preparing";
+  page.log.observe(initial, "send");
+  const [row] = page.rows();
+  const ended = { ...row, searchEnd: ["cancelled", start + 100] };
+  for (const invalid of [
+    { ...row, searchEnd: null }, { ...row, searchEnd: ["cancelled"] },
+    { ...row, searchEnd: ["denied", start, point] }, { ...row, searchEnd: ["toString", start] },
+    { ...row, searchEnd: [["denied"], start] }, { ...row, searchEnd: ["expired", start - 1] },
+    { ...row, searchEnd: ["unavailable", "acum"] }, { ...ended, fixOutcome: "included" },
+    { ...ended, lateGeoReady: start, lateGeoConfirmed: null }, { ...ended, token: 123 }
+  ]) {
+    page.data.set(key, JSON.stringify([invalid]));
+    page.reload();
+    assert.deepEqual(page.rows(), []);
+  }
+});
+
 for (const chosen of [0, 1]) {
   test("Punct după preluare pe " + "AB"[chosen] + ", răspuns după oprire pe celălalt telefon", async () => {
     const codes = [Mesh.newCode(0), Mesh.newCode(1)];

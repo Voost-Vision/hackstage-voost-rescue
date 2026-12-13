@@ -78,7 +78,14 @@ async function until(page, condition) {
 
 const read = page => page.evaluate(() => trace);
 const state = page => page.evaluate(() => snapshot());
+const journal = page => page.evaluate(() => JSON.parse(sessionStorage.getItem("voost.trial-log.1") ?? "[]"));
 const phase = page => page.evaluate(() => document.getElementById("orbitTitle").innerText);
+async function openJournal(page) {
+  await page.click("#trialLog summary");
+  await until(page, () => !!document.querySelector("#trialLog article"));
+  return page.evaluate(() => document.querySelector("#trialLog article").innerText);
+}
+
 async function checkCard(page, pending = false) {
   const view = await page.evaluate(() => {
     const card = document.querySelector(".orbit-view");
@@ -183,12 +190,12 @@ for (const chosen of [0, 1]) test("Un singur meshLink, prima confirmare este pre
   assert.ok((await state(selected)).lateGeoConfirmed);
   await checkCard(selected);
   assert.deepEqual((await read(selected)).events, []);
-  await selected.click("#trialLog summary");
-  await until(selected, () => !!document.querySelector("#trialLog article"));
-  const log = await selected.evaluate(() => document.querySelector("#trialLog article").innerText);
+  const log = await openJournal(selected);
+  assert.match(log, /La trimiterea inițială · telefonul căuta încă poziția/);
   assert.match(log, /Poziție după SOS · pregătită pe telefon/);
   assert.match(log, /Poziție după SOS · confirmată de dispecerat/);
-  assert.doesNotMatch(log, /44\.43565|26\.10255/);
+  assert.doesNotMatch(log, /44\.43565|26\.10255|SOS fără locație|Localizare după SOS/);
+  assert.match(await openJournal(other), /Localizare după SOS · permisiune refuzată/);
   await selected.click("#trialLog summary");
   await selected.click("#nextTrial");
   assert.deepEqual(await selected.evaluate(() => {
@@ -196,6 +203,95 @@ for (const chosen of [0, 1]) test("Un singur meshLink, prima confirmare este pre
     return [document.querySelector("#sos").dataset.sosFix, document.querySelector("#sos strong").innerText,
       SosFix.lastOutcome(), trace.events.filter(x => x === "late").length];
   }), ["1", "SOS", null, 0]);
+});
+
+for (const chosen of [0, 1]) test("Rezultatul localizării după preluarea exclusivă pe " + "AB"[chosen], async t => {
+  const phones = await Promise.all([open(t, 0, 320, 640), open(t, 1, 320, 640)]);
+  const selected = phones[chosen], other = phones[1 - chosen];
+  const desk = new Mesh.Desk(codes);
+  const packets = await Promise.all(phones.map(send));
+  for (const [slot, phone] of phones.entries()) {
+    await deliver(phone, await desk.receive(slot, packets[slot]));
+    await phone.evaluate(() => meshLink(0, 0, "dial"));
+    await phone.evaluate(() => {
+      meshSosFix(1 - trace.role, trace.token, "denied");
+      meshSosFix(trace.role, trace.token + 1, "unavailable");
+      notify("preparing");
+    });
+    assert.equal((await journal(phone))[0].searchEnd, undefined);
+  }
+  assert.ok(desk.take(desk.state[chosen].id, chosen));
+  await Promise.all(phones.map(connect));
+  const reply = await desk.receive(chosen, packets[chosen]);
+  await deliver(other, reply);
+  await deliver(selected, reply);
+  const reported = chosen ? "unavailable" : "denied";
+  await selected.evaluate(reason => { notify(reason); notify("expired"); notify("ready"); }, reported);
+  if (chosen) await other.click("#fixStop");
+  else await other.evaluate(() => {
+    const now = performance.now();
+    performance.now = () => now + 30000;
+    Date.now = () => snapshot().sent + 30000;
+    tick();
+  });
+  assert.deepEqual(desk.state.map(item => item.taken !== null), [chosen === 0, chosen === 1]);
+  for (const [slot, phone] of phones.entries()) {
+    const taken = slot === chosen;
+    const reason = taken ? reported : chosen ? "cancelled" : "expired";
+    const label = {denied: "permisiune refuzată", unavailable: "poziție indisponibilă",
+      expired: "timpul de căutare a expirat", cancelled: "căutare oprită"}[reason];
+    await checkCard(phone);
+    const rows = await journal(phone);
+    assert.equal(rows.length, 1);
+    const [row] = rows;
+    assert.equal(row.fixOutcome, "preparing");
+    assert.equal(row.searchEnd[0], reason);
+    assert.ok(row.searchEnd[1] >= (row.taken ?? row.received));
+    assert.equal(row.taken !== null, taken);
+    assert.equal(row.lateGeoReady, undefined);
+    assert.deepEqual(Object.keys(row).sort(), ["events", "fixOutcome", "lateReceipt", "lateTake", "n", "received",
+      "searchEnd", "sent", "stopCount", "taken", "trimmed", "until"]);
+    assert.deepEqual(await phone.evaluate(() => [
+      Object.keys(sessionStorage), Object.keys(localStorage), /searchEnd|fixOutcome/.test(JSON.stringify(localStorage))
+    ]), [["voost.trial-log.1"], ["voost.local.1"], false]);
+    await phone.reload();
+    assert.deepEqual(await journal(phone), rows);
+    assert.equal(await phase(phone), taken ? "Alertă preluată" : "Alertă primită");
+    const text = await openJournal(phone);
+    assert.match(text, /La trimiterea inițială · telefonul căuta încă poziția/);
+    assert.ok(text.includes("Localizare după SOS · " + label + " · "));
+    assert.equal(text.match(/Localizare după SOS/g).length, 1);
+    assert.equal(text.includes("Preluare confirmată"), taken);
+    if (taken) assert.ok(text.indexOf("Preluare confirmată") < text.indexOf("Localizare după SOS"));
+    assert.doesNotMatch(text, /SOS fără locație|Poziție după SOS/);
+    assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  }
+});
+
+test("O eroare a jurnalului la oprirea localizării permite oprirea, reluarea și preluarea SOS", async t => {
+  const page = await open(t);
+  await page.evaluate(() => {
+    const subscribe = SosFix.onSearchEnd;
+    SosFix.onSearchEnd = () => subscribe(() => {
+      trace.events.push("journal-error");
+      throw Error("Jurnal defect");
+    });
+  });
+  const base = await send(page);
+  const desk = new Mesh.Desk(codes);
+  await deliver(page, await desk.receive(0, base));
+  await page.click("[data-stop]");
+  assert.deepEqual((await read(page)).events.slice(-3), ["cancel", "journal-error", "off"]);
+  assert.equal((await state(page)).until, null);
+  await page.click("[data-resume]");
+  await connect(page);
+  await ready(page);
+  assert.ok((await read(page)).frames.every(([, , packet]) => packet === base));
+  assert.ok(desk.take(desk.state[0].id, 0));
+  await deliver(page, await desk.receive(0, base));
+  assert.equal(await phase(page), "Alertă preluată");
+  assert.equal(desk.state.length, 1);
+  await checkCard(page);
 });
 
 test("Gest de 2 s fără pregătire prealabilă, punct inițial și nicio completare", async t => {
@@ -218,6 +314,7 @@ test("Gest de 2 s fără pregătire prealabilă, punct inițial și nicio comple
   assert.ok(await desk.receive(1, frames[0][2]));
   assert.equal(desk.state[0].geo.lat, sample.lat);
   assert.equal((await state(page)).geo, null);
+  assert.equal((await journal(page))[0].searchEnd, undefined);
 });
 
 test("Un singur buton SOS. Enter deschide confirmarea, Renunță nu cere poziția.", async t => {
@@ -273,6 +370,10 @@ test("În așteptarea permisiunii SOS circulă. Oprirea localizării păstrează
   assert.equal(activity.length, 1);
   await checkCard(page);
   assert.equal(await phase(page), "Alertă primită");
+  const [row] = await journal(page);
+  assert.ok(row.lateGeoReady);
+  assert.equal(row.lateGeoConfirmed, null);
+  assert.equal(row.searchEnd, undefined);
 });
 
 test("Alunecarea și anularea opresc localizarea. Doar gestul nou consumă punctul.", async t => {
@@ -316,6 +417,9 @@ test("O atingere scurtă abandonează gestul. Chiar la refuz din gest, SOS porne
   await page.touch("touchEnd");
   assert.deepEqual((await read(page)).events, ["begin", "abandon", "begin", "cancel", "on"]);
   assert.equal(await page.evaluate(() => SosFix.lastOutcome()), "denied");
+  const [row] = await journal(page);
+  assert.equal(row.fixOutcome, "denied");
+  assert.equal(row.searchEnd, undefined);
   await checkCard(page);
 });
 
@@ -337,6 +441,7 @@ test("Salvarea nereușită a SOS-ului eliberează butoanele și închide mandatu
   await ready(page);
   const old = await read(page);
   assert.deepEqual(old.events, ["begin", "take", "cancel"]);
+  assert.deepEqual(await journal(page), []);
   assert.deepEqual(await page.evaluate(() => [SosFix.lastOutcome(), document.querySelector("#orbitSubmit").disabled,
     document.querySelector("#sos").disabled]), [null, false, false]);
   await send(page);
@@ -394,6 +499,9 @@ test("O completare poate fi repetată după pierderea răspunsului, până la te
   assert.equal(await phase(page), "Alertă primită");
   await deliver(page, lost);
   assert.ok((await state(page)).lateGeoConfirmed);
+  const [row] = await journal(page);
+  assert.ok(row.lateGeoConfirmed);
+  assert.equal(row.searchEnd, undefined);
   await checkCard(page);
   assert.equal(await phase(page), "Alertă primită");
 });
@@ -406,6 +514,7 @@ test("La expirarea nativă după preluare se închide BLE chiar fără următoru
   assert.deepEqual((await read(page)).activity.at(-1), [0, false, 0]);
   await checkCard(page);
   assert.equal(await phase(page), "Alertă preluată");
+  assert.equal((await journal(page))[0].searchEnd[0], "expired");
 });
 
 test("Redeschiderea și reluarea folosesc doar SOS-ul inițial", async t => {
@@ -496,7 +605,31 @@ test("În timpul salvării inițiale, schimbarea rutei e blocată și ieșirea d
   assert.deepEqual(events, ["begin", "take", "cancel", "on"]);
   assert.deepEqual(routes, [""]);
   assert.equal(frames[0][2], (await state(page)).packet);
+  const [row] = await journal(page);
+  assert.equal(row.fixOutcome, "preparing");
+  assert.equal(row.searchEnd[0], "cancelled");
   await checkCard(page);
+});
+
+test("La salvarea inițială, numai indisponibilitatea anunțată de Android este etichetată astfel", async t => {
+  for (const reported of [false, true]) {
+    const page = await open(t);
+    await page.evaluate(pauseEncryption, "sendGeo");
+    await page.enter("#sos");
+    await page.enter("#orbitSubmit");
+    await until(page, () => !!window.release);
+    await page.evaluate(reported => {
+      if (reported) notify("unavailable");
+      else SosFix.stop("unavailable");
+    }, reported);
+    assert.deepEqual(await journal(page), []);
+    await page.evaluate(() => release());
+    await until(page, () => !!trace.activity.length);
+    const [row] = await journal(page);
+    assert.equal(row.fixOutcome, "preparing");
+    assert.equal(row.searchEnd[0], reported ? "unavailable" : "cancelled");
+    await checkCard(page);
+  }
 });
 
 for (const interruption of ["idle", "expired", "hidden", "pagehide", "native", "stop", "resume", "new", "reset"]) {
@@ -533,13 +666,22 @@ for (const interruption of ["idle", "expired", "hidden", "pagehide", "native", "
     assert.ok(frames.every(f => f[2] === base));
     assert.equal(events.filter(x => x === "late").length, 1);
     assert.ok(events.includes("cancel"));
-    if (interruption === "reset") assert.equal(await page.evaluate(() => !!document.querySelector("[data-role=phone]")), true);
-    else if (interruption === "new") assert.equal(await phase(page), "Ai nevoie de ajutor?");
-    else {
+    if (interruption === "reset") {
+      assert.equal(await page.evaluate(() => !!document.querySelector("[data-role=phone]")), true);
+      assert.deepEqual(await journal(page), []);
+    } else if (interruption === "new") {
+      assert.equal(await phase(page), "Ai nevoie de ajutor?");
+      const [row] = await journal(page);
+      assert.ok(row.taken);
+      assert.equal(row.searchEnd[0], "cancelled");
+    } else {
       assert.equal(await phase(page), "Alertă primită");
       assert.equal(await page.evaluate(() => document.getElementById("fixStop").hidden), true);
       assert.equal((await state(page)).lateGeoConfirmed, undefined);
-      if (interruption !== "native") assert.equal((await state(page)).lateGeoReady, undefined);
+      if (interruption !== "native") {
+        assert.equal((await state(page)).lateGeoReady, undefined);
+        assert.equal((await journal(page))[0].searchEnd[0], interruption === "expired" ? "expired" : "cancelled");
+      }
     }
   });
 }
@@ -582,6 +724,9 @@ test("Date ulterioare invalide sau stocare plină, fără a doua citire", async 
     assert.ok(frames.every(f => f[2] === base));
     assert.equal(events.filter(x => x === "late").length, 1);
     assert.equal((await state(page)).lateGeoReady, undefined);
+    const text = await openJournal(page);
+    assert.match(text, /Localizare după SOS · căutare oprită/);
+    assert.doesNotMatch(text, /permisiune refuzată|poziție indisponibilă/);
   }
 });
 
