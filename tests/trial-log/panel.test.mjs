@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { copyFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import "../../web/mesh.js";
 
 // Driverul proiectului creează profilurile lângă propriul fișier.
 const dir = fileURLToPath(new URL("build/", import.meta.url));
@@ -23,10 +24,10 @@ async function openPanel(page) {
       await new Promise(requestAnimationFrame);
     }
     return {
-      open: document.querySelector("details").open,
+      open: document.querySelector("#trialLog details").open,
       overflow: document.documentElement.scrollWidth > innerWidth,
       text: document.querySelector("#trialLog").innerText,
-      cards: Array.from(document.querySelectorAll("article"), item => item.innerText)
+      cards: Array.from(document.querySelectorAll("#trialLog article"), item => item.innerText)
     };
   });
 }
@@ -101,14 +102,151 @@ test("Jurnal disponibil în memorie când se umple stocarea. SOS are stocare sep
     };
     TrialLog.mount(document.getElementById("trialLog"));
     const sent = Date.now();
-    TrialLog.observe({ sent, received: null, taken: null, until: sent + 120000, stops: [] }, "send");
+    window.SosFix = { lastOutcome() { throw Error("Diagnostic indisponibil"); } };
+    TrialLog.observe({ sent, received: null, taken: null, until: sent + 120000, stops: [], place: null, geo: null }, "send");
   });
   const result = await openPanel(page);
   assert.match(result.text, /doar în memorie/);
+  assert.match(result.cards[0], /SOS fără locație · motiv necunoscut/);
   assert.match(result.cards[0], /În așteptare · Fără confirmare/);
   assert.equal(result.overflow, false);
   assert.equal(await page.evaluate(() => {
     TrialLog.reset();
     return localStorage.getItem("gazdă");
   }), "starea alertei");
+});
+
+// Aplicația completă, cu o punte Android fictivă și contractul lastOutcome simulat.
+function setup(code) {
+  if (performance.getEntriesByType("navigation")[0].type === "navigate") {
+    localStorage.setItem("voost.local.1", JSON.stringify({ role: "phone", code }));
+  }
+  window.probe = { reads: 0, outcome: "denied" };
+  window.Voost = {
+    configure(slot) { probe.slot = slot; },
+    setActive(slot, active) { probe.active = active; },
+    prepareFix(slot) { meshFix(slot, slot ? "denied" : "ready"); },
+    cancelFix() {},
+    takeFix() { return JSON.stringify({ lat: 12.345678, lon: -65.432123, accuracy: 18, ageMs: 21 }); },
+    send(port, slot, packet) { probe.packet = packet; }
+  };
+  addEventListener("DOMContentLoaded", () => {
+    // Chiar dacă diagnosticul pretinde că și A a fost refuzat, A are punct.
+    window.SosFix = { ...SosFix, lastOutcome() { probe.reads++; return probe.outcome; } };
+  });
+}
+
+const app = (t, code) => openSimulator(t, viewport, new URL("../../web/index.html", import.meta.url).href,
+  `(${setup})(${JSON.stringify(code)})`, true);
+const journal = page => page.evaluate(() => JSON.parse(sessionStorage.getItem("voost.trial-log.1") ?? "[]"));
+const connect = page => page.evaluate(() => {
+  meshLink(1 << probe.slot, 0, "ready");
+  return probe.packet;
+});
+const deliver = (page, reply) => page.evaluate(packet => meshFrame(probe.slot, probe.slot, packet, "ble"), reply);
+
+async function submit(page, fail = false) {
+  await page.click("#alternative");
+  await page.click("#orbitSubmit");
+  await page.evaluate(async fail => {
+    const deadline = performance.now() + 5000;
+    while (fail ? document.getElementById("error").hidden : !probe.active) {
+      if (performance.now() > deadline) throw Error("SOS nu a ajuns în starea așteptată");
+      await new Promise(requestAnimationFrame);
+    }
+  }, fail);
+}
+
+for (const chosen of [0, 1]) {
+  test("A cu punct, B fără permisiune, reluare și preluare doar pe " + "AB"[chosen], async t => {
+    const codes = [Mesh.newCode(0), Mesh.newCode(1)];
+    const desk = new Mesh.Desk(codes);
+    const pages = await Promise.all(codes.map(code => app(t, code)));
+    const packets = [], replies = [];
+    for (const [slot, page] of pages.entries()) {
+      await page.click("#fixToggle");
+      await submit(page);
+      const [row] = await journal(page);
+      assert.deepEqual([row.fixOutcome, row.received, row.taken], [slot ? "denied" : "included", null, null]);
+      assert.deepEqual(Object.keys(row).sort(), [
+        "events", "fixOutcome", "lateReceipt", "lateTake", "n", "received", "sent", "stopCount", "taken", "trimmed", "until"
+      ]);
+      assert.deepEqual(await page.evaluate(() => [
+        Object.keys(sessionStorage), Object.keys(localStorage), localStorage["voost.local.1"].includes("fixOutcome"),
+        /12\.345678|-65\.432123/.test(JSON.stringify(sessionStorage))
+      ]), [["voost.trial-log.1"], ["voost.local.1"], false, false]);
+      packets[slot] = await connect(page);
+      await deliver(page, await desk.receive(slot, packets[slot]));
+      assert.equal(await page.evaluate(() => probe.reads), slot ? 1 : 0);
+      assert.equal(!!desk.state[slot].geo, !slot);
+      assert.equal("fixOutcome" in desk.state[slot], false);
+      await page.click("[data-stop]");
+      await page.reload();
+    }
+    assert.ok(desk.take(desk.state[chosen].id, chosen));
+    for (const [slot, page] of pages.entries()) {
+      const [row] = await journal(page);
+      assert.notEqual(row.received, null);
+      assert.equal(row.taken, null);
+      await page.click("[data-resume]");
+      assert.equal(await connect(page), packets[slot]);
+      replies[slot] = await desk.receive(slot, packets[slot]);
+    }
+    await deliver(pages[1 - chosen], replies[chosen]);
+    for (const [slot, page] of pages.entries()) {
+      await deliver(page, replies[slot]);
+      const rows = await journal(page);
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].taken !== null, slot === chosen);
+      assert.deepEqual(rows[0].events.map(([kind]) => kind), ["stopReceived", "retry"]);
+      assert.deepEqual(await page.evaluate(() => [probe.reads, document.querySelector("#orbitTitle").innerText]),
+        [0, slot === chosen ? "Alertă preluată" : "Alertă primită"]);
+      const { cards, overflow } = await openPanel(page);
+      assert.equal(overflow, false);
+      assert.match(cards[0], slot ? /Pe telefon · SOS fără locație · permisiune refuzată/ : /Pe telefon · Locație inclusă în SOS/);
+      assert.match(cards[0], /Primire confirmată/);
+      assert.equal(cards[0].includes("Preluare confirmată"), slot === chosen);
+    }
+    assert.equal(desk.state.length, 2);
+    assert.equal(desk.state.filter(c => c.taken !== null).length, 1);
+  });
+}
+
+test("Salvarea nereușită nu lasă o fișă. O eroare a jurnalului nu împiedică următorul SOS", async t => {
+  const code = Mesh.newCode(0);
+  const page = await app(t, code);
+  const desk = new Mesh.Desk([code]);
+  await page.click("#fixToggle");
+  await page.evaluate(() => {
+    const save = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (this === localStorage) {
+        Storage.prototype.setItem = save;
+        throw Error("Salvare refuzată");
+      }
+      save.call(this, key, value);
+    };
+  });
+  await submit(page, true);
+  assert.deepEqual(await journal(page), []);
+  assert.equal(await page.evaluate(() => !!probe.active || !!probe.packet), false);
+  await page.evaluate(() => { probe.outcome = "off"; });
+  await submit(page);
+  await deliver(page, await desk.receive(0, await connect(page)));
+  assert.equal(desk.state[0].geo, null);
+  assert.deepEqual((await journal(page)).map(r => r.fixOutcome), ["off"]);
+  await page.click("#backSOS");
+  await page.evaluate(() => {
+    const observe = TrialLog.observe;
+    TrialLog.observe = (state, event) => {
+      if (event === "send") throw Error("Jurnal indisponibil");
+      observe(state, event);
+    };
+  });
+  await submit(page);
+  await deliver(page, await desk.receive(0, await connect(page)));
+  assert.equal(desk.state.length, 2);
+  assert.deepEqual((await journal(page)).map(r => [r.fixOutcome, r.received !== null]), [["off", true], ["unknown", true]]);
+  await page.reset(true);
+  assert.equal(await page.evaluate(() => sessionStorage.length + localStorage.length), 0);
 });
