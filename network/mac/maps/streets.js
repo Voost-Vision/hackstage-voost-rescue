@@ -208,7 +208,7 @@ globalThis.Streets = (() => {
         overlay.setPosition(undefined);
         $("geoMarker").hidden = true;
       }
-      if (key !== next && (fix || !key)) centre();
+      if (key !== next) centre();
       key = next;
       radius();
     } catch {
