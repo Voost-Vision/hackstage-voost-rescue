@@ -26,7 +26,8 @@ test("Participant Android cu servicii și WebView simulate", async t => {
     age:"punctul expiră în timpul următoarei apăsări",
     window:"acordul expiră în timpul următoarei apăsări",
     single:"răspuns imediat în lipsa actualizărilor continue",
-    again:"a doua probă după pauză, anulare, retragerea permisiunii"
+    again:"a doua probă după pauză, anulare, retragerea permisiunii",
+    consent:"dialog la limită, răspuns întârziat după SOS fără punct"
   };
   for (const api of ["31", "33"]) {
     for (const [scenario, label] of Object.entries(scenarios)) {

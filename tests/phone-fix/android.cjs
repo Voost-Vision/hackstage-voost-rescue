@@ -33,7 +33,21 @@ module.exports = dir => {
   android("view", "class WindowManager { public static class LayoutParams { public static final int FLAG_KEEP_SCREEN_ON=1; } }");
   android("os", "class Bundle {}");
   android("os", "class Build { public static class VERSION { public static int SDK_INT=33; } }");
-  android("os", "class Looper { public static Looper getMainLooper(){return null;} }");
+  android("os", `class Looper {
+    boolean stopped;
+    private static final Looper main=new Looper();
+    public static Looper getMainLooper(){return main;}
+  }`);
+  // Both loopers advance on the test clock. Interleavings are controlled by
+  // delaying UI dispatch, without any real Android threads.
+  android("os", `class HandlerThread {
+    private final Looper worker=new Looper();
+    public static int running;
+    public HandlerThread(String name){}
+    public void start(){running++;}
+    public Looper getLooper(){return worker;}
+    public boolean quit(){assert !worker.stopped;worker.stopped=true;running--;return true;}
+  }`);
   android("os", `class SystemClock {
     public static long now = 500_000_000_000L;
     public static long elapsedRealtimeNanos() { return now; }
@@ -42,7 +56,9 @@ module.exports = dir => {
       long end = now + ms*1_000_000L;
       while (!Handler.queue.isEmpty() && Handler.queue.firstKey() <= end/1_000_000L) {
         now = Math.max(now, Handler.queue.firstKey()*1_000_000L);
-        Handler.queue.pollFirstEntry().getValue().forEach(r -> r.action.run());
+        Handler.queue.pollFirstEntry().getValue().forEach(r -> {
+          if(!r.owner.looper.stopped)r.action.run();
+        });
       }
       now = end;
     }
@@ -53,7 +69,8 @@ module.exports = dir => {
       Handler owner; Runnable action;
       Job(Handler h, Runnable r){owner=h;action=r;}
     }
-    public Handler(Looper looper) {}
+    final Looper looper;
+    public Handler(Looper looper) {this.looper=looper;}
     public void postDelayed(Runnable action,long ms) {
       queue.computeIfAbsent(SystemClock.elapsedRealtime()+ms,t->new ArrayList<>()).add(new Job(this,action));
     }

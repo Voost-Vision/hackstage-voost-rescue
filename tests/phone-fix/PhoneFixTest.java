@@ -3,7 +3,9 @@ package ro.voost.mesh;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager.Pending;
+import android.location.LocationRequest;
 import android.os.Build;
+import android.os.HandlerThread;
 import android.os.SystemClock;
 import android.webkit.WebView;
 
@@ -51,6 +53,8 @@ public final class PhoneFixTest {
     private void empty() {
         assert take().isEmpty();
         assert host.gps.listeners.isEmpty();
+        for (Pending p : host.gps.singles.values()) assert p.signal.isCanceled();
+        assert HandlerThread.running == 0;
     }
 
     private static void gate() {
@@ -112,6 +116,7 @@ public final class PhoneFixTest {
         t.state("ready");
         assert t.host.gps.listeners.containsKey("passive");
         assert t.host.gps.listeners.containsKey("fused") && t.host.gps.duration == 116_000;
+        assert t.host.gps.singles.get("fused").request.quality == LocationRequest.QUALITY_BALANCED_POWER_ACCURACY;
         assert t.take().equals("{\"lat\":10.0,\"lon\":-20.0,\"accuracy\":2200.0,\"ageMs\":4000}");
         t.state("idle");
         t.empty();
@@ -374,6 +379,9 @@ public final class PhoneFixTest {
         for (String provider : new String[]{"fused", "gps", "passive"}) {
             PhoneFixTest t = precise();
             t.prepare();
+            LocationRequest request = t.host.gps.requests.get(provider);
+            assert request.min == 0;
+            if (!provider.equals("passive")) assert request.interval == 500;
             SystemClock.advance(1800);
             Location rejected = new Location();
             rejected.mock = true;
@@ -406,14 +414,24 @@ public final class PhoneFixTest {
         b.answer();
         b.state("denied");
         assert b.host.gps.accesses == 0;
+        String denied = b.take();
+        assert denied.isEmpty();
         b.empty();
-        System.out.println("[" + point + ",null]");
+        System.out.println("[" + point + "," + (denied.isEmpty() ? "null" : denied) + "]");
     }
 
     private static void lateCache() {
         for (String provider : new String[]{"fused", "gps", "passive", "network"}) {
             PhoneFixTest t = precise();
+            if (provider.equals("gps")) {
+                Location old = new Location();
+                old.time -= 28_500_000_000L; // Expires between the two scheduled reads.
+                t.host.gps.cache.put("gps", old);
+            }
+            if (provider.equals("network"))
+                t.host.gps.disabled.addAll(Arrays.asList("gps", "fused", "passive"));
             t.prepare();
+            if (provider.equals("fused")) t.host.defer = true; // UI busy through both reads.
             SystemClock.advance(1700);
             t.host.gps.cache.put(provider, new Location()); // No notification.
             SystemClock.advance(300);
@@ -422,6 +440,7 @@ public final class PhoneFixTest {
             assert t.host.gps.accesses == reads;
             SystemClock.advance(3000);
             assert t.host.gps.accesses == reads;
+            t.host.drain();
             t.empty();
         }
     }
@@ -481,6 +500,8 @@ public final class PhoneFixTest {
             t.prepare();
             Pending pending = t.host.gps.singles.get(provider);
             assert pending != null : "no immediate " + provider + " request";
+            assert pending.request.quality == LocationRequest.QUALITY_HIGH_ACCURACY;
+            assert pending.request.duration == 2000;
             assert t.host.gps.listeners.containsKey(other);
             SystemClock.advance(40);
             pending.deliver(new Location());
@@ -497,7 +518,7 @@ public final class PhoneFixTest {
         Pending old = t.host.gps.singles.get("fused");
         t.host.gps.emit("gps", new Location());
         t.host.onPause();
-        if (old != null) assert old.signal.isCanceled();
+        assert old.signal.isCanceled();
         int reads = t.host.gps.accesses;
         t.host.onStop();
         t.host.onStart();
@@ -507,15 +528,58 @@ public final class PhoneFixTest {
         t.empty();
         t.prepare();
         previous.onLocationChanged(new Location());
-        if (old != null) old.deliver(new Location());
+        old.deliver(new Location());
+        t.host.gps.singles.get("gps").deliver(null);
         t.state("preparing");
-        t.host.gps.emit("fused", new Location());
+        t.host.gps.singles.get("fused").deliver(new Location());
         t.state("ready");
         t.call("cancelFix");
         t.empty();
         t.prepare();
         t.host.gps.emit("gps", new Location());
         t.host.grants.clear();
+        t.empty();
+    }
+
+    private static void consent() {
+        PhoneFixTest t = new PhoneFixTest(1);
+        t.prepare();
+        t.host.onPause();
+        SystemClock.advance(120_000);
+        t.answer("coarse");
+        t.host.onResume();
+        assert t.host.gps.accesses == 0;
+        t.empty();
+
+        t.host.grants.clear();
+        t.prepare();
+        t.host.onPause();
+        SystemClock.advance(119_500);
+        t.answer("coarse");
+        assert t.host.gps.accesses == 0;
+        t.host.onResume();
+        Pending pending = t.host.gps.singles.get("fused");
+        assert pending.request.duration == 500 && t.host.gps.duration == 500;
+        pending.deliver(new Location());
+        t.state("preparing"); // Another hold cannot fit. A hold already underway can finish.
+        SystemClock.advance(499);
+        assert t.take().contains("\"ageMs\":499");
+        t.empty();
+
+        t.prepare();
+        Pending late = t.host.gps.singles.get("gps");
+        LocationListener previous = t.host.gps.listeners.get("fused");
+        t.host.defer = true;
+        int reads = t.host.gps.accesses;
+        assert t.take().isEmpty(); // SOS without a point is final.
+        late.deliver(new Location());
+        previous.onLocationChanged(new Location());
+        SystemClock.advance(2000);
+        t.host.drain();
+        t.state("idle");
+        t.empty();
+        SystemClock.advance(120_000);
+        assert t.host.gps.accesses == reads;
         t.empty();
     }
 
@@ -530,6 +594,7 @@ public final class PhoneFixTest {
                 case "window": expiringWindow(); return;
                 case "single": single(); return;
                 case "again": secondAttempt(); return;
+                case "consent": consent(); return;
                 default: throw new AssertionError(args[1]);
             }
         }
