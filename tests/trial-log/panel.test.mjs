@@ -115,6 +115,16 @@ test("Punctul pregătit după preluare rămâne neconfirmat până la răspunsul
   assert.match(pending.cards[0], /Preluare confirmată · 21:00:02,000/);
   assert.match(pending.cards[0], /Poziție după SOS · pregătită pe telefon · 21:00:03,500 \(\+3,5 s\)/);
   assert.match(pending.cards[0], /Poziție după SOS · fără confirmare de la dispecerat/);
+  assert.ok(await page.evaluate(sent => {
+    const before = JSON.stringify(sessionStorage);
+    TrialLog.sending({sent}, true);
+    const text = document.querySelector("#trialLog").innerText;
+    return /trimitere în curs · fără confirmare de la dispecerat/.test(text) &&
+      !text.includes("confirmată de dispecerat") && JSON.stringify(sessionStorage) === before;
+  }, sent), "Trimiterea în curs se vede doar în pagina activă, fără date noi în jurnal");
+  await page.reload();
+  await page.evaluate(() => TrialLog.mount(document.getElementById("trialLog")));
+  assert.equal((await openPanel(page)).cards[0], pending.cards[0]);
   await page.reload();
   await page.evaluate(sent => {
     TrialLog.mount(document.getElementById("trialLog"));

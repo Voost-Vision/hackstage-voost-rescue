@@ -86,15 +86,22 @@ async function openJournal(page) {
   return page.evaluate(() => document.querySelector("#trialLog article").innerText);
 }
 
-async function checkCard(page, pending = false) {
+async function checkCard(page, stage = "none") {
   const view = await page.evaluate(() => {
     const card = document.querySelector(".orbit-view");
     const control = card.querySelector("#fixStop");
     const log = document.querySelector("#trialLog details");
-    return [control.hidden, card.innerText.match(/[^\n]*(?:locați|localiz|poziți)[^\n]*/gi) || [],
-      !!card.querySelector("#fixReceipt,#lateStatus,.fix-receipt"), log.open];
+    const info = card.querySelector("#lateStatus");
+    return [control.hidden ? "" : control.innerText, info.hidden ? "" : info.innerText,
+      !!card.querySelector("#fixReceipt,.fix-receipt"), log.open];
   });
-  assert.deepEqual(view, [!pending, pending ? ["Oprește localizarea"] : [], false, false]);
+  const expected = {
+    none: ["", ""], search: ["Oprește localizarea", ""],
+    prepared: ["Oprește trimiterea poziției", "Poziție pregătită. Încercăm să trimitem doar acest punct până la 2 minute de la SOS."],
+    confirmed: ["", "Dispeceratul a confirmat primirea poziției."],
+    stopped: ["", "Trimiterea poziției s-a oprit. Primirea ei rămâne neconfirmată."]
+  };
+  assert.deepEqual(view, [...expected[stage], false, false]);
 }
 
 const connect = page => page.evaluate(() => meshLink(1 << trace.role, 0, "ready"));
@@ -132,7 +139,7 @@ for (const chosen of [0, 1]) test("Un singur meshLink, prima confirmare este pre
     assert.deepEqual(events, ["begin", "take", "on", "follow"]);
     assert.ok(Number.isInteger(gesture[1]) && gesture[1] > 0);
     assert.deepEqual(gesture.slice(0, 7), [slot, gesture[1], "click", true, "orbitSubmit", "1", true]);
-    await checkCard(phone, true);
+    await checkCard(phone, "search");
     replies.push(await forward(desk, slot, base[slot]));
   }
   assert.deepEqual(await desk.evaluate(() => Array.from(document.querySelectorAll(".location-text"), el => el.innerText)), ["", ""]);
@@ -151,17 +158,20 @@ for (const chosen of [0, 1]) test("Un singur meshLink, prima confirmare este pre
   assert.equal(await phase(selected), "Alertă preluată");
   assert.equal(await phase(other), "Alertă primită");
   const sent = (await state(selected)).sent;
-  assert.deepEqual((await read(selected)).activity, [[chosen, true, sent + 120000], [chosen, true, sent + 30000]]);
+  const active = [[chosen, true, sent + 120000]];
+  if (!chosen) active.push([chosen, true, sent + 30000]);
+  assert.deepEqual((await read(selected)).activity, active);
   if (!chosen) {
     await selected.evaluate(() => tick());
     assert.equal((await read(selected)).activity.length, 2);
     await ready(selected);
     await until(selected, () => trace.frames.some(([, , p]) => p !== snapshot().packet));
+    assert.deepEqual((await read(selected)).activity, [...active, [chosen, true, sent + 120000]]);
   }
   const supplements = async () => (await read(selected)).frames.map(f => f[2]).filter(p => p !== base[chosen]);
   const frames = await supplements();
   assert.equal(frames.length, 1);
-  await checkCard(selected, true);
+  await checkCard(selected, "prepared");
   assert.equal((await state(selected)).lateGeoConfirmed, undefined);
   await deliver(selected, taken);
   await deliver(selected, replies[chosen]);
@@ -178,7 +188,7 @@ for (const chosen of [0, 1]) test("Un singur meshLink, prima confirmare este pre
   await deliver(selected, proof);
   assert.equal(await phase(selected), "Alertă preluată");
   assert.ok((await state(selected)).lateGeoConfirmed);
-  await checkCard(selected);
+  await checkCard(selected, "confirmed");
   assert.deepEqual((await read(selected)).activity.at(-1), [chosen, false, 0]);
   await selected.evaluate(() => { notify("ready"); tick(); });
   assert.equal((await read(selected)).events.filter(x => x === "late").length, 1);
@@ -188,7 +198,7 @@ for (const chosen of [0, 1]) test("Un singur meshLink, prima confirmare este pre
   await selected.reload();
   assert.equal(await phase(selected), "Alertă preluată");
   assert.ok((await state(selected)).lateGeoConfirmed);
-  await checkCard(selected);
+  await checkCard(selected, "confirmed");
   assert.deepEqual((await read(selected)).events, []);
   const log = await openJournal(selected);
   assert.match(log, /La trimiterea inițială · telefonul căuta încă poziția/);
@@ -357,7 +367,7 @@ test("În așteptarea permisiunii SOS circulă. Oprirea localizării păstrează
   });
   await deliver(page, await desk.receive(0, packet));
   assert.equal((await read(page)).checks, undefined);
-  await checkCard(page, true);
+  await checkCard(page, "search");
   await page.evaluate(() => { trace.active = true; });
   await ready(page);
   await until(page, () => trace.frames.some(([, , p]) => p !== snapshot().packet));
@@ -368,7 +378,7 @@ test("În așteptarea permisiunii SOS circulă. Oprirea localizării păstrează
   assert.equal(frames.filter(([, , p]) => p !== packet).length, 1);
   assert.equal(frames.at(-1)[2], packet);
   assert.equal(activity.length, 1);
-  await checkCard(page);
+  await checkCard(page, "stopped");
   assert.equal(await phase(page), "Alertă primită");
   const [row] = await journal(page);
   assert.ok(row.lateGeoReady);
@@ -491,18 +501,18 @@ test("O completare poate fi repetată după pierderea răspunsului, până la te
   assert.equal(desk.state[0].lateGeo.lat, sample.lat);
   await page.evaluate(() => {
     const now = performance.now();
-    performance.now = () => now + 30000;
+    performance.now = () => now + 120000;
     tick(); tick(); notify("ready");
   });
   assert.deepEqual((await read(page)).frames.slice(-2).map(f => f[2]), [base, base]);
-  await checkCard(page);
+  await checkCard(page, "stopped");
   assert.equal(await phase(page), "Alertă primită");
   await deliver(page, lost);
   assert.ok((await state(page)).lateGeoConfirmed);
   const [row] = await journal(page);
   assert.ok(row.lateGeoConfirmed);
   assert.equal(row.searchEnd, undefined);
-  await checkCard(page);
+  await checkCard(page, "confirmed");
   assert.equal(await phase(page), "Alertă primită");
 });
 
@@ -524,7 +534,7 @@ test("Redeschiderea și reluarea folosesc doar SOS-ul inițial", async t => {
   await page.reload();
   await connect(page);
   await page.evaluate(() => { tick(); tick(); });
-  await checkCard(page);
+  await checkCard(page, "stopped");
   await page.click("[data-stop]");
   await page.click("[data-resume]");
   await connect(page);
@@ -700,7 +710,7 @@ test("Un refuz nativ oprește repetarea chiar înainte de o nouă emisie", async
   const {frames} = await read(page);
   assert.equal(frames.filter(f => f[2] !== base).length, 1);
   assert.equal(frames.at(-1)[2], base);
-  await checkCard(page);
+  await checkCard(page, "stopped");
 });
 
 test("Date ulterioare invalide sau stocare plină, fără a doua citire", async t => {
@@ -757,10 +767,14 @@ for (const [width, height] of [[320, 480], [320, 568], [360, 640], [412, 892], [
     await page.enter("#orbitSubmit");
     await until(page, () => !!trace.activity.length);
     await targets("fixStop");
+    await ready(page);
+    await until(page, () => snapshot().lateGeoReady != null);
+    await checkCard(page, "prepared");
+    await targets("fixStop");
     await page.click("#fixStop");
     await page.evaluate(() => { notify("ready"); tick(); });
-    await checkCard(page);
-    assert.deepEqual((await read(page)).events, ["begin", "take", "on", "follow", "cancel"]);
+    await checkCard(page, "stopped");
+    assert.deepEqual((await read(page)).events, ["begin", "take", "on", "follow", "late", "cancel"]);
     assert.equal(await phase(page), "Aștept confirmarea");
   });
 }

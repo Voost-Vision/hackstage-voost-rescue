@@ -10,23 +10,28 @@ export function radio() {
   }}};
 }
 
-export function participant(code, slot, point) {
+export function participant(code, slot, point, dedicated = false) {
   localStorage.setItem("voost.local.1", JSON.stringify({role: "phone", code}));
   const device = window.device = {frames: [], active: false, reads: 0};
   let action, grant;
   const valid = (i, token) => i === slot && token > 0 && token === grant;
   window.Voost = {
     configure(i) { device.slot = i; },
-    setActive(i, enabled) {
+    setActive(i, enabled, until) {
       if (i !== slot) return;
       device.active = enabled;
+      device.until = until;
       if (!enabled) grant = null;
     },
     send(port, i, packet) {
-      if (port === slot && i === slot && device.active) device.frames.push(packet);
+      if (port === slot && i === slot && device.active) {
+        device.base ??= packet;
+        if (dedicated && packet !== device.base) device.wrongRoute = true;
+        device.frames.push(packet);
+      }
     },
     prepareFix() {}, takeFix() { return ""; },
-    cancelFix() { grant = null; },
+    cancelFix() { grant = null; device.cancelled = performance.now(); },
     cancelSosFix() { grant = null; },
     fixInput(marker, value) {
       if (marker === "test-document") action = value;
@@ -54,4 +59,13 @@ export function participant(code, slot, point) {
       return valid(i, token) && ++device.reads === 1 ? JSON.stringify(point) : "";
     }
   };
+  if (dedicated) {
+    device.points = [];
+    Voost.sendLateFix = (i, token, packet) => {
+      if (!valid(i, token) || !device.active || Date.now() >= device.until || packet === device.base)
+        device.wrongRoute = true;
+      device.points.push(performance.now());
+      device.frames.push(packet);
+    };
+  }
 }
