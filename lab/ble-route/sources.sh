@@ -10,6 +10,8 @@ for input in ../../android/src/{Frame,Radio,CentralChannel,Central,RelayChoice,B
     sed 's/^package ro\.voost\.mesh;$/package ro.voost.lab.route;/' "$input" > "$dest/${input##*/}"
 done
 patch -s -d "$dest" -p0 --batch --forward --fuzz=0 < radio.patch
+# The Mac bridge probe uses the radio adapter alone with an in-memory log.
+patch -s -d "$dest" -p0 --batch --forward --fuzz=0 < trace.patch
 if grep -qiE '63c31e|56524d|ro\.voost\.mesh' "$dest"/*.java; then
     echo "Sursă de laborator neizolată" >&2
     exit 1
