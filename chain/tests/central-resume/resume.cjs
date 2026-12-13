@@ -238,7 +238,10 @@ async function geo(t, phone, tablet, chosen, mode, edge) {
   const phones = codes.map(c => new Mesh.Phone(c, null, undefined, now));
   const desk = new Mesh.Desk(codes, [], undefined, now);
   const selected = ids[chosen];
-  const fixes = mode === "sos" ? [] : [chosen];
+  const active = mode === "solo" ? [chosen] : slots;
+  const fixes = mode === "sos" ? [] : ["both", "later"].includes(mode) ? slots : [chosen];
+  const readyAt = mode === "later" ? 1900 : 400;
+  const firstPoint = mode === "later" ? 3000 : 1500;
   const decision = mode === "healthy" ? 20000 : 2000;
   const ready = new Set(), connected = new Set();
   const events = [], sent = new Map(), pending = new Map();
@@ -305,28 +308,30 @@ async function geo(t, phone, tablet, chosen, mode, edge) {
   }
 
   const start = 6000;
-  await advance(start);
+  await advance(start - 100);
   assert.deepEqual([...connected].sort(), [...ids]);
+  if (mode === "solo") commands.push("stop " + ids[1 - chosen]);
+  await advance(100);
   events.length = 0;
-  for (const s of slots) assert.ok(await phones[s].sendGeo(0, null, { allowLateGeo: fixes.includes(s) }));
+  for (const s of active) assert.ok(await phones[s].sendGeo(0, null, { allowLateGeo: fixes.includes(s) }));
   while (time - start < 45000) {
     const elapsed = time - start;
     if (elapsed === 300) {
-      assert.deepEqual(phones.map(p => p.state.received - start), [200, 200]);
+      for (const s of active) assert.equal(phones[s].state.received, start + 200);
       if (mode === "healthy" || mode === "mute") commands.push(`fault ${selected}R shortcut`);
       if (mode === "mute") commands.push(`fault ${edge} mute`);
-      if (mode === "sos" || mode === "point") commands.push(`fault ${edge} subscription`);
+      if (["sos", "point", "solo", "both", "later"].includes(mode)) commands.push(`fault ${edge} subscription`);
     }
-    if (elapsed === 400) for (const s of fixes)
+    if (elapsed === readyAt) for (const s of fixes)
       assert.ok(await phones[s].addLateGeo({ lat: 1 + s, lon: -2, accuracy: 10, ageMs: 200 }));
     if (elapsed === decision) assert.ok(desk.take(phones[chosen].state.id, chosen));
-    for (const s of slots) {
+    for (const s of active) {
       const id = ids[s];
       if (!connected.has(id) || (elapsed % 1500 !== 0 && !ready.has(id))) continue;
       const packet = phones[s].outgoing();
       if (!packet) continue;
       if (fixes.includes(s) && elapsed <= 12000)
-        assert.equal(packet === phones[s].state.packet, elapsed % 3000 === 0);
+        assert.equal(packet !== phones[s].state.packet, elapsed >= firstPoint && (elapsed - firstPoint) % 3000 === 0);
       sent.set(packet, s);
       commands.push(`send ${id} ${packet}`);
       if (id === selected) commands.push(...delayed.splice(0));
@@ -340,9 +345,10 @@ async function geo(t, phone, tablet, chosen, mode, edge) {
   const subscriptions = times(edge[0] + " subscribe");
   t.diagnostic(`ms de la SOS · abonări ${JSON.stringify(subscriptions)} · operator ${decision} · preluare ${taken} · ` +
     `punct la stație ${added[chosen] ?? "–"} · dovadă ${state.lateGeoConfirmed == null ? "–" : state.lateGeoConfirmed - start}`);
-  assert.equal(desk.state.length, 2);
-  assert.ok(lastReply[1 - chosen] > taken, "Celălalt telefon nu a mai primit răspuns");
-  for (const s of slots) {
+  assert.equal(desk.state.length, active.length);
+  if (mode === "solo") assert.equal(lastReply[1 - chosen], null);
+  else assert.ok(lastReply[1 - chosen] > taken, "Celălalt telefon nu a mai primit răspuns");
+  for (const s of active) {
     const record = desk.state.find(c => c.slot === s);
     assert.equal(record.id, phones[s].state.id);
     assert.equal(record.received, start + 100);
@@ -351,10 +357,12 @@ async function geo(t, phone, tablet, chosen, mode, edge) {
     assert.equal(phones[s].state.taken, s === chosen ? start + taken : null);
     if (fixes.includes(s) && mode !== "healthy") {
       assert.equal(record.lateGeo.lat, 1 + s);
-      assert.equal(record.lateGeo.delayMs, 400);
-      assert.equal(added[s], 1600);
+      assert.equal(record.lateGeo.delayMs, readyAt);
+      assert.equal(added[s], firstPoint + 100);
       const proof = phones[s].state.lateGeoConfirmed;
       assert.ok(proof >= start + added[s] && proof < start + Mesh.lateGeoWindowMs, "Lipsește dovada punctului");
+      if (mode === "both") assert.equal(proof, start + 13700);
+      if (mode === "later") assert.equal(proof, start + 15200);
     } else {
       assert.equal(record.lateGeo, undefined);
       assert.equal(phones[s].state.lateGeoConfirmed, undefined);
@@ -374,16 +382,59 @@ async function geo(t, phone, tablet, chosen, mode, edge) {
     assert.deepEqual(subscriptions, [13600]);
     assert.equal(taken, 13700);
     assert.equal(times(selected + " connect").length, 0);
-    if (fixes.includes(chosen)) assert.equal(state.lateGeoConfirmed, state.taken);
+    if (fixes.includes(chosen) && mode !== "later") assert.equal(state.lateGeoConfirmed, state.taken);
   }
+}
+
+// Exercise only the intermediary's observation of opaque frames. The desk
+// receives every write but sends no replies, so no return can reset a timer.
+async function separateRetries(t, phone, tablet, slot, release) {
+  const step = field(t, phone, tablet);
+  const id = ids[slot];
+  const packets = [];
+  for (const reason of [0, 1]) {
+    const source = new Mesh.Phone(Mesh.newCode(slot));
+    assert.ok(await source.send(0, reason));
+    packets.push(source.outgoing());
+  }
+  assert.notEqual(packets[0], packets[1]);
+  const initial = await step(6000, []);
+  assert.ok(initial.events.includes(id + " status ready"));
+
+  // Two independent streams on the same slot. In one run the first packet
+  // returns after nine seconds of other traffic. In the other it returns
+  // only three seconds later, but the phone has released the slot meanwhile.
+  const resume = release ? 7500 : 18000;
+  const change = release ? 6000 : 10500;
+  const renewals = [];
+  for (let elapsed = 0; elapsed <= resume + 15000; elapsed += 1500) {
+    const packet = packets[elapsed < change || elapsed >= resume ? 0 : 1];
+    const { events } = await step(100, [`send ${id} ${packet}`]);
+    assert.ok(events.includes(`D packet 2 ${slot} ${packet}`), "Cadru pierdut la stație");
+    for (const peer of "LM") if (events.includes(peer + " subscribe")) renewals.push([peer, elapsed]);
+    if (release && elapsed === change) {
+      await step(100, ["stop " + id]);
+      const next = await step(1300, ["start " + id]);
+      assert.ok(next.events.includes(id + " status ready"));
+    } else await step(1400, []);
+  }
+  assert.deepEqual(renewals, [["L", resume + 12000], ["M", resume + 12000]]);
 }
 
 for (const [phone, tablet] of [[31, 25], [33, 33]]) {
   for (const chosen of slots) {
     const client = ids[chosen] + "L";
+    for (const release of [false, true])
+      test(`API ${phone}/${tablet} · serii distincte pe ${ids[chosen]} · ${release ? "eliberare" : "pauză"}`,
+        t => separateRetries(t, phone, tablet, chosen, release));
     for (const mode of ["sos", "point", "healthy", "invalid", "mute"])
       test(`API ${phone}/${tablet} · geo ${mode} ${client} · preia ${ids[chosen]}`,
         t => geo(t, phone, tablet, chosen, mode, client));
+    for (const [mode, edge] of [
+      ["sos", "LM"], ["point", "LM"], ["solo", "LM"], ["both", "LM"], ["both", "MR"], ["later", "LM"]
+    ])
+      test(`API ${phone}/${tablet} · geo ${mode} ${edge} · preia ${ids[chosen]}`,
+        t => geo(t, phone, tablet, chosen, mode, edge));
     for (const [mode, edge] of [
       ["gone", client], ["gone", "LM"], ["gone", "MR"],
       ["active", client], ["active", "LM"], ["descriptor", "LM"],

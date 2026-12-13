@@ -80,8 +80,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private int requiredDepth;
     private byte[] afterSubscribe;
     private String phoneRequest;
-    private final String[] requests = new String[Frame.DESK];
-    private final long[] firstSend = new long[Frame.DESK], lastSend = new long[Frame.DESK];
+    private final Retry[] recent = new Retry[Frame.DESK], previous = new Retry[Frame.DESK];
     private boolean renewed;
     private long nextShortcut;
 
@@ -305,7 +304,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
         if (closed || worker == null || route == null || slot < 0 || slot >= Frame.DESK) return;
         worker.post(() -> {
             if (closed || channel == null || !channel.ready()) return;
-            requests[slot] = null;
+            recent[slot] = previous[slot] = null;
             write(channel.releaseSlot(slot));
         });
     }
@@ -647,8 +646,26 @@ final class Central extends BluetoothGattCallback implements Closeable {
         return status == BluetoothStatusCodes.SUCCESS;
     }
 
+    // An intermediary cannot tell whether two encrypted frames belong
+    // together. Each needs its own evidence of continuous retries.
+    private static final class Retry {
+        final String packet;
+        final long first;
+        long last;
+
+        Retry(String packet, long now) {
+            this.packet = packet;
+            first = last = now;
+        }
+
+        boolean active(long now) { return now - last <= RETRY_GAP_MS; }
+
+        boolean matches(String value, long now) { return packet.equals(value) && active(now); }
+    }
+
     private void clearSilence() {
-        Arrays.fill(requests, null);
+        Arrays.fill(recent, null);
+        Arrays.fill(previous, null);
         renewed = false;
         if (route != null && nextShortcut != 0) {
             stopScan();
@@ -657,18 +674,33 @@ final class Central extends BluetoothGattCallback implements Closeable {
         }
     }
 
-    // Only repeated, active requests can initiate a repair. A new alert
-    // or a gap in both slots starts a new observation period.
+    // Keep at most two series per slot, most recently written first.
+    // A different packet cannot keep an older series alive.
+    private long retryDuration(int slot, String packet, long now) {
+        Retry current = recent[slot];
+        if (current == null || !current.matches(packet, now)) {
+            Retry alternate = previous[slot];
+            if (alternate == null || !alternate.matches(packet, now)) {
+                Retry other = recent[1 - slot];
+                if (other == null || !other.active(now)) {
+                    // A new series may start its own repair. Do not let an
+                    // already serviced series immediately repeat it.
+                    if (renewed) current = null;
+                    clearSilence();
+                }
+                alternate = new Retry(packet, now);
+            }
+            previous[slot] = current != null && current.active(now) ? current : null;
+            recent[slot] = alternate;
+            current = alternate;
+        }
+        current.last = now;
+        return now - current.first;
+    }
+
     private boolean repairReturn(int slot, String packet, byte[] first) {
         long now = SystemClock.uptimeMillis();
-        if (!packet.equals(requests[slot]) || now - lastSend[slot] > RETRY_GAP_MS) {
-            int other = 1 - slot;
-            if (requests[other] == null || now - lastSend[other] > RETRY_GAP_MS) clearSilence();
-            requests[slot] = packet;
-            firstSend[slot] = now;
-        }
-        lastSend[slot] = now;
-        long silent = now - firstSend[slot];
+        long silent = retryDuration(slot, packet, now);
         if (silent < RETURN_GRACE_MS) return false;
         if (!renewed) {
             // Keep the registered channel and its queue. While this descriptor
@@ -832,7 +864,8 @@ final class Central extends BluetoothGattCallback implements Closeable {
         watch = null;
         afterSubscribe = null;
         phoneRequest = null;
-        Arrays.fill(requests, null);
+        Arrays.fill(recent, null);
+        Arrays.fill(previous, null);
         renewed = false;
         nextShortcut = 0;
         worker.removeCallbacks(sample);
