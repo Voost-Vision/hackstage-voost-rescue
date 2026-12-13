@@ -121,6 +121,7 @@ class Relay:
     announced: bool
     frames: dict
     entries: list
+    traffic: list
 
 
 def last_session(path, last):
@@ -152,6 +153,7 @@ STEPS = {
     "reply": "răspunsul de la următorul releu",
     "return": "punerea în coada de retur",
     "notify": "ultima notificare de retur",
+    "drop": "abandonarea cadrului",
 }
 
 
@@ -163,6 +165,7 @@ def read_relay(path, last):
         raise Ambiguous("Configurație de releu invalidă.")
     frames = defaultdict(list)
     entries = []
+    traffic = []
     previous, announcement = -1, None
     announced = False
     interrupted = False
@@ -207,12 +210,19 @@ def read_relay(path, last):
                 raise Incomplete(f"R{node} · intrare fără traseu local corespunzător.")
             if kind != "via":
                 entries.append((ref, suffix, slot, port))
-        frames[ref].append((side, event, code, port, slot))
-    return Relay(node, size, mode, announced, frames, entries)
+        step = (side, event, code, port, slot)
+        frames[ref].append(step)
+        # Also keep local order across frames and the path active at each event.
+        traffic.append((announcement, ref, step))
+    return Relay(node, size, mode, announced, frames, entries, traffic)
+
+
+def destination(slot, port):
+    return slot if port == 2 else 2
 
 
 def ordered_steps(suffix, kind, slot, port):
-    dest = slot if port == 2 else 2
+    dest = destination(slot, port)
     yield "in", "receive", kind + "_" + suffix, port, slot
     if len(suffix) > 1:
         yield "out", "send", "offer", port, slot
@@ -248,6 +258,25 @@ def check_frame(relays, entry, name, shortcut):
                       "confirmarea locală a scrierii a fost înregistrată mai târziu decât răspunsul.")
 
 
+def report_branch(relay, route, entries):
+    if not relay.traffic:
+        return
+    node = relay.node
+    counts = f"{len(relay.traffic)} evenimente pentru {len(relay.frames)} cadre"
+    path = relay.traffic[0][0]
+    if path not in {f"path_{node}{route[i:]}" for i in range(len(route))}:
+        raise Incomplete(f"R{node} · {counts} în afara traseului, fără o cale anunțată compatibilă.")
+    expected = []
+    for ref, _, slot, port in entries:
+        expected.append((path, ref, ("out", "reply", "ok", destination(slot, port), slot)))
+        expected.append((path, ref, ("in", "drop", "no_peer_or_full", -1, slot)))
+    if len(entries) != 5 or relay.traffic != expected:
+        raise Incomplete(f"R{node} · trafic suplimentar necorelat în afara traseului · {counts}. "
+                         "Așteptam exact o pereche reply → drop no_peer_or_full pentru fiecare dintre cele 5 cadre.")
+    print(f"  R{node} · ramură suplimentară în afara traseului indicat · 5 perechi reply → drop no_peer_or_full "
+          "pentru aceleași cadre, fără receive, send, write, return sau notify.")
+
+
 def report_route(paths, pick, last):
     if last:
         print("Selecție explicită · ultima sesiune din fiecare export.")
@@ -265,7 +294,7 @@ def report_route(paths, pick, last):
     end = size if fixed else ends[0]
     print("Ordine fixă" if fixed else "Alegere automată")
     for node, r in sorted(relays.items()):
-        role = "capăt" if node == end else "intermediar"
+        role = "capăt" if node == end else "configurat ca intermediar"
         if r.entries:
             role += " · intrare de la terminal"
         traffic = "cadre observate" if r.frames else "anunț fără trafic" if r.announced else "fără traseu sau trafic"
@@ -293,7 +322,10 @@ def report_route(paths, pick, last):
     if [(slot, port) for _, _, slot, port in entries] != expected[:len(entries)]:
         raise Incomplete("Ordinea, sensul sau destinatarul cadrelor nu corespunde probei A/B.")
     for node, r in relays.items():
-        expected_refs = [ref for ref in refs if ref in r.frames] if str(node) in route else []
+        if str(node) not in route:
+            report_branch(r, route, entries)
+            continue
+        expected_refs = [ref for ref in refs if ref in r.frames]
         if list(r.frames) != expected_refs:
             raise Incomplete(f"R{node} · altă ordine sau cadre suplimentare. Nu combinăm rundele.")
     names = ["SOS A", "SOS B", "Răspuns A", "Răspuns B", f"Al doilea răspuns {pick}"]

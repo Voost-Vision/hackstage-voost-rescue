@@ -28,7 +28,7 @@ def result(pick="A", raw=True, **changes):
     return line + "high=False warm=False observate=1 ok=1\n"
 
 
-def traces(route="123", pick="A", fixed=True, size=None, trial=1):
+def traces(route="123", pick="A", fixed=True, size=None, trial=1, branch=False):
     """Create independent relay files, including unused automatic relays."""
     size = size or len(route)
     logs = []
@@ -52,11 +52,15 @@ def traces(route="123", pick="A", fixed=True, size=None, trial=1):
             append("out", "status", "ready")
         append("app", "route", "path_" + suffix)
         append("in", "status", "ready")
-        if index >= 0:
+        if index >= 0 or branch:
             kind = "via_" if index else "entry_" if size == len(route) else "shortcut_"
             for n, (slot, src, dest) in enumerate([(0, 0, 2), (1, 1, 2), (0, 2, 0), (1, 2, 1),
                                                    (0, 2, 0) if pick == "A" else (1, 2, 1)]):
                 ref = f"abcd{trial:010x}{n:02x}"
+                if index < 0:
+                    append("out", "reply", "ok", dest, slot, ref)
+                    append("in", "drop", "no_peer_or_full", -1, slot, ref)
+                    continue
                 append("in", "receive", kind + suffix, src, slot, ref)
                 if not end:
                     append("out", "send", "offer", src, slot, ref)
@@ -193,6 +197,70 @@ class Proof(unittest.TestCase):
             self.assertIn("anunț fără trafic", text)
             self.assertIn("numai B", text)
             self.assertNotIn("Rută completă", text)
+            self.assertNotIn("ramură suplimentară", text)
+
+    def test_shortcut_and_correlated_drops_on_another_relay(self):
+        for pick in "AB":
+            for start, branch, end in itertools.permutations("123"):
+                with self.subTest(pick=pick, start=start, branch=branch, end=end):
+                    logs = traces(start + end, pick, False, 3, branch=True)
+                    move_write(logs[int(start) - 1])
+                    text = self.report(1, logs[::-1], pick=pick)
+                    self.assertIn(f"Scurtătură verificată · R{start} → R{end} și retur prin 2 din 3 relee", text)
+                    self.assertIn(f"R{branch} · ramură suplimentară", text)
+                    self.assertIn("5 perechi reply → drop no_peer_or_full", text)
+                    self.assertIn("fără receive, send, write, return sau notify", text)
+                    self.assertIn(f"numai {pick}", text)
+                    self.assertEqual(text.count("dus și retur verificate"), 5)
+                    self.assertNotIn("Rută completă", text)
+                    self.assertNotIn("anunț fără trafic", text)
+
+    def test_branch_rejects_unrelated_or_incomplete_traffic(self):
+        for pick in "AB":
+            for event, changes in (
+                    ("reply", dict(ref="abcd0000000000ff")), ("reply", dict(slot=1)), ("reply", dict(port=0)),
+                    ("reply", dict(side="in")), ("reply", dict(code="fail")), ("drop", dict(side="out")),
+                    ("drop", dict(code="invalid")), ("drop", dict(port=2)), ("drop", dict(slot=1)),
+                    ("drop", dict(ref="")), ("route", dict(code="path_21")), ("route", dict(code="path_33"))):
+                with self.subTest(pick=pick, event=event, changes=changes):
+                    logs = traces("13", pick, False, 3, branch=True)
+                    next(r for r in logs[1] if r["event"] == event).update(changes)
+                    text = self.report(1, logs, pick=pick)
+                    self.assertNotIn("Scurtătură verificată", text)
+                    self.assertNotIn("Rută completă", text)
+
+    def test_branch_expects_only_ordered_reply_drop_pairs(self):
+        logs = traces("13", "B", False, 3, branch=True)
+        pairs = [r for r in logs[1] if r["ref"]]
+        extra = [dict(pairs[0], event=event) for event in ("send", "write", "return", "notify")]
+        extra.append(dict(pairs[0], side="in", event="receive", code="via_23"))
+        extra.append(dict(pairs[1], ref="", slot=-1))
+        invalid = [pairs[1:], pairs[:-1], pairs[:-2], pairs[::-1], pairs + pairs[:2],
+                   pairs[2:4] + pairs[:2] + pairs[4:], [pairs[0], pairs[2], pairs[1]] + pairs[3:],
+                   pairs + [dict(r, ref="abcd0000000000ff") for r in pairs[:2]]]
+        for traffic in invalid + [pairs + [r] for r in extra]:
+            rows = [r for r in logs[1] if not r["ref"]]
+            rows[-1:-1] = traffic
+            branch = resequence([r.copy() for r in rows])
+            text = self.report(1, [logs[0], branch, logs[2]], pick="B")
+            self.assertNotIn("Scurtătură verificată", text)
+            self.assertNotIn("Rută completă", text)
+
+    def test_branch_cannot_supply_a_missing_step_or_a_confirmation(self):
+        for pick in "AB":
+            logs = traces("13", pick, False, 3, branch=True)
+            text = self.report(1, logs, result(pick, takenA_ms=650, takenB_ms=650), pick)
+            self.assertNotIn("Confirmare selectivă verificată", text)
+            another = traces("13", pick, False, 3, trial=2, branch=True)
+            mixed = [logs[0], logs[1] + another[1], logs[2]]
+            self.report(2, mixed, pick=pick)
+            text = self.report(1, mixed, pick=pick, last=True)
+            self.assertIn("trafic suplimentar necorelat", text)
+            self.assertNotIn("Scurtătură verificată", text)
+            logs[0] = resequence([r for r in logs[0] if r["event"] != "reply"])
+            text = self.report(1, logs, pick=pick)
+            self.assertNotIn("Scurtătură verificată", text)
+            self.assertIn("0 din 5 cadre", text)
 
     def test_announcement_only_and_two_unconfirmed(self):
         log = traces("1")[0]
@@ -344,9 +412,13 @@ class Proof(unittest.TestCase):
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--demo"]:
-        for pick, route, fixed in (("A", "123", True), ("B", "32", False)):
+        for pick, route, fixed, branch in (("A", "123", True, False), ("B", "32", False, False),
+                                            ("B", "13", False, True)):
             print("\nSIMULARE · date fictive")
-            code = execute(pick, result(pick), traces(route, pick, fixed, 3))
+            logs = traces(route, pick, fixed, 3, branch=branch)
+            if fixed or branch:
+                move_write(logs[1 if fixed else 0])
+            code = execute(pick, result(pick), logs)
             if code != (0 if fixed else 1):
                 raise SystemExit(1)
     else:

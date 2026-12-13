@@ -11,7 +11,11 @@ python3 -B lab/ble-verify/test_verify.py --demo
 python3 -B lab/ble-verify/test_verify.py
 ```
 
-Prima comandă arată două **simulări**. Pe traseul fix R1 → R2 → R3, A vede **Alertă preluată**, iar B vede **Alertă primită**. În exemplul automat R3 → R2, B vede preluarea. R1 a anunțat o cale, dar nu apar cadre pe el. A doua comandă rulează testele. Datele fictive se șterg la încheiere.
+Prima comandă arată trei **simulări**. A doua rulează testele. Datele fictive se șterg la încheiere.
+
+1. Pe traseul fix R1 → R2 → R3, R2 înregistrează scrierea după punerea răspunsului în coada de retur. A vede **Alertă preluată**, iar B vede **Alertă primită**.
+2. Pe scurtătura automată R3 → R2, R1 a anunțat o cale, dar nu apar cadre pe el. Numai B vede preluarea.
+3. Pe scurtătura automată R1 → R3, R1 înregistrează scrierea târziu. R2 consemnează separat cinci răspunsuri abandonate. A vede **Alertă primită**, iar B vede **Alertă preluată**.
 
 ## Verifică o probă salvată
 
@@ -40,6 +44,7 @@ python3 lab/ble-verify/verify.py --last B rezultat.txt r1.jsonl r2.jsonl r3.json
 | --- | --- |
 | Rută completă pe relee | Toate cele cinci cadre au dovezi de dus și retur prin fiecare releu configurat. |
 | Scurtătură verificată | Aceleași verificări au trecut pe o cale automată mai scurtă. Raportul arată care relee au participat. |
+| Ramură suplimentară | Un releu din afara căii a înregistrat pentru fiecare cadru un răspuns urmat de abandonarea lui. Verificatorul arată separat perechile și numără la dus și retur doar releele de pe calea verificată. |
 | Anunț fără trafic | Aplicația a înregistrat o cale disponibilă. Lipsesc cadrele. Nici emisia radio a anunțului nu se poate dovedi doar din această înregistrare. |
 | Jurnal incomplet | Un pas lipsește, ordinea e incertă sau exporturile nu descriu același schimb. Traseul indicat la intrare rămâne o indicație până la verificarea tuturor pașilor. |
 | Fără confirmare | SOS-ul a fost inițiat. Până la sfârșitul observației terminalul nu a confirmat primirea. La **SOS în așteptare** trimiterea nu a început. Lipsa rezultatului lasă starea necunoscută. |
@@ -50,6 +55,7 @@ Codul de ieșire **0** cere simultan o rută completă și confirmarea selectiv�
 
 - **Între relee** urmărim intern aceeași amprentă scurtă a cadrului criptat, slotul A/B, direcția, porturile de retur și porțiunea de traseu rămasă. De exemplu, pentru R3 → R1 → R2 trebuie să existe intrarea efectivă pe R3, trecerea pe R1 spre R2 și sosirea pe R2. Pe intermediari cerem în ordine `receive → send → reply → return → notify`, plus o singură scriere reușită după `send`. La capăt cerem primirea, coada și notificarea. Evenimentele unor cadre distincte se pot intercala.
 - **Confirmarea locală a scrierii** și răspunsul de la următorul releu vin prin două apeluri separate în aplicația Android. De exemplu, la `receive → send → reply → return → write ok → notify`, raportul indică releul și cadrul cu `write ok după return`. Acceptăm și confirmarea după `reply` sau după `notify` în aceeași sesiune. Decalajul arată ordinea înregistrării locale. Din el nu putem deduce momentul transmisiei radio. O scriere lipsă, eșuată, repetată, anterioară trimiterii sau asociată altui cadru ori slot invalidează dovada.
+- **Pe ramura suplimentară** cerem o cale anunțată activă care se unește cu traseul indicat și exact cinci perechi `out reply ok → in drop no_peer_or_full`, în ordinea cadrelor de la intrare. Verificăm aceleași amprente și sloturi, portul de retur pentru fiecare răspuns și portul `-1` la abandon. Orice pereche incompletă, cadru străin sau alt eveniment de cadru împiedică validarea scurtăturii. Un `drop` fără amprentă rămâne necorelabil. Pe R1 → R3, aceste evenimente de pe R2 nu pot completa o dovadă lipsă pe R1 sau R3. Codul `no_peer_or_full` nu distinge lipsa unui destinatar de o coadă plină. Cu toate cele cinci cadre verificate pe R1 și R3, raportul indică **2 din 3 relee**, cu ieșire **1**.
 - **Într-o singură sesiune** așteptăm exact cinci cadre distincte în ordinea terminalului grupat. Cele două SOS-uri A și B sunt urmate de răspunsurile pentru A și B, apoi de încă un răspuns pentru cel ales. Releele nu citesc mesajul. Semnificația răspunsurilor vine din rezultatul terminalului. Repetările, cadrele în plus, schimbarea căii sau o întrerupere între cadre împiedică validarea. O sesiune poate cuprinde mai multe runde chiar dacă apare o singură pornire. Verificatorul nu încearcă să extragă din ea un grup convenabil de cinci cadre.
 - **Pe terminal** verificăm separat cele două cazuri, primirile, alegerea și preluarea exclusiv pe A sau pe B. Durata până la primire pornește de la trimiterea comună. Reacția începe după ultima primire, iar returul preluării începe la acțiunea operatorului. Durata observației include și stabilirea legăturii. [Definițiile timpilor](../ble-hop/PROBE.md) folosesc ceasul terminalului.
 
@@ -61,4 +67,4 @@ Codul de ieșire **0** cere simultan o rută completă și confirmarea selectiv�
 
 La cererea lui Radu, OpenAI Codex (GPT-6.3 Astra) a scris în acest repo [verificatorul](verify.py), testele, datele sintetice și ghidul. Contractele citite la versiunea `a58f171` provin din [jurnal](../../chain/src/TraceLog.java), [releu](../ble-route/src/Relay.java), [roluri](../ble-route/src/Plan.java), [client](../ble-hop/src/Main.java), [runda A/B](../ble-hop/src/Trial.java), [controlul terminalului](../ble-hop/hop.py) și [transportul Android](../../android/src/). Instrumentul folosește exclusiv biblioteca standard Python, verificată local cu CPython 3.12.3 (PSF License Version 2). Nu se redistribuie alte componente.
 
-Pornind de la `01406f0`, Codex (GPT-6.3 Astra) a separat verificarea scrierii locale de ordinea returului, a adăugat probe A/B și a actualizat ghidul. Exemplul cu `write ok` după `return` provine din descrierea unei probe Android 13 pe emulatoare, comunicată de echipă. Am verificat în cod [cele două apeluri Android](../../android/src/Central.java) și înregistrarea lor la releu. Testele folosesc exclusiv exporturi fictive generate aici, fără acces la jurnalele probei, emulatoare sau aparate.
+Pornind de la `01406f0`, Codex (GPT-6.3 Astra) a separat verificarea scrierii locale de ordinea returului, a adăugat raportarea ramurii suplimentare, probele A/B și exemplele din ghid. Echipa a descris ordinea cu `write ok` după `return` și perechile `reply → drop no_peer_or_full` de pe R2 în probe Android 13 pe emulatoare. Am verificat în cod [cele două apeluri Android](../../android/src/Central.java), [portul de retur](../../android/src/CentralChannel.java) și [evenimentele releului](../ble-route/src/Relay.java). Simulările combină aceste situații și testează inclusiv alte ordini ale releelor, preluări greșite și trafic necorelat. Folosesc exclusiv exporturi fictive generate aici, fără acces la jurnalele probei, emulatoare sau aparate.
