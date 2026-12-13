@@ -7,6 +7,7 @@ import android.location.LocationManager.Pending;
 import android.location.LocationRequest;
 import android.os.Build;
 import android.os.HandlerThread;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.webkit.JsResult;
 import android.webkit.WebView;
@@ -73,7 +74,7 @@ public final class PhoneFixTest {
     private void empty() {
         assert take().isEmpty();
         assert host.gps.listeners.isEmpty();
-        for (Pending p : host.gps.singles.values()) assert p.signal.isCanceled();
+        for (Pending p : host.gps.history) assert p.signal.isCanceled();
         assert HandlerThread.running == 0;
     }
 
@@ -628,6 +629,104 @@ public final class PhoneFixTest {
         PhoneFixTest t = new PhoneFixTest(slot);
         t.host.grants.addAll(Arrays.asList("connect", "scan"));
         return t;
+    }
+
+    private static PhoneFixTest isolated(int slot, String provider) {
+        PhoneFixTest t = participant(slot);
+        t.host.grants.add(slot == 0 ? "fine" : "coarse");
+        t.host.gps.disabled.addAll(Arrays.asList("gps", "passive", "fused", "network"));
+        t.host.gps.disabled.remove(provider);
+        return t;
+    }
+
+    private static void networkHold() {
+        PhoneFixTest t = isolated(0, "network");
+        t.host.gps.failures.put("current.network", new IllegalArgumentException());
+        t.begin("hold");
+        SystemClock.advance(1999);
+        t.host.defer = true;
+        if (t.host.gps.listeners.containsKey("network")) t.host.gps.emit("network", new Location());
+        SystemClock.advance(1);
+        int reads = t.host.gps.accesses;
+        String point = t.send();
+        assert point.contains("\"ageMs\":1") : "network: actualizare pierdută la 1999 ms";
+        assert t.host.gps.accesses == reads;
+        t.host.drain();
+        t.follow();
+        assert !t.active() && t.late().isEmpty();
+        t.empty();
+        fixture("[" + point + ",null]");
+    }
+
+    private void sendWithoutPoint() {
+        begin("hold");
+        SystemClock.advance(2000);
+        int reads = host.gps.accesses;
+        assert send().isEmpty() && host.gps.accesses == reads;
+        follow();
+    }
+
+    private static String recoveredPoint(int slot, String scenario) {
+        boolean network = scenario.equals("networkSingle");
+        String provider = network ? "network" : "gps";
+        PhoneFixTest t = isolated(slot, provider);
+        if (scenario.equals("restored")) t.host.gps.disabled.add(provider);
+        else t.host.gps.failures.put("request."+provider, new IllegalStateException());
+        if (scenario.equals("failed")) {
+            t.host.gps.failures.put("current."+provider, new IllegalStateException());
+            for (String name : t.host.gps.disabled)
+                t.host.gps.failures.put("cache."+name, new IllegalStateException());
+            t.host.gps.failures.put("cache."+provider, new IllegalStateException());
+        }
+        t.sendWithoutPoint();
+        Pending pending = t.host.gps.singles.get(provider);
+        switch (scenario) {
+            case "restored":
+            case "failed":
+                SystemClock.advance(500);
+                t.host.gps.disabled.remove(provider);
+                t.host.gps.failures.clear();
+                SystemClock.advance(1500);
+                if (t.host.gps.listeners.containsKey(provider)) t.host.gps.emit(provider, new Location());
+                break;
+            case "singleRetry":
+                assert pending != null;
+                pending.respond(slot == 0 ? null : new Location()); // At SOS, never strictly after.
+                SystemClock.advance(2000);
+                assert t.late().isEmpty();
+                Pending retry = t.host.gps.singles.get(provider);
+                if (retry != pending) retry.respond(new Location());
+                break;
+            default:
+                SystemClock.advance(network ? 40 : 7500);
+                if (pending != null) {
+                    assert pending.request.quality == (slot == 0 ? LocationRequest.QUALITY_HIGH_ACCURACY
+                            : LocationRequest.QUALITY_BALANCED_POWER_ACCURACY);
+                    pending.respond(new Location());
+                }
+        }
+        String point = t.late();
+        assert point.contains("\"ageMs\":0") : scenario + ": punct ulterior pierdut";
+        t.sosState("ready");
+        assert t.late().isEmpty() && t.active();
+        t.call("cancelFix");
+        t.empty();
+        return point;
+    }
+
+    private static void worker() {
+        PhoneFixTest t = isolated(0, "network");
+        Looper.deferWorker = true;
+        t.begin("confirm");
+        assert t.send().isEmpty();
+        t.follow();
+        t.call("send", 0, 0, "base");
+        assert Central.sends == 1 && t.host.gps.accesses == 0 : "furnizor apelat în firul interfeței";
+        t.call("cancelFix");
+        Looper.deferWorker = false;
+        SystemClock.advance(30_001);
+        assert t.host.gps.accesses == 0;
+        t.empty();
     }
 
     private static void blocked() {
@@ -1360,6 +1459,15 @@ public final class PhoneFixTest {
                 case "age": expiringPoint(); return;
                 case "window": expiringWindow(); return;
                 case "single": single(); return;
+                case "networkHold": networkHold(); return;
+                case "worker": worker(); return;
+                case "networkSingle":
+                case "singleDuration":
+                case "singleRetry":
+                case "restored":
+                case "failed":
+                    fixture("[" + recoveredPoint(0, args[1]) + "," + recoveredPoint(1, args[1]) + "]");
+                    return;
                 case "again": secondAttempt(); return;
                 case "consent": consent(); return;
                 case "blocked": blocked(); return;

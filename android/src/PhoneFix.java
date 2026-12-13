@@ -240,11 +240,8 @@ final class PhoneFix {
         volatile boolean radio, following, frozen, suspended;
         final Handler timer = new Handler(Looper.getMainLooper());
         final ArrayList<Point> points = new ArrayList<>();
-        final ArrayList<CancellationSignal> singles = new ArrayList<>();
         final Runnable refresh = this::refresh;
-        HandlerThread cacheThread;
-        Handler cacheReader;
-        volatile Listener listener;
+        volatile Providers providers;
         volatile String permission;
         volatile String state;
 
@@ -347,25 +344,11 @@ final class PhoneFix {
 
         void listen() {
             if (!eligible()) return;
-            permission = granted(FINE) ? FINE : COARSE;
-            if (!granted(permission)) {
-                finish(-1, "denied");
-                return;
-            }
+            if (permission == null) permission = granted(FINE) ? FINE : COARSE;
+            if (!permissionValid()) return;
             try {
-                if (listener == null) listener = new Listener();
-                if (listener.manager == null || !listener.manager.isLocationEnabled()) {
-                    finish(-1, "unavailable");
-                    return;
-                }
-                // Read existing fixes first. The provider may have a cached point
-                // even if it cannot currently deliver live updates.
-                boolean readable = readCache(listener);
-                boolean listening = subscribe(LocationManager.FUSED_PROVIDER, UPDATE_MS);
-                listening |= subscribe(LocationManager.GPS_PROVIDER, UPDATE_MS);
-                listening |= subscribe(LocationManager.PASSIVE_PROVIDER, LocationRequest.PASSIVE_INTERVAL);
-                if (!listening && !readable && !frozen) finish(-1, "unavailable");
-                else refresh();
+                if (providers == null) providers = new Providers();
+                providers.start();
             } catch (RuntimeException unavailable) {
                 finish(-1, "unavailable");
             }
@@ -377,95 +360,174 @@ final class PhoneFix {
 
         boolean live() { return validWindow() && !frozen; }
 
-        boolean subscribe(String provider, long interval) {
-            if (!live()) return false;
-            Listener source = listener;
-            LocationManager manager = source.manager;
-            try {
-                if (!manager.isProviderEnabled(provider)) return false;
-            } catch (RuntimeException unavailable) {
+        // All provider I/O, including registration and teardown, runs on one
+        // queue. Invalidate its identity immediately on stop or a radio dialog.
+        final class Providers {
+            final HandlerThread thread = new HandlerThread("SOS location");
+            final Handler worker;
+            final Runnable retry = () -> search(false);
+            final Source[] sources = {
+                    new Source(LocationManager.FUSED_PROVIDER), new Source(LocationManager.GPS_PROVIDER),
+                    new Source(LocationManager.PASSIVE_PROVIDER), new Source(LocationManager.NETWORK_PROVIDER)
+            };
+            LocationManager manager;
+            long nextRepair, repairDelay;
+
+            Providers() {
+                thread.start();
+                worker = new Handler(thread.getLooper());
+            }
+
+            boolean active() { return this == providers && live(); }
+
+            void start() {
+                worker.post(() -> {
+                    worker.removeCallbacks(retry);
+                    repairDelay = CACHE_RETRY_MS;
+                    search(true);
+                });
+            }
+
+            boolean enabled() {
+                if (!active() || !permissionValid()) return false;
+                try {
+                    if (manager == null) manager = host.getSystemService(LocationManager.class);
+                    if (manager != null && manager.isLocationEnabled()) return true;
+                } catch (RuntimeException ignored) {}
+                if (active()) finish(-1, "unavailable");
                 return false;
             }
-            // Ask separately for an immediate estimate and for continuing
-            // updates. Either operation can fail independently of the other.
-            boolean started = false;
-            if (interval != LocationRequest.PASSIVE_INTERVAL && live()) {
-                try {
-                    CancellationSignal signal = new CancellationSignal();
-                    LocationRequest once = new LocationRequest.Builder(0)
-                            .setQuality(FINE.equals(permission) ? LocationRequest.QUALITY_HIGH_ACCURACY
-                                    : LocationRequest.QUALITY_BALANCED_POWER_ACCURACY)
-                            .setDurationMillis(Math.min(HOLD_MS, deadline - SystemClock.elapsedRealtime())).build();
-                    manager.getCurrentLocation(provider, once, signal, Runnable::run, source::onLocationChanged);
-                    singles.add(signal);
-                    started = true;
-                } catch (RuntimeException unavailable) { /* Keep the subscription below. */ }
-            }
-            if (!live()) return started;
-            try {
-                // Do not filter out a useful second observation after a bad one.
-                LocationRequest request = new LocationRequest.Builder(interval).setMinUpdateIntervalMillis(0)
-                        .setDurationMillis(deadline - SystemClock.elapsedRealtime()).build();
-                manager.requestLocationUpdates(provider, request, Runnable::run, source);
-                return true;
-            } catch (RuntimeException unavailable) {
-                return started;
-            }
-        }
 
-        boolean readCache(Listener source) {
-            boolean readable = false, changed = false;
-            for (String provider : new String[]{LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER,
-                    LocationManager.PASSIVE_PROVIDER, LocationManager.NETWORK_PROVIDER}) {
-                if (source != listener || !live()) break;
-                try {
-                    Location cached = source.manager.getLastKnownLocation(provider);
-                    readable = true; // An empty cache may fill without a subscription.
-                    changed |= offer(source, cached);
-                } catch (RuntimeException unavailable) { /* Try the other providers. */ }
-            }
-            if (changed) host.runOnUiThread(refresh);
-            return readable;
-        }
-
-        // A late callback from before a dialog must not enter the new
-        // subscription, even though it belongs to the same SOS.
-        final class Listener implements LocationListener {
-            final LocationManager manager = host.getSystemService(LocationManager.class);
-
-            void retryCache() {
-                Handler reader = cacheReader;
-                if (this != listener || !live()) return;
-                if ("preparing".equals(state)) {
-                    if (!permissionValid()) return;
-                    readCache(this);
+            void search(boolean renew) {
+                if (!active() || !permissionValid()) return;
+                if (renew || "preparing".equals(state)) {
+                    if (!enabled()) return;
+                    // Read even a provider whose subscription is unavailable.
+                    for (Source source : sources) {
+                        if (!active()) return;
+                        try {
+                            deliver(manager.getLastKnownLocation(source.name));
+                        } catch (RuntimeException ignored) {}
+                    }
+                    long now = SystemClock.elapsedRealtime();
+                    if (renew || now >= nextRepair) {
+                        for (Source source : sources) {
+                            if (!active()) return;
+                            source.subscribe(renew);
+                        }
+                        // Reuse the cache timer. Back off failed operations,
+                        // never restart healthy subscriptions on a retry.
+                        nextRepair = now + repairDelay;
+                        if (sent() || manual) repairDelay = Math.min(8 * CACHE_RETRY_MS, 2 * repairDelay);
+                    }
                 }
-                if (this == listener && live()) reader.postDelayed(this::retryCache, CACHE_RETRY_MS);
+                if (active() && deadline - SystemClock.elapsedRealtime() > CACHE_RETRY_MS)
+                    worker.postDelayed(retry, CACHE_RETRY_MS);
             }
 
-            @Override public void onLocationChanged(Location location) {
+            void deliver(Location location) {
                 if (offer(this, location)) host.runOnUiThread(refresh);
             }
 
-            @Override public void onProviderDisabled(String provider) {
-                host.runOnUiThread(() -> {
-                    if (this != listener || !live()) return;
-                    try {
-                        if (manager.isLocationEnabled()) return;
-                    } catch (RuntimeException ignored) {}
-                    finish(-1, "unavailable");
+            void close() {
+                worker.post(() -> {
+                    for (Source source : sources) source.stop();
+                    thread.quit();
                 });
+            }
+
+            final class Source {
+                final String name;
+                volatile Updates updates;
+                volatile Single single;
+
+                Source(String name) { this.name = name; }
+
+                void subscribe(boolean renew) {
+                    boolean passive = LocationManager.PASSIVE_PROVIDER.equals(name);
+                    boolean once = !passive && (renew || single == null || single.answered);
+                    if (!once && !renew && updates != null) return;
+                    try {
+                        if (!manager.isProviderEnabled(name)) return;
+                    } catch (RuntimeException unavailable) { return; }
+                    if (once && active()) {
+                        cancelSingle();
+                        try {
+                            long remaining = deadline - SystemClock.elapsedRealtime();
+                            LocationRequest request = new LocationRequest.Builder(0)
+                                    .setQuality(FINE.equals(permission) ? LocationRequest.QUALITY_HIGH_ACCURACY
+                                            : LocationRequest.QUALITY_BALANCED_POWER_ACCURACY)
+                                    .setDurationMillis(sent() ? remaining : Math.min(HOLD_MS, remaining)).build();
+                            Single next = new Single();
+                            single = next;
+                            manager.getCurrentLocation(name, request, next.signal, Runnable::run, next::receive);
+                        } catch (RuntimeException unavailable) { cancelSingle(); }
+                    }
+                    if (!active() || (!renew && updates != null)) return;
+                    try {
+                        long interval = passive ? LocationRequest.PASSIVE_INTERVAL : UPDATE_MS;
+                        LocationRequest request = new LocationRequest.Builder(interval).setMinUpdateIntervalMillis(0)
+                                .setDurationMillis(deadline - SystemClock.elapsedRealtime()).build();
+                        if (updates == null) updates = new Updates();
+                        manager.requestLocationUpdates(name, request, Runnable::run, updates);
+                    } catch (RuntimeException unavailable) { removeUpdates(); }
+                }
+
+                final class Single {
+                    final CancellationSignal signal = new CancellationSignal();
+                    volatile boolean answered;
+
+                    void receive(Location point) {
+                        if (this != single || answered) return;
+                        answered = true;
+                        deliver(point);
+                    }
+                }
+
+                final class Updates implements LocationListener {
+                    @Override public void onLocationChanged(Location location) {
+                        if (this == updates) deliver(location);
+                    }
+
+                    @Override public void onProviderDisabled(String provider) {
+                        if (this != updates || !active()) return;
+                        worker.post(() -> {
+                            if (this == updates && enabled()) stop();
+                        });
+                    }
+                }
+
+                void cancelSingle() {
+                    Single old = single;
+                    single = null;
+                    if (old != null) {
+                        try { old.signal.cancel(); } catch (RuntimeException ignored) {}
+                    }
+                }
+
+                void removeUpdates() {
+                    Updates old = updates;
+                    updates = null;
+                    if (old != null) {
+                        try { manager.removeUpdates(old); } catch (RuntimeException ignored) {}
+                    }
+                }
+
+                void stop() {
+                    cancelSingle();
+                    removeUpdates();
+                }
             }
         }
 
         // Called from Android's delivery thread, the cache reader or setup.
         // Never hold the points lock while calling Android services or the page.
-        boolean offer(Listener source, Location location) {
-            if (source != listener || !live() || location == null || location.isMock() || !location.hasAccuracy()) return false;
+        boolean offer(Providers source, Location location) {
+            if (!source.active() || location == null || location.isMock() || !location.hasAccuracy() || !permissionValid()) return false;
             Point next = new Point(location);
             synchronized (points) {
                 long now = SystemClock.elapsedRealtimeNanos();
-                if (source != listener || !live() || !next.valid(now)) return false;
+                if (!source.active() || !next.valid(now)) return false;
                 if (sent()) {
                     if (next.time <= sentAt) return false;
                     points.add(next);
@@ -484,7 +546,7 @@ final class PhoneFix {
         }
 
         void refresh() {
-            if (suspended || (!frozen && listener == null) || !eligible()) return;
+            if (suspended || (!frozen && providers == null) || !eligible()) return;
             if (frozen) {
                 if (!permissionValid()) return;
                 stopListening();
@@ -510,15 +572,6 @@ final class PhoneFix {
             timer.removeCallbacks(refresh);
             if (nextCheck < deadline) timer.postDelayed(refresh, nextCheck - now / 1_000_000L);
             report(ready ? "ready" : "preparing");
-
-            // A provider can update its cache without notifying us. Retry only
-            // while looking for a point, off the UI and WebView bridge threads.
-            if (!ready && cacheReader == null && live() && deadline - SystemClock.elapsedRealtime() > CACHE_RETRY_MS) {
-                cacheThread = new HandlerThread("SOS location cache");
-                cacheThread.start();
-                cacheReader = new Handler(cacheThread.getLooper());
-                cacheReader.postDelayed(listener::retryCache, CACHE_RETRY_MS);
-            }
         }
 
         Point best(long now) {
@@ -539,21 +592,10 @@ final class PhoneFix {
         }
 
         void stopListening() {
-            Listener previous = listener;
-            listener = null;
+            Providers previous = providers;
+            providers = null;
             timer.removeCallbacks(refresh);
-            if (cacheThread != null) {
-                cacheThread.quit();
-                cacheThread = null;
-                cacheReader = null;
-            }
-            for (CancellationSignal signal : singles) {
-                try { signal.cancel(); } catch (RuntimeException ignored) {}
-            }
-            singles.clear();
-            if (previous != null && previous.manager != null) {
-                try { previous.manager.removeUpdates(previous); } catch (RuntimeException ignored) {}
-            }
+            if (previous != null) previous.close();
         }
 
         String finish(int requested, String result) {

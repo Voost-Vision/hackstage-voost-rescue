@@ -50,8 +50,15 @@ module.exports = dir => {
   android("os", "class Build { public static class VERSION { public static int SDK_INT=33; } }");
   android("os", `class Looper {
     boolean stopped;
+    public static boolean deferWorker;
+    public static boolean inWorker;
     private static final Looper main=new Looper();
     public static Looper getMainLooper(){return main;}
+    void dispatch(Runnable action){
+      boolean previous=inWorker;
+      inWorker=this!=main;
+      try { if(!stopped) action.run(); } finally { inWorker=previous; }
+    }
   }`);
   // Both loopers advance on the test clock. Interleavings are controlled by
   // delaying UI dispatch, without any real Android threads.
@@ -72,7 +79,7 @@ module.exports = dir => {
       while (!Handler.queue.isEmpty() && Handler.queue.firstKey() <= end/1_000_000L) {
         now = Math.max(now, Handler.queue.firstKey()*1_000_000L);
         Handler.queue.pollFirstEntry().getValue().forEach(r -> {
-          if(!r.owner.looper.stopped)r.action.run();
+          r.owner.looper.dispatch(r.action);
         });
       }
       now = end;
@@ -86,7 +93,10 @@ module.exports = dir => {
     }
     final Looper looper;
     public Handler(Looper looper) {this.looper=looper;}
-    public void post(Runnable action){postDelayed(action,0);}
+    public void post(Runnable action){
+      if(looper!=Looper.getMainLooper() && !Looper.deferWorker)looper.dispatch(action);
+      else postDelayed(action,0);
+    }
     public void postDelayed(Runnable action,long ms) {
       queue.computeIfAbsent(SystemClock.elapsedRealtime()+ms,t->new ArrayList<>()).add(new Job(this,action));
     }
@@ -142,14 +152,18 @@ module.exports = dir => {
     public final Map<String,LocationRequest> requests=new HashMap<>();
     public final Map<String,Executor> executors=new HashMap<>();
     public final Map<String,Pending> singles=new HashMap<>();
+    public final List<Pending> history=new ArrayList<>();
+    public final Map<String,Integer> attempts=new HashMap<>();
     private final Map<String,Long> delivered=new HashMap<>();
     public final Set<String> disabled=new HashSet<>();
     public final Map<String,RuntimeException> failures=new HashMap<>();
     public boolean enabled=true;
-    public int accesses;
+    public int accesses, mainAccesses;
     public long duration;
     public boolean isLocationEnabled(){return enabled;}
     private void check(String operation,String name){
+      if(!Looper.inWorker)mainAccesses++;
+      attempts.merge(operation+"."+name,1,Integer::sum);
       RuntimeException error=failures.get(operation+"."+name);
       if(error!=null)throw error;
     }
@@ -157,7 +171,7 @@ module.exports = dir => {
     public Location getLastKnownLocation(String name){accesses++;check("cache",name);return cache.get(name);}
     public void requestLocationUpdates(String name,LocationRequest request,Executor executor,LocationListener l){
       accesses++;
-      assert name.equals("gps") || name.equals("passive") || name.equals("fused");
+      assert name.equals("gps") || name.equals("passive") || name.equals("fused") || name.equals("network");
       assert !disabled.contains(name);
       assert name.equals("passive") ? request.interval==LocationRequest.PASSIVE_INTERVAL :
           request.interval>0 && request.interval<=1000;
@@ -181,20 +195,25 @@ module.exports = dir => {
     public static class Pending {
       public CancellationSignal signal;
       public LocationRequest request;
+      final long started=SystemClock.elapsedRealtime();
       Executor executor;
       java.util.function.Consumer<Location> callback;
       // Deliberately allow an already dispatched result through after cancellation.
       public void deliver(Location value){executor.execute(() -> callback.accept(value));}
+      public void respond(Location value){
+        if(!signal.isCanceled() && SystemClock.elapsedRealtime()-started<request.duration)deliver(value);
+      }
     }
     public void getCurrentLocation(String name,LocationRequest r,CancellationSignal signal,
         Executor executor,java.util.function.Consumer<Location> callback){
       accesses++;
-      assert name.equals("fused") || name.equals("gps");
+      assert name.equals("fused") || name.equals("gps") || name.equals("network");
       assert r.duration>0 && r.duration<=120_000;
       check("current",name);
       Pending p=new Pending();
       p.signal=signal;p.request=r;p.executor=executor;p.callback=callback;
       singles.put(name,p);
+      history.add(p);
     }
     public void removeUpdates(LocationListener listener){listeners.values().removeIf(l -> l==listener);}
   }`);
