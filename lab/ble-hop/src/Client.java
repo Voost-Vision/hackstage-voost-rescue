@@ -106,6 +106,16 @@ final class Client extends Ble implements Trial.Wire {
                 + " " + initial + " " + before + " " + exchange : "";
     }
 
+    String priorityLabel() {
+        if (!high) return "Prioritate obișnuită";
+        switch (priority) {
+            case "cerută": return "Prioritate mare · cerere acceptată";
+            case "refuzată": return "Prioritate mare · cerere refuzată";
+            case "eroare": return "Prioritate mare · eroare la cerere";
+            default: return "Prioritate mare · cerere netrimisă";
+        }
+    }
+
     private void stopScan() {
         if (scanner != null) try { scanner.stopScan(search); } catch (RuntimeException ignored) {}
         scanner = null;

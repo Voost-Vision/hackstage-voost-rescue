@@ -16,7 +16,10 @@ import android.widget.*;
 public final class Main extends Activity {
     private static final String TAG = "VoostHop";
     private final Handler timer = new Handler(Looper.getMainLooper());
-    private TextView status, details;
+    private TextView status, details, priorityHint;
+    private RadioButton ordinary, high;
+    private Button cold, repeat, takeA, takeB;
+    private String lastRound = "";
     private Ble radio;
     private Trial trial;
     private long start, linkMs;
@@ -31,26 +34,45 @@ public final class Main extends Activity {
         super.onCreate(state);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        int inset = (int) (18 * getResources().getDisplayMetrics().density);
+        float density = getResources().getDisplayMetrics().density;
+        int inset = (int) (12 * density);
         page.setPadding(inset, inset, inset, inset);
         TextView header = new TextView(this);
         header.setText("VOOST   /   EXERCIȚIU BLE");
-        header.setTextSize(21);
+        header.setTextSize(19);
         header.setTextColor(Color.rgb(0, 94, 89));
         page.addView(header);
         status = new TextView(this);
-        status.setTextSize(18);
+        status.setTextSize(16);
         status.setTextColor(0xff143044);
-        status.setPadding(0, inset, 0, inset);
+        status.setPadding(0, inset / 2, 0, inset / 2);
         page.addView(status);
-        button(page, "Oprește proba și radioul", "stop", "A");
-        button(page, "Pornește releul", "relay", "A");
-        button(page, "Trimite SOS A și B · la rece", "run", "A");
-        button(page, "Repetă pe legătura deschisă", "warm", "A");
         LinearLayout row = new LinearLayout(this);
-        button(row, "Preiau A", "take", "A");
-        button(row, "Preiau B", "take", "B");
+        takeA = button(row, "Preiau A", "take", "A");
+        takeB = button(row, "Preiau B", "take", "B");
         page.addView(row);
+        priorityHint = new TextView(this);
+        priorityHint.setTextColor(0xff005e59);
+        priorityHint.setTextSize(15);
+        priorityHint.setPadding(0, inset / 2, 0, 0);
+        page.addView(priorityHint);
+        RadioGroup options = new RadioGroup(this);
+        options.setOrientation(LinearLayout.HORIZONTAL);
+        ordinary = option(options, "Obișnuită", (int) (48 * density));
+        high = option(options, "Mare", (int) (48 * density));
+        if (state != null) {
+            lastRound = state.getString("lastRound", "");
+            number = state.getInt("number");
+        }
+        (state != null && state.getBoolean("high") ? high : ordinary).setChecked(true);
+        options.setOnCheckedChangeListener((group, id) -> render());
+        page.addView(options);
+        cold = button(page, "Trimite SOS A și B · la rece", "run", "A");
+        repeat = button(page, "Repetă pe legătura deschisă", "warm", "A");
+        LinearLayout controls = new LinearLayout(this);
+        button(controls, "Oprește proba și radioul", "stop", "A");
+        button(controls, "Pornește releul", "relay", "A");
+        page.addView(controls);
         details = new TextView(this);
         details.setTextColor(0xff143044);
         details.setTextSize(15);
@@ -63,16 +85,31 @@ public final class Main extends Activity {
         if (state == null) command(getIntent());
     }
 
-    private void button(LinearLayout row, String label, String cmd, String pick) {
+    private RadioButton option(RadioGroup group, String label, int height) {
+        RadioButton option = new RadioButton(this);
+        option.setText(label);
+        option.setTextSize(16);
+        option.setMinimumHeight(height);
+        group.addView(option, new RadioGroup.LayoutParams(0, -2, 1));
+        return option;
+    }
+
+    private Button button(LinearLayout row, String label, String cmd, String pick) {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
         b.setSingleLine(false);
-        b.setOnClickListener(v -> command(new Intent().putExtra("cmd", cmd.equals("warm") ? "run" : cmd)
-                .putExtra("pick", pick).putExtra("manual", true).putExtra("warm", cmd.equals("warm"))));
+        b.setOnClickListener(v -> {
+            boolean warm = cmd.equals("warm");
+            Intent intent = new Intent().putExtra("cmd", warm ? "run" : cmd)
+                    .putExtra("pick", pick).putExtra("manual", true).putExtra("warm", warm);
+            if (warm || cmd.equals("run")) intent.putExtra("high", high.isChecked());
+            command(intent);
+        });
         if (row.getOrientation() == LinearLayout.HORIZONTAL)
             row.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
         else row.addView(b);
+        return b;
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -124,6 +161,7 @@ public final class Main extends Activity {
                 Relay r = new Relay(this, adapter, coded);
                 radio = r;
                 trial = null;
+                lastRound = "";
                 note("rol=releu " + (coded ? "discovery=Coded " : "") + Ble.describe(adapter));
                 r.run(r::start);
             } else begin(intent, slot, adapter, null);
@@ -148,6 +186,7 @@ public final class Main extends Activity {
         } else if (intent.getBooleanExtra("codedDiscovery", false)) {
             stop(reason);
             trial = null;
+            lastRound = "";
             note("rol=releu discovery=Coded stare=" + reason);
         } else if ("permisiune_refuzată".equals(reason)) note(reason);
         else fail(reason);
@@ -181,7 +220,10 @@ public final class Main extends Activity {
                 + " timeout_ms=" + timeout + " delay_ms=" + (manual ? -1 : delay)
                 + (coded ? " discovery=Coded" : "");
         if (coded && (unavailable != null || warm || preference != BluetoothDevice.PHY_LE_CODED_MASK)) {
-            if (!warm) trial = null;
+            if (!warm) {
+                trial = null;
+                lastRound = "";
+            }
             note("RESULT " + config + " result=indisponibil reason="
                     + (unavailable != null ? unavailable : "opțiuni_incompatibile") + " observed_ms=0");
             return;
@@ -239,6 +281,7 @@ public final class Main extends Activity {
         timer.removeCallbacksAndMessages(null);
         if (trial.end < 0) trial.end = now();
         Client c = (Client) radio;
+        lastRound = report(c);
         if (!trial.complete() || c.codedDiscovery) closeRadio();
         note("RESULT " + config + " result=" + result + " link_ms=" + linkMs
                 + " priority=" + c.priority + " phy_request=" + c.requested + c.evidence()
@@ -272,21 +315,57 @@ public final class Main extends Activity {
                     : message.contains(" result=indisponibil ") ? "Repornește la rece cu opțiunile alese"
                     : "Probă întreruptă";
         } else if (message.startsWith("START ")) last = "Pregătesc proba";
-        else last = message.split(" ")[0].replace('=', ' ').replace('_', ' ');
+        else if (message.equals("primiri=2") && manual) last = "Alege un singur caz";
+        // Keep samples in the log without replacing the outcome or the operator prompt.
+        else if (!message.startsWith("rssi_legătură=") && !message.startsWith("phy="))
+            last = message.split(" ")[0].replace('=', ' ').replace('_', ' ');
         String history = message + "\n" + details.getText();
         details.setText(history.substring(0, Math.min(3000, history.length())));
         render();
     }
 
+    private String report(Client client) {
+        return "Runda " + number + (warm ? " · legătură reutilizată" : " · la rece")
+                + (manual ? " · manual" : " · automat")
+                + "\nA   " + trial.state(0) + "\nB   " + trial.state(1)
+                + "\nDispecerat · " + trial.cases() + " cazuri · "
+                + (trial.selected < 0 ? "niciunul preluat" : trial.selected == 0 ? "A preluat" : "B preluat")
+                + "\n" + client.priorityLabel() + trial.times();
+    }
+
+    private String visibleRound() {
+        return running() ? report((Client) radio) : lastRound;
+    }
+
     private void render() {
+        boolean active = running();
+        Client client = radio instanceof Client ? (Client) radio : null;
         String title = radio instanceof Relay ? "Releu · doar pachete cifrate" : radio == null ? "Radio oprit" :
-                running() ? "Runda " + number + (manual ? " · operator manual" : " · operator automat") : "Legătură deschisă";
-        if (trial != null) {
-            title += "\nA   " + trial.state(0) + "\nB   " + trial.state(1)
-                    + "\nDispecerat · " + trial.cases() + " cazuri · "
-                    + (trial.selected < 0 ? "niciunul preluat" : trial.selected == 0 ? "A preluat" : "B preluat");
-        }
-        status.setText(title + "\n" + last);
+                active ? "" : "Legătură deschisă";
+        String summary = visibleRound();
+        status.setText((title.isEmpty() ? "" : title + "\n") + (summary.isEmpty() ? "" : summary + "\n") + last);
+
+        boolean choose = active && manual && canTake && trial.selected < 0;
+        takeA.setEnabled(choose);
+        takeB.setEnabled(choose);
+        ordinary.setEnabled(!active);
+        high.setEnabled(!active);
+        cold.setEnabled(!active);
+        boolean matches = client != null && client.high == high.isChecked()
+                && !client.codedDiscovery && client.preference == 0;
+        repeat.setEnabled(!active && matches && client.channel.ready());
+        priorityHint.setText(active ? "Prioritate pentru pornirea manuală"
+                : matches ? "Prioritate · poți repeta pe legătură"
+                : client == null ? "Prioritate · pornește la rece"
+                : "Prioritate · e nevoie de o legătură nouă. Pornește la rece.");
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        // Restore only the visible observations and choice, never the live trial or its keys.
+        state.putString("lastRound", visibleRound());
+        state.putInt("number", number);
+        state.putBoolean("high", high.isChecked());
     }
 
     @Override protected void onStop() {

@@ -115,6 +115,14 @@ final class Trial {
                 : sent < 0 ? "SOS în așteptare" : "Fără confirmare";
     }
 
+    String times() {
+        String receipts = "\nPrimiri de la start (ms) · A " + (slots[0].receipt < 0 ? "—" : slots[0].receipt)
+                + " · B " + (slots[1].receipt < 0 ? "—" : slots[1].receipt);
+        if (complete()) return receipts + "\nPreluare " + (selected == 0 ? "A" : "B")
+                + " la " + end + " ms · retur " + (end - action) + " ms";
+        return receipts + (end < 0 ? "" : "\nObservare · " + end + " ms");
+    }
+
     String summary() {
         long last = Math.max(slots[0].receipt, slots[1].receipt);
         return " cases=" + cases() + " selected=" + (selected < 0 ? "-" : selected == 0 ? "A" : "B")

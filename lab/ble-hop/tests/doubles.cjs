@@ -108,7 +108,15 @@ methods("Intent", `
     public int getIntExtra(String key, int fallback) { return (Integer)fields.getOrDefault(key, fallback); }
     public boolean getBooleanExtra(String key, boolean fallback) { return (Boolean)fields.getOrDefault(key, fallback); }
 `);
-source("os", "Bundle", "{}");
+source("os", "Bundle", `{
+    private final Map<String,Object> fields = new HashMap<>();
+    public void putString(String key, String value) { fields.put(key, value); }
+    public String getString(String key, String fallback) { return (String)fields.getOrDefault(key, fallback); }
+    public void putInt(String key, int value) { fields.put(key, value); }
+    public int getInt(String key) { return (Integer)fields.getOrDefault(key, 0); }
+    public void putBoolean(String key, boolean value) { fields.put(key, value); }
+    public boolean getBoolean(String key) { return (Boolean)fields.getOrDefault(key, false); }
+}`);
 source("util", "Base64", `{
     public static final int NO_WRAP = 2;
     public static String encodeToString(byte[] data, int flags) { return java.util.Base64.getEncoder().encodeToString(data); }
@@ -168,6 +176,7 @@ source("view", "WindowManager", `{
 }`);
 source("app", "Activity", `extends Context {
     public void onCreate(Bundle b) {}
+    protected void onSaveInstanceState(Bundle b) {}
     protected void onNewIntent(Intent i) {}
     protected void onStop() {}
     public void onRequestPermissionsResult(int n, String[] p, int[] r) {}
@@ -199,11 +208,14 @@ source("widget", "TextView", `{
 }`);
 source("widget", "Button", `extends TextView {
     public Button(Context c) { super(c); }
+    private boolean enabled = true;
+    public boolean isEnabled() { return enabled; }
+    public void setEnabled(boolean v) { enabled = v; }
     public void setAllCaps(boolean v) {}
     public void setSingleLine(boolean v) {}
     private java.util.function.Consumer<Button> click;
     public void setOnClickListener(java.util.function.Consumer<Button> listener) { click = listener; }
-    public void performClick() { click.accept(this); }
+    public void performClick() { if (enabled) click.accept(this); }
 }`);
 source("widget", "LinearLayout", `extends android.view.View {
     public static final int HORIZONTAL = 0, VERTICAL = 1;
@@ -216,3 +228,22 @@ source("widget", "LinearLayout", `extends android.view.View {
     public void addView(Object view, LayoutParams params) {}
 }`);
 source("widget", "ScrollView", "extends LinearLayout { public ScrollView(Context c) { super(c); } }");
+source("widget", "RadioButton", `extends Button {
+    public RadioButton(Context c) { super(c); }
+    RadioGroup group;
+    public void setMinimumHeight(int height) { assert height >= 48; }
+    public void setChecked(boolean checked) { if (checked) group.check(this); }
+    public boolean isChecked() { return group.checked == this; }
+    @Override public void performClick() { if (isEnabled()) setChecked(true); }
+}`);
+source("widget", "RadioGroup", `extends LinearLayout {
+    public RadioGroup(Context c) { super(c); }
+    RadioButton checked;
+    private java.util.function.BiConsumer<RadioGroup,Integer> listener;
+    public void setOnCheckedChangeListener(java.util.function.BiConsumer<RadioGroup,Integer> l) { listener = l; }
+    public void addView(Object view, LayoutParams params) { ((RadioButton)view).group = this; }
+    void check(RadioButton button) {
+        checked = button;
+        if (listener != null) listener.accept(this, 1);
+    }
+}`);
