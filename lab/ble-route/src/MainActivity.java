@@ -8,9 +8,12 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.View;
 import android.view.WindowManager;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
@@ -21,6 +24,7 @@ public final class MainActivity extends Activity {
     private static final String[] MODES = {"fixed", "auto", "end"};
     private final Handler main = new Handler(Looper.getMainLooper());
     private Spinner mode, node, count;
+    private CheckBox priority;
     private Button toggle;
     private TextView state, totals;
     private Plan pending;
@@ -74,6 +78,20 @@ public final class MainActivity extends Activity {
         mode = select(roles, "Rol", "Ordine fixă", "Automat · releu", "Automat · capăt");
         node = select(numbers, "Număr propriu", "1", "2", "3");
         count = select(numbers, "Total relee", "1", "2", "3");
+        priority = new CheckBox(this);
+        priority.setText("Cere prioritate mare spre următorul releu");
+        priority.setMinHeight(dp(48));
+        panel.addView(priority);
+        AdapterView.OnItemSelectedListener update = new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> view, View item, int position, long id) {
+                priorityControl();
+            }
+            @Override public void onNothingSelected(AdapterView<?> view) { priorityControl(); }
+        };
+        mode.setOnItemSelectedListener(update);
+        node.setOnItemSelectedListener(update);
+        count.setOnItemSelectedListener(update);
+        priorityControl();
         label(panel, "Fix · 1 stă lângă terminal. Ultimul întoarce pachetele.\n"
                 + "Automat · alege un singur capăt și numere diferite de la 1 la total. "
                 + "Verifică scurtăturile pe releul care primește de la terminal.", 15);
@@ -83,7 +101,7 @@ public final class MainActivity extends Activity {
         toggle.setOnClickListener(v -> {
             if (run != null || pending != null) command("stop", null);
             else command("start", MODES[mode.getSelectedItemPosition()] + ":" + node.getSelectedItem()
-                    + ":" + count.getSelectedItem());
+                    + ":" + count.getSelectedItem() + (priority.isChecked() ? ":high" : ""));
         });
         toggle.setSingleLine(false);
         toggle.setMinHeight(dp(56));
@@ -104,10 +122,19 @@ public final class MainActivity extends Activity {
         return true;
     }
 
+    private void priorityControl() {
+        int role = mode.getSelectedItemPosition();
+        int own = node.getSelectedItemPosition(), total = count.getSelectedItemPosition();
+        boolean outgoing = role == 0 ? own < total : role == 1 && total > 0 && own <= total;
+        if (!outgoing) priority.setChecked(false);
+        priority.setEnabled(mode.isEnabled() && outgoing);
+    }
+
     private void controls(boolean idle) {
         mode.setEnabled(idle);
         node.setEnabled(idle);
         count.setEnabled(idle);
+        priorityControl();
         toggle.setText(idle ? "Pornește releul" : "Oprește releul");
     }
 
@@ -131,6 +158,7 @@ public final class MainActivity extends Activity {
         mode.setSelection(Arrays.asList(MODES).indexOf(p.mode));
         node.setSelection(p.node - 1);
         count.setSelection(p.size - 1);
+        priority.setChecked(p.highPriority);
         controls(false);
         if (!granted(p)) {
             pending = p;
