@@ -23,7 +23,8 @@ globalThis.SosFix = (() => {
   const windowMs = 120000;
   let withLocation = true;
   let request = null, stopped = null;
-  let token = 0;
+  // An old WebView callback should not match the first press after reload.
+  let token = automatic ? crypto.getRandomValues(new Uint32Array(1))[0] : 0;
 
   function paint() {
     const control = $("fixToggle");
@@ -45,7 +46,8 @@ globalThis.SosFix = (() => {
       $("fixChoice").textContent = withLocation ? "Treci la SOS fără locație" : "Treci la SOS cu locație";
       control.disabled = !withLocation;
       text.querySelector("strong").textContent = !withLocation ? (status === "denied" ? "Acces refuzat" : "Localizare oprită") :
-        status === "idle" ? "SOS pleacă imediat" : status === "unavailable" ? "Poziție indisponibilă" : title;
+        status === "idle" || status === "cancelled" ? "SOS pleacă imediat" :
+          status === "unavailable" ? "Poziție indisponibilă" : title;
       $("fixPrivacy").textContent = withLocation
         ? "Cel mult un punct real în 30 s. Căutarea se oprește în fundal. Punctul rămâne la dispecerat până la resetare."
         : "Trimiți doar alerta și motivul ales. Telefonul nu va căuta locația.";
@@ -227,7 +229,7 @@ globalThis.SosFix = (() => {
     current.notify?.();
   }
 
-  function send(phone, reason) {
+  function send(phone, reason, notify) {
     if (!automatic) return phone.sendGeo(reason, take(phone.slot));
     const current = request;
     const allowed = withLocation && current?.slot === phone.slot && !document.hidden;
@@ -239,6 +241,7 @@ globalThis.SosFix = (() => {
       return phone.sendGeo(reason, null);
     }
     current.phone = phone;
+    current.notify = notify;
     current.deadline = performance.now() + Mesh.lateGeoWindowMs;
     current.timer = setTimeout(() => {
       if (current === request) stop("expired");
@@ -272,10 +275,9 @@ globalThis.SosFix = (() => {
     return current === request && current.following;
   }
 
-  function follow(phone, notify) {
+  function follow(phone) {
     const current = request;
     if (current?.phone !== phone) return;
-    current.notify = notify;
     check(phone);
     if (request !== current) return;
     current.following = true;
@@ -320,8 +322,8 @@ globalThis.SosFix = (() => {
     const pending = request?.phone === phone;
     const confirmed = s.lateGeoConfirmed != null;
     let text = "";
-    if (confirmed) text = "Poziție după SOS confirmată de dispecerat.";
-    else if (pending) text = s.lateGeoReady != null ? "Poziție după SOS încă neconfirmată." :
+    if (confirmed) text = "Dispeceratul a primit punctul după SOS.";
+    else if (pending) text = s.lateGeoReady != null ? "Poziție după SOS pregătită. Aștept răspunsul dispeceratului." :
       "Caut locația până la 30 s de la SOS. Ține aplicația deschisă.";
     else if (s.lateGeoReady != null) text = (stopped === "expired" ? "Timp expirat." : "Încercare încheiată.") +
       " Poziție după SOS neconfirmată.";
@@ -332,9 +334,14 @@ globalThis.SosFix = (() => {
       invalid: "Poziție nevalidă. Localizarea s-a oprit.",
       cancelled: "Localizare oprită. Nicio poziție confirmată."
     })[stopped] || "";
+    if (!s.geo && !s.hadFix) {
+      $("fixReceipt").textContent = confirmed ? "Locație confirmată" :
+        pending || s.lateGeoReady != null ? "Locație neconfirmată" : "SOS fără locație";
+    }
     label.textContent = text;
     label.hidden = !text;
-    label.dataset.confirmed = confirmed;
+    label.parentElement.dataset.confirmed = confirmed;
+    $("orbitTitle").setAttribute("aria-describedby", text ? "fixReceipt lateStatus" : "fixReceipt");
     $("fixStop").hidden = !pending;
     $("fixStop").onclick = () => stop();
   }

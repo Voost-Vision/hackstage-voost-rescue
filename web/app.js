@@ -575,8 +575,11 @@
         if (epoch === linkEpoch) transmit(2, slot, reply);
       } else if (port === slot && phones[slot]) {
         const phone = phones[slot];
-        const waiting = phone.state?.received === null;
+        let firstReceipt = false;
         const changed = await phone.confirm(packet, () => {
+          // Read immediately before Mesh commits, after decryption. Two
+          // replies may have started while the same SOS was unconfirmed.
+          firstReceipt = phone.state.received === null;
           if (via === "ble" && session.role === "phone" && activeUntil !== null &&
               g === generation && radio === radioEpoch && phone === phones[slot]) {
             native.confirmed?.(slot, packet);
@@ -586,7 +589,7 @@
           globalThis.SosFix?.check(phone);
           activate(phone, radioUntil(phone));
           drawPhone(phone);
-          if (waiting && phone.state.received != null && phone.state.lateGeoReady != null &&
+          if (firstReceipt && phone.state.received != null && phone.state.lateGeoReady != null &&
               phone.lateGeoUntil != null) attempt(phone);
         }
       }
@@ -622,13 +625,13 @@
 
   window.meshNetwork = state => {
     if (simulation || !canRoute) return;
-    if (state === "invalid") {
+    if (state === "invalid" && pendingOrigin !== null) {
       pendingOrigin = null;
       if (session.role === "phone" && !phones[orbitSlot].state) drawPhone(phones[orbitSlot]);
       error("Folosește o adresă HTTPS sau un IP privat cu HTTP, fără cale, cont sau parametri.");
       return;
     }
-    if ((state === "configured" || state === "off") && pendingOrigin !== null) {
+    if (pendingOrigin !== null && state === (pendingOrigin ? "configured" : "off")) {
       persist({ ...session, origin: pendingOrigin, trialRoute: 0 });
       native.setTrialDepth?.(0);
       pendingOrigin = null;
@@ -712,12 +715,12 @@
     try {
       const reason = Number($("reason" + slot).value);
       const sent = geo
-        ? await SosFix.send(phone, reason)
+        ? await SosFix.send(phone, reason, ready => locationChanged(phone, ready))
         : await phone.send(Number($("place" + slot).value), reason, locate(slot));
       if (sent && phones[slot] === phone) {
         drawPhone(phone);
         attempt(phone);
-        if (geo && activeUntil !== null) SosFix.follow(phone, ready => locationChanged(phone, ready));
+        if (geo && activeUntil !== null) SosFix.follow(phone);
         if (orbitSlot === slot) {
           window.scrollTo(0, 0);
           $("orbitTitle").focus({preventScroll: true});
@@ -751,7 +754,7 @@
       return choose("phone", code);
     }
     if (id === "permission") {
-      if (session.role === "phone" && activeUntil !== null)
+      if (geographic() && SosFix.automatic && activeUntil !== null)
         return native.setActive(orbitSlot, true, activeUntil);
       return configure();
     }
@@ -811,8 +814,8 @@
         }
         delete next[key];
       }
-      persist(next);
       globalThis.SosFix?.stop();
+      persist(next);
       activate(phone, null);
       start();
       window.scrollTo(0, 0);

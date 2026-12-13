@@ -127,17 +127,16 @@ globalThis.Orbit = (() => {
     };
     button.oncontextmenu = event => event.preventDefault();
     button.onpointerup = button.onpointercancel = button.onlostpointercapture = stop;
-    button.onclick = event => {
-      if (event.detail === 0 && !sheet.open) $("alternative").click();
-    };
-    $("alternative").onclick = () => {
-      if (button.disabled || !button.isConnected || document.hidden) return;
+    function openSheet(event) {
+      if (sheet.open || button.disabled || !button.isConnected || document.hidden || (automatic && !event.isTrusted)) return;
       stop();
       $("orbitMode").textContent = $("mode").textContent;
       refresh();
       sheet.showModal();
       $("orbitCancel").focus({preventScroll: true});
-    };
+    }
+    button.onclick = event => { if (event.detail === 0) openSheet(event); };
+    $("alternative").onclick = openSheet;
     $("orbitCancel").onclick = () => sheet.close();
     $("orbitSubmit").onclick = event => {
       if (!sheet.open || document.hidden || !button.isConnected || button.disabled || (automatic && !event.isTrusted)) return;
@@ -175,7 +174,7 @@ globalThis.Orbit = (() => {
     const included = !!s?.geo || s?.hadFix === true;
     const automatic = geo && globalThis.SosFix?.automatic;
     const position = geo ? `<div class="fix-receipt" data-included="${included}">
-        <strong id="fixReceipt">${included ? "Locație inclusă la SOS" : automatic ? "SOS inițial fără locație" : "SOS fără locație"}</strong>
+        <strong id="fixReceipt">${included ? "Locație inclusă la SOS" : "SOS fără locație"}</strong>
         <p id="lateStatus" role="status" hidden></p>
         <button id="fixStop" type="button" aria-describedby="lateStatus" hidden>Oprește localizarea</button>
         <span>${s ? Mesh.reasons[s.reason] : ""}</span></div>` : `<div class="orbit-address">${pin}
