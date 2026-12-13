@@ -33,6 +33,19 @@ module.exports = dir => {
   android("graphics", "class Bitmap {}");
   android("graphics", "class Color { public static int rgb(int r,int g,int b){return 0;} }");
   android("view", "class WindowManager { public static class LayoutParams { public static final int FLAG_KEEP_SCREEN_ON=1; } }");
+  android("view", `class ViewGroup {
+    public void removeView(WebView view) {
+      assert view.parent==this && !view.destroyed;
+      view.parent=null;
+    }
+  }`);
+  android("widget", `class Button {
+    public Button(android.app.Activity activity){}
+    public void setText(String text){assert !text.isEmpty();}
+    private java.util.function.Consumer<Button> click;
+    public void setOnClickListener(java.util.function.Consumer<Button> listener){click=listener;}
+    public void performClick(){click.accept(this);}
+  }`);
   android("os", "class Bundle {}");
   android("os", "class Build { public static class VERSION { public static int SDK_INT=33; } }");
   android("os", `class Looper {
@@ -73,6 +86,7 @@ module.exports = dir => {
     }
     final Looper looper;
     public Handler(Looper looper) {this.looper=looper;}
+    public void post(Runnable action){postDelayed(action,0);}
     public void postDelayed(Runnable action,long ms) {
       queue.computeIfAbsent(SystemClock.elapsedRealtime()+ms,t->new ArrayList<>()).add(new Job(this,action));
     }
@@ -187,6 +201,9 @@ module.exports = dir => {
 
   android("app", `class Activity {
     public WebView contentView;
+    public android.widget.Button retry;
+    public int pages;
+    public boolean destroyed,finishing;
     public LocationManager gps=new LocationManager();
     public Set<String> grants=new HashSet<>();
     public int request=-1;
@@ -197,9 +214,16 @@ module.exports = dir => {
     public void drain(){defer=false;while(!tasks.isEmpty())tasks.remove().run();}
     public void onCreate(Bundle b){}
     protected void onStart(){} protected void onResume(){} protected void onPause(){}
-    protected void onStop(){} protected void onDestroy(){}
-    public boolean isFinishing(){return false;} public boolean isDestroyed(){return false;}
-    public void setContentView(WebView view){contentView=view;}
+    protected void onStop(){} protected void onDestroy(){destroyed=true;}
+    public boolean isFinishing(){return finishing;} public boolean isDestroyed(){return destroyed;}
+    public void setContentView(WebView view){
+      assert !destroyed && !finishing && (contentView==null || contentView.destroyed);
+      contentView=view;view.parent=new android.view.ViewGroup();retry=null;pages++;
+    }
+    public void setContentView(android.widget.Button button){
+      assert contentView.destroyed && !destroyed && !finishing;
+      retry=button;contentView=null;
+    }
     public Activity getWindow(){return this;}
     public void addFlags(int flags){} public void setStatusBarColor(int c){}
     public Activity getAssets(){return this;}
@@ -215,13 +239,19 @@ module.exports = dir => {
     }
   }`);
   android("app", `class AlertDialog {
+    public static AlertDialog open;
+    java.util.function.Consumer<Object> dismissed;
+    public java.util.function.BiConsumer<Object,Integer> confirm;
+    public void dismiss(){open=null;dismissed.accept(this);}
     public static class Builder {
+      final AlertDialog dialog=new AlertDialog();
       public Builder(Activity a){}
       public Builder setTitle(String s){return this;} public Builder setMessage(String s){return this;}
       public Builder setNegativeButton(String s,java.util.function.BiConsumer<Object,Integer> l){return this;}
-      public Builder setPositiveButton(String s,java.util.function.BiConsumer<Object,Integer> l){return this;}
+      public Builder setPositiveButton(String s,java.util.function.BiConsumer<Object,Integer> l){dialog.confirm=l;return this;}
       public Builder setOnCancelListener(java.util.function.Consumer<Object> l){return this;}
-      public void show(){}
+      public Builder setOnDismissListener(java.util.function.Consumer<Object> l){dialog.dismissed=l;return this;}
+      public AlertDialog show(){open=dialog;return dialog;}
     }
   }`);
   const web = body => android("webkit", body);
@@ -230,11 +260,13 @@ module.exports = dir => {
   web("class JsResult { public void cancel(){} public void confirm(){} }");
   web("class WebChromeClient { public boolean onJsConfirm(WebView v,String url,String m,JsResult r){return false;} }");
   web("interface WebResourceRequest { String getUrl(); }");
+  web("class RenderProcessGoneDetail {}");
   web(`class WebResourceResponse {
     public final String mime;
     public WebResourceResponse(String type,String encoding,java.io.InputStream s){mime=type;}
   }`);
   web(`class WebViewClient {
+    public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail){return false;}
     public boolean shouldOverrideUrlLoading(WebView v,String url){return false;}
     public void onPageStarted(WebView v,String url,android.graphics.Bitmap b){}
     public void onPageFinished(WebView v,String url){}
@@ -243,6 +275,10 @@ module.exports = dir => {
   }`);
   web(`class WebView {
     public WebViewClient client;
+    public WebChromeClient chrome;
+    public android.view.ViewGroup parent;
+    public boolean destroyed,storage,blocked,js;
+    public List<String> scripts=new ArrayList<>();
     public Object bridge;
     public String url;
     public String capture, marker;
@@ -250,16 +286,19 @@ module.exports = dir => {
     public List<String> states=new ArrayList<>();
     public WebView(android.app.Activity a){}
     public WebView getSettings(){return this;}
-    public void setJavaScriptEnabled(boolean b){} public void setDomStorageEnabled(boolean b){}
+    public void setJavaScriptEnabled(boolean b){js=b;} public void setDomStorageEnabled(boolean b){storage=b;}
     public void setGeolocationEnabled(boolean b){assert !b;}
     public void setAllowFileAccess(boolean b){assert !b;} public void setAllowContentAccess(boolean b){assert !b;}
-    public void setBlockNetworkLoads(boolean b){assert b;}
-    public void setWebViewClient(WebViewClient c){client=c;} public void setWebChromeClient(WebChromeClient c){}
+    public void setBlockNetworkLoads(boolean b){assert b;blocked=b;}
+    public void setWebViewClient(WebViewClient c){client=c;} public void setWebChromeClient(WebChromeClient c){chrome=c;}
     public void addJavascriptInterface(Object b,String name){assert name.equals("Voost");bridge=b;}
     public void loadUrl(String s){url=s;client.onPageStarted(this,s,null);client.onPageFinished(this,s);}
-    public String getUrl(){return url;}
-    public void destroy(){}
+    public String getUrl(){assert !destroyed;return url;}
+    public android.view.ViewGroup getParent(){return parent;}
+    public void destroy(){assert parent==null && !destroyed;destroyed=true;}
     public void evaluateJavascript(String script,ValueCallback<String> result) {
+      assert !destroyed;
+      scripts.add(script);
       assert result==null;
       if(script.contains("Voost.fixInput(")){
         int start=script.indexOf("Voost.fixInput('")+"Voost.fixInput('".length();

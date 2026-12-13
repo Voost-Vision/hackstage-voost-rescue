@@ -12,6 +12,10 @@ function fixture(output) {
 
 test("Participant Android cu servicii și WebView simulate", async t => {
   const run = compile(t);
+  for (const api of ["23", "25", "26", "33"]) {
+    await t.test("API " + api + " · " + (Number(api) < 26 ? "clientul inițial" :
+      "o singură revenire automată la pagina locală"), () => run(api, "renderer"));
+  }
   const scenarios = {
     interval:"a doua poziție după doar 100 ms",
     busy:"punct primit cu 1 ms înainte de SOS, interfață ocupată",

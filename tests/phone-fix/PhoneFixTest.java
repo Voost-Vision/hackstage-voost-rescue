@@ -1,5 +1,6 @@
 package ro.voost.mesh;
 
+import android.app.AlertDialog;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager.Pending;
@@ -7,6 +8,7 @@ import android.location.LocationRequest;
 import android.os.Build;
 import android.os.HandlerThread;
 import android.os.SystemClock;
+import android.webkit.JsResult;
 import android.webkit.WebView;
 
 import java.lang.reflect.Method;
@@ -14,7 +16,7 @@ import java.util.Arrays;
 
 public final class PhoneFixTest {
     private final MainActivity host = new MainActivity();
-    private final WebView page;
+    private WebView page;
     private final int slot;
 
     PhoneFixTest(int role) {
@@ -27,6 +29,10 @@ public final class PhoneFixTest {
     }
 
     private Object call(String name, Object... args) {
+        return call(page, name, args);
+    }
+
+    private static Object call(WebView page, String name, Object... args) {
         for (Method method : page.bridge.getClass().getDeclaredMethods()) {
             if (!method.getName().equals(name)) continue;
             try {
@@ -1147,6 +1153,60 @@ public final class PhoneFixTest {
         next.empty();
     }
 
+    private WebView recover() {
+        WebView old = page;
+        assert old.client.onRenderProcessGone(old, null);
+        assert old.destroyed && old.parent == null && host.pages == 1;
+        SystemClock.advance(0);
+        page = host.contentView;
+        assert page != null && page != old && page.bridge != old.bridge;
+        assert page.js && page.storage && page.blocked && page.url.equals("https://mesh.invalid/index.html");
+        assert !page.marker.equals(old.marker) && host.pages == 2;
+        assert page.client.shouldOverrideUrlLoading(page, "https://outside.invalid/");
+        assert old.client.onRenderProcessGone(old, null);
+        assert !page.destroyed && host.pages == 2;
+        call("configure", slot);
+        return old;
+    }
+
+    private static void renderer() {
+        PhoneFixTest t = participant(0);
+        if (Build.VERSION.SDK_INT < 26) {
+            assert !t.page.client.onRenderProcessGone(t.page, null); // Default stub, API absent on device.
+            t.host.onDestroy();
+            return;
+        }
+        assert t.page.chrome.onJsConfirm(t.page, t.page.url, "reset", new JsResult() {
+            @Override public void confirm() { throw new AssertionError("Resetare veche"); }
+        });
+        AlertDialog reset = AlertDialog.open;
+        WebView old = t.recover();
+        assert AlertDialog.open == null;
+        reset.confirm.accept(reset, 0);
+        old.client.onPageStarted(old, old.url, null);
+        old.client.onPageFinished(old, old.url);
+        old.client.doUpdateVisitedHistory(old, old.url, true);
+        assert t.host.onFixPage();
+        assert t.page.client.onRenderProcessGone(t.page, null);
+        SystemClock.advance(120_000);
+        t.host.onPause();
+        t.host.onStop();
+        t.host.onStart();
+        t.host.onResume();
+        assert t.page.destroyed && t.host.pages == 2 && t.host.retry != null;
+        t.host.retry.performClick();
+        assert t.host.pages == 3 && t.host.contentView.url.equals(old.url);
+        t.host.onDestroy();
+        assert t.host.contentView.destroyed;
+
+        PhoneFixTest closing = participant(1);
+        assert closing.page.client.onRenderProcessGone(closing.page, null);
+        closing.host.onDestroy();
+        SystemClock.advance(0);
+        assert closing.host.pages == 1;
+        assert Central.starts == 0 && NetworkRoute.starts == 0;
+    }
+
     public static void main(String[] args) {
         if (args.length > 0) {
             Build.VERSION.SDK_INT = Integer.parseInt(args[0]);
@@ -1170,6 +1230,7 @@ public final class PhoneFixTest {
                 case "bluetoothLimits": bluetoothLimits(); return;
                 case "revoke": revoke(); return;
                 case "edge": edge(); return;
+                case "renderer": renderer(); return;
                 case "script": System.out.print(new PhoneFixTest(0).page.capture); return;
                 default: throw new AssertionError(args[1]);
             }
