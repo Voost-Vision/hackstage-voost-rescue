@@ -57,6 +57,12 @@
   #streets .ol-scale-line { bottom: 30px; left: 9px }
   #landmark.coordinates { font-size: clamp(1.31rem, 5.2vw, 1.87rem) }
 }
+/* Pe o hartă îngustă, ținem eticheta mai lungă sub punct, departe de
+   titlul din stânga și de comenzile de zoom din dreapta. */
+@media (max-width: 1000px) {
+  #geoMarker.late #geoFlag { top: 51px; max-width: 82vw; width: max-content; white-space: normal }
+  #geoMarker.late #geoFlag::after { top: auto; bottom: 97%; height: 19px }
+}
 @media (prefers-reduced-motion: reduce) {
   #geoMarker:not(.accepted) .geo-point::before { animation: none }
 }

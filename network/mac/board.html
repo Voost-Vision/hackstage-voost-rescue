@@ -28,7 +28,7 @@
       <div id="queue"></div>
       <details id="history" hidden><summary id="historyLabel">Preluate</summary><div id="past"></div></details>
     </aside>
-    <section class="scene" aria-label="Locul de la trimiterea alertei">
+    <section class="scene" aria-label="Harta și detaliile cazului">
       <div class="plan" id="geography">
         <div id="streets" tabindex="0" aria-label="Hartă stradală. Folosește săgețile pentru deplasare și plus sau minus pentru scară."></div>
         <div id="geoMarker" hidden>
@@ -40,7 +40,7 @@
         <div id="geoTools" hidden>
           <button type="button" id="geoPlus" aria-label="Mărește harta">+</button>
           <button type="button" id="geoMinus" aria-label="Micșorează harta">−</button>
-          <button type="button" id="geoHome" aria-label="Recentrează pe locul SOS" title="Recentrează">
+          <button type="button" id="geoHome" aria-label="Recentrează harta" title="Recentrează">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <circle cx="12" cy="12" r="7"/><path d="M12 1V5M12 19V23M1 12H5M19 12H23"/><circle cx="12" cy="12" r="2" fill="currentColor"/>
             </svg>
@@ -54,7 +54,7 @@
         <div class="info">
           <div class="meta"><span id="caseName">Recepție</span><time id="stamp"></time></div>
           <h2 id="landmark">Aștept prima alertă</h2>
-          <p id="location">Locul trimiterii apare aici dacă telefonul transmite o poziție.</p>
+          <p id="location"></p>
         </div>
         <div class="decision">
           <strong id="reason"></strong>
@@ -65,6 +65,6 @@
       </div>
     </section>
   </main>
-  <footer><span id="mapPrivacy">Un singur punct la SOS · Fără urmărire</span><span>Exercițiul nu contactează serviciile de urgență.</span></footer>
+  <footer><span id="mapPrivacy" hidden>Un singur punct · Fără urmărire</span><span>Exercițiul nu contactează serviciile de urgență.</span></footer>
 </body>
 </html>

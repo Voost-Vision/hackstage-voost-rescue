@@ -17,6 +17,7 @@
           const row = [id, text("h3"), text(".fine"), text("strong"), text(".location"),
             text("p"), text("button"), text(".good"), el.dataset.latest || ""];
           if (el.voostFix !== undefined) row.push(el.voostFix);
+          if (el.voostLateFix) row.push(el.voostLateFix);
           return row;
         });
         if ($("status").classList.contains("good") && !$("error").textContent) {
@@ -51,7 +52,7 @@
     $("bluetooth").className = view.ready ? "good" : "hint";
     $("status").textContent = "Doar Bluetooth · MacBook";
     $("status").className = "good";
-    $("totals").textContent = view.total;
+    if ($("totals").textContent !== view.total) $("totals").textContent = view.total;
     if (waiting && (performance.now() > deadline || !view.cards.some(c => c[0] === waiting && c[6]))) {
       waiting = "";
       previous = null;
@@ -59,15 +60,24 @@
     const key = JSON.stringify(view.cards);
     if (key === previous) return;
     previous = key;
-    const cards = view.cards.map(([id, name, stamp, place, location, reason, action, note, latest, fix]) => {
-      const card = $("case").content.firstElementChild.cloneNode(true);
-      for (const [selector, value] of [["h3",name],[".fine",stamp],["strong",fix === null ? "" : place],
-            [".location",fix === null ? "" : location],["p",reason],[".good",note]])
-        card.querySelector(selector).textContent = value;
+    const list = $("cases");
+    const cards = view.cards.map(([id, name, stamp, place, location, reason, action, note, latest, fix, late], i) => {
+      // O poziție nouă nu întrerupe apăsarea sau focalizarea butonului.
+      const current = list.children[i];
+      const card = current?.voostId === id ? current : $("case").content.firstElementChild.cloneNode(true);
+      card.voostId = id;
+      const silent = fix === null && !late;
+      for (const [selector, value] of [["h3",name],[".fine",stamp],["strong",late ? "Poziție după SOS" : silent ? "" : place],
+            [".location",silent ? "" : location],["p",reason],[".good",note]]) {
+        const el = card.querySelector(selector);
+        if (el.textContent !== value) el.textContent = value;
+      }
       if (latest) card.dataset.latest = latest;
+      else delete card.dataset.latest;
       const button = card.querySelector("button");
       if (action) {
-        button.textContent = action;
+        button.disabled = waiting === id;
+        button.textContent = button.disabled ? "Se confirmă…" : action;
         button.onclick = async () => {
           if (sending || waiting || !button.isConnected) return;
           sending = true;
@@ -82,11 +92,14 @@
       } else {
         card.classList.add("taken");
         card.querySelector(".good").hidden = false;
-        button.remove();
+        button?.remove();
       }
       return card;
     });
-    $("cases").replaceChildren(...(cards.length ? cards : [empty]));
+    if (!cards.length) list.replaceChildren(empty);
+    else if (cards.length !== list.children.length || cards.some((card, i) => card !== list.children[i])) {
+      list.replaceChildren(...cards);
+    }
   }
   async function refresh() {
     try { show(await exchange({})); }

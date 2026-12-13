@@ -24,7 +24,7 @@ function simulate(codes, point, count) {
       point: null, geo: i % 2 ? point : null, received: start + 1000 * i, taken: start + 1000 * i + 700
     }));
     probe.history = JSON.stringify(cases);
-    localStorage.setItem("voost.network.1", JSON.stringify({ codes, cases }));
+    if (!localStorage.getItem("voost.network.1")) localStorage.setItem("voost.network.1", JSON.stringify({ codes, cases }));
   }
   const real = window.fetch;
   window.fetch = async (url, options) => {
@@ -215,4 +215,116 @@ for (const chosen of [0, 1]) test("Hartă · citire blocată și al doilea SOS �
     assert.equal(phones[slot].state.taken !== null, slot === chosen);
     assert.ok(phones[slot].state.received !== null);
   }
+});
+
+// Două telefoane și două ferestre ale operatorului. A se completează în
+// timp ce răspunsul /screen cu preluarea e pe drum. B, după preluare.
+for (const chosen of [0, 1]) test("Poziție după SOS · preluare " + "AB"[chosen] +
+    ", istoric și reîncărcare", {timeout: 18000}, async t => {
+  const codes = [Mesh.newCode(0), Mesh.newCode(1)];
+  let now = Date.now();
+  const phones = codes.map(code => new Mesh.Phone(code, null, undefined, () => now));
+  const open = (path, seed) => openSimulator(t, viewport, origin + path + "#bluetooth",
+    `(${simulate})(${JSON.stringify(seed)},null,0)`);
+  const app = await open("/mentor", codes);
+  await until(app, () => !!window.voostRadio);
+  await app.click("#relay");
+  await app.evaluate(async () => { await voostRadio({generation:1, state:"Conectat"}); probe.frames = []; });
+  const map = await open("/harta", null);
+  const list = await open("/chrome", null);
+  await until(map, () => document.getElementById("openCount").textContent === "0");
+  const saved = () => app.evaluate(() => JSON.parse(localStorage.getItem("voost.network.1")).cases);
+  const fix = {...point, delayMs: 7000};
+  async function check(slot, frames) {
+    assert.equal(frames.length, 1);
+    assert.equal(frames[0].slot, slot);
+    assert.equal(await phones[1-slot].confirm(frames[0].packet), false);
+    return phones[slot].confirm(frames[0].packet);
+  }
+  async function send(slot, packet = phones[slot].outgoing()) {
+    const frames = await app.evaluate(async (slot, packet) => {
+      await voostRadio({generation:1, slot, packet});
+      return probe.frames.splice(0);
+    }, slot, packet);
+    return check(slot, frames);
+  }
+  async function complete() {
+    now += fix.delayMs;
+    // Protocolul adaugă 0,1 m pentru rotunjirea coordonatelor.
+    assert.ok(await phones[chosen].addLateGeo({...point, accuracy: 9.8}));
+    const packet = phones[chosen].outgoing();
+    assert.ok(await send(chosen, packet));
+    assert.ok(phones[chosen].state.lateGeoConfirmed);
+    assert.equal(await send(chosen, packet), false);
+  }
+  for (const [slot, phone] of phones.entries()) {
+    assert.ok(await phone.sendGeo(slot, null, {allowLateGeo:true}));
+    assert.ok(await send(slot));
+  }
+  const original = await saved();
+  await until(map, () => document.querySelectorAll("#queue .item").length === 2);
+  await until(list, () => document.querySelectorAll(".case button").length === 2);
+  for (const page of [app, list, map]) {
+    assert.doesNotMatch(await page.evaluate(() => document.body.innerText), /indisponibilă la SOS|Fără locație|Locul SOS/i);
+  }
+  if (!chosen) await map.click("#queue .item:last-child");
+  const selection = () => map.evaluate(() => document.getElementById("caseName").textContent);
+  const name = "Caz " + "AB"[chosen] + " · #" + (chosen + 1);
+  assert.equal(await selection(), name);
+  if (!chosen) {
+    await app.evaluate(() => { probe.fault = "reply"; });
+    await map.click("#take");
+    await until(app, () => probe.blocked === 1);
+    await complete();
+    await app.evaluate(() => probe.release());
+  } else {
+    await list.click(".case[data-latest] button");
+  }
+  await until(app, () => probe.frames.length === 1);
+  assert.ok(await check(chosen, await app.evaluate(() => probe.frames.splice(0))));
+  await until(map, () => document.querySelectorAll("#past .item").length === 1);
+  const taken = (await saved())[chosen].taken;
+  assert.ok(taken);
+  if (chosen) {
+    await map.click("#queue .item");
+    await map.evaluate(() => { window.action = document.getElementById("take"); action.focus(); });
+    await complete();
+    await until(map, () => document.querySelector("#past .item").textContent.includes("Poziție după SOS"));
+    assert.equal(await selection(), "Caz A · #1");
+    assert.ok(await map.evaluate(() => document.activeElement === action && !action.disabled));
+    await map.click("#past .item");
+  }
+  async function verify() {
+    await until(map, () => document.getElementById("location").textContent.includes("Poziție după SOS"));
+    assert.equal(await selection(), name);
+    assert.match(await map.evaluate(() => document.getElementById("location").textContent),
+      /\+7 s · precizie estimată ±10 m · vechime la completare 4 s/);
+    assert.equal(await map.evaluate(() => document.getElementById("landmark").textContent), "44.123456, 26.123456");
+    assert.ok(await map.evaluate(() => !document.getElementById("taken").hidden && document.getElementById("take").hidden));
+    for (const page of [app, list]) {
+      await until(page, () => document.querySelector(".case.taken strong")?.textContent === "Poziție după SOS");
+      const text = await page.evaluate(() => document.querySelector(".case.taken").innerText);
+      assert.match(text, /44\.123456, 26\.123456/);
+      assert.match(text, /±10 m/);
+      assert.match(text, /7 s/);
+      assert.doesNotMatch(text, /Locul SOS|la SOS/i);
+      assert.equal(await page.evaluate(() => document.querySelectorAll(".case").length), 2);
+      assert.equal(await page.evaluate(() => document.querySelector(".latest").closest(".case").querySelector("h3").textContent), "Caz B · #2");
+    }
+    assert.doesNotMatch(await map.evaluate(() => document.body.innerText), /Locul SOS|la SOS|la trimitere/i);
+  }
+  await verify();
+  const completed = {...original[chosen], taken, lateGeo: fix, lateGeoId: phones[chosen].state.lateGeoId};
+  assert.deepEqual(await saved(), original.map((c, i) => i === chosen ? completed : c));
+  assert.deepEqual(phones.map(p => p.state.taken !== null), [chosen === 0, chosen === 1]);
+  assert.equal(await map.evaluate(() => probe.takes) + await list.evaluate(() => probe.takes), 1);
+  await app.reload();
+  await until(app, () => !!window.voostRadio && !!document.querySelector(".case.taken"));
+  await until(map, () => !document.getElementById("radio").classList.contains("ok"));
+  await Promise.all([map.reload(), list.reload()]);
+  await until(map, () => !!document.querySelector("#past .item"));
+  await map.click("#historyLabel");
+  await map.click("#past .item");
+  await verify();
+  assert.deepEqual(await app.evaluate(() => probe.frames), []);
 });

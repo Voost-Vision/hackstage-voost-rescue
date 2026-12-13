@@ -211,6 +211,18 @@ class HTTPTests(unittest.TestCase):
                     dict(ageMs=30001), dict(ageMs=0.1), dict(extra=1)):
             screen({"view": dict(view, cards=[a+[{**point, **bad}]])}, 400)
             self.assertEqual(screen({}), geo_view)
+        late = dict(point, delayMs=30000, ageMs=30000)
+        screen({"take": "b"})
+        for fields in ([point, late], [late], [None, None], [None, point], [None, late, late]):
+            screen({"view": dict(view, cards=[b+fields])}, 400)
+        for bad in (dict(delayMs=False), dict(delayMs=-1), dict(delayMs=30001), dict(delayMs=0.5),
+                    dict(lat=91), dict(ageMs=30001), dict(accuracy=0), dict(extra=2)):
+            screen({"view": dict(view, cards=[b+[None, {**late, **bad}]])}, 400)
+        self.assertEqual(screen({}), geo_view)
+        completed = dict(view, cards=[b+[None, late], a+[point]])
+        self.assertEqual(screen({"view": completed}), {"take": "b"})
+        self.assertEqual(screen({}), completed)
+        self.assertEqual(screen({"view": completed}), {"take": None})
         self.assertEqual(screen({"view": view}), {"take": None})
         self.assertEqual(screen({}), view)
         screen({"take": "absent"}, 409)

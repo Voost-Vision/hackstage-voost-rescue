@@ -13,7 +13,7 @@ else:
     from maps.atlas import Atlas
 
 server = show.server
-# Publicăm întreaga rundă, inclusiv fișele preluate și pozițiile de la SOS.
+# Publicăm întreaga rundă, inclusiv fișele preluate și pozițiile completate.
 MAX_SCREEN_BYTES = 1 << 20
 MAX_CARDS = 4096
 POST_SECONDS = 1.4  # aceeași durată ca în exchange.js
@@ -25,14 +25,18 @@ BOARD = {
 }
 
 
-def valid_fix(fix):
+def valid_fix(fix, *, late=False):
     if fix is None:
-        return True
-    return (isinstance(fix, dict) and set(fix) == {"lat", "lon", "accuracy", "ageMs"}
+        return not late
+    fields = {"lat", "lon", "accuracy", "ageMs"}
+    if late:
+        fields.add("delayMs")
+    return (isinstance(fix, dict) and set(fix) == fields
             and all(type(v) in (int, float) and -1e9 < v < 1e9 and math.isfinite(v) for v in fix.values())
             and abs(fix["lat"]) <= 90 and abs(fix["lon"]) <= 180
             and 0 < fix["accuracy"] <= 107374182.3
-            and type(fix["ageMs"]) is int and 0 <= fix["ageMs"] <= 30000)
+            and type(fix["ageMs"]) is int and 0 <= fix["ageMs"] <= 30000
+            and (not late or type(fix["delayMs"]) is int and 0 <= fix["delayMs"] <= 30000))
 
 
 def valid_view(view):
@@ -45,9 +49,12 @@ def valid_view(view):
         return False
     ids = set()
     for card in view["cards"]:
-        if (not isinstance(card, list) or len(card) not in (9, 10)
+        # 9 câmpuri pentru reper, apoi punctul inițial sau null. Numai
+        # după null putem primi al unsprezecelea câmp, poziția ulterioară.
+        if (not isinstance(card, list) or len(card) not in (9, 10, 11)
                 or not all(isinstance(s, str) and len(s) <= 256 for s in card[:9])
                 or (len(card) == 10 and not valid_fix(card[9]))
+                or (len(card) == 11 and (card[9] is not None or not valid_fix(card[10], late=True)))
                 or not card[0] or card[0] in ids or card[8] not in ("", "true")):
             return False
         ids.add(card[0])

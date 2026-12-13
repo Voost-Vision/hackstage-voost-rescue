@@ -8,9 +8,9 @@
   const onlyBLE = location.hash === "#bluetooth";
   const time = ms => new Date(ms).toLocaleTimeString("ro-RO", { hour12: false });
   let station, displayed, relay, fast;
-  // Cazurile păstrate de Mesh au aceeași identitate până la preluare.
-  // Un nou SOS nu trebuie să invalideze butonul altui caz în tranzit.
-  const rows = new WeakMap();
+  // Mesh înlocuiește obiectul la completare. Păstrăm fișa și butonul
+  // pentru aceeași pereche telefon–alertă, inclusiv în timpul unei comenzi.
+  const rows = new Map();
   let busy = false;
   let resetRequested = false;
 
@@ -36,37 +36,43 @@
     localStorage.setItem(key, JSON.stringify(data));
   }
 
+  function showLocation(card, c) {
+    const late = c.place === null && c.geo === null && c.lateGeo;
+    if (c.place === null) card.voostFix = c.geo ?? null;
+    if (late) card.voostLateFix = late;
+    card.querySelector("strong").textContent = c.place !== null ? Mesh.places[c.place] :
+      c.geo ? "Locul SOS" : late ? "Poziție după SOS" : "";
+    const label = card.voostFix === null && !late ? "" : Mesh.locationLabel?.(c) ?? "";
+    card.querySelector(".location").textContent = late ? label.replace(/^Poziție după SOS · /, "") : label;
+  }
+
   function draw() {
     const cases = station.desk.state;
     if (displayed === cases) return;
     displayed = cases;
     const taken = cases.filter(c => c.taken !== null).length;
-    $("totals").textContent = (cases.length === 1 ? "1 caz" : cases.length + " cazuri") +
+    const totals = (cases.length === 1 ? "1 caz" : cases.length + " cazuri") +
       " · " + (taken === 1 ? "1 preluat" : taken + " preluate");
+    if ($("totals").textContent !== totals) $("totals").textContent = totals;
     if (!cases.length) return;
-    $("cases").replaceChildren();
     const order = cases.map((c, i) => ({c, i}));
     // Keep case numbers stable while a new exercise reaches the top of the desk.
     if (onlyBLE) order.sort((a, b) => Number(a.c.taken !== null) - Number(b.c.taken !== null) || b.i - a.i);
-    order.forEach(({c, i}) => {
-      const existing = rows.get(c);
+    const cards = order.map(({c, i}) => {
+      const id = c.slot + ":" + c.id;
+      const existing = rows.get(id);
       if (existing) {
         if (i !== cases.length - 1) delete existing.dataset.latest;
-        $("cases").append(existing);
-        return;
+        if (existing.voostFix === null && !existing.voostLateFix && c.lateGeo) showLocation(existing, c);
+        if (c.taken === null || existing.classList.contains("taken")) return existing;
       }
-      const card = $("case").content.firstElementChild.cloneNode(true);
-      rows.set(c, card);
+      const card = existing || $("case").content.firstElementChild.cloneNode(true);
+      rows.set(id, card);
       if (i === cases.length - 1) card.dataset.latest = "true";
       const label = (c.slot ? "B" : "A") + " · #" + (i + 1);
       card.querySelector("h3").textContent = "Caz " + label;
       card.querySelector(".fine").textContent = "Primit la " + time(c.received);
-      // Only a geographic case exports this field. An explicit null means
-      // the participant sent SOS without an available fix.
-      if (c.place === null) card.voostFix = c.geo ?? null;
-      card.querySelector("strong").textContent = c.place === null
-        ? c.geo ? "Locul SOS" : "" : Mesh.places[c.place];
-      card.querySelector(".location").textContent = card.voostFix === null ? "" : Mesh.locationLabel?.(c) ?? "";
+      showLocation(card, c);
       card.querySelector("p").textContent = Mesh.reasons[c.reason];
       const button = card.querySelector("button");
       if (c.taken === null) {
@@ -89,8 +95,10 @@
         const seconds = (Math.max(0, c.taken - c.received) / 1000).toFixed(1).replace(".", ",");
         note.textContent = "Preluat la " + time(c.taken) + " · Reacție operator " + seconds + " s";
       }
-      $("cases").append(card);
+      return card;
     });
+    const list = $("cases");
+    if (cards.some((card, i) => list.children[i] !== card)) list.replaceChildren(...cards);
   }
 
   async function receiveRadio(slot, packet) {
