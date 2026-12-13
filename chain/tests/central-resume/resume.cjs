@@ -241,25 +241,57 @@ function checkHealthy(t, profile, chosen, taken, events, arrivals, replies) {
   assert.deepEqual(changes.filter(e => e.at <= taken || !e.line.startsWith(selected + " ")), [],
     "Schimbare cât timp SOS-ul primește răspunsuri sau pe altă legătură");
 
-  // With R visible these are real switches, not just another subscription.
-  const expected = [];
+  // Count every loss. Improvements may prevent later switches, but may
+  // never sacrifice the first attempt through R or leave a broken route.
   const switches = [];
-  if (profile === "single") {
-    expected.push([34600, selected, "scan"], [36100, selected, "subscribe"]);
+  if (profile === "wait") {
+    assert.deepEqual(trace, []);
+  } else if (profile === "single") {
+    const expected = [[34600, selected, "scan"], [36100, selected, "subscribe"]];
     for (let at = 49600; at < 120000; at += 15000) expected.push([at, selected, "scan"]);
-  } else if (profile !== "wait") {
-    let peer = "L";
-    for (const at of [36100, 46600, 57100, 67600, 78100, 88600, 99100, 109600]) {
-      expected.push([at === 36100 ? 34600 : at - 3000, selected, "scan"], [at, selected, "lost", peer]);
-      peer = peer === "L" ? "R" : "L";
-      expected.push([at, selected, "connect", peer], [at, selected, "subscribe"], [at, selected, "registered", peer]);
+    assert.deepEqual(trace, expected);
+  } else {
+    const limit = Number(process.env.RESUME_MAX_SWITCHES ?? 8);
+    assert.ok(Number.isInteger(limit) && limit >= 1 && limit <= 8, "RESUME_MAX_SWITCHES trebuie să fie între 1 și 8");
+    let peer = "L", scan = 0, renewed = false;
+    for (let i = 0; i < trace.length;) {
+      const [at, , action] = trace[i];
+      if (action === "scan") {
+        assert.ok(at - scan >= 7000 && at < 120000);
+        scan = at;
+        i++;
+        continue;
+      }
+      if (action === "subscribe") {
+        assert.ok(!renewed && at - (switches.at(-1) ?? taken) >= 12000 && at < 120000);
+        renewed = true;
+        i++;
+        continue;
+      }
+      if (proof && at === 37800) {
+        // Only the explicit host stop following authenticated proof can close R.
+        assert.deepEqual(trace.slice(i), [[37800, selected, "lost", "R"]]);
+        break;
+      }
+      const next = peer === "L" ? "R" : "L";
+      assert.ok(scan > (switches.at(-1) ?? taken) && at < 120000);
+      assert.deepEqual(trace.slice(i, i + 4), [
+        [at, selected, "lost", peer], [at, selected, "connect", next],
+        [at, selected, "subscribe"], [at, selected, "registered", next]
+      ]);
       switches.push(at);
-      if (proof) break;
+      peer = next;
+      renewed = false;
+      i += 4;
     }
-    if (proof) expected.push([37800, selected, "lost", "R"]); // host stop after proof
-    else expected.push([117100, selected, "scan"]);
+    assert.deepEqual(trace[0], [34600, selected, "scan"]);
+    assert.equal(switches[0], 36100);
+    assert.ok(switches.length <= limit, `${switches.length} schimbări până la 120 s, limita ${limit}`);
+    if (proof) {
+      assert.deepEqual(switches, [36100]);
+      assert.deepEqual(trace.at(-1), [37800, selected, "lost", "R"]);
+    }
   }
-  assert.deepEqual(trace, expected);
 
   // Check every delivery and authenticated return, including the other phone
   // at each switch. The frame that triggers a switch is resent on ready.
@@ -295,6 +327,7 @@ async function geo(t, phone, tablet, chosen, mode, edge, profile) {
   const arrivals = slots.map(() => ({ sos: [], points: [] }));
   const replies = [[], []];
   const pointPackets = new Set();
+  const peers = ["L", "L"];
   const ready = new Set(), connected = new Set();
   const events = [], sent = new Map(), pending = new Map();
   const lastReply = [null, null];
@@ -309,6 +342,7 @@ async function geo(t, phone, tablet, chosen, mode, edge, profile) {
     assert.equal(batch.time, time);
     for (const line of batch.events) {
       const [id, event, port, index, packet] = line.split(" ");
+      if (healthy && ids.includes(id) && event === "registered") peers[ids.indexOf(id)] = port;
       if (event === "status") {
         if (port === "ready") {
           connected.add(id);
@@ -322,6 +356,12 @@ async function geo(t, phone, tablet, chosen, mode, edge, profile) {
       const slot = Number(index);
       assert.ok(slots.includes(slot));
       const p = phones[slot];
+      if (healthy) {
+        const leg = id === "D" ? "receive" : "return";
+        const path = batch.events.filter(e => e.endsWith(` ${leg} ${slot}`)).map(e => e[0]).join("");
+        const expected = peers[slot] === "R" ? "R" : id === "D" ? "LMR" : "RML";
+        assert.equal(path, expected, `Traseu ${leg} pe ${ids[slot]} la ${time - start} ms`);
+      }
       if (id === "D") {
         assert.equal(port, "2");
         assert.equal(sent.get(packet), slot);
@@ -330,7 +370,7 @@ async function geo(t, phone, tablet, chosen, mode, edge, profile) {
           arrivals[slot][point ? "points" : "sos"].push(time - start);
           // Legacy desk ignores the point. In the control, discard it
           // before Mesh.Desk until the phone actually registers with R.
-          if (point && (profile !== "proof" || !times(selected + " registered R").length)) continue;
+          if (point && (profile !== "proof" || peers[slot] !== "R")) continue;
         }
         const previous = desk.state.find(c => c.slot === slot);
         let reply = await desk.receive(slot, packet);
@@ -370,10 +410,11 @@ async function geo(t, phone, tablet, chosen, mode, edge, profile) {
   const start = 6000;
   await advance(start - 100);
   assert.deepEqual([...connected].sort(), [...ids]);
+  if (healthy) for (const id of ids) assert.equal(times(id + " registered L").length, 1);
   if (mode === "solo") commands.push("stop " + ids[1 - chosen]);
   await advance(100);
   events.length = 0;
-  for (const s of active) assert.ok(await phones[s].sendGeo(0, null, { allowLateGeo: fixes.includes(s) }));
+  for (const s of active) assert.ok(await phones[s].sendGeo(0, null, { allowLateGeo: fixes.includes(s) || profile === "wait" }));
   while (time - start < (healthy ? 123100 : 45000)) {
     const elapsed = time - start;
     if (elapsed === 300) {
@@ -389,6 +430,15 @@ async function geo(t, phone, tablet, chosen, mode, edge, profile) {
       const p = phones[chosen];
       const proved = profile === "proof" && elapsed >= 37700;
       assert.equal(p.state.lateGeoConfirmed, proved ? start + 37700 : undefined);
+      if (elapsed === 29900) {
+        assert.equal(await p.addLateGeo({ lat: 4, lon: -3, accuracy: 10, ageMs: 200 }), false);
+        if (profile === "wait") assert.equal(phones[1 - chosen].lateGeoUntil, start + 30000);
+      }
+      if (profile === "wait" && elapsed === 30000) {
+        const other = phones[1 - chosen];
+        assert.equal(await other.addLateGeo({ lat: 5, lon: -3, accuracy: 10, ageMs: 200 }), false);
+        assert.equal(other.lateGeoUntil, null);
+      }
       if (elapsed >= readyAt && elapsed < 120000 && !proved)
         assert.equal(p.lateGeoUntil, start + 120000);
     }
