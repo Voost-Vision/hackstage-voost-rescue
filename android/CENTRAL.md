@@ -54,7 +54,7 @@ node --test chain/tests/auto-central/auto.test.cjs
 node --test tests/ble-stability/stability.test.cjs
 bash tests/ble-stability/route.sh
 chain/tests/central-resume/run.sh --test-name-pattern=' · geo '
-RECOVERY_STRICT=1 bash chain/tests/recovery/run.sh
+RECOVERY_STRICT=1 bash chain/tests/recovery/run.sh "$PWD/tests/android-point-routes/routes.cjs"
 ```
 
 Prima comandă compilează clientul cu SDK 33 și Java 8 și rulează probele de cadre și roluri grupate. [Proba cu mai multe relee](../tests/RelayChoice.test.cjs) rulează [clientul Java](src/Central.java) cu [ceas și radio simulate](../tests/RelayChoiceAndroid.cjs). [Scenariile Java](../tests/RelayChoiceTest.java) conduc apelurile GATT pentru variantele API 31 și 33, folosind protocolul releului din proiect. Gazda este simulată. Telefoanele și dispeceratul folosesc terminalele din proiect.
@@ -62,6 +62,14 @@ Prima comandă compilează clientul cu SDK 33 și Java 8 și rulează probele de
 Primul releu acceptă toate scrierile, dar nu transmite la stație. La retransmiteri din 1,5 în 1,5 secunde, după 7,5 secunde apare și al doilea releu. La 9 secunde pe ceasul simulat, clientul inițial din `310ee3a` rămânea pe primul. Clientul cu selecție încearcă al doilea releu. Cele două cereri ajung la același dispecerat și ambele telefoane primesc confirmarea primirii. După retransmiteri operatorul preia doar A. A vede preluarea, B rămâne cu primirea, iar dispeceratul are două cazuri. [Proba comună](../tests/Central.test.cjs) verifică separat preluarea în pauza legăturii și revenirea pe ambele telefoane.
 
 [Proba cu poziție după SOS](../chain/tests/central-resume/README.md#poziția-după-sos) simulează pierderea notificărilor după primire. Pe legătura participantului, preluarea cu punct s-a confirmat la 13,7 s de la SOS, la fel ca fără punct. Doar răspunsul autentificat pentru completare confirmă salvarea poziției. Rezultatul presupune că reabonarea repară returul.
+
+### Când mai lipsește doar confirmarea poziției
+
+După preluare, o stație mai veche poate continua să ignore punctul. Dacă telefonul repetă doar completarea, clientul ține minte până la opt relee încercate în sesiunea curentă. Poate încerca un releu nou. Când legătura se pierde sau reapare pachetul SOS, clientul permite din nou încercările pe traseele cunoscute.
+
+În [proba cu două relee staționare](../chain/tests/central-resume/README.md#când-stația-răspunde-numai-la-sos), cu stația care ignoră poziția, clientul din `462cf1a` a schimbat releul de opt ori în 120 s. Cu `01bc4cb` a trecut o singură dată de la L la R, la 36,1 s. Punctul a rămas neconfirmat. Când stația a acceptat completarea prin R și am pierdut primul răspuns, dovada a ajuns la 37,7 s.
+
+În [cele șase probe suplimentare](../tests/android-point-routes/routes.cjs), am pierdut din nou primul răspuns pentru punct. Confirmarea a sosit la 69,2 s printr-un releu nou, la 76,7 s prin L după dispariția lui R și la 87,2 s când a revenit R cu aceeași identitate. Am repetat fiecare probă cu A ales, apoi cu B. Celălalt telefon a primit doar confirmarea primirii. Toți timpii sunt simulați de la SOS. Numărul schimbărilor poate crește dacă apar sau dispar relee.
 
 ### Un refuz temporar și două alerte
 

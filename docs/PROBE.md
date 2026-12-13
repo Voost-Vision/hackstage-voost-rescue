@@ -388,7 +388,7 @@ Pentru toate cele patru probe am folosit aceleași fișiere ale stației ca la `
 
 ## Revenirea releului și poziția în emulator
 
-Pe **13 decembrie 2026** am rulat **Voost · Exercițiu** pe patru dispozitive Android virtuale distincte. A și B aveau API 36 și WebView 133.0.6943.137. Releul și dispeceratul aveau API 33 și WebView 101.0.4951.61. Toate aplicațiile au rămas în prim-plan, cu permisiunile acordate. Pozițiile și radioul Bluetooth erau simulate. Aceste runde măsoară comportamentul aplicației în emulator. Nu stabilesc raza sau latența unei legături între Motorola, Sunmi și Mac.
+Pe **13 decembrie 2026** am rulat **Voost · Exercițiu** pe patru dispozitive Android virtuale distincte. A și B aveau API 36 și WebView 133.0.6943.137. Releul și dispeceratul aveau API 33 și WebView 101.0.4951.61. Toate aplicațiile au rămas în prim-plan. În rundele 1–22 telefoanele aveau deja permisiunile acordate. În rundele 23 și 24 am amânat acordul pentru localizare până după primirea ambelor alerte. Pozițiile și radioul Bluetooth erau simulate. Aceste runde măsoară comportamentul aplicației în emulator. Nu stabilesc raza sau latența unei legături între Motorola, Sunmi și Mac.
 
 Tabelul de mai jos descrie primele cinci runde, cu termenul anterior de 30 s pentru livrarea punctului. [Probele cu termenul actual de 120 s](#un-punct-obținut-la-timp-ajunge-după-reconectare) urmează separat. În fiecare rând, A și B au pornit câte un SOS prin apăsarea butonului timp de două secunde. La început, niciunul nu avea un punct recent. Am citit lista dispeceratului, apoi am verificat **Jurnal SOS** pe fiecare telefon. Valorile A / B sunt **secunde de la trimiterea propriului SOS**, pe ceasul fiecărui participant. Ultima coloană include timpul de așteptare și acțiunea operatorului. De fiecare dată au rămas exact două cazuri, cu o singură preluare. Celălalt telefon a rămas la **Alertă primită**.
 
@@ -439,8 +439,26 @@ Am verificat în primele două runde APK-ul de integrare `dde5cc5efe9f5bf20f40ab
 | 14 | `c87e328` și `285ff33`, trimitere până la 120 s | `1fc8b6b1e3b72d3acab84df7beb20d4b22322f666972e212b2bcf531c40add27` |
 | 15–16 | `73c179e` și `6ccad1b` | `5a1438d62cf24ac3c838f0b099be31badf4911c024cb54343efd1fb066215fe8` |
 | 17–21 | `73c179e` și `6f2bcce`, conținutul aplicației din `462cf1a` | `0126f0308b170be666a1e85cc43bc5488d0fe8cce9edeea1f7b0c613244cf9be` |
+| 22 | Client Android `7cdd9aa` | `fc5fe6191fedcb52bc380e108b176cf4a2e403a91b553b4f8dd45b76377ad8b7` |
+| 23–24 | `52c00c1`, cu clientul Android `01bc4cb` | `187b89ba68890ffb3fcf3b4fb2875d723860bbd822b654d8f95fdf81eed46385` |
 
-În 14–21 am folosit și pagina `7d92a55` cu Mesh `43f497a`. Am comparat toate fișierele din APK-ul ultimei serii cu cel instalat pe Motorola la #53, inclusiv manifestul, DEX și resursele web, în afara metadatelor de semnare. Conținutul comparat a fost identic. Codex a controlat interfețele și a calculat diferențele din jurnale. Pentru o repetare cu varianta actuală, folosește pașii de mai sus și verifică distinct oprirea poziției pe B și cele două alegeri ale operatorului.
+În 14–24 am folosit și pagina `7d92a55` cu Mesh `43f497a`. Am comparat toate fișierele din APK-ul rundelor 17–21 cu cel instalat pe Motorola la #53, inclusiv manifestul, DEX și resursele web, în afara metadatelor de semnare. Conținutul comparat a fost identic. Codex a controlat interfețele și a calculat diferențele din jurnale. Pentru o repetare cu varianta actuală, folosește pașii de mai sus și verifică distinct oprirea poziției pe B și cele două alegeri ale operatorului.
+
+### Permisiunea acordată în pauză
+
+Ce se întâmplă dacă alerta ajunge imediat, dar legătura se pierde înainte ca telefonul să afle poziția? În runda 22, ambele puncte s-au confirmat înainte de oprirea releului, la 2,400 s și 2,823 s. După reconectare, numai A a primit preluarea, la 80,814 s. Runda aceasta verifică revenirea confirmării operatorului. Pentru a izola întârzierea poziției am schimbat momentul acordului în următoarele două runde.
+
+1. Pornește câte un SOS de pe A și B, cu Bluetooth permis. Lasă deschis pe fiecare telefon dialogul Android care cere acces la locație.
+2. Așteaptă două cazuri la dispecerat, apoi oprește releul. Pe fiecare telefon permite localizarea în timpul folosirii aplicației și furnizează o poziție fictivă înainte de 30 s de la SOS.
+3. Preia un singur caz în pauză. Verifică **Alertă primită** pe ambele telefoane. Lasă să treacă peste un minut de la primire, apoi repornește releul.
+4. Verifică poziția fiecărui caz la dispecerat, apoi confirmările din ambele jurnale. Repetă cu celălalt telefon ales.
+
+| [Runda](probe-ble/emulator-pozitie.csv) | Primire A / B (s) | Punct pregătit A / B (s) | Punct confirmat A / B (s) | Preluare pe telefonul ales (s) |
+| --- | ---: | ---: | ---: | ---: |
+| 23 | 3,725 / 3,378 | 16,242 / 16,531 | 88,093 / 89,722 | A la 88,093 |
+| 24 | 1,922 / 1,631 | 10,248 / 9,008 | 72,696 / 73,480 | B la 73,480 |
+
+Toți timpii sunt secunde de la SOS-ul telefonului respectiv. În fiecare rundă, **ambele alerte au ajuns înainte de acordul pentru poziție**. Cele două puncte s-au adăugat la fișele inițiale după reconectare. La dispecerat au rămas două cazuri și o singură preluare. Numai telefonul ales a afișat **Alertă preluată**. Întârzierile includ pauza impusă. Aceste runde folosesc dispeceratul actualizat din emulator și poziții fictive.
 
 ## Trei alerte de pe Motorola cu poziția pe Mac
 

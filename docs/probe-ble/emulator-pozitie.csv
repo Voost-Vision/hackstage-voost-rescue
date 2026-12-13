@@ -41,3 +41,9 @@ runda,apk_sha256_prefix,scenariu,ales,telefon,ora_locala_sos,primire_ms,punct_in
 20,0126f03,dupa_primire,A,B,08:50:57.282,11116,0,1993,11419,
 21,0126f03,dupa_primire,B,A,08:53:25.760,10465,0,1718,10837,
 21,0126f03,dupa_primire,B,B,08:53:25.971,11400,0,2331,11922,54237
+22,fc5fe61,dupa_primire,A,A,09:02:07.952,1719,0,1791,2400,80814
+22,fc5fe61,dupa_primire,A,B,09:02:07.431,2361,0,2109,2823,
+23,187b89b,acord_in_pauza,A,A,09:05:25.621,3725,0,16242,88093,88093
+23,187b89b,acord_in_pauza,A,B,09:05:25.118,3378,0,16531,89722,
+24,187b89b,acord_in_pauza,B,A,09:08:09.694,1922,0,10248,72696,
+24,187b89b,acord_in_pauza,B,B,09:08:10.703,1631,0,9008,73480,73480
