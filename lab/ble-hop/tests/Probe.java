@@ -4,11 +4,13 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothGatt;
 import android.bluetooth.le.ScanResult;
 import android.content.Intent;
+import android.os.Bundle;
 import android.os.Looper;
 import android.util.Log;
 import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.RadioButton;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -22,13 +24,16 @@ public final class Probe {
     }
 
     private static Main activity(String name, int api, int target) {
-        BluetoothDevice hardware = new BluetoothDevice(name, api);
+        return activity(new BluetoothDevice(name, api), target, null);
+    }
+
+    private static Main activity(BluetoothDevice hardware, int target, Bundle state) {
         Main[] instance = new Main[1];
         hardware.main.run(() -> {
             Main app = new Main();
             app.hardware = hardware;
             app.targetSdkVersion = target;
-            app.onCreate(null);
+            app.onCreate(state);
             instance[0] = app;
         });
         return instance[0];
@@ -58,36 +63,204 @@ public final class Probe {
         app.hardware.main.run(() -> app.onNewIntent(extras.putExtra("cmd", cmd)));
     }
 
-    private static void tap(Main app, String label) {
-        Button button = (Button) app.labels.stream()
+    private static Button button(Main app, String label) {
+        return (Button) app.labels.stream()
                 .filter(v -> v instanceof Button && label.equals(v.getText()))
                 .findFirst().orElseThrow(() -> new AssertionError(label));
+    }
+
+    private static void tap(Main app, String label) {
+        Button button = button(app, label);
         app.hardware.main.run(button::performClick);
+    }
+
+    private static final String COLD = "Trimite SOS A și B · la rece", WARM = "Repetă pe legătura deschisă";
+    private static final String NORMAL = "Prioritate obișnuită", ACCEPTED = "Prioritate mare · cerere acceptată";
+
+    private static String status() {
+        return client.labels.get(1).getText();
+    }
+
+    private static void selection(boolean high, boolean enabled) {
+        RadioButton normal = (RadioButton) button(client, "Obișnuită");
+        RadioButton large = (RadioButton) button(client, "Mare");
+        assert normal.isChecked() != high && large.isChecked() == high;
+        assert normal.isEnabled() == enabled && large.isEnabled() == enabled;
+        assert button(client, COLD).isEnabled() == enabled;
+    }
+
+    private static void choices(boolean enabled) {
+        assert button(client, "Preiau A").isEnabled() == enabled;
+        assert button(client, "Preiau B").isEnabled() == enabled;
+    }
+
+    private static void buttonRound(boolean warm, String pick, String priority, String label) {
+        boolean high = !priority.equals("implicit");
+        selection(high, true);
+        choices(false);
+        int connections = client.hardware.connections, scans = client.hardware.scans;
+        int requests = BluetoothGatt.priority;
+        Log.lines.clear();
+        assert button(client, warm ? WARM : COLD).isEnabled();
+        tap(client, warm ? WARM : COLD);
+        tap(client, high ? "Obișnuită" : "Mare");
+        selection(high, false);
+        choices(false);
+        assert !button(client, WARM).isEnabled();
+        if (high && !warm) assert status().contains("cerere netrimisă");
+        Looper.advance(2000);
+        assert status().contains("A   Alertă primită\nB   Alertă primită\nDispecerat · 2 cazuri · niciunul preluat");
+        assert status().contains(label) && status().contains("Alege un singur caz");
+        choices(true);
+        tap(client, "Preiau " + pick);
+        choices(false);
+        tap(client, pick.equals("A") ? "Preiau B" : "Preiau A");
+        Looper.advance(1000);
+        String line = result();
+        verify(line, pick);
+        assert line.contains("warm=" + warm + " high=" + high + " phy_pref=auto meters=-1 pick=manual timeout_ms=20000 delay_ms=-1");
+        assert line.contains("priority=" + priority + " phy_request=nu");
+        assert (metric(line, "link_ms") == 0) == warm;
+        assert client.hardware.scans == scans + (warm ? 0 : 1);
+        assert client.hardware.connections == connections + (warm ? 0 : 1);
+        assert BluetoothGatt.priority == requests + (high && !warm ? 1 : 0);
+        assert status().contains(warm ? "legătură reutilizată" : "la rece");
+        String states = pick.equals("A") ? "A   Alertă preluată\nB   Alertă primită" : "A   Alertă primită\nB   Alertă preluată";
+        assert status().contains(states + "\nDispecerat · 2 cazuri · " + pick + " preluat\n" + label);
+        assert status().contains("Primiri de la start (ms) · A " + metric(line, "receiptA_ms")
+                + " · B " + metric(line, "receiptB_ms") + "\nPreluare " + pick + " la "
+                + metric(line, "taken" + pick + "_ms") + " ms · retur " + metric(line, "return_ms") + " ms");
+        selection(high, true);
+        choices(false);
+        assert button(client, WARM).isEnabled();
+    }
+
+    private static void changePriority(boolean high) {
+        String old = status();
+        Log.lines.clear();
+        tap(client, high ? "Mare" : "Obișnuită");
+        selection(high, true);
+        assert client.labels.stream().anyMatch(v -> v.getText().contains("legătură nouă. Pornește la rece"));
+        assert !button(client, WARM).isEnabled();
+        tap(client, WARM);
+        assert Log.lines.isEmpty() && status().equals(old);
     }
 
     private static void buttons(int api, int serverApi) {
         pair(api, serverApi);
         tap(relay, "Pornește releul");
         Looper.advance(20);
-        for (String pick : new String[]{"A", "B"}) {
-            Log.lines.clear();
-            boolean first = pick.equals("A");
-            tap(client, first ? "Trimite SOS A și B · la rece" : "Repetă pe legătura deschisă");
-            Looper.advance(2000);
-            assert client.labels.stream().anyMatch(v -> v.getText().contains(
-                    "A   Alertă primită\nB   Alertă primită\nDispecerat · 2 cazuri · niciunul preluat"));
-            tap(client, "Preiau " + pick);
-            Looper.advance(1000);
-            verify(result(), pick);
-            String states = first ? "A   Alertă preluată\nB   Alertă primită" : "A   Alertă primită\nB   Alertă preluată";
-            assert client.labels.stream().anyMatch(v -> v.getText().contains(
-                    states + "\nDispecerat · 2 cazuri · " + pick + " preluat"));
-        }
+        assert !button(client, WARM).isEnabled();
+        buttonRound(false, "A", "implicit", NORMAL);
+        changePriority(true);
+        tap(client, "Obișnuită");
+        buttonRound(true, "B", "implicit", NORMAL);
+        changePriority(true);
+        buttonRound(false, "B", "cerută", ACCEPTED);
+        changePriority(false);
+        tap(client, "Mare");
+        buttonRound(true, "A", "cerută", ACCEPTED);
+
+        // Android 7.1 can save before onStop. A newer system may save after it.
+        Bundle state = new Bundle();
+        String summary = status().substring(status().indexOf("Runda "), status().indexOf("Probă încheiată"));
+        Log.lines.clear();
+        client.hardware.main.run(() -> {
+            if (api == 25) client.onSaveInstanceState(state);
+            client.onStop();
+            if (api != 25) client.onSaveInstanceState(state);
+        });
+        assert status().contains(summary) && !button(client, WARM).isEnabled();
+        client = activity(client.hardware, client.targetSdkVersion, state);
+        tap(client, "Preiau B");
+        Looper.advance(1000);
+        selection(true, true);
+        choices(false);
+        assert !button(client, WARM).isEnabled() && status().contains(summary);
+        assert Log.lines.stream().noneMatch(s -> s.startsWith("START ") || s.startsWith("preluare="));
+        buttonRound(false, "B", "cerută", ACCEPTED);
+        changePriority(false);
+        buttonRound(false, "A", "implicit", NORMAL);
         tap(client, "Oprește proba și radioul");
         tap(relay, "Oprește proba și radioul");
         assert client.labels.stream().anyMatch(v -> v.getText().startsWith("Radio oprit\n"));
         assert relay.labels.stream().anyMatch(v -> v.getText().startsWith("Radio oprit\n"));
-        System.out.println("OK · butoane și stări A/B simulate · API " + api + " → " + serverApi);
+        System.out.println("OK · butoane A/B, priorități, schimbare și revenire · API " + api + " → " + serverApi);
+    }
+
+    private static void priorityFailures() {
+        setup(25, 36);
+        tap(client, "Mare");
+        client.hardware.deny = true;
+        tap(client, COLD);
+        assert client.hardware.scans == 0 && status().contains("permisiune refuzată");
+        assert !status().contains("cerere refuzată");
+        client.hardware.deny = false;
+        BluetoothGatt.refuse = true;
+        String denied = "Prioritate mare · cerere refuzată";
+        buttonRound(false, "B", "refuzată", denied);
+        BluetoothGatt.refuse = false;
+        buttonRound(true, "A", "refuzată", denied);
+        BluetoothGatt.priorityError = true;
+        buttonRound(false, "A", "eroare", "Prioritate mare · eroare la cerere");
+        BluetoothGatt.priorityError = false;
+
+        // An external run without a high extra keeps its own default regardless of the selector.
+        int requests = BluetoothGatt.priority;
+        String automatic = attempt(new Intent());
+        verify(automatic, "A");
+        assert automatic.contains("high=false") && automatic.contains("priority=implicit");
+        assert metric(automatic, "reaction_ms") == 300 && requests == BluetoothGatt.priority;
+        selection(true, true);
+        assert !button(client, WARM).isEnabled() && status().contains(NORMAL);
+        assert attempt(new Intent().putExtra("warm", true).putExtra("high", true)).contains("result=indisponibil");
+        assert status().contains(NORMAL);
+        tap(client, "Obișnuită");
+        buttonRound(true, "B", "implicit", NORMAL);
+        changePriority(true);
+
+        // The operator acts once, but no terminal receives a takeover confirmation.
+        BluetoothGatt.notifies = 0;
+        BluetoothGatt.dropAfter = 19;
+        tap(client, COLD);
+        Looper.advance(2000);
+        tap(client, "Preiau A");
+        Looper.advance(18000);
+        BluetoothGatt.dropAfter = -1;
+        noTake(result(), "expirat");
+        assert metric(result(), "action_ms") == 2000 && metric(result(), "return_ms") == -1;
+        assert status().contains(ACCEPTED) && status().contains("A   Alertă primită\nB   Alertă primită");
+        assert status().contains("Observare · 20000 ms") && !status().contains("retur");
+        choices(false);
+
+        // Save immediately after B is chosen, before the notification can arrive.
+        Log.lines.clear();
+        tap(client, COLD);
+        Looper.advance(2000);
+        tap(client, "Preiau B");
+        Bundle state = new Bundle();
+        client.hardware.main.run(() -> {
+            client.onSaveInstanceState(state);
+            client.onStop();
+        });
+        client = activity(client.hardware, client.targetSdkVersion, state);
+        tap(client, "Preiau A");
+        Looper.advance(21000);
+        noTake(result(), "oprit");
+        assert status().contains("A   Alertă primită\nB   Alertă primită\nDispecerat · 2 cazuri · B preluat");
+        assert status().contains(ACCEPTED) && !button(client, WARM).isEnabled();
+        choices(false);
+
+        tap(relay, "Oprește proba și radioul");
+        Log.lines.clear();
+        requests = BluetoothGatt.priority;
+        tap(client, COLD);
+        Looper.advance(20000);
+        assert result().contains("result=expirat") && result().contains("priority=necerută");
+        assert requests == BluetoothGatt.priority && status().contains("Prioritate mare · cerere netrimisă");
+        assert status().contains("Primiri de la start (ms) · A — · B —\nObservare · 20000 ms");
+        assert !button(client, WARM).isEnabled();
+        System.out.println("OK · prioritate manuală pe API 25 · refuz, eroare, comandă separată, retur pierdut și releu absent");
     }
 
     private static String result() {
@@ -456,12 +629,14 @@ public final class Probe {
         assert Probe.class.desiredAssertionStatus();
         if (args.length == 1 && "api25".equals(args[0])) {
             run(25, 25, false, "auto", 0);
+            buttons(25, 25);
             System.out.println("OK · API 25 simulat · A/B la rece și la cald fără AdvertisingSet și clasele noi de ecran");
             return;
         }
         screen();
         buttons(25, 36);
         buttons(36, 25);
+        priorityFailures();
         for (boolean high : new boolean[] {false, true}) {
             run(25, 37, high, "auto", 0);
             run(25, 37, high, "2M", 0);

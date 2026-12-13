@@ -62,7 +62,7 @@ replace("BluetoothGatt", "boolean respond(int id, int status) {",
 methods("BluetoothGatt", `
     public static final int CONNECTION_PRIORITY_HIGH = 1;
     public static int priority, preference, notifies, writes, dropAfter = -1;
-    public static boolean refuse;
+    public static boolean refuse, priorityError;
     private byte[] reply;
     public boolean readCharacteristic(BluetoothGattCharacteristic c) {
         int id = begin(status -> {
@@ -92,6 +92,7 @@ methods("BluetoothGatt", `
     public boolean requestConnectionPriority(int value) {
         assert value == CONNECTION_PRIORITY_HIGH;
         priority++;
+        if (priorityError) throw new UnsupportedOperationException();
         return !refuse;
     }
 `);
