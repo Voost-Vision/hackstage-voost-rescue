@@ -48,7 +48,7 @@ Cu `--browser`, [proba de reconectare](late-flow/README.md) controlează ceasul 
 ## Cerințe
 
 - Linux cu Bash 4 sau mai nou (`globstar`), utilitarele uzuale de shell, Node.js cu Web Crypto global, `fetch`, `node --test` și `--test-skip-pattern`, Python 3 cu `unittest` și un compilator C11 (`cc`) și un JDK 17 cu `java`, `javac`, `keytool` și antetele JNI. JDK-ul se caută în `JAVA_HOME`, apoi în `~/.local/opt/jdk-17.0.21+9`, apoi în `PATH`. Un `JAVA_HOME` explicit trebuie să indice un JDK valid.
-- Git este opțional. Din ZIP sau dacă lipsesc local sursele istorice, `OMIS` indică doar comparația din [compat.test.cjs](late-fix/compat.test.cjs) cu Mesh și FastBLE din `4365acd`. Testul din același fișier cu trei relee Android simulate rulează și fără Git. Scriptul nu descarcă istoricul.
+- Git este opțional. Din ZIP, fără istoric, două [comparații](late-fix/compat.test.cjs) pot lipsi. Scriptul marchează cu `OMIS` comparația cu Mesh și FastBLE din `4365acd`. Node marchează separat `Lipsește istoricul Git local pentru 675c8eb` la comparația pentru revenirea la 51 s. Probele cu versiunea curentă și cu trei relee Android simulate rulează și fără Git. Scriptul nu descarcă istoricul.
 - Permite porturi temporare pe `127.0.0.1`, scriere în copia de lucru și execuție în directorul temporar (`TMPDIR` sau `/tmp`). Probele își creează și șterg propriile clase, profiluri și jurnale. Pot rămâne directoare `build/` goale.
 - Pentru `--browser`, folosește un executabil local Chrome sau Chromium cu mod headless. Poți indica o cale absolută prin `CHROME`. Implicit sunt căutate, în ordine, `google-chrome`, `chromium` și `chromium-browser`. Dacă lipsește browserul cerut, comanda eșuează.
 
@@ -96,6 +96,10 @@ Grupul pentru poziția ulterioară și selecția hărții a trecut cu 22 de test
 La `1015adb` am rulat integral `bash tests/run.sh --browser` în copia Git, cu pachetul stradal local. Au trecut cele 22 de probe pentru poziția ulterioară și selecția hărții, cele 682 din grupul general, cele 120 de [recuperare a legăturii](../chain/tests/central-resume/README.md) și cele 147 din ultimul grup Chrome. Acesta include [revenirea pe aceeași alertă](phone-fix/renderer.test.mjs). Au trecut și verificările Java, Python și celelalte grupuri din script. Unele suite rulează în interiorul altora.
 
 Separat, am extras pagina din APK-ul pentru [proba #50](../docs/PROBE.md#un-singur-sos-pe-motorola-și-poziția-pe-mac) și am verificat în Chrome ambele alegeri A/B cu 46 de fișe fictive anterioare, scriptul de gesturi al aplicației și harta stradală locală. În ambele runde, după pierderea primului răspuns pentru punct, stația avea 48 de cazuri, fiecare telefon a confirmat propriul punct și numai cel ales a afișat preluarea. Localizarea și transportul Bluetooth au fost simulate.
+
+La `52c00c1` am rulat integral `bash tests/run.sh --browser`. Au trecut cele 29 de probe pentru poziție și hartă, 750 în grupul general, 132 la [reconectare](../chain/tests/central-resume/README.md) și 169 în ultimul grup Chrome. Au trecut și celelalte grupuri, inclusiv Java și Python. Aceste numere descriu grupuri din jurnal și pot include probe executate de alte suite. În [proba separată cu un releu revenit](../android/CENTRAL.md#când-mai-lipsește-doar-confirmarea-poziției) au trecut 22 de scenarii, dintre care șase verifică punctul după preluare.
+
+În arhiva ZIP din `3ce43ef`, fără istoric Git, au trecut cele 27 de probe independente pentru poziție și hartă. Am verificat și [demonstrația offline](../README.md#încearcă-offline-într-un-minut) în Chrome din arhivă. La ambele alegeri, după reconectare, au rămas două cazuri și numai telefonul ales a primit confirmarea preluării. Transportul și pozițiile au fost simulate.
 
 ## Surse și contribuții
 
