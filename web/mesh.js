@@ -20,8 +20,13 @@ globalThis.Mesh = (() => {
         !Number.isFinite(ageMs) || ageMs < 0 || ageMs > 30000) return null;
     return { lat, lon, accuracy, ageMs };
   }
-  function locationLabel({ place, point, geo }) {
+  function locationLabel({ place, point, geo, lateGeo }) {
     if (place === null) {
+      if (geo === null && checkedFix(lateGeo) && validDelay(lateGeo.delayMs)) {
+        const delay = lateGeo.delayMs < 1000 ? "sub 1 s" : (lateGeo.delayMs / 1000).toString().replace(".", ",") + " s";
+        return "Poziție după SOS · întârziere " + delay + " · " + lateGeo.lat.toFixed(6) + ", " + lateGeo.lon.toFixed(6) +
+          " · ±" + Math.ceil(lateGeo.accuracy) + " m · veche de " + Math.ceil(lateGeo.ageMs / 1000) + " s la completare";
+      }
       const fix = checkedFix(geo);
       if (!fix) return "Poziție indisponibilă la SOS.";
       return "Poziție aproximativă la SOS · " + fix.lat.toFixed(6) + ", " + fix.lon.toFixed(6) +
@@ -35,6 +40,9 @@ globalThis.Mesh = (() => {
       fixes[point.quality] + " la trimitere";
   }
   const windowMs = 120000;
+  const lateGeoWindowMs = 30000;
+  const lateGeoAttempts = 30; // The 1.5 s timer plus extra attempts on link changes.
+  const validDelay = ms => Number.isInteger(ms) && ms >= 0 && ms < lateGeoWindowMs;
   const bytes = n => crypto.getRandomValues(new Uint8Array(n));
   const encode = value => btoa(String.fromCharCode(...value));
   const text = value => new TextEncoder().encode(value);
@@ -74,8 +82,11 @@ globalThis.Mesh = (() => {
       const seed = new Uint8Array([...iv, ...data.subarray(0, 4)]);
       return new Uint8Array(await crypto.subtle.sign("HMAC", await macKey, seed), 0, 16);
     }
+    const aes = salt => derive(salt, { name: "AES-GCM", length: 256 }, ["encrypt", "decrypt"]);
+    let lateKey;
     return {
-      key: derive("voost/exercitiu/1", { name: "AES-GCM", length: 256 }, ["encrypt", "decrypt"]),
+      key: aes("voost/exercitiu/1"),
+      lateKey: () => lateKey ??= aes("voost/exercitiu/1/late-geo"),
       geoId
     };
   }
@@ -108,12 +119,19 @@ globalThis.Mesh = (() => {
     }
   }
 
-  // Big-endian: 4 random bytes, two signed microdegree coordinates, age
+  // The receipt for a supplement identifies the exact authenticated frame.
+  // The phone may persist this digest, never the frame itself.
+  async function lateId(raw) {
+    return new Uint8Array(await crypto.subtle.digest("SHA-256", raw), 0, 16);
+  }
+
+  // Big-endian: 4 random bytes (delay in ms for a supplement), two signed microdegree coordinates, age
   // in ms, then 30 bits of radius in decimetres and 2 bits of reason.
-  function packGeo(reason, fix) {
+  function packGeo(reason, fix, delayMs = null) {
     const data = new Uint8Array(18);
-    data.set(bytes(4));
     const view = new DataView(data.buffer);
+    if (delayMs === null) data.set(bytes(4));
+    else view.setUint32(0, delayMs);
     view.setUint32(14, reason); // All location fields zero means unavailable.
     if (!fix) return data;
     // Half a microdegree on each axis moves the centre by less than 0.1 m.
@@ -164,6 +182,10 @@ globalThis.Mesh = (() => {
 
   class Phone extends Endpoint {
     #geoId;
+    #lateKey;
+    // Neither the foreground session nor the supplementary frame is restored.
+    #late = null;
+    #lateEpoch = 0;
 
     constructor(code, previous = null, save = () => {}, now = Date.now) {
       super(previous, save, now);
@@ -171,6 +193,7 @@ globalThis.Mesh = (() => {
       const keys = keysFor(code);
       this.key = keys.key;
       this.#geoId = keys.geoId;
+      this.#lateKey = keys.lateKey;
     }
 
     async send(place, reason, point = null) {
@@ -187,14 +210,59 @@ globalThis.Mesh = (() => {
       return this.#start(sent, id, packet, { place, reason, point: position });
     }
 
-    async sendGeo(reason, fix) {
+    async sendGeo(reason, fix, options) {
       if (this.state || !Number.isInteger(reason) || !reasons[reason]) return false;
       const sent = this.now();
+      const start = globalThis.performance?.now();
+      const epoch = this.#lateEpoch;
       const iv = bytes(12);
       const data = packGeo(reason, checkedFix(fix));
+      const fields = readGeo(data);
+      const allowLate = options?.allowLateGeo === true && !fields.geo;
       const id = await this.#geoId(iv, data);
       const packet = await seal(await this.key, "geo", this.slot, data, iv);
-      return this.#start(sent, id, packet, readGeo(data));
+      if (!this.#start(sent, id, packet, fields)) return false;
+      // stopLateGeo can also run while the original SOS is being sealed.
+      if (allowLate && epoch === this.#lateEpoch) {
+        this.#late = { until: sent + lateGeoWindowMs, start, attempts: 0 };
+      }
+      return true;
+    }
+
+    get lateGeoUntil() {
+      if (!this.#late) return null;
+      if (!validDelay(this.now() - this.state.sent) ||
+          globalThis.performance?.now() - this.#late.start >= lateGeoWindowMs) {
+        this.stopLateGeo();
+        return null;
+      }
+      return this.#late.until;
+    }
+
+    stopLateGeo() {
+      this.#lateEpoch++;
+      this.#late = null;
+    }
+
+    async addLateGeo(fix) {
+      if (this.lateGeoUntil === null || this.#late.busy || this.#late.packet) return false;
+      const late = this.#late, s = this.state;
+      const ready = this.now(), delay = ready - s.sent;
+      if (!validDelay(delay)) return false;
+      const data = packGeo(s.reason, checkedFix(fix), delay);
+      if (!readGeo(data)?.geo) return false;
+      late.busy = true;
+      try {
+        const packet = await seal(await this.#lateKey(), "late-geo/" + s.id, this.slot, data);
+        const lateGeoId = encode(await lateId(decode(packet)));
+        if (this.lateGeoUntil === null || late !== this.#late) return false;
+        // A receipt or a take may have arrived while sealing the frame.
+        this.commit({ ...this.state, lateGeoReady: ready, lateGeoId });
+        late.packet = packet;
+        return true;
+      } finally {
+        late.busy = false;
+      }
     }
 
     #start(sent, id, packet, fields) {
@@ -207,6 +275,7 @@ globalThis.Mesh = (() => {
     }
 
     stop(at = this.now()) {
+      this.stopLateGeo();
       const s = this.state;
       if (!s || s.until === null) return;
       const stop = { at: Math.min(at, s.until), received: s.received !== null };
@@ -222,36 +291,56 @@ globalThis.Mesh = (() => {
 
     outgoing() {
       const s = this.state;
-      if (!s || s.until === null) return null;
-      if (this.now() < s.until) return s.packet;
-      this.stop(s.until);
-      return null;
+      if (!s) return null;
+      if (s.until !== null && this.now() >= s.until) {
+        this.stop(s.until);
+        return null;
+      }
+      // Never compete with an unconfirmed SOS. Keep polling the base case
+      // even if an older station ignores every supplementary frame.
+      if (this.lateGeoUntil !== null && s.received !== null && this.#late.packet) {
+        const late = this.#late;
+        if (late.attempts < lateGeoAttempts && (s.taken !== null || !late.baseNext)) {
+          late.attempts++;
+          late.baseNext = true;
+          return late.packet;
+        }
+        late.baseNext = false;
+      }
+      return s.until === null ? null : s.packet;
     }
 
     async confirm(packet, authenticated) {
       const data = await open(await this.key, "reply", this.slot, decode(packet));
       const s = this.state;
-      if (!s || !data || encode(data.slice(0, 16)) !== s.id || data[16] !== 1 || data[17] > 1) return false;
+      if (!s || !data || data[17] > 1) return false;
+      const late = data[16] === 2;
+      if ((!late && data[16] !== 1) || encode(data.slice(0, 16)) !== (late ? s.lateGeoId : s.id)) return false;
+      if (late && (s.received === null || s.lateGeoReady == null)) return false;
       // A repeated receipt can validate the current route after a reconnect.
       // This is independent of whether the participant learns anything new.
       const now = this.now();
       const elapsed = s.until !== null && now >= s.until;
-      if (s.until !== null && !elapsed) authenticated?.();
-      if (s.taken !== null || (s.received !== null && !data[17])) return false;
+      if ((s.until !== null && !elapsed) || this.lateGeoUntil !== null) authenticated?.();
+      const newFix = late && s.lateGeoConfirmed == null;
+      if (!newFix && s.received !== null && (s.taken !== null || !data[17])) return false;
       // A late reply can add evidence even after local retries have stopped.
       // Record what was known at the deadline, even when a delayed callback
       // reaches us before the timer. Publish both observations atomically.
       const stops = elapsed ? [...s.stops, { at: s.until, received: s.received !== null }] : s.stops;
       this.commit({
-        ...s, stops, received: s.received ?? now, taken: data[17] ? now : null,
+        ...s, stops, received: s.received ?? now, taken: s.taken ?? (data[17] ? now : null),
+        ...(newFix ? { lateGeoConfirmed: now } : {}),
         until: elapsed || data[17] ? null : s.until
       });
+      if (newFix) this.stopLateGeo();
       return true;
     }
   }
 
   class Desk extends Endpoint {
     #geoIds;
+    #lateKeys;
 
     constructor(codes, previous = [], save = () => {}, now = Date.now) {
       super(previous, save, now);
@@ -261,16 +350,18 @@ globalThis.Mesh = (() => {
       });
       this.keys = pairs.map(pair => pair.key);
       this.#geoIds = pairs.map(pair => pair.geoId);
+      this.#lateKeys = pairs.map(pair => pair.lateKey);
     }
 
     async receive(slot, packet) {
       const raw = decode(packet);
       if (!raw || (slot !== 0 && slot !== 1)) return null;
+      const previous = this.state;
       const key = await this.keys[slot];
       if (!key) return null;
       const landmark = await open(key, "alert", slot, raw);
       const data = landmark ?? await open(key, "geo", slot, raw);
-      if (!data) return null;
+      if (!data) return this.#receiveLate(slot, raw, previous);
       const fields = landmark ? readLandmark(data) : readGeo(data);
       if (!fields) return null;
       const idBytes = landmark ? data.subarray(0, 16) : await this.#geoIds[slot](raw.subarray(0, 12), data);
@@ -284,6 +375,34 @@ globalThis.Mesh = (() => {
       return seal(key, "reply", slot, new Uint8Array([...idBytes, 1, Number(entry.taken !== null)]));
     }
 
+    async #receiveLate(slot, raw, previous) {
+      const token = await lateId(raw);
+      const lateGeoId = encode(token);
+      // Authenticate the full case ID without exposing it in the IV. Only
+      // recent empty cases or an exact retry need a decryption attempt.
+      for (const c of previous) {
+        if (c.slot !== slot || c.place !== null || c.geo !== null) continue;
+        if (c.lateGeo ? c.lateGeoId !== lateGeoId : !validDelay(this.now() - c.received)) continue;
+        const data = await open(await this.#lateKeys[slot](), "late-geo/" + c.id, slot, raw);
+        if (!data) continue;
+        const fields = readGeo(data), delayMs = new DataView(data.buffer).getUint32(0);
+        if (!fields?.geo || fields.reason !== c.reason || !validDelay(delayMs)) return null;
+        // Re-read after the awaits. A parallel duplicate or an operator may
+        // already have committed a change. Save before emitting any proof.
+        const entry = this.state.find(item => item.slot === slot && item.id === c.id);
+        if (!entry || entry.place !== null || entry.geo !== null) return null;
+        if (entry.lateGeo) {
+          if (entry.lateGeoId !== lateGeoId) return null;
+        } else {
+          if (!validDelay(this.now() - entry.received)) return null;
+          const updated = { ...entry, lateGeo: { ...fields.geo, delayMs }, lateGeoId };
+          this.commit(this.state.map(item => item === entry ? updated : item));
+        }
+        return seal(await this.keys[slot], "reply", slot, new Uint8Array([...token, 2, Number(entry.taken !== null)]));
+      }
+      return null;
+    }
+
     take(id, slot) {
       const c = this.state.find(item => item.id === id && item.slot === slot);
       if (!c || c.taken !== null) return false;
@@ -293,5 +412,6 @@ globalThis.Mesh = (() => {
     }
   }
 
-  return { Phone, Desk, places, reasons, fixes, locationLabel, validGeo: fix => !!checkedFix(fix), newCode, slotOf, windowMs };
+  return { Phone, Desk, places, reasons, fixes, locationLabel, validGeo: fix => !!checkedFix(fix), newCode, slotOf,
+    windowMs, lateGeoWindowMs };
 })();
