@@ -85,7 +85,11 @@ La integrarea pentru Lanț 0.12, comanda `./tests/run.sh --browser` a trecut cu 
 
 Cele patru runde pe loopback au trecut în Chrome cu pagina Android BLE cu un singur buton din `e3d1a06`. Doar telefonul ales a afișat preluarea. După repetare, fiecare jurnal a confirmat punctul propriu. În lista cu șase cazuri anterioare au rămas opt cazuri în total, dintre care unul deschis.
 
-Grupul pentru poziția ulterioară și selecția hărții a trecut cu 22 de teste în copia Git și 21 fără istoric. În copia fără Git a trecut și modul minimal. În modul browser am verificat separat probele noi și jurnalul. Nu am repetat integral comanda `--browser` pentru această verificare.
+Grupul pentru poziția ulterioară și selecția hărții a trecut cu 22 de teste în copia Git și 21 fără istoric. În copia fără Git a trecut și modul minimal.
+
+La `1015adb` am rulat integral `bash tests/run.sh --browser` în copia Git, cu pachetul stradal local. Au trecut cele 22 de probe pentru poziția ulterioară și selecția hărții, cele 682 din grupul general, cele 120 de [recuperare a legăturii](../chain/tests/central-resume/README.md) și cele 147 din ultimul grup Chrome. Acesta include [revenirea pe aceeași alertă](phone-fix/renderer.test.mjs). Au trecut și verificările Java, Python și celelalte grupuri din script. Unele suite rulează în interiorul altora.
+
+Separat, am extras pagina din APK-ul pentru [proba #50](../docs/PROBE.md#un-singur-sos-pe-motorola-și-poziția-pe-mac) și am verificat în Chrome ambele alegeri A/B cu 46 de fișe fictive anterioare, scriptul de gesturi al aplicației și harta stradală locală. În ambele runde, după pierderea primului răspuns pentru punct, stația avea 48 de cazuri, fiecare telefon a confirmat propriul punct și numai cel ales a afișat preluarea. Localizarea și transportul Bluetooth au fost simulate.
 
 ## Surse și contribuții
 

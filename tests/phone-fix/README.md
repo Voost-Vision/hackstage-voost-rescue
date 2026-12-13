@@ -40,9 +40,11 @@ Cele trei citiri întorc un șir JSON cu exact patru numere, `lat` și `lon` în
 
 În [Mesh](../late-fix/README.md), oprește sincron completarea cu `phone.stopLateGeo()` dacă verificarea nativă este falsă, la orice stare finală, la `document.hidden`, `pagehide` și la oprire explicită. Abandonează inclusiv rezultatul unei criptări în curs. Păstrează separat SOS-ul inițial. După preluare, BLE poate rămâne activ până la `phone.lateGeoUntil` pentru aceeași completare. La confirmarea punctului încheie fereastra nativă.
 
-[PhoneFix](../../android/src/PhoneFix.java) șterge punctul la citire. Până la termen, notifică `idle` la oprire sau pauză și `expired` la expirare, inclusiv după `takeLateFix`. O pagină dispărută poate pierde notificarea. La revenire nu restaura acordul sau pachetul suplimentar. Modulul de poziționare nu poate retrage un pachet deja predat radioului.
+[PhoneFix](../../android/src/PhoneFix.java) șterge punctul la citire. Până la termen, notifică `idle` la oprire sau la o pauză din afara dialogurilor proprii de permisiune și `expired` la expirare, inclusiv după `takeLateFix`. O pagină dispărută poate pierde notificarea. La revenire nu restaura acordul sau pachetul suplimentar. Modulul de poziționare nu poate retrage un pachet deja predat radioului.
 
-Dialogul Android poate provoca o pauză. Numai o cerere de permisiune fără punct și fără senzori poate supraviețui acestei pauze. Citirea așteaptă atât răspunsul, cât și revenirea în prim-plan. În această pauză, `isSosFixActive` este temporar fals. Nu condiționa de el SOS-ul inițial sau așteptarea permisiunii. Pentru SOS, `onStop` încheie chiar și cererea aflată în dialog. Timpul din dialog intră în termenul inițial.
+La prima utilizare, Android poate cere mai întâi acces la dispozitivele din apropiere, apoi acces la locație. Cât timp un dialog propriu de permisiune pune activitatea în pauză, furnizorii sunt opriți, iar `isSosFixActive` este fals. Dacă un punct nou sosise deja după SOS, chiar înainte de dialogul Bluetooth, telefonul îl poate păstra necitit în memorie. Pentru a-l folosi trebuie să primească răspunsul, să revină în prim-plan și să aibă în continuare permisiunea de localizare. Timpul din dialog intră în cele 30 s. La `onStop`, la anulare sau la expirare, completarea se închide definitiv.
+
+Cu accesul Bluetooth deja acordat, SOS-ul inițial poate circula în timp ce Android cere permisiunea de localizare. Nu condiționa de `isSosFixActive` SOS-ul inițial sau așteptarea permisiunii. Fără acces Bluetooth, alerta rămâne neconfirmată pe acest traseu.
 
 ## Precizie și limite
 
@@ -77,6 +79,8 @@ Pe API 31 și 33 simulate, [probele native și Mesh](phone-fix.test.cjs) verific
 
 ### Înainte și după corecție · 13 decembrie 2026
 
+Înainte de `8378318`, pe API 31 și 33 simulate, primul dialog Bluetooth putea întrerupe definitiv căutarea începută cu permisiunea de localizare deja acordată. Am reprodus pierderea și cu un punct primit la 1 ms după SOS. După corecție am verificat ambele ordini ale răspunsului Android și revenirii în prim-plan, un dialog Bluetooth de 2 s, punctul primit înainte sau după dialog și reîncercarea Bluetooth când Android încă cere localizarea. Am verificat și că ieșirea din aplicație, oprirea, expirarea sau retragerea permisiunii nu lasă un punct disponibil la revenire. [Probele](PhoneFixTest.java) sunt independente de măsurătorile pe Motorola, unde ambele permisiuni existau deja.
+
 La `2daf457` treceau cele 25 de teste inițiale. La `c812e34`, fără schimbarea codului aplicației, `node --test tests/phone-fix/phone-fix.test.cjs` reproduce cele șase eșecuri de mai jos atât pe API 31, cât și pe API 33 simulate. La `5dd823f` treceau toate cele 42 de teste ale suitei de atunci, înainte de adăugarea probelor pentru completare. Compilarea cu SDK 33 și probele Java `Frames` și `Combined` trec cu `bash android/build.sh --java-only`. Conversia în DEX cu D8 și `--min-api 23` a reușit fără semnare.
 
 | Situație simulată | Înainte | După |
@@ -92,11 +96,43 @@ Probele mai verifică expirarea unui punct între recitiri, memoria de rețea di
 
 [Probele A/B](phone-fix.test.cjs) folosesc rezultatele activităților Android simulate și [Mesh](../../web/mesh.js) cu transport în memorie. A primește punctul combinat cu 1 ms înainte de SOS, B refuză permisiunea. Repetăm cu punctul de pe A vechi de exact 30 s și cu ambele alerte fără punct. După primire întrerupem legătura. Operatorul preia numai A, apoi numai B într-un exercițiu separat. După reconectare, doar telefonul ales primește preluarea. Celălalt păstrează primirea, iar stația păstrează două cazuri. Separat, cele 48 de [probe prin unul și trei relee](../../chain/tests/geo-route/README.md) au trecut cu `bash chain/tests/geo-route/run.sh`. Ele verifică traseul pachetelor cu date sintetice.
 
-Ceasul, ordinea livrărilor și întârzierile sunt impuse de probe. Simularea aplică intervalul minim cerut fără variații și controlează separat actualizarea memoriei Android. În [probele fizice #47–#49](../../docs/PROBE.md#un-singur-sos-pe-motorola-și-poziția-pe-mac) am verificat WebView, localizarea și transportul Bluetooth cu permisiunea precisă deja acordată. Pe aparat rămân de verificat primele dialoguri de permisiune, disponibilitatea în condiții diferite de recepție și în modul avion și consumul.
+Ceasul, ordinea livrărilor și întârzierile sunt impuse de probe. Simularea aplică intervalul minim cerut fără variații și controlează separat actualizarea memoriei Android. În [probele fizice #47–#50](../../docs/PROBE.md#un-singur-sos-pe-motorola-și-poziția-pe-mac) am verificat WebView, localizarea și transportul Bluetooth cu permisiunea precisă deja acordată. Pe aparat rămân de verificat primele dialoguri de permisiune, disponibilitatea poziției în condiții diferite de recepție și în modul avion, precum și consumul.
+
+## Probe în emulatorul Android
+
+Pe 13 decembrie 2026 am folosit o instalare separată cu date de exercițiu, Android 13 API 33 și Android System WebView 101.0.4951.61. Android a afișat dialogurile sistemului și a controlat ciclul de viață al activității. Pozițiile au venit din simulatorul GPS. Nu a fost conectată o stație BLE. În acest montaj, un punct pregătit trebuie să rămână neconfirmat.
+
+### Primul dialog Bluetooth
+
+1. Într-un emulator de test, pornește cu o înscriere individuală nouă, fără rută IP. Acordă numai accesul precis la localizare. Lasă accesul la dispozitivele din apropiere la prima cerere.
+2. Așteaptă ca orice punct anterior să fie mai vechi de 30 s. Ține apăsat **SOS** două secunde. Permite accesul la dispozitivele din apropiere.
+3. Imediat după răspuns, trimite simulatorului GPS un punct fictiv de mai multe ori, la circa 600 ms, până la 12 actualizări. Deschide **Jurnal SOS**. Verifică separat ce s-a inclus la trimitere, ce s-a pregătit după și ce a confirmat stația.
+
+Am comparat două pachete cu același manifest și aceleași fișiere ale paginii. Între `728b239` și `71819f0` s-au schimbat doar [activitatea](../../android/src/MainActivity.java) și [citirea poziției](../../android/src/PhoneFix.java) în codul aplicației. La prima versiune jurnalul a arătat **căutare oprită** la 0,360 s de la SOS. După corecție, a arătat **pregătită pe telefon** la 5,335 s. Într-o probă separată cu `e796ae3`, punctul a fost pregătit la 5,916 s. Aceste durate includ răspunsul la dialog și momentul în care am introdus poziția de test.
+
+### Prima trimitere cu ambele permisiuni lipsă
+
+La `e796ae3` am folosit **Enter** pe **SOS**, apoi **Trimite SOS**. Android a cerut întâi dispozitivele din apropiere și apoi locația. Cu acces precis, telefonul a pregătit punctul ulterior la 6,208 s. Într-o probă cu o înscriere nouă și numai acces aproximativ, l-a pregătit la 7,865 s. Duratele includ interacțiunile cu dialogurile și livrarea pozițiilor fictive. Într-o altă probă, refuzul localizării s-a văzut în jurnal la 2,456 s. Încercarea Bluetooth a continuat.
+
+### Expirarea și oprirea căutării
+
+La o apăsare de două secunde urmată de ambele acorduri, dar fără punct disponibil, jurnalul a afișat expirarea la 30,010 s. Timpul include afișarea rezultatului. Acceptarea punctului se închide la termenul de 30 s.
+
+Am repetat exercițiul de două ori. În timpul căutării am revenit întâi la ecranul de pornire Android, iar în cealaltă probă am apăsat **Oprește localizarea**. Am introdus apoi poziții fictive și am verificat jurnalul. Căutarea s-a oprit la 3,283 s, respectiv 3,344 s de la SOS. În ambele cazuri, pozițiile sosite după oprire au rămas în afara alertei.
+
+### Întreruperea paginii
+
+Pe API 26 sau mai nou, [activitatea](../../android/src/MainActivity.java) înlocuiește pagina la prima oprire a procesului WebView. La o nouă oprire în aceeași activitate oferă redeschiderea manuală. Se păstrează ce era deja salvat pentru alertă. Un gest neîncheiat, căutarea poziției și retransmisia punctului ulterior se închid. Pierderea întregului proces Android sau a stocării locale rămâne în afara acestei probe.
+
+Am folosit un instrument de test Android separat, construit local cu `android.app.Instrumentation`. În emulator, pe o alertă fără răspuns ajunsă la termen, am apelat `WebViewRenderProcess.terminate()` de două ori pe procesele succesive ale paginii. Am verificat prima redeschidere automată după 628 ms. După a doua oprire a apărut **Redeschide pagina**. Butonul a rămas vizibil 1,25 s până la apăsare. Am verificat redeschiderea manuală după încă 583 ms. Ambele durate includ o pauză de 350 ms introdusă de test înainte de citirea stării. Activitatea a rămas deschisă, ora inițială a rămas identică, primirea și preluarea au rămas neconfirmate, iar controlul de oprire a localizării nu a reapărut. Nu am provocat o întrerupere pe Motorola.
+
+[Proba Chrome A/B](renderer.test.mjs) verifică după reîncărcare identitatea pachetului, termenul inițial, ignorarea evenimentelor vechi și confirmarea exclusiv pe telefonul ales. [Probele JVM](PhoneFixTest.java) includ dispariția paginii în timpul gestului, al dialogurilor și al completării, precum și pornirea pe API 23 și 25 fără interfața introdusă în API 26.
 
 ## Surse și contribuții
 
 OpenAI Codex (GPT-6.3 Astra) a scris în acest proiect integrarea Android, testele, datele sintetice și ghidul la cererea lui Radu. Fără biblioteci sau date externe adăugate. Verificarea locală a folosit Eclipse Temurin OpenJDK 17.0.21+9 cu `--release 8` (GPLv2 cu Classpath Exception), Android SDK Platform 33 revizia 3 și Build Tools 34.0.0 cu D8 8.2.2-dev (Android SDK License) și Node.js 26.14.0 (MIT și licențele componentelor incluse). Proba gesturilor a folosit Google Chrome 158.0.8127.107 (licența Google Chrome) și [instrumentul local al proiectului](../ui/chrome.mjs).
+
+Probele de sistem au folosit Android Emulator 37.3.10 cu KVM, imaginea Android SDK System Image API 33 `default/x86_64` revizia 2 și Android SDK Platform Tools 37.0.3. Versiunile și licența Android SDK sunt cele din `source.properties` și `package.xml` ale pachetelor locale. Instrumentul separat și pozițiile fictive au fost create în acest proiect de OpenAI Codex (GPT-6.3 Astra). Nu fac parte din APK-ul pentru participant.
 
 Documentație oficială consultată pe 12 și 13 decembrie 2026, fără preluare de cod sau texte
 
