@@ -20,7 +20,7 @@ public final class Main extends Activity {
     private Trial trial;
     private long start, linkMs;
     private int choice, delay, number;
-    private boolean manual, scheduled;
+    private boolean manual, scheduled, warm;
     private String config = "", last = "Oprit";
     private Intent pending;
     private long now() { return SystemClock.elapsedRealtime() - start; }
@@ -130,7 +130,7 @@ public final class Main extends Activity {
     }
 
     private void begin(Intent intent, int slot, BluetoothAdapter adapter) {
-        boolean warm = intent.getBooleanExtra("warm", false);
+        boolean repeat = intent.getBooleanExtra("warm", false);
         boolean high = intent.getBooleanExtra("high", false);
         String phy = intent.getStringExtra("phy");
         if (phy == null) phy = "auto";
@@ -141,6 +141,7 @@ public final class Main extends Activity {
         if (preference < 0 || timeout < 250 || timeout > 300000 || pause < 0 || pause > 300000
                 || meters < -1 || meters > 10000) { note("parametri_invalizi"); return; }
         if (running()) { note("rundă_în_curs"); return; }
+        warm = repeat;
         if (!warm) stop("înlocuit");
         number = intent.getIntExtra("round", number + 1);
         manual = intent.getBooleanExtra("manual", false);
@@ -169,7 +170,7 @@ public final class Main extends Activity {
 
     void ready() {
         if (!running()) return;
-        linkMs = now();
+        linkMs = warm ? 0 : now();
         note("legătură_ms=" + linkMs);
         trial.start(now());
         render();
@@ -197,10 +198,11 @@ public final class Main extends Activity {
         timer.removeCallbacksAndMessages(null);
         if (trial.end < 0) trial.end = now();
         Client c = (Client) radio;
+        if (!trial.complete()) closeRadio();
         note("RESULT " + config + " result=" + result + " link_ms=" + linkMs
-                + " priority=" + c.priority + " phy_request=" + c.requested + trial.summary());
-        if (trial.complete()) c.run(c::sample);
-        else closeRadio();
+                + " priority=" + c.priority + " phy_request=" + c.requested
+                + " rssi_scan=" + (warm ? "NA" : c.scanRssi) + trial.summary());
+        if (trial.complete()) c.run(() -> c.sample(number));
     }
 
     private void keep(boolean on) {
@@ -223,7 +225,13 @@ public final class Main extends Activity {
 
     void note(String message) {
         Log.i(TAG, message);
-        last = message;
+        if (message.startsWith("RESULT ")) {
+            last = message.contains(" result=ok ") ? "Probă încheiată"
+                    : message.contains(" result=expirat ") ? "Timp expirat · vezi confirmările primite"
+                    : message.contains(" result=indisponibil ") ? "Repornește la rece cu opțiunile alese"
+                    : "Probă întreruptă";
+        } else if (message.startsWith("START ")) last = "Pregătesc proba";
+        else last = message.split(" ")[0].replace('=', ' ').replace('_', ' ');
         String history = message + "\n" + details.getText();
         details.setText(history.substring(0, Math.min(3000, history.length())));
         render();
@@ -237,8 +245,7 @@ public final class Main extends Activity {
                     + "\nDispecerat · " + trial.cases() + " cazuri · "
                     + (trial.selected < 0 ? "niciunul preluat" : trial.selected == 0 ? "A preluat" : "B preluat");
         }
-        status.setText(title + "\n" + (last.startsWith("RESULT") ?
-                trial != null && trial.complete() ? "Probă încheiată" : "Verifică rezultatul de mai jos" : last.split(" ")[0]));
+        status.setText(title + "\n" + last);
     }
 
     @Override protected void onStop() {

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+export TZ=UTC
 export JAVA_HOME="${JAVA_HOME:-$HOME/.local/opt/jdk-17.0.21+9}"
 export PATH="$JAVA_HOME/bin:$PATH"
 sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/.local/opt/android-sdk}}"
@@ -17,7 +18,8 @@ done
 javac -encoding UTF-8 --release 8 -cp "$platform" -d "$work/classes" "$work"/*.java src/*.java
 "$tools/d8" --min-api 25 --lib "$platform" --output "$work" "$work"/classes/ro/voost/blehop/*.class
 "$tools/aapt2" link -I "$platform" --manifest AndroidManifest.xml -o "$work/base.apk"
-(cd "$work" && zip -q base.apk classes.dex)
+# Use the same ZIP epoch as aapt2. No timestamp from the local build host.
+(cd "$work" && touch -t 198001010000 classes.dex && zip -Xq base.apk classes.dex)
 "$tools/zipalign" -f 4 "$work/base.apk" "$work/aligned.apk"
 mv "$work/aligned.apk" build/ble-hop-unsigned.apk
 sha256sum build/ble-hop-unsigned.apk

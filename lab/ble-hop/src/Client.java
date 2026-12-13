@@ -18,12 +18,14 @@ final class Client extends Ble implements Trial.Wire {
     private BluetoothGattDescriptor subscription;
     private boolean discovering, registered;
     String priority = "implicit", requested = "nu";
-    int scanRssi = 127;
+    String scanRssi = "NA";
+    private int sampleRound;
 
     Client(Main main, BluetoothAdapter adapter, boolean high, int preference) {
         super(main, adapter);
         this.high = high;
         this.preference = preference;
+        if (high) priority = "necerută";
     }
 
     void start() {
@@ -43,7 +45,8 @@ final class Client extends Ble implements Trial.Wire {
             post(() -> {
                 if (scanner == null || (Build.VERSION.SDK_INT >= 26 && !result.isConnectable())) return;
                 stopScan();
-                scanRssi = result.getRssi();
+                int dbm = result.getRssi();
+                if (dbm >= -127 && dbm <= 20) scanRssi = Integer.toString(dbm);
                 events.note("anunț=găsit rssi_scan=" + scanRssi);
                 // Old controllers benefit from a gap between stopping the scan and connecting.
                 handler.postDelayed(() -> run(() -> {
@@ -95,15 +98,7 @@ final class Client extends Ble implements Trial.Wire {
                     events.fail("capabilități_" + status);
                     return;
                 }
-                if (high) priority = g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
-                        ? "cerută" : "refuzată";
-                if (preference != 0) {
-                    requested = "indisponibil";
-                    if (Build.VERSION.SDK_INT >= 26 && (capabilities(adapter) & value[0] & preference) != 0) {
-                        g.setPreferredPhy(preference, preference, BluetoothDevice.PHY_OPTION_NO_PREFERRED);
-                        requested = "cerut";
-                    }
-                }
+                configure(g, value[0]);
                 events.note("releu_mask=" + (value[0] & 7) + " prioritate=" + priority + " preferință=" + requested);
                 subscription = notify.getDescriptor(CCCD);
                 byte[] enable = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE;
@@ -118,6 +113,7 @@ final class Client extends Ble implements Trial.Wire {
                 if (g != link || d != subscription || registered) return;
                 if (status != 0) { events.fail("abonare_" + status); return; }
                 registered = true;
+                write.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
                 writePart(channel.registration());
             });
         }
@@ -129,7 +125,7 @@ final class Client extends Ble implements Trial.Wire {
                 boolean opening = !channel.ready();
                 writePart(channel.written());
                 if (opening) {
-                    if (Build.VERSION.SDK_INT >= 26) g.readPhy();
+                    readPhy();
                     events.ready();
                 }
             });
@@ -156,14 +152,42 @@ final class Client extends Ble implements Trial.Wire {
             post(() -> { if (g == link) measured("actualizare", tx, rx, status); });
         }
         @Override public void onReadRemoteRssi(BluetoothGatt g, int rssi, int status) {
-            post(() -> { if (g == link && status == 0 && rssi >= -127 && rssi <= 20) events.note("rssi_legătură=" + rssi); });
+            post(() -> {
+                if (g == link && status == 0 && rssi >= -127 && rssi <= 20)
+                    events.note("rssi_legătură=" + rssi + " round=" + sampleRound);
+            });
         }
     };
 
-    void sample() {
+    private void configure(BluetoothGatt g, int remote) {
+        if (high) {
+            try {
+                priority = g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+                        ? "cerută" : "refuzată";
+            } catch (RuntimeException unavailable) { priority = "eroare"; }
+        }
+        if (preference == 0) return;
+        requested = "indisponibil";
+        if (Build.VERSION.SDK_INT < 26 || (capabilities(adapter) & remote & preference) == 0) return;
+        try {
+            g.setPreferredPhy(preference, preference, BluetoothDevice.PHY_OPTION_NO_PREFERRED);
+            requested = "cerut";
+        } catch (RuntimeException unavailable) { requested = "eroare"; }
+    }
+
+    private void readPhy() {
+        if (Build.VERSION.SDK_INT < 26) return;
+        try { link.readPhy(); }
+        catch (RuntimeException unavailable) { events.note("phy=indisponibil"); }
+    }
+
+    void sample(int round) {
         if (closed || channel.busy()) return;
-        if (Build.VERSION.SDK_INT >= 26) link.readPhy();
-        link.readRemoteRssi();
+        readPhy();
+        try {
+            if (link.readRemoteRssi()) sampleRound = round;
+            else events.note("rssi_legătură=NA");
+        } catch (RuntimeException unavailable) { events.note("rssi_legătură=NA"); }
     }
 
     @Override public void send(int from, int slot, byte[] packet) {

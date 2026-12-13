@@ -110,7 +110,10 @@ final class Relay extends Ble {
                     if (closed) return;
                     if (copy.length == 2) {
                         events.note("releu=legat");
-                        if (Build.VERSION.SDK_INT >= 26) server.readPhy(d);
+                        if (Build.VERSION.SDK_INT >= 26) {
+                            try { server.readPhy(d); }
+                            catch (RuntimeException unavailable) { events.note("phy=indisponibil"); }
+                        }
                     }
                     if (frame == null) return;
                     packets++;

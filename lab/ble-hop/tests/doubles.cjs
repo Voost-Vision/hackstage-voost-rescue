@@ -1,0 +1,159 @@
+"use strict";
+
+// Reuse the project's in-memory Android radio and clock, in a temporary
+// directory only. Add the public APIs exercised by this particular APK.
+const { readFileSync, writeFileSync, copyFileSync } = require("node:fs");
+const { join } = require("node:path");
+const dir = process.argv[2];
+const topology = join(__dirname, "../../../chain/tests/topology");
+require(join(topology, "android.cjs"))(dir);
+const file = name => join(dir, name + ".java");
+for (const name of ["BluetoothDevice", "BluetoothGatt", "BluetoothGattServer", "Handler", "Looper", "Context"])
+  copyFileSync(join(topology, "radio", name + ".java"), file(name));
+
+function replace(name, needle, replacement) {
+  const data = readFileSync(file(name), "utf8");
+  if (!data.includes(needle)) throw Error("Contract schimbat în " + name);
+  writeFileSync(file(name), data.replace(needle, replacement));
+}
+function methods(name, body) {
+  const needle = "class " + name + " {";
+  replace(name, needle, needle + "\n" + body + "\n");
+}
+function source(pkg, name, body) {
+  writeFileSync(file(name), `package android.${pkg};
+import android.os.*;
+import android.content.*;
+import java.util.*;
+public class ${name} ${body}\n`);
+}
+
+methods("BluetoothDevice", `public static final int PHY_OPTION_NO_PREFERRED = 0;`);
+replace("BluetoothDevice", "System.out.println(name + \" \" + message);", "");
+methods("BluetoothAdapter", `
+    public boolean isMultipleAdvertisementSupported() { return true; }
+    public boolean isOffloadedFilteringSupported() { return true; }
+    public boolean isOffloadedScanBatchingSupported() { return true; }
+    public boolean isLe2MPhySupported() { assert Build.VERSION.SDK_INT >= 26; return true; }
+    public boolean isLeCodedPhySupported() { assert Build.VERSION.SDK_INT >= 26; return true; }
+    public boolean isLeExtendedAdvertisingSupported() { assert Build.VERSION.SDK_INT >= 26; return true; }
+    public boolean isLePeriodicAdvertisingSupported() { assert Build.VERSION.SDK_INT >= 26; return false; }
+`);
+methods("BluetoothGattCallback", `
+    public void onCharacteristicRead(BluetoothGatt g, BluetoothGattCharacteristic c, int status) {}
+    public void onCharacteristicRead(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] bytes, int status) {}
+    public void onPhyRead(BluetoothGatt g, int tx, int rx, int status) {}
+    public void onPhyUpdate(BluetoothGatt g, int tx, int rx, int status) {}
+`);
+methods("BluetoothGattServerCallback", `
+    public void onPhyRead(BluetoothDevice d, int tx, int rx, int status) {}
+    public void onPhyUpdate(BluetoothDevice d, int tx, int rx, int status) {}
+`);
+methods("BluetoothGattCharacteristic", "public static final int PROPERTY_READ = 2, PERMISSION_READ = 1;");
+methods("BluetoothGattServer", `
+    public void readPhy(BluetoothDevice d) {
+        assert android.os.Build.VERSION.SDK_INT >= 26;
+        host.callbacks.post(() -> callback.onPhyRead(d, 1, 1, 0));
+    }
+`);
+replace("BluetoothGattServer", "respond(id, status)", "respond(id, status, data)");
+replace("BluetoothGatt", "boolean respond(int id, int status) {",
+  "boolean respond(int id, int status, byte[] data) { reply = data;");
+methods("BluetoothGatt", `
+    public static final int CONNECTION_PRIORITY_HIGH = 1;
+    public static int priority, preference, notifies, writes, dropAfter = -1;
+    public static boolean refuse;
+    private byte[] reply;
+    public boolean readCharacteristic(BluetoothGattCharacteristic c) {
+        int id = begin(status -> {
+            if (Build.VERSION.SDK_INT >= 33) callback.onCharacteristicRead(this, c, reply, status);
+            else { c.setValue(reply); callback.onCharacteristicRead(this, c, status); }
+        });
+        server.host.callbacks.postDelayed(() -> server.callback.onCharacteristicReadRequest(
+            client, id, 0, server.service.getCharacteristic(c.getUuid())), 1);
+        return true;
+    }
+    public void readPhy() {
+        assert Build.VERSION.SDK_INT >= 26;
+        worker.post(() -> callback.onPhyRead(this, 1, 1, 0));
+    }
+    public void setPreferredPhy(int tx, int rx, int options) {
+        assert Build.VERSION.SDK_INT >= 26 && tx == rx && options == 0;
+        preference = tx;
+    }
+    public boolean requestConnectionPriority(int value) {
+        assert value == CONNECTION_PRIORITY_HIGH;
+        priority++;
+        return !refuse;
+    }
+`);
+replace("BluetoothGatt", "if (type != BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)",
+  "if (value.length == 18) writes++; if (type != BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)");
+replace("BluetoothGatt", "if (Build.VERSION.SDK_INT >= 33) callback.onCharacteristicChanged",
+  "if (++notifies > dropAfter && dropAfter >= 0) return; if (Build.VERSION.SDK_INT >= 33) callback.onCharacteristicChanged");
+replace("Manifest", 'BLUETOOTH_CONNECT = "connect"', 'BLUETOOTH_CONNECT = "connect", BLUETOOTH_ADVERTISE = "adv"');
+methods("Intent", `
+    private final Map<String,Object> fields = new HashMap<>();
+    public Intent() {}
+    public Intent putExtra(String key, Object value) { fields.put(key, value); return this; }
+    public String getStringExtra(String key) { return (String)fields.get(key); }
+    public int getIntExtra(String key, int fallback) { return (Integer)fields.getOrDefault(key, fallback); }
+    public boolean getBooleanExtra(String key, boolean fallback) { return (Boolean)fields.getOrDefault(key, fallback); }
+`);
+source("os", "Bundle", "{}");
+source("util", "Base64", `{
+    public static final int NO_WRAP = 2;
+    public static String encodeToString(byte[] data, int flags) { return java.util.Base64.getEncoder().encodeToString(data); }
+    public static byte[] decode(String data, int flags) { return java.util.Base64.getDecoder().decode(data); }
+}`);
+source("util", "Log", `{
+    public static final List<String> lines = new ArrayList<>();
+    public static void i(String tag, String line) {
+        assert tag.equals("VoostHop");
+        assert !line.matches(".*([A-Za-z0-9+/]{32}|([0-9a-fA-F]{2}:){5}|[0-9]{12}).*");
+        lines.add(line);
+    }
+}`);
+source("graphics", "Color", "{ public static int rgb(int r, int g, int b) { return 0; } }");
+source("view", "WindowManager", `{
+    public static class LayoutParams { public static final int FLAG_KEEP_SCREEN_ON = 1; }
+    public void addFlags(int flags) {}
+    public void clearFlags(int flags) {}
+}`);
+source("app", "Activity", `extends Context {
+    public void onCreate(Bundle b) {}
+    protected void onNewIntent(Intent i) {}
+    protected void onStop() {}
+    public void onRequestPermissionsResult(int n, String[] p, int[] r) {}
+    public void requestPermissions(String[] p, int n) { throw new AssertionError(); }
+    public void setContentView(Object v) {}
+    public Activity getResources() { return this; }
+    public Activity getDisplayMetrics() { return this; }
+    public float density = 1;
+    public android.view.WindowManager getWindow() { return new android.view.WindowManager(); }
+    public Looper getMainLooper() { return hardware.main; }
+    public Intent getIntent() { return new Intent(); }
+}`);
+source("widget", "TextView", `{
+    public TextView(Context c) {}
+    private String text = "";
+    public void setText(String s) { text = s; }
+    public String getText() { return text; }
+    public void setTextSize(int n) {}
+    public void setTextColor(int n) {}
+    public void setPadding(int a, int b, int c, int d) {}
+    public void setTextIsSelectable(boolean v) {}
+}`);
+source("widget", "Button", `extends TextView {
+    public Button(Context c) { super(c); }
+    public void setAllCaps(boolean v) {}
+    public void setOnClickListener(java.util.function.Consumer<Button> click) {}
+}`);
+source("widget", "LinearLayout", `{
+    public static final int VERTICAL = 1;
+    public LinearLayout(Context c) {}
+    public void setPadding(int a, int b, int c, int d) {}
+    public void setOrientation(int n) {}
+    public void addView(Object view) {}
+}`);
+source("widget", "ScrollView", "extends LinearLayout { public ScrollView(Context c) { super(c); } }");

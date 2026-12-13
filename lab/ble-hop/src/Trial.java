@@ -117,7 +117,8 @@ final class Trial {
 
     String summary() {
         long last = Math.max(slots[0].receipt, slots[1].receipt);
-        return " cases=" + cases() + " sent_ms=" + sent
+        return " cases=" + cases() + " selected=" + (selected < 0 ? "-" : selected == 0 ? "A" : "B")
+                + " sent_ms=" + sent
                 + " deskA_ms=" + slots[0].desk + " deskB_ms=" + slots[1].desk
                 + " receiptA_ms=" + slots[0].receipt + " receiptB_ms=" + slots[1].receipt
                 + " action_ms=" + action + " reaction_ms=" + (action < 0 ? -1 : action - last)
