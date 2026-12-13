@@ -51,7 +51,7 @@ def exchanges(path, node):
                     waiting = False
                 continue
             elif event in ("disconnect", "release", "status", "connect", "scan", "found",
-                           "discover", "subscribe", "register", "error"):
+                           "discover", "phy", "subscribe", "register", "error"):
                 if side == "out":
                     announced = False
                 elif side == "in":
