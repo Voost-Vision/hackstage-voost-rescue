@@ -251,7 +251,7 @@ function checkHealthy(t, profile, chosen, taken, events, arrivals, replies) {
     for (let at = 49600; at < 120000; at += 15000) expected.push([at, selected, "scan"]);
     assert.deepEqual(trace, expected);
   } else {
-    const limit = Number(process.env.RESUME_MAX_SWITCHES ?? 8);
+    const limit = Number(process.env.RESUME_MAX_SWITCHES ?? 1);
     assert.ok(Number.isInteger(limit) && limit >= 1 && limit <= 8, "RESUME_MAX_SWITCHES trebuie să fie între 1 și 8");
     let peer = "L", scan = 0, renewed = false;
     for (let i = 0; i < trace.length;) {

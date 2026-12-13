@@ -92,16 +92,17 @@ bash chain/tests/central-resume/run.sh --test-name-pattern='geo healthy'
 RESUME_MAX_SWITCHES=1 bash chain/tests/central-resume/run.sh --test-name-pattern='geo healthy .* · (legacy|proof)$'
 ```
 
-Prima comandă a trecut 16/16 cu proba `eeb0a14`. Suita completă a trecut 132/132. Plafonul implicit de opt schimbări corespunde oscilației observate pe `462cf1a`. A doua comandă impune o singură schimbare. Pe același produs eșuează toate cele patru `legacy` și trec toate cele patru `proof`. Variabila acceptă numai întregi de la 1 la 8. În `legacy` și `proof` cerem prima încercare prin R la 36,1 s. În `proof` cerem și răspunsul autentificat al terminalului Mesh prin R.
+Limita implicită este **o singură schimbare** după preluare. A doua comandă izolează `legacy` și `proof` și face limita explicită. Ambele variante cer trecerea la R la 36,1 s. În `proof` cerem și răspunsul autentificat al terminalului Mesh prin R. Închiderea comandată după dovadă apare separat în diagnostic.
 
-Pentru a compara cele două versiuni de client, `--client-ref` compilează împreună `Central.java` și `RelayChoice.java` din același commit Git local. Terminalele Mesh, releele și proba rămân cele din copia de lucru. Folosește o copie care conține cele două commituri în istoricul local.
+Pentru a compara cele două versiuni de client, `--client-ref` compilează împreună `Central.java` și `RelayChoice.java` din același commit Git local. Terminalele Mesh, releele și proba rămân cele din copia de lucru. Folosește o copie care conține cele două commituri în istoricul local. Variabila `RESUME_MAX_SWITCHES` acceptă numai întregi de la 1 la 8. Folosim 8 doar pentru a reproduce măsurătoarea istorică.
 
 ```bash
 RESUME_MAX_SWITCHES=8 bash chain/tests/central-resume/run.sh --client-ref 462cf1a --test-name-pattern='geo healthy'
-RESUME_MAX_SWITCHES=1 bash chain/tests/central-resume/run.sh --client-ref 7cdd9aa --test-name-pattern='geo healthy'
+bash chain/tests/central-resume/run.sh --client-ref 462cf1a --test-name-pattern='geo healthy .* · (legacy|proof)$'
+bash chain/tests/central-resume/run.sh --client-ref 7cdd9aa --test-name-pattern='geo healthy'
 ```
 
-În cele patru runde `legacy` cu `7cdd9aa`, telefonul trece o singură dată de la L la R, la 36,1 s. La 49,6 s se reabonează pe R. Până la termen nu mai pierde legătura. În `proof`, poziția ajunge la 36,2 s și telefonul primește dovada la 37,7 s cu ambele versiuni ale clientului.
+Prima comandă trece 16/16 cu limita istorică. Pe `462cf1a` și cu acel plafon, suita completă din `eeb0a14` a trecut 132/132. A doua comandă trebuie să eșueze pe același client la limita implicită. Eșuează exact cele patru `legacy` cu opt schimbări și trec cele patru `proof`. A treia trece 16/16. În cele patru runde `legacy` cu `7cdd9aa`, telefonul trece o singură dată de la L la R, la 36,1 s. La 49,6 s se reabonează pe R. Până la termen nu mai pierde legătura. În `proof`, poziția ajunge la 36,2 s și telefonul primește dovada la 37,7 s cu ambele versiuni ale clientului.
 
 **Limite.** Stația veche este simulată prin ignorarea completării înainte de `Desk.receive`. În `proof` schimbăm doar livrarea punctului, pe aceeași stație. Ceasul de scenariu, gazda, furnizarea poziției, permisiunea continuă în prim-plan și radioul sunt simulate. Raportăm evenimentele la capătul pasului de 100 ms. Gazda încearcă periodic și la `ready`. Nu modelăm toate apelurile imediate din WebView, un telefon fizic sau consumul bateriei.
 
