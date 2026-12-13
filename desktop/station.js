@@ -4,6 +4,11 @@ globalThis.Station = (() => {
   const key = "voost.desktop.v1";
 
   function validLocation(c) {
+    if (c.lateGeo != null) {
+      const fix = c.lateGeo;
+      return c.place === null && c.point === null && c.geo === null && Mesh.validGeo(fix) &&
+        Number.isInteger(fix.ageMs) && Number.isInteger(fix.delayMs) && fix.delayMs >= 0 && fix.delayMs <= 30000;
+    }
     if (c.place !== null) return Number.isInteger(c.place) && !!Mesh.places[c.place];
     if (c.point !== null) return false;
     return c.geo === null || Mesh.validGeo(c.geo);

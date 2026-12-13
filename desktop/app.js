@@ -18,6 +18,7 @@
   const filters = [...document.querySelectorAll(".filters button")];
   const phones = [];
   let station, relay, simulator, releaseLock, interval;
+  let displayed = [], confirming = null;
   let filter = "all";
   let blocked = false;
 
@@ -73,24 +74,41 @@
     byId("approve").className = danger ? "danger" : "primary";
     dialog.returnValue = "";
     dialog.onclose = () => {
+      confirming = null;
       if (dialog.returnValue === "yes") action();
     };
     dialog.showModal();
   }
 
+  function locationText(c) {
+    if (c.place !== null) return [Mesh.places[c.place], c.point && Mesh.locationLabel(c)].filter(Boolean).join(" · ");
+    return c.geo || c.lateGeo ? Mesh.locationLabel(c) : "";
+  }
+
+  function showLocation(item, c) {
+    const place = item.querySelector(".place");
+    const label = locationText(c);
+    place.hidden = !label;
+    place.querySelector("span").textContent = label;
+  }
+
+  function takeDescription(c) {
+    return [Mesh.reasons[c.reason], locationText(c), date.format(c.received)].filter(Boolean).join(" · ") +
+      "\n\nÎți asumi acest caz. Telefonul poate afla preluarea la următoarea cerere prin releu.";
+  }
+
   function take(c, index) {
     const title = "Preiei cazul " + number(index) + " de la telefonul " + letter(c.slot) + "?";
-    const details = [Mesh.reasons[c.reason], c.place === null ? "SOS" : Mesh.places[c.place], Mesh.locationLabel(c), date.format(c.received)].join(" · ");
-    ask(title, details + "\n\nÎți asumi acest caz. Telefonul poate afla preluarea la următoarea cerere prin releu.",
-      "Confirmă preluarea", () => {
-        if (blocked) return;
-        try {
-          if (!station.take(c.id, c.slot)) return;
-          render();
-          byId("notice").textContent = `Ai preluat cazul ${number(index)}. Verifică pe telefonul ${letter(c.slot)} dacă a ajuns confirmarea.`;
-          byId("notice").focus();
-        } catch { failed(); }
-      });
+    confirming = index;
+    ask(title, takeDescription(c), "Confirmă preluarea", () => {
+      if (blocked) return;
+      try {
+        if (!station.take(c.id, c.slot)) return;
+        render();
+        byId("notice").textContent = `Ai preluat cazul ${number(index)}. Verifică pe telefonul ${letter(c.slot)} dacă a ajuns confirmarea.`;
+        byId("notice").focus();
+      } catch { failed(); }
+    });
   }
 
   function updateClock() {
@@ -103,7 +121,8 @@
   }
 
   function render() {
-    const cases = station.cases.map((c, i) => ({ c, i }));
+    displayed = station.cases;
+    const cases = displayed.map((c, i) => ({ c, i }));
     const pending = cases.filter(({ c }) => c.taken === null);
     const taken = cases.filter(({ c }) => c.taken !== null).sort((a, b) => b.c.taken - a.c.taken);
     const groups = { all: [...pending, ...taken], pending, taken };
@@ -133,12 +152,12 @@
       item.querySelector(".phone-label").textContent = phone;
       item.querySelector(".state").textContent = done ? "Preluat" : "În așteptare";
       item.querySelector("h3").textContent = Mesh.reasons[c.reason];
-      item.querySelector(".place span").textContent = c.place === null ? Mesh.locationLabel(c) : Mesh.places[c.place] + " · " + Mesh.locationLabel(c);
+      showLocation(item, c);
       const button = item.querySelector("button");
       button.hidden = done;
       button.dataset.case = i;
       button.setAttribute("aria-label", `Preia cazul ${number(i)}, ${phone}`);
-      button.onclick = () => take(c, i);
+      button.onclick = () => take(station.cases[i], i);
       const [received, taken] = item.querySelectorAll("time");
       received.textContent = date.format(c.received);
       taken.textContent = done ? date.format(c.taken) : "—";
@@ -153,14 +172,26 @@
 
   async function receive(slot, packet) {
     if (blocked) return null;
-    const count = station.cases.length;
     try {
       const reply = await station.receive(slot, packet);
       if (blocked) return null;
-      if (station.cases.length > count) {
+      const cases = station.cases;
+      if (cases === displayed) return reply;
+      if (confirming !== null && displayed[confirming] !== cases[confirming]) {
+        byId("description").textContent = takeDescription(cases[confirming]);
+      }
+      if (cases.length > displayed.length) {
+        const index = cases.length - 1;
         render();
-        byId("notice").textContent = `Alertă nouă ${number(count)} de la telefonul ${letter(slot)}.` +
+        byId("notice").textContent = `Alertă nouă ${number(index)} de la telefonul ${letter(cases[index].slot)}.` +
           (filter === "taken" ? " Alege „În așteptare” pentru a o vedea." : "");
+      } else {
+        // Completarea nu schimbă ordinea, filtrul sau butonul apăsat.
+        for (const item of byId("cases").children) {
+          const i = item.querySelector("button").dataset.case;
+          if (cases[i] !== displayed[i]) showLocation(item, cases[i]);
+        }
+        displayed = cases;
       }
       return reply;
     } catch {
