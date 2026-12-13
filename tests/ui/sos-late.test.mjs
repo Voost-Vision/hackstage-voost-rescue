@@ -79,14 +79,23 @@ async function until(page, condition) {
 const read = page => page.evaluate(() => trace);
 const state = page => page.evaluate(() => snapshot());
 const phase = page => page.evaluate(() => document.getElementById("orbitTitle").innerText);
-const status = page => page.evaluate(() => document.getElementById("lateStatus").innerText);
-const receipt = page => page.evaluate(() => document.getElementById("fixReceipt").innerText);
+async function checkCard(page, pending = false) {
+  const view = await page.evaluate(() => {
+    const card = document.querySelector(".orbit-view");
+    const control = card.querySelector("#fixStop");
+    const log = document.querySelector("#trialLog details");
+    return [control.hidden, card.innerText.match(/[^\n]*(?:locați|localiz|poziți)[^\n]*/gi) || [],
+      !!card.querySelector("#fixReceipt,#lateStatus,.fix-receipt"), log.open];
+  });
+  assert.deepEqual(view, [!pending, pending ? ["Oprește localizarea"] : [], false, false]);
+}
+
 const connect = page => page.evaluate(() => meshLink(1 << trace.role, 0, "ready"));
 const deliver = (page, reply) => page.evaluate(data => meshFrame(trace.role, trace.role, data, "ble"), reply);
 const ready = page => page.evaluate(() => { notify("ready"); notify("ready"); });
 
 async function send(page) {
-  await page.click("#alternative");
+  await page.enter("#sos");
   await page.click("#orbitSubmit");
   await until(page, () => !!trace.activity.length);
   await connect(page);
@@ -116,14 +125,13 @@ for (const chosen of [0, 1]) test("Un singur meshLink, prima confirmare este pre
     assert.deepEqual(events, ["begin", "take", "on", "follow"]);
     assert.ok(Number.isInteger(gesture[1]) && gesture[1] > 0);
     assert.deepEqual(gesture.slice(0, 7), [slot, gesture[1], "click", true, "orbitSubmit", "1", true]);
-    assert.match(await status(phone), /Caut locația.*30 s/);
-    assert.equal(await receipt(phone), "Locație neconfirmată");
+    await checkCard(phone, true);
     replies.push(await forward(desk, slot, base[slot]));
   }
   assert.deepEqual(await desk.evaluate(() => Array.from(document.querySelectorAll(".location-text"), el => el.innerText)), ["", ""]);
   await deliver(other, replies[1 - chosen]);
   await other.evaluate(() => notify("denied"));
-  assert.match(await status(other), /Acces refuzat/);
+  await checkCard(other);
   if (chosen) {
     await ready(selected);
     await until(selected, () => snapshot().lateGeoReady != null);
@@ -146,8 +154,8 @@ for (const chosen of [0, 1]) test("Un singur meshLink, prima confirmare este pre
   const supplements = async () => (await read(selected)).frames.map(f => f[2]).filter(p => p !== base[chosen]);
   const frames = await supplements();
   assert.equal(frames.length, 1);
-  assert.equal(await receipt(selected), "Locație neconfirmată");
-  assert.match(await status(selected), /Poziție după SOS pregătită/);
+  await checkCard(selected, true);
+  assert.equal((await state(selected)).lateGeoConfirmed, undefined);
   await deliver(selected, taken);
   await deliver(selected, replies[chosen]);
   assert.deepEqual(await supplements(), frames);
@@ -159,11 +167,11 @@ for (const chosen of [0, 1]) test("Un singur meshLink, prima confirmare este pre
   assert.doesNotMatch(cards[1 - chosen], /Poziție|locație|Preluat la/);
   await deliver(other, proof);
   assert.equal(await phase(other), "Alertă primită");
-  assert.match(await status(other), /Acces refuzat/);
+  await checkCard(other);
   await deliver(selected, proof);
   assert.equal(await phase(selected), "Alertă preluată");
-  assert.equal(await receipt(selected), "Locație confirmată");
-  assert.equal(await status(selected), "Dispeceratul a primit punctul după SOS.");
+  assert.ok((await state(selected)).lateGeoConfirmed);
+  await checkCard(selected);
   assert.deepEqual((await read(selected)).activity.at(-1), [chosen, false, 0]);
   await selected.evaluate(() => { notify("ready"); tick(); });
   assert.equal((await read(selected)).events.filter(x => x === "late").length, 1);
@@ -172,16 +180,22 @@ for (const chosen of [0, 1]) test("Un singur meshLink, prima confirmare este pre
   for (const value of [sample.lat, sample.lon, frames[0]]) assert.ok(!contents.includes(value));
   await selected.reload();
   assert.equal(await phase(selected), "Alertă preluată");
-  assert.equal(await receipt(selected), "Locație confirmată");
-  assert.equal(await status(selected), "Dispeceratul a primit punctul după SOS.");
-  assert.equal(await selected.evaluate(() => document.querySelector(".fix-receipt").dataset.confirmed), "true");
+  assert.ok((await state(selected)).lateGeoConfirmed);
+  await checkCard(selected);
   assert.deepEqual((await read(selected)).events, []);
+  await selected.click("#trialLog summary");
+  await until(selected, () => !!document.querySelector("#trialLog article"));
+  const log = await selected.evaluate(() => document.querySelector("#trialLog article").innerText);
+  assert.match(log, /Poziție după SOS · pregătită pe telefon/);
+  assert.match(log, /Poziție după SOS · confirmată de dispecerat/);
+  assert.doesNotMatch(log, /44\.43565|26\.10255/);
+  await selected.click("#trialLog summary");
   await selected.click("#nextTrial");
   assert.deepEqual(await selected.evaluate(() => {
     notify("ready");
-    return [document.querySelector("#sos").dataset.sosFix, document.querySelector("#fixMode").innerText,
+    return [document.querySelector("#sos").dataset.sosFix, document.querySelector("#sos strong").innerText,
       SosFix.lastOutcome(), trace.events.filter(x => x === "late").length];
-  }), ["1", "cu locație", null, 0]);
+  }), ["1", "SOS", null, 0]);
 });
 
 test("Gest de 2 s fără pregătire prealabilă, punct inițial și nicio completare", async t => {
@@ -198,29 +212,40 @@ test("Gest de 2 s fără pregătire prealabilă, punct inițial și nicio comple
   await ready(page);
   const {events, frames} = await read(page);
   assert.deepEqual(events, ["begin", "take", "cancel", "on"]);
-  assert.deepEqual(await page.evaluate(() => [document.querySelector("#fixReceipt").innerText,
-    document.querySelector("#fixStop").hidden, SosFix.lastOutcome()]), ["Locație inclusă la SOS", true, "included"]);
+  await checkCard(page);
+  assert.equal(await page.evaluate(() => SosFix.lastOutcome()), "included");
   const desk = new Mesh.Desk(codes);
   assert.ok(await desk.receive(1, frames[0][2]));
   assert.equal(desk.state[0].geo.lat, sample.lat);
   assert.equal((await state(page)).geo, null);
 });
 
-test("Fără locație și fără cereri, inclusiv la confirmarea în doi pași", async t => {
+test("Un singur buton SOS. Enter deschide confirmarea, Renunță nu cere poziția.", async t => {
   const page = await open(t);
-  await page.click("#fixChoice");
-  await page.click("#alternative");
+  assert.deepEqual(await page.evaluate(() => {
+    const card = document.querySelector(".orbit-view");
+    const button = card.querySelector("#sos");
+    return [Array.from(card.querySelectorAll("button")).filter(b => b.offsetHeight).map(b => b.id),
+      button.querySelector("strong").innerText, button.getAttribute("aria-haspopup"), button.getAttribute("aria-controls"),
+      card.querySelectorAll("#alternative,#fixMode,#fixToggle,#fixChoice,#fixStatus,#fixPrivacy,.share-fix").length,
+      /locați|localiz|poziți/i.test(card.textContent)];
+  }), [["sos"], "SOS", "dialog", "orbitSheet", 0, false]);
+  await page.enter("#sos");
   assert.deepEqual(await page.evaluate(() => {
     document.querySelector("#orbitSubmit").click();
-    return [document.querySelector("#fixMode").innerText, document.querySelector("#orbitSubmit").innerText,
-      document.querySelectorAll("[data-sos-fix]").length, document.querySelector("#orbitSheet").open, trace.events];
-  }), ["fără locație", "Trimite SOS fără locație", 0, true, []]);
-  await page.click("#orbitSubmit");
+    return [document.querySelector("#orbitSubmit").innerText, document.activeElement.id,
+      document.querySelectorAll('[data-sos-fix="1"]').length, document.querySelector("#orbitSheet").open, trace.events];
+  }), ["Trimite SOS", "orbitCancel", 2, true, []]);
+  await page.enter("#orbitCancel");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "sos");
+  assert.deepEqual((await read(page)).events, []);
+  await page.enter("#sos");
+  await page.enter("#orbitSubmit");
   await until(page, () => !!trace.activity.length);
-  await connect(page);
-  assert.deepEqual((await read(page)).events, ["on"]);
-  assert.equal(await page.evaluate(() => SosFix.lastOutcome()), "off");
-  assert.equal((await state(page)).geo, null);
+  assert.deepEqual((await read(page)).events, ["begin", "take", "on", "follow"]);
+  await page.evaluate(() => notify("denied"));
+  await checkCard(page);
+  assert.equal(await phase(page), "Aștept confirmarea");
 });
 
 test("În așteptarea permisiunii SOS circulă. Oprirea localizării păstrează alerta.", async t => {
@@ -235,7 +260,7 @@ test("În așteptarea permisiunii SOS circulă. Oprirea localizării păstrează
   });
   await deliver(page, await desk.receive(0, packet));
   assert.equal((await read(page)).checks, undefined);
-  assert.match(await status(page), /Caut locația/);
+  await checkCard(page, true);
   await page.evaluate(() => { trace.active = true; });
   await ready(page);
   await until(page, () => trace.frames.some(([, , p]) => p !== snapshot().packet));
@@ -246,20 +271,18 @@ test("În așteptarea permisiunii SOS circulă. Oprirea localizării păstrează
   assert.equal(frames.filter(([, , p]) => p !== packet).length, 1);
   assert.equal(frames.at(-1)[2], packet);
   assert.equal(activity.length, 1);
-  assert.match(await status(page), /încheiată.*neconfirmată/);
+  await checkCard(page);
   assert.equal(await phase(page), "Alertă primită");
 });
 
-test("Alunecarea și anularea păstrează pregătirea manuală. Doar gestul nou consumă punctul.", async t => {
+test("Alunecarea și anularea opresc localizarea. Doar gestul nou consumă punctul.", async t => {
   const page = await open(t);
   await page.evaluate(() => {
     const button = document.querySelector("#sos");
     button.dispatchEvent(new PointerEvent("pointerdown", {button: 0, pointerId: 1, isPrimary: true}));
-    document.querySelector("#fixToggle").click();
   });
   assert.deepEqual((await read(page)).events, []);
-  await page.click("#fixToggle");
-  await page.evaluate(() => { meshFix(0, "ready"); document.querySelector("#reason0").value = "2"; });
+  await page.evaluate(() => { document.querySelector("#reason0").value = "2"; });
   const point = await page.center("#sos");
   const tokens = [];
   for (const slide of [true, false]) {
@@ -270,11 +293,11 @@ test("Alunecarea și anularea păstrează pregătirea manuală. Doar gestul nou 
     await page.touch(slide ? "touchEnd" : "touchCancel");
     await until(page, () => trace.abandoned === trace.token);
     await ready(page);
-    assert.equal(await page.evaluate(() => document.querySelector("#fixStatus").dataset.status), "ready");
+    assert.equal(await page.evaluate(() => document.querySelector("#orbitSheet").open), false);
   }
-  await page.click("#alternative");
+  await page.enter("#sos");
   await page.click("#orbitCancel");
-  assert.deepEqual((await read(page)).events, ["prepare", "begin", "abandon", "begin", "abandon"]);
+  assert.deepEqual((await read(page)).events, ["begin", "abandon", "begin", "abandon"]);
   await page.evaluate(() => { trace.raw = JSON.stringify(trace.point); });
   await send(page);
   assert.equal(new Set([...tokens, (await read(page)).token]).size, 3);
@@ -282,19 +305,18 @@ test("Alunecarea și anularea păstrează pregătirea manuală. Doar gestul nou 
     [2, true, "included"]);
 });
 
-test("Pregătirea expirată în timpul apăsării nu anulează noul gest", async t => {
+test("O atingere scurtă abandonează gestul. Chiar la refuz din gest, SOS pornește după 2 s.", async t => {
   const page = await open(t);
-  await page.click("#fixToggle");
+  await page.click("#sos");
+  await until(page, () => !!trace.abandoned);
+  assert.equal(await page.evaluate(() => document.querySelector("#orbitSheet").open), false);
   await page.touch("touchStart", await page.center("#sos"));
-  await page.evaluate(() => {
-    const now = performance.now.bind(performance);
-    performance.now = () => now() + 120000;
-    meshFix(0, "expired");
-  });
+  await page.evaluate(() => notify("denied"));
   await until(page, () => !!trace.activity.length);
   await page.touch("touchEnd");
-  assert.deepEqual((await read(page)).events, ["prepare", "begin", "take", "on", "follow"]);
-  assert.match(await status(page), /Caut locația/);
+  assert.deepEqual((await read(page)).events, ["begin", "abandon", "begin", "cancel", "on"]);
+  assert.equal(await page.evaluate(() => SosFix.lastOutcome()), "denied");
+  await checkCard(page);
 });
 
 test("Salvarea nereușită a SOS-ului eliberează butoanele și închide mandatul", async t => {
@@ -309,13 +331,13 @@ test("Salvarea nereușită a SOS-ului eliberează butoanele și închide mandatu
       return write.call(this, key, value);
     };
   });
-  await page.click("#alternative");
+  await page.enter("#sos");
   await page.click("#orbitSubmit");
   await until(page, () => !!document.querySelector("#error").innerText);
   await ready(page);
   const old = await read(page);
   assert.deepEqual(old.events, ["begin", "take", "cancel"]);
-  assert.deepEqual(await page.evaluate(() => [SosFix.lastOutcome(), document.querySelector("#fixToggle").disabled,
+  assert.deepEqual(await page.evaluate(() => [SosFix.lastOutcome(), document.querySelector("#orbitSubmit").disabled,
     document.querySelector("#sos").disabled]), [null, false, false]);
   await send(page);
   await page.evaluate(token => {
@@ -336,7 +358,7 @@ for (const stage of ["begin", "take", "follow", "late"]) test("Excepție nativă
   const desk = new Mesh.Desk(codes);
   assert.ok(await desk.receive(0, base));
   assert.equal(desk.state[0].geo, null);
-  assert.match(await status(page), /indisponibilă/);
+  await checkCard(page);
   assert.equal(await phase(page), "Aștept confirmarea");
   assert.equal(await page.evaluate(() => document.querySelector("#fixStop").hidden), true);
 });
@@ -368,11 +390,11 @@ test("O completare poate fi repetată după pierderea răspunsului, până la te
     tick(); tick(); notify("ready");
   });
   assert.deepEqual((await read(page)).frames.slice(-2).map(f => f[2]), [base, base]);
-  assert.match(await status(page), /Timp expirat.*neconfirmată/);
+  await checkCard(page);
   assert.equal(await phase(page), "Alertă primită");
   await deliver(page, lost);
-  assert.equal(await receipt(page), "Locație confirmată");
-  assert.equal(await status(page), "Dispeceratul a primit punctul după SOS.");
+  assert.ok((await state(page)).lateGeoConfirmed);
+  await checkCard(page);
   assert.equal(await phase(page), "Alertă primită");
 });
 
@@ -382,7 +404,7 @@ test("La expirarea nativă după preluare se închide BLE chiar fără următoru
   await deliver(page, await desk.receive(0, base));
   await page.evaluate(() => { notify("expired"); notify("ready"); });
   assert.deepEqual((await read(page)).activity.at(-1), [0, false, 0]);
-  assert.match(await status(page), /Timp expirat.*Nicio poziție confirmată/);
+  await checkCard(page);
   assert.equal(await phase(page), "Alertă preluată");
 });
 
@@ -393,7 +415,7 @@ test("Redeschiderea și reluarea folosesc doar SOS-ul inițial", async t => {
   await page.reload();
   await connect(page);
   await page.evaluate(() => { tick(); tick(); });
-  assert.match(await status(page), /încheiată.*neconfirmată/);
+  await checkCard(page);
   await page.click("[data-stop]");
   await page.click("[data-resume]");
   await connect(page);
@@ -409,9 +431,8 @@ test("Redeschiderea și reluarea folosesc doar SOS-ul inițial", async t => {
   assert.deepEqual(routes, [""]);
 });
 
-test("La comutare se închide pregătirea și gestul nu traversează schimbarea de traseu", async t => {
+test("La trecerea pe IP, gestul în curs se oprește definitiv", async t => {
   const page = await open(t);
-  await page.click("#fixToggle");
   await page.touch("touchStart", await page.center("#sos"));
   await page.evaluate(() => {
     document.querySelector("#origin").value = "https://statie.invalid";
@@ -420,13 +441,13 @@ test("La comutare se închide pregătirea și gestul nu traversează schimbarea 
     notify("ready");
   });
   await page.touch("touchEnd");
-  assert.deepEqual((await read(page)).events, ["prepare", "begin", "abandon", "cancel"]);
+  assert.deepEqual((await read(page)).events, ["begin", "abandon"]);
   assert.equal(await page.evaluate(() => document.querySelector("#sos").disabled), true);
   await page.evaluate(() => meshNetwork("configured"));
   assert.equal(await page.evaluate(() => document.querySelectorAll("#fixToggle,[data-sos-fix]").length), 0);
   await send(page);
   const {events} = await read(page);
-  assert.deepEqual(events, ["prepare", "begin", "abandon", "cancel", "on"]);
+  assert.deepEqual(events, ["begin", "abandon", "on"]);
   assert.equal((await state(page)).place, 0);
 });
 
@@ -459,7 +480,7 @@ function pauseEncryption(method) {
 test("În timpul salvării inițiale, schimbarea rutei e blocată și ieșirea din prim-plan lasă numai SOS", async t => {
   const page = await open(t);
   await page.evaluate(pauseEncryption, "sendGeo");
-  await page.click("#alternative");
+  await page.enter("#sos");
   await page.click("#orbitSubmit");
   await until(page, () => !!window.release);
   await page.evaluate(() => {
@@ -475,7 +496,7 @@ test("În timpul salvării inițiale, schimbarea rutei e blocată și ieșirea d
   assert.deepEqual(events, ["begin", "take", "cancel", "on"]);
   assert.deepEqual(routes, [""]);
   assert.equal(frames[0][2], (await state(page)).packet);
-  assert.match(await status(page), /oprită/);
+  await checkCard(page);
 });
 
 for (const interruption of ["idle", "expired", "hidden", "pagehide", "native", "stop", "resume", "new", "reset"]) {
@@ -537,7 +558,7 @@ test("Un refuz nativ oprește repetarea chiar înainte de o nouă emisie", async
   const {frames} = await read(page);
   assert.equal(frames.filter(f => f[2] !== base).length, 1);
   assert.equal(frames.at(-1)[2], base);
-  assert.match(await status(page), /încheiată.*neconfirmată/);
+  await checkCard(page);
 });
 
 test("Date ulterioare invalide sau stocare plină, fără a doua citire", async t => {
@@ -556,7 +577,7 @@ test("Date ulterioare invalide sau stocare plină, fără a doua citire", async 
     }, fail);
     await until(page, () => trace.events.includes("cancel"));
     await page.evaluate(() => { notify("ready"); tick(); });
-    assert.match(await status(page), /indisponibilă/);
+    await checkCard(page);
     const {events, frames} = await read(page);
     assert.ok(frames.every(f => f[2] === base));
     assert.equal(events.filter(x => x === "late").length, 1);
@@ -564,45 +585,38 @@ test("Date ulterioare invalide sau stocare plină, fără a doua citire", async 
   }
 });
 
-for (const [width, height] of [[320, 480], [320, 568], [360, 640], [412, 892], [568, 320]]) {
-  test("Ținte stabile și acord lizibil la " + width + " × " + height, async t => {
+for (const [width, height] of [[320, 480], [320, 568], [360, 640], [412, 892], [480, 320], [568, 320]]) {
+  test("SOS, motiv, dialog și oprirea localizării la " + width + " × " + height, async t => {
     const page = await open(t, 0, width, height);
-    const targets = () => page.evaluate(() => {
+    const targets = (...ids) => page.evaluate(ids => {
       if (document.documentElement.scrollWidth > innerWidth) throw Error("Derulare laterală");
-      return ["sos", "fixPrivacy", "fixToggle", "fixChoice", "alternative"].map(id => {
+      return ids.map(id => {
         const element = document.getElementById(id);
         const box = element.getBoundingClientRect();
         if (box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight ||
-            box.height < 44 || element.scrollWidth > element.clientWidth + 1 ||
+            box.height < (id === "sos" ? 120 : 44) || element.scrollWidth > element.clientWidth + 1 ||
             !element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)))
           throw Error("Țintă inaccesibilă " + id + " " + JSON.stringify(box));
         return [box.x, box.y, box.width, box.height];
       });
-    });
-    const start = await targets();
-    assert.match(await page.evaluate(() => document.querySelector("#fixPrivacy").innerText), /un punct real.*30 s.*fundal.*dispecerat/);
-    await page.touch("touchStart", {x: start[2][0] + 20, y: start[2][1] + 20});
-    await page.touch("touchEnd");
-    await until(page, () => trace.events.includes("prepare"));
-    for (const state of ["preparing", "ready", "denied"]) {
-      await page.evaluate(state => meshFix(0, state), state);
-      assert.deepEqual(await targets(), start);
-    }
-    assert.equal(await page.evaluate(() => document.querySelectorAll("[data-sos-fix]").length), 0);
-    await page.click("#fixChoice");
-    await page.click("#fixToggle");
-    await page.click("#alternative");
-    const buttons = () => page.evaluate(() => ["orbitSubmit", "orbitCancel"].map(id => {
-      const box = document.getElementById(id).getBoundingClientRect();
-      if (box.top < 0 || box.bottom > innerHeight) throw Error("Dialog în afara ecranului");
-      return [box.x, box.y, box.width, box.height];
-    }));
-    const first = await buttons();
-    for (const state of ["ready", "preparing", "expired"]) {
-      await page.evaluate(state => meshFix(0, state), state);
-      assert.deepEqual(await buttons(), first);
-    }
+    }, ids);
+    const initial = await targets("sos", "reason0");
+    assert.equal(await page.evaluate(() => document.getElementById("orbitHold").innerText), "Ține apăsat 2 s");
+    await page.enter("#sos");
+    const buttons = await targets("orbitSubmit", "orbitCancel");
     assert.equal(await page.evaluate(() => document.activeElement.id), "orbitCancel");
+    await page.enter("#orbitCancel");
+    assert.deepEqual(await targets("sos", "reason0"), initial);
+    await page.enter("#sos");
+    assert.deepEqual(await targets("orbitSubmit", "orbitCancel"), buttons);
+    await page.enter("#orbitSubmit");
+    await until(page, () => !!trace.activity.length);
+    await targets("fixStop");
+    await page.click("#fixStop");
+    await page.evaluate(() => { notify("ready"); tick(); });
+    await checkCard(page);
+    assert.deepEqual((await read(page)).events, ["begin", "take", "on", "follow", "cancel"]);
+    assert.equal(await phase(page), "Aștept confirmarea");
   });
 }
 
@@ -619,16 +633,15 @@ test("Un răspuns sincron la follow și confirmarea primirii declanșează o sin
   const frames = (await read(page)).frames.filter(f => f[2] !== base);
   assert.equal(frames.length, 1);
   await deliver(page, await desk.receive(0, frames[0][2]));
-  assert.equal(await receipt(page), "Locație confirmată");
+  assert.ok((await state(page)).lateGeoConfirmed);
   assert.equal(await phase(page), "Alertă primită");
   assert.equal(await page.evaluate(() => document.querySelectorAll("#orbitRoute .confirmed").length), 1);
 });
 
-test("Ieșirea din prim-plan abandonează apăsarea. Gesturile simulate nu deschid dialogul de acord.", async t => {
+test("Ieșirea din prim-plan abandonează apăsarea. Gesturile simulate nu deschid dialogul de confirmare.", async t => {
   const page = await open(t);
   await page.evaluate(() => {
     document.getElementById("sos").click();
-    document.getElementById("alternative").click();
   });
   assert.equal(await page.evaluate(() => document.querySelector("#orbitSheet").open), false);
   await page.touch("touchStart", await page.center("#sos"));
@@ -643,7 +656,7 @@ test("Ieșirea din prim-plan abandonează apăsarea. Gesturile simulate nu desch
   await pause(2100);
   assert.deepEqual((await read(page)).events, ["begin", "cancel"]);
   assert.equal(await phase(page), "Ai nevoie de ajutor?");
-  await page.click("#alternative");
+  await page.enter("#sos");
   await page.evaluate(() => document.querySelector("#orbitSubmit").click());
   assert.equal(await page.evaluate(() => document.querySelector("#orbitSheet").open), true);
   assert.deepEqual((await read(page)).events, ["begin", "cancel"]);
