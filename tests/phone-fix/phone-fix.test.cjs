@@ -17,13 +17,36 @@ test("Participant Android cu servicii și WebView simulate", async t => {
   execFileSync(tool("javac"), ["--release", "8", "-encoding", "UTF-8", "-d", dir, ...android(dir),
     ...["Frame", "Radio", "MainActivity", "PhoneFix"].map(file => join(__dirname, "../../android/src", file+".java")),
     join(__dirname, "PhoneFixTest.java")]);
-  const fixes = JSON.parse(execFileSync(tool("java"), ["-ea", "-cp", dir, "ro.voost.mesh.PhoneFixTest"],
-    {encoding:"utf8"}));
-  assert.deepEqual(fixes, [{lat:10, lon:-20, accuracy:25, ageMs:30000}, null]);
-  for (const chosen of [0, 1]) {
-    await t.test("A cu poziție combinată, B fără punct, preluare doar " + "AB"[chosen],
-      () => checkExchange(chosen, fixes));
+  const run = (...args) => execFileSync(tool("java"),
+    ["-ea", "-cp", dir, "ro.voost.mesh.PhoneFixTest", ...args], {encoding:"utf8", stdio:"pipe"});
+  const scenarios = {
+    interval:"a doua poziție după doar 100 ms",
+    busy:"punct primit cu 1 ms înainte de SOS, interfață ocupată",
+    cache:"memoria Android se actualizează în timpul gestului",
+    age:"punctul expiră în timpul următoarei apăsări",
+    window:"acordul expiră în timpul următoarei apăsări",
+    single:"răspuns imediat în lipsa actualizărilor continue",
+    again:"a doua probă după pauză, anulare, retragerea permisiunii",
+    consent:"dialog la limită, răspuns întârziat după SOS fără punct"
+  };
+  for (const api of ["31", "33"]) {
+    for (const [scenario, label] of Object.entries(scenarios)) {
+      await t.test("API " + api + " · " + label, async () => {
+        const output = run(api, scenario);
+        if (scenario !== "busy") return;
+        const fixes = JSON.parse(output);
+        assert.deepEqual(fixes, [{lat:10, lon:-20, accuracy:25, ageMs:1}, null]);
+        for (const chosen of [0, 1]) await checkExchange(chosen, fixes);
+      });
+    }
   }
+  await t.test("A cu poziție combinată la 30 s, B fără punct", async t => {
+    const fixes = JSON.parse(run());
+    assert.deepEqual(fixes, [{lat:10, lon:-20, accuracy:25, ageMs:30000}, null]);
+    for (const chosen of [0, 1]) {
+      await t.test("preluare doar " + "AB"[chosen], () => checkExchange(chosen, fixes));
+    }
+  });
 });
 
 for (const chosen of [0, 1]) {

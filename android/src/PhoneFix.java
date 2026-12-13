@@ -6,24 +6,30 @@ import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.location.LocationRequest;
+import android.os.CancellationSignal;
 import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.SystemClock;
 
 import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 
-// One explicit preparation in the foreground. Android callbacks run on the UI
-// thread. The synchronous WebView read must never wait for that thread or GPS.
+// One explicit foreground preparation. Publish samples before posting UI work.
+// The synchronous WebView read never queries a provider or waits for the UI.
 final class PhoneFix {
     static final int REQUEST = 11;
     private static final long MAX_AGE_NS = 30_000_000_000L;
+    private static final long HOLD_MS = 2_000L;
+    private static final long UPDATE_MS = 500L;
+    private static final long CACHE_RETRY_MS = 900L;
     private static final long WINDOW_MS = 120_000L;
     private static final String FINE = Manifest.permission.ACCESS_FINE_LOCATION;
     private static final String COARSE = Manifest.permission.ACCESS_COARSE_LOCATION;
     private final MainActivity host;
     private final AtomicReference<Attempt> current = new AtomicReference<>();
-    private boolean resumed, requesting;
+    private volatile boolean resumed;
+    private boolean requesting;
     private Attempt waiting;
 
     PhoneFix(MainActivity host) { this.host = host; }
@@ -104,10 +110,14 @@ final class PhoneFix {
         final long deadline = SystemClock.elapsedRealtime() + WINDOW_MS;
         final Handler timer = new Handler(Looper.getMainLooper());
         final ArrayList<Point> points = new ArrayList<>();
-        final Runnable refresh = () -> update(null);
+        final ArrayList<CancellationSignal> singles = new ArrayList<>();
+        final Runnable refresh = this::refresh;
+        final Runnable retry = this::retryCache;
+        HandlerThread cacheThread;
+        Handler cacheReader;
         LocationManager manager;
         String permission;
-        String state;
+        volatile String state;
 
         Attempt(int slot) { this.slot = slot; }
 
@@ -158,73 +168,150 @@ final class PhoneFix {
                     finish(-1, "unavailable");
                     return;
                 }
-                // Start both active providers immediately. Network is cache-only.
-                boolean listening = subscribe(LocationManager.GPS_PROVIDER, 1000);
-                listening |= subscribe(LocationManager.FUSED_PROVIDER, 1000);
+                // Read existing fixes first. The provider may have a cached point
+                // even if it cannot currently deliver live updates.
+                boolean readable = readCache();
+                boolean listening = subscribe(LocationManager.FUSED_PROVIDER, UPDATE_MS);
+                listening |= subscribe(LocationManager.GPS_PROVIDER, UPDATE_MS);
                 listening |= subscribe(LocationManager.PASSIVE_PROVIDER, LocationRequest.PASSIVE_INTERVAL);
-                for (String provider : new String[]{LocationManager.GPS_PROVIDER, LocationManager.PASSIVE_PROVIDER,
-                        LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER}) {
-                    if (current.get() != this) return;
-                    Location cached;
-                    try {
-                        cached = manager.getLastKnownLocation(provider);
-                    } catch (RuntimeException unavailable) {
-                        continue;
-                    }
-                    update(cached);
-                }
-                if (!listening && !"ready".equals(state)) finish(-1, "unavailable");
+                if (!listening && !readable) finish(-1, "unavailable");
+                else refresh();
             } catch (RuntimeException unavailable) {
                 finish(-1, "unavailable");
             }
         }
 
+        boolean live() {
+            return current.get() == this && resumed && SystemClock.elapsedRealtime() < deadline;
+        }
+
         boolean subscribe(String provider, long interval) {
-            if (current.get() != this) return false;
+            if (!live()) return false;
             try {
                 if (!manager.isProviderEnabled(provider)) return false;
-                LocationRequest request = new LocationRequest.Builder(interval).setMinUpdateIntervalMillis(1000)
+            } catch (RuntimeException unavailable) {
+                return false;
+            }
+            // Ask separately for an immediate estimate and for continuing
+            // updates. Either operation can fail independently of the other.
+            boolean started = false;
+            if (interval != LocationRequest.PASSIVE_INTERVAL && live()) {
+                try {
+                    CancellationSignal signal = new CancellationSignal();
+                    LocationRequest once = new LocationRequest.Builder(0)
+                            .setQuality(FINE.equals(permission) ? LocationRequest.QUALITY_HIGH_ACCURACY
+                                    : LocationRequest.QUALITY_BALANCED_POWER_ACCURACY)
+                            .setDurationMillis(Math.min(HOLD_MS, deadline - SystemClock.elapsedRealtime())).build();
+                    manager.getCurrentLocation(provider, once, signal, Runnable::run, this::onLocationChanged);
+                    singles.add(signal);
+                    started = true;
+                } catch (RuntimeException unavailable) { /* Keep the subscription below. */ }
+            }
+            if (!live()) return started;
+            try {
+                // Do not filter out a useful second observation after a bad one.
+                LocationRequest request = new LocationRequest.Builder(interval).setMinUpdateIntervalMillis(0)
                         .setDurationMillis(deadline - SystemClock.elapsedRealtime()).build();
-                manager.requestLocationUpdates(provider, request, host.getMainExecutor(), this);
+                manager.requestLocationUpdates(provider, request, Runnable::run, this);
                 return true;
             } catch (RuntimeException unavailable) {
-                // A failed provider must not cancel the other subscriptions.
-                return false;
+                return started;
             }
         }
 
-        @Override public void onLocationChanged(Location location) { update(location); }
-
-        @Override public void onProviderDisabled(String provider) {
-            if (current.get() != this) return;
-            try {
-                if (manager.isLocationEnabled()) return;
-            } catch (RuntimeException ignored) {}
-            finish(-1, "unavailable");
+        boolean readCache() {
+            boolean readable = false, changed = false;
+            for (String provider : new String[]{LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER,
+                    LocationManager.PASSIVE_PROVIDER, LocationManager.NETWORK_PROVIDER}) {
+                if (!live()) break;
+                try {
+                    Location cached = manager.getLastKnownLocation(provider);
+                    readable = true; // An empty cache may fill without a subscription.
+                    changed |= offer(cached);
+                } catch (RuntimeException unavailable) { /* Try the other providers. */ }
+            }
+            if (changed) host.runOnUiThread(refresh);
+            return readable;
         }
 
-        void update(Location location) {
-            if (!eligible()) return;
-            long now = SystemClock.elapsedRealtimeNanos();
-            Point next = location != null && !location.isMock() && location.hasAccuracy()
-                    ? new Point(location) : null;
-            Point best;
-            synchronized (points) {
+        void retryCache() {
+            if (!live()) return;
+            if ("preparing".equals(state)) {
+                if (!granted(permission)) {
+                    finish(-1, "denied");
+                    return;
+                }
+                readCache();
+            }
+            // Neither UI congestion nor the expiry of a previous sample
+            // should defer the next read past the end of the hold.
+            if (live() && deadline - SystemClock.elapsedRealtime() > CACHE_RETRY_MS)
+                cacheReader.postDelayed(retry, CACHE_RETRY_MS);
+        }
+
+        @Override public void onLocationChanged(Location location) {
+            if (offer(location)) host.runOnUiThread(refresh);
+        }
+
+        @Override public void onProviderDisabled(String provider) {
+            host.runOnUiThread(() -> {
                 if (current.get() != this) return;
+                try {
+                    if (manager.isLocationEnabled()) return;
+                } catch (RuntimeException ignored) {}
+                finish(-1, "unavailable");
+            });
+        }
+
+        // Called from Android's delivery thread, the cache reader or setup.
+        // Never hold the points lock while calling Android services or the page.
+        boolean offer(Location location) {
+            if (!live() || location == null || location.isMock() || !location.hasAccuracy()) return false;
+            Point next = new Point(location);
+            synchronized (points) {
+                long now = SystemClock.elapsedRealtimeNanos();
+                if (!live() || !next.valid(now)) return false;
                 // Keep a less precise sample only if it can still win after an
                 // older one expires. Never retain the full Android Location.
                 points.removeIf(p -> !p.valid(now));
-                if (next != null && next.valid(now)) {
-                    for (Point p : points)
-                        if (p.time >= next.time && p.accuracy <= next.accuracy) return;
-                    points.removeIf(p -> next.time >= p.time && next.accuracy <= p.accuracy);
-                    points.add(next);
-                }
-                best = best(now);
+                for (Point p : points)
+                    if (p.time >= next.time && p.accuracy <= next.accuracy) return false;
+                points.removeIf(p -> next.time >= p.time && next.accuracy <= p.accuracy);
+                points.add(next);
+                return true;
             }
+        }
+
+        void refresh() {
+            if (!eligible()) return;
+            long newest = 0;
+            long nextCheck = deadline;
+            long now;
+            synchronized (points) {
+                now = SystemClock.elapsedRealtimeNanos();
+                points.removeIf(p -> !p.valid(now));
+                for (Point p : points) {
+                    newest = Math.max(newest, p.time);
+                    nextCheck = Math.min(nextCheck, (p.time + MAX_AGE_NS) / 1_000_000L + 1);
+                }
+            }
+            // The most precise sample may expire first. Any valid fallback
+            // covering a new two-second hold is enough to report readiness.
+            long readyUntil = Math.min(deadline, (newest + MAX_AGE_NS) / 1_000_000L) - HOLD_MS;
+            boolean ready = newest != 0 && now / 1_000_000L < readyUntil;
+            if (ready) nextCheck = Math.min(nextCheck, readyUntil);
             timer.removeCallbacks(refresh);
-            if (best != null) timer.postDelayed(refresh, (MAX_AGE_NS - (now - best.time)) / 1_000_000L + 1);
-            report(best == null ? "preparing" : "ready");
+            if (nextCheck < deadline) timer.postDelayed(refresh, nextCheck - now / 1_000_000L);
+            report(ready ? "ready" : "preparing");
+
+            // A provider can update its cache without notifying us. Retry only
+            // while looking for a point, off the UI and WebView bridge threads.
+            if (!ready && cacheReader == null && live() && deadline - SystemClock.elapsedRealtime() > CACHE_RETRY_MS) {
+                cacheThread = new HandlerThread("SOS location cache");
+                cacheThread.start();
+                cacheReader = new Handler(cacheThread.getLooper());
+                cacheReader.postDelayed(retry, CACHE_RETRY_MS);
+            }
         }
 
         Point best(long now) {
@@ -245,15 +332,20 @@ final class PhoneFix {
 
         String finish(int requested, String result) {
             if (!current.compareAndSet(this, null)) return "";
-            long now = SystemClock.elapsedRealtimeNanos();
+            long now;
             Point point;
             synchronized (points) {
-                point = requested == slot && now / 1_000_000L < deadline ? best(now) : null;
+                now = SystemClock.elapsedRealtimeNanos();
+                point = resumed && requested == slot && now / 1_000_000L < deadline ? best(now) : null;
                 points.clear();
             }
             host.runOnUiThread(() -> {
                 timer.removeCallbacksAndMessages(null);
                 if (waiting == this) waiting = null;
+                if (cacheThread != null) cacheThread.quit();
+                for (CancellationSignal signal : singles) {
+                    try { signal.cancel(); } catch (RuntimeException ignored) {}
+                }
                 if (manager != null) {
                     try { manager.removeUpdates(this); } catch (RuntimeException ignored) {}
                 }
