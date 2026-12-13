@@ -8,7 +8,7 @@ Lângă scenă, prietenului tău i se face rău. În zgomotul mulțimii, nimeni 
 
 Cu **Voost Rescue Mesh**, ții apăsat **SOS** două secunde. Telefoanele voluntarilor din mulțime pot duce alerta prin Bluetooth până la dispeceratul festivalului, fără internet. Pe telefon afli mai întâi că mesajul a ajuns, apoi că un operator a preluat cazul.
 
-**[Încearcă simularea 3D în browser](https://voost-rescue-studio.ioan-cristian427.workers.dev/festival#sos)** · [Probe pe aparate reale](#ce-am-verificat-pe-aparate-reale) · [Demonstrație offline](#încearcă-offline-într-un-minut) · **[Voost X · cod public](https://github.com/Voost-Vision/hackstage-voost-x-alex)**
+**[Descarcă versiunea stabilă (.zip)](https://github.com/Voost-Vision/hackstage-voost-rescue/releases/download/hackstage-2026/Voost-Rescue-Mesh-stabil.zip)** · [Film de prezentare](#film-de-prezentare) · [Simulare 3D în browser](https://voost-rescue-studio.ioan-cristian427.workers.dev/festival#sos) · [Probe pe aparate reale](#ce-am-verificat-pe-aparate-reale) · [Voost X · cod public](https://github.com/Voost-Vision/hackstage-voost-x-alex)
 
 **Dacă nu poți folosi telefonul**, poți ridica brațele în X deasupra capului. **Voost X**, al doilea prototip al echipei, folosește AI pentru a semnala personalului unde și când apare gestul în imaginile camerelor, fără recunoaștere facială.
 
@@ -21,6 +21,12 @@ Cu **Voost Rescue Mesh**, ții apăsat **SOS** două secunde. Telefoanele volunt
 *Același telefon în trei momente ale simulării locale.*
 
 > **Prototip de exercițiu.** Aplicația nu contactează 112. Preluarea confirmă că un operator și-a asumat cazul. Sosirea unei echipe rămâne neconfirmată.
+
+## Film de prezentare
+
+[![Cadru din filmul Voost Rescue Mesh. Confirmarea preluării se întoarce prin mulțime.](docs/juriu/film-prezentare.jpg)](https://github.com/Voost-Vision/hackstage-voost-rescue/releases/download/hackstage-2026/Voost-Rescue-Mesh-60s.mp4)
+
+[Descarcă filmul „Rămân cu tine” (.mp4)](https://github.com/Voost-Vision/hackstage-voost-rescue/releases/download/hackstage-2026/Voost-Rescue-Mesh-60s.mp4) · 60 s · Subtitrat în română
 
 ## Cum ajunge un SOS prin mulțime
 
@@ -79,7 +85,7 @@ Pentru un [prim pilot](docs/FEZABILITATE-FESTIVAL.md) propunem o zonă delimitat
 
 ## Încearcă offline într-un minut
 
-Descarcă proiectul din **Code → Download ZIP**, dezarhivează-l și deschide [web/index.html](web/index.html) în Chrome din copia locală. Simulatorul folosește logica de mesagerie a aplicației, cu două telefoane și un releu simulate.
+Descarcă [arhiva completă a versiunii stabile](https://github.com/Voost-Vision/hackstage-voost-rescue/releases/download/hackstage-2026/Voost-Rescue-Mesh-stabil.zip), dezarhiveaz-o și deschide `web/index.html` în Chrome. Arhiva include sursele și ghidurile de la predarea HACKSTAGE (`f86714c`), filmul și pagina `demonstratie/Festival-3D-offline.html` pentru Chrome cu WebGL 2. Pentru proba de mai jos ajunge să deschizi pagina 2D.
 
 1. Lasă releul oprit. Alege **Deschide Orbită · A**, ține apăsat **SOS** două secunde și apasă **Înapoi la probă**. La același reper, apasă **Trimite alerta B**.
 2. Apasă **Pornește releul**. După ambele confirmări de primire, apasă **Oprește releul**, apoi **Preiau cazul A**.
