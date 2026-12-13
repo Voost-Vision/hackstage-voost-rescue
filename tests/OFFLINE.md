@@ -20,9 +20,29 @@ A și B trimit din același loc fictiv. Dispeceratul primește două alerte. În
 
 Caută în ieșire `preluare doar A` și `preluare doar B`. [Proba de protocol](../chain/tests/protocol/README.md) repetă ambele alegeri cu unul, două și trei relee, inclusiv cu rolurile grupate. O confirmare pe slotul greșit, o copie sau un răspuns întârziat nu trebuie să schimbe rezultatul. În Chrome, [simulatorul](ui/simulator.test.mjs) verifică pauza și revenirea pentru A, iar [proba pentru B](ui/range.test.mjs) citește ambele stări și numărul cazurilor.
 
+## Poziția care apare după SOS
+
+Pentru a rula numai [proba dintre telefoane și hartă](late-flow/flow.test.mjs), folosește din rădăcina proiectului un Chrome local (`google-chrome` sau calea din `CHROME`), Node.js, Python 3 și JDK 17.
+
+```sh
+node --test tests/late-flow/flow.test.mjs
+```
+
+În fiecare rundă, Chrome deschide două pagini de participant, [consola de recepție](../network/console.js) la `/mentor` și [harta](../network/mac/board.js) la `/harta`, în profiluri temporare separate. [Stația](late-flow/station.py) alege un port liber pe `127.0.0.1`. Servește întotdeauna varianta fără străzi, inclusiv când există un pachet de hartă pe calculator.
+
+1. A ține apăsat **SOS** două secunde. B folosește Enter pe **SOS**, apoi Enter pe confirmarea din dialog. Ambele alerte pleacă imediat fără punct. Operatorul vede două cazuri noi, fără mesaj despre lipsa poziției.
+2. Telefonul pe care operatorul îl va lăsa în așteptare obține un punct înainte de primirea alertei la stație. Când apare completarea pe hartă, selecția operatorului rămâne pe celălalt caz.
+3. Operatorul preia doar cazul selectat. Numai telefonul ales confirmă preluarea. Pe acesta punctul apare după preluare, pe aceeași legătură.
+4. Pentru fiecare punct, prima confirmare se pierde. Telefonul repetă automat același pachet. Proba deschide **Jurnal SOS** pe fiecare telefon și verifică separat ora pregătirii și apariția confirmării numai după răspunsul propriu. La final, ambele puncte sunt confirmate, un caz nou rămâne deschis și celălalt este preluat.
+
+Proba repetă alegerea A și alegerea B, întâi cu lista goală, apoi cu șase cazuri deja preluate. Verifică pe fiecare fișă punctul fictiv, precizia și întârzierea afișată. Nu scrie în raport coordonate, coduri de asociere, pachete sau identificatori de caz.
+
+[Pagina participantului](../web/index.html), [Mesh](../web/mesh.js), [FastBLE](../network/fast/fast.js) și schimbul HTTP al stației rulează din sursele proiectului. [Proba Android](phone-fix/android.cjs) compilează activitatea și extrage scriptul de captură a gestului pentru API 33 simulat. [Punțile de probă](late-flow/bridges.mjs) simulează accesul la GPS și transportul BLE. Chrome generează evenimentele tactile și de tastatură. Proba nu măsoară radioul, senzorii, dialogurile de permisiune sau comportamentul WebView pe aparat.
+
 ## Cerințe
 
-- Linux cu Bash 4 sau mai nou (`globstar`), utilitarele uzuale de shell, Node.js cu Web Crypto global, `fetch` și `node --test`, Python 3 cu `unittest` și un compilator C11 (`cc`) și un JDK 17 cu `java`, `javac`, `keytool` și antetele JNI. JDK-ul se caută în `JAVA_HOME`, apoi în `~/.local/opt/jdk-17.0.21+9`, apoi în `PATH`. Un `JAVA_HOME` explicit trebuie să indice un JDK valid.
+- Linux cu Bash 4 sau mai nou (`globstar`), utilitarele uzuale de shell, Node.js cu Web Crypto global, `fetch`, `node --test` și `--test-skip-pattern`, Python 3 cu `unittest` și un compilator C11 (`cc`) și un JDK 17 cu `java`, `javac`, `keytool` și antetele JNI. JDK-ul se caută în `JAVA_HOME`, apoi în `~/.local/opt/jdk-17.0.21+9`, apoi în `PATH`. Un `JAVA_HOME` explicit trebuie să indice un JDK valid.
+- Git este opțional. Din ZIP sau dacă lipsesc local sursele istorice, `OMIS` indică doar comparația din [compat.test.cjs](late-fix/compat.test.cjs) cu Mesh și FastBLE din `4365acd`. Testul din același fișier cu trei relee Android simulate rulează și fără Git. Scriptul nu descarcă istoricul.
 - Permite porturi temporare pe `127.0.0.1`, scriere în copia de lucru și execuție în directorul temporar (`TMPDIR` sau `/tmp`). Probele își creează și șterg propriile clase, profiluri și jurnale. Pot rămâne directoare `build/` goale.
 - Pentru `--browser`, folosește un executabil local Chrome sau Chromium cu mod headless. Poți indica o cale absolută prin `CHROME`. Implicit sunt căutate, în ordine, `google-chrome`, `chromium` și `chromium-browser`. Dacă lipsește browserul cerut, comanda eșuează.
 
@@ -30,6 +50,7 @@ Caută în ieșire `preluare doar A` și `preluare doar B`. [Proba de protocol](
 
 | Grup | Probe incluse |
 | --- | --- |
+| Poziția după SOS | Toate probele [`tests/late-fix/*.test.cjs`](late-fix/README.md), cu excepția istorică descrisă mai sus, și [selecția pe harta simulată](../network/mac/maps/tests/selection.test.cjs). |
 | Node și Java | `tests/mesh.test.cjs`, `BleRelay`, `Central`, `RelayChoice`, [receptorul desktop](../desktop/tests/receiver.test.cjs), `lab/*.test.mjs`, `hall/formulas.test.mjs`, [lanțul](../chain/tests/protocol/chain.test.cjs), [recuperarea serviciului](../chain/tests/service/README.md) și [jurnalul](../chain/tests/log/README.md), inclusiv `incidents.cjs`. |
 | Alegerea traseului și cozile | [Selecția de pe telefon și tablete](../chain/tests/auto-central/README.md), [ramurile](../chain/tests/auto-server/README.md), [ordinea tabletelor](../chain/tests/topology/README.md), rafale, echitate, semnal variabil, [latență](latency/README.md), [răspuns imediat](../network/fast/README.md), [Mac BLE](../network/mac/radio/README.md) și modelele pentru sală și reluare. |
 | JVM cu aserțiuni active | `Frames`, `Combined`, `NetworkRouteTest`. Dacă există `chain/wireless/hub/tests/HotspotTest.java`, se compilează și simularea hotspotului cu dublurile Android și serverul fictiv. |
@@ -38,6 +59,7 @@ Caută în ieșire `preluare doar A` și `preluare doar B`. [Proba de protocol](
 | HTTP pe același calculator | [Testele stației](../network/test_network.py) pornesc și `test_e2e.cjs`. `ios/Network/Tests/exercise.cjs --server-only` exercită stația prin Node, fără clientul Swift. |
 | Python | Fișierele `test*.py` din `chain/collect`, `chain/report`, `chain/timing`, `tests/devices/{chain,auto,readiness,signal}`, `chain/wireless` și `chain/wired`, inclusiv subdirectoare. Ultimele două grupuri sunt opționale. [Cititorul wireless](../chain/wireless/reader/test_read.py) folosește jurnale fictive. |
 | Numai cu `--browser` | `network/test_browser.cjs` prin suita Python, [reluarea consolei](../network/mac/relaunch/README.md), [harta și lista cu 1.000 de cazuri](../network/mac/continuity/README.md), apoi `tests/ui/{simulator,location,orbit}.test.mjs`, toate `tests/ui/range*.test.mjs`, probele SOS, [revenirea directă la SOS](next-trial/README.md), desktop, sală, traseu automat, fereastra pentru mentori și [reluarea](../presentation/replay/README.md). |
+| Gest și poziție cu `--browser` | [Captura gestului Android](phone-fix/gesture.test.mjs), [cele patru runde pe loopback](late-flow/flow.test.mjs) și toate fișierele `tests/ui/sos-late*.test.mjs` prezente. Dacă acestea lipsesc, apare `OMIS`, iar celelalte probe continuă. |
 
 Probele folosesc fișiere locale și HTTP pe loopback. Chrome pornește cu profiluri temporare, rezoluția numelor externe blocată și un proxy inactiv în afara loopback. Testele pentru dispozitive folosesc dubluri pentru ADB. Scriptul pune în fața `PATH` comenzi care blochează `adb` și `ssh` și semnalează o tentativă chiar dacă testul a tratat eroarea. Aceste măsuri acoperă probele cunoscute. Verifică orice test adăugat în directoarele descoperite automat, în special apelurile prin căi absolute sau conexiunile directe.
 
@@ -59,7 +81,15 @@ Proba include [poziția Android](../tests/phone-fix/README.md), [pachetul geogra
 
 La integrarea pentru Lanț 0.12, comanda `./tests/run.sh --browser` a trecut cu pachetul de hartă prezent. Grupul inițial a raportat 599 de probe, iar grupul Chrome de la final 75. Separat, între ele, au trecut cele 68 de probe ale clientului, 64 ale releului, 28 de repaus și 48 pe trasee cu poziție. Pentru reluarea consolei au trecut cele trei probe, iar pentru continuitatea afișării au trecut cele patru verificări Python, inclusiv cele patru runde din Chrome. Numerele descriu grupuri din jurnal. Unele probe pornesc alte suite.
 
+## Verificare din 13 decembrie 2026
+
+Cele patru runde pe loopback au trecut în Chrome cu pagina Android BLE cu un singur buton din `e3d1a06`. Doar telefonul ales a afișat preluarea. După repetare, fiecare jurnal a confirmat punctul propriu. În lista cu șase cazuri anterioare au rămas opt cazuri în total, dintre care unul deschis.
+
+Grupul pentru poziția ulterioară și selecția hărții a trecut cu 22 de teste în copia Git și 21 fără istoric. În copia fără Git a trecut și modul minimal. În modul browser am verificat separat probele noi și jurnalul. Nu am repetat integral comanda `--browser` pentru această verificare.
+
 ## Surse și contribuții
+
+OpenAI Codex (GPT-6.3 Astra) a adăugat în proiect proba Chrome pe loopback, punctele fictive, [comanda Enter pentru Chrome](ui/chrome.mjs), integrarea în script și ghidul pe baza [deciziei despre punctul ulterior](../docs/adr/0004-sos-cu-locatie.md) și a [contractului Android](phone-fix/README.md). Proba folosește instrumentele de mai jos și codul proiectului, fără biblioteci sau date externe noi. Pentru comparația istorică am folosit Git 2.43.0 (GPLv2).
 
 OpenAI Codex a scris în acest proiect [scriptul](run.sh) și ghidul la cererea lui Radu, pe baza [scenariului](../docs/PROMPT.md), a [deciziei despre confirmări](../docs/adr/0001-primire-si-preluare.md), a probelor din tabel și a documentației lor. Datele fictive provin din aceste suite. [Harta opțională](../network/mac/README.md#verificare-și-surse) are propriul inventar de date și biblioteci.
 
