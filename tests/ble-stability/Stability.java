@@ -385,16 +385,21 @@ public final class Stability implements Radio.Events {
     }
 
     private void beforeRegistration() throws Exception {
-        for (int n = 0; n < 3; n++) {
-            SystemClock.advance(6000);
+        // First failure at 5 s. A new identity on every scan removes the
+        // wait for a known peer. Fast failures hit the scan limit as well.
+        for (int ms : new int[] {5000, 100, 6000}) {
+            SystemClock.advance(ms);
             phone.onServicesDiscovered(link, 1);
             assert link.closed && link.calls == 0;
-            scanAfter(1500);
-            hear(first);
-            SystemClock.advance(2000);
-            connect(first);
+            int delay = Math.max(1500, 7000 - ms) + (slot == 1 ? 3000 : 0);
+            scanAfter(delay);
+            Peer fresh = new Peer();
+            hear(fresh);
+            connect(fresh);
         }
         assert register();
+        phone.send(slot, slot, SOS);
+        assert drain(SOS);
         phone.close();
     }
 
@@ -458,8 +463,11 @@ public final class Stability implements Radio.Events {
                 new Stability(0).alternative(true);
                 new Stability(1).alternative(false);
                 break;
-            case "rediscovery":
+            case "cold":
+                new Stability(0).beforeRegistration();
                 new Stability(1).beforeRegistration();
+                break;
+            case "rediscovery":
                 new Stability(0).rediscovery();
                 new Stability(1).rediscovery();
                 new Stability(1).recentPeer();

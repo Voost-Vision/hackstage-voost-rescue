@@ -89,7 +89,8 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private final Retry[] recent = new Retry[Frame.DESK], previous = new Retry[Frame.DESK];
     private boolean renewed;
     private long nextShortcut;
-    // Enabled only after B has successfully registered in this session.
+    private long scanStarted;
+    // Negative until B's first successful registration in this session.
     private int failedDiscoveries = -1;
 
     // Depth zero selects the participant's automatic BLE route. Positive
@@ -368,11 +369,13 @@ final class Central extends BluetoothGattCallback implements Closeable {
                 if (!probe) reset("retry");
                 return;
             }
-            long delay = SCANS.reserve(SystemClock.uptimeMillis());
+            long now = SystemClock.uptimeMillis();
+            long delay = SCANS.reserve(now);
             if (delay > 0) {
                 if (!probe) worker.postDelayed(retry, delay);
                 return;
             }
+            scanStarted = now;
             if (!probe) events.status(0, 0, "dial");
             ScanFilter filter = new ScanFilter.Builder().setServiceUuid(new ParcelUuid(serviceId)).build();
             ScanSettings settings = new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build();
@@ -916,13 +919,17 @@ final class Central extends BluetoothGattCallback implements Closeable {
     }
 
     private void reset(String status) {
-        // After a shared outage A and B can keep rediscovering in lockstep.
-        // Count failures since registration even if the relay now advertises
-        // under a different address. A fresh alternative still goes first.
-        boolean stagger = false;
-        if (failedDiscoveries >= 0 && "retry".equals(status) && discoveryStarted && tx == null) {
-            stagger = ++failedDiscoveries == 2;
-            if (stagger) failedDiscoveries = -1;
+        long retryMs = 1500;
+        if (role == 1 && "retry".equals(status) && discoveryStarted && tx == null) {
+            if (failedDiscoveries < 0) {
+                // Before the first ready, separate B even if the scan pacer
+                // absorbs the normal backoff or Android changes the peer.
+                // Allow for the 2 s wait when only A recognises the relay.
+                retryMs = Math.max(retryMs, scanStarted + 7000 - SystemClock.uptimeMillis()) + 3000;
+            } else if (++failedDiscoveries == 2) {
+                // After a shared outage, stagger only once per registration.
+                retryMs = 3000;
+            }
         }
         release();
         if (closed) return;
@@ -932,7 +939,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
             BluetoothDevice other = route != null ? route.lost()
                     : choice != null && choice.automatic() && "retry".equals(status)
                         ? choice.next(SystemClock.uptimeMillis()) : null;
-            if (other == null) worker.postDelayed(retry, stagger ? 3000 : 1500);
+            if (other == null) worker.postDelayed(retry, retryMs);
             else worker.postDelayed(() -> {
                 if (closed) return;
                 events.status(0, 0, "dial");

@@ -39,6 +39,7 @@ for (const [mode, title] of Object.entries({
   disconnect: "închidere sau pierdere în pauză, scanare temporizată și același releu",
   renew: "SOS și poziție alternante, reabonare și fragment refuzate pe rând",
   alternative: "numai verdictul pentru slotul corect anulează schimbarea între cadre",
+  cold: "pornire la rece · identificatori noi și eșecuri după 5 s, 100 ms și 6 s pe A și B",
   rediscovery: "o singură decalare la B între două înregistrări, cu prioritate pentru alternativa recentă",
   rotated: "după primirea unui ready, două eșecuri la identificatori noi decalează numai B"
 })) test(title, () => {
