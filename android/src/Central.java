@@ -85,7 +85,6 @@ final class Central extends BluetoothGattCallback implements Closeable {
     private long nextSample;
     private int requiredDepth;
     private byte[] afterSubscribe;
-    private String phoneRequest;
     private final Retry[] recent = new Retry[Frame.DESK], previous = new Retry[Frame.DESK];
     private boolean renewed;
     private long nextShortcut;
@@ -767,10 +766,7 @@ final class Central extends BluetoothGattCallback implements Closeable {
             // The automatic phone owns one alert per session. Its SOS and
             // optional fix share the same route and authenticated replies.
             // Use the first frame only as a key, never for the actual write.
-            if (choice.automatic()) {
-                if (phoneRequest == null) phoneRequest = request;
-                request = phoneRequest;
-            }
+            if (choice.automatic()) request = choice.phoneRequest(request);
             long now = SystemClock.uptimeMillis();
             if (choice.beginRequest(request, now)) stopScan();
             else if (choice.needsSearch(now)) scan(true);
@@ -900,7 +896,6 @@ final class Central extends BluetoothGattCallback implements Closeable {
         if (watch != null) worker.removeCallbacks(watch);
         watch = null;
         afterSubscribe = null;
-        phoneRequest = null;
         Arrays.fill(recent, null);
         Arrays.fill(previous, null);
         renewed = false;

@@ -28,11 +28,14 @@ final class RelayChoice<D> {
     }
 
     private final ArrayList<D> missed = new ArrayList<>();
+    private final ArrayList<D> pointPeers = new ArrayList<>();
     private final ArrayDeque<String> replies = new ArrayDeque<>();
     private D current;
     private D candidate;
     private long candidateUntil;
     private String request;
+    private String sos;
+    private boolean previousPoint;
     private long probeAt;
     private boolean confirmed;
     private boolean automatic;
@@ -70,7 +73,9 @@ final class RelayChoice<D> {
     int offer(D device, int depth, int rssi, long now) {
         if (device == null || device.equals(current)) return -1;
         options.removeIf(p -> device.equals(p.device) || p.expires <= now);
-        if (depth < 0) return -1;
+        // Only a voluntary switch can skip a peer. After a real loss even
+        // the sole previously tried route must be eligible for reconnection.
+        if (depth < 0 || (current != null && pointPeers.contains(device))) return -1;
         Peer<D> peer = new Peer<>(device, missed.indexOf(device), depth, rssi, now + CANDIDATE_MS);
         int index = 0;
         while (index < options.size() && !peer.before(options.get(index))) index++;
@@ -83,6 +88,9 @@ final class RelayChoice<D> {
     }
 
     D next(long now) {
+        // Choosing with no live link starts recovery. A lost peer may
+        // return later, even after we have reconnected through a fallback.
+        if (current == null) pointPeers.clear();
         while (!options.isEmpty()) {
             Peer<D> peer = options.remove(0);
             if (peer.expires > now && !peer.device.equals(current)) return peer.device;
@@ -97,6 +105,8 @@ final class RelayChoice<D> {
     void disconnected(boolean closed) {
         if (closed) {
             missed.clear();
+            pointPeers.clear();
+            sos = null;
             options.clear();
         }
         else if (current != null) {
@@ -107,6 +117,7 @@ final class RelayChoice<D> {
             }
         }
         current = candidate = null;
+        previousPoint = false;
         request = null;
         replies.clear();
         confirmed = false;
@@ -129,6 +140,22 @@ final class RelayChoice<D> {
 
     void forgetCandidate() {
         candidate = null;
+    }
+
+    // One automatic session starts with the SOS. Until take, the endpoint
+    // alternates its single optional point with that SOS. Only consecutive
+    // point writes on one link count as trying that peer for the point alone.
+    // Across links retain the SOS as an opaque key, never the point to resend.
+    String phoneRequest(String packet) {
+        if (sos == null) sos = packet;
+        boolean point = !sos.equals(packet);
+        if (!point) pointPeers.clear();
+        else if (previousPoint && !pointPeers.contains(current)) {
+            if (pointPeers.size() == HISTORY) pointPeers.remove(0);
+            pointPeers.add(current);
+        }
+        previousPoint = point;
+        return sos;
     }
 
     boolean beginRequest(String packet, long now) {
