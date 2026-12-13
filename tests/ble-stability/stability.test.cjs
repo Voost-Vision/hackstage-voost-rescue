@@ -32,6 +32,13 @@ before(() => {
   ], { cwd: root, stdio: "inherit" });
 });
 
-test("API 33 · ocupat o dată la abonare, înregistrare ori unul dintre cele opt fragmente", () => {
-  execFileSync(tool("java"), [...args, "transient"], { stdio: "inherit" });
+for (const [mode, title] of Object.entries({
+  transient: "API 33 · ocupat o dată la abonare, înregistrare ori unul dintre cele opt fragmente",
+  refused: "refuz definitiv, permisiuni, callback de eroare, roluri vechi și API 31",
+  deadline: "ocupat repetat, callback lipsă la 12 s și revenire prin alt releu",
+  disconnect: "închidere sau pierdere în pauză, scanare temporizată și același releu",
+  renew: "SOS și poziție alternante, reabonare și fragment refuzate pe rând",
+  alternative: "numai verdictul pentru slotul corect anulează schimbarea între cadre"
+})) test(title, () => {
+  execFileSync(tool("java"), [...args, mode], { stdio: "inherit" });
 });
