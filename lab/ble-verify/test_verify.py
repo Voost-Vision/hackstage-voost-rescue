@@ -74,6 +74,15 @@ def resequence(rows):
     return rows
 
 
+def move_write(rows, after="return", frame=0):
+    write = [r for r in rows if r["event"] == "write"][frame]
+    rows.remove(write)
+    target = next(i for i, r in enumerate(rows) if r["ref"] == write["ref"] and r["event"] == after)
+    rows.insert(target + 1, write)
+    resequence(rows)
+    return write
+
+
 def execute(pick, terminal, logs, *options):
     with tempfile.TemporaryDirectory(dir=HERE) as tmp:
         directory = Path(tmp)
@@ -126,6 +135,56 @@ class Proof(unittest.TestCase):
             rows.insert(first + 1, rows.pop(second))
             resequence(rows)
         self.report(0, logs, result("B").replace("pick=B", "pick=manual"), "B")
+
+    def test_write_can_follow_the_reply_on_the_same_frame(self):
+        for pick in "AB":
+            for fixed, route, node in ((True, "123", 2), (False, "13", 1)):
+                for after in ("reply", "return", "notify"):
+                    with self.subTest(pick=pick, route=route, after=after):
+                        logs = traces(route, pick, fixed, 3)
+                        move_write(logs[node - 1], after, frame=4)
+                        text = self.report(0 if fixed else 1, logs, pick=pick)
+                        self.assertIn(f"Al doilea răspuns {pick} · R{node} · write ok după {after}", text)
+                        self.assertIn("confirmarea locală", text)
+                        self.assertIn("Rută completă" if fixed else "Scurtătură verificată", text)
+                        self.assertEqual(text.count("dus și retur verificate"), 5)
+                        self.assertIn(f"numai {pick}", text)
+
+    def test_late_write_still_requires_one_matching_success_after_send(self):
+        for pick in "AB":
+            for change in ("missing", "duplicate", "early", "wrong_frame", "code", "side", "port", "slot"):
+                with self.subTest(pick=pick, change=change):
+                    logs = traces(pick=pick)
+                    rows = logs[1]
+                    write = move_write(rows, "receive" if change == "early" else "return")
+                    if change == "missing":
+                        rows.remove(write)
+                    elif change == "duplicate":
+                        rows.insert(rows.index(write), write.copy())
+                    elif change == "wrong_frame":
+                        write["ref"] = next(r["ref"] for r in rows if r["event"] == "receive" and r["slot"] == 1)
+                    elif change != "early":
+                        write[change] = dict(code="fail", side="in", port=0, slot=1)[change]
+                    resequence(rows)
+                    text = self.report(1, logs, pick=pick)
+                    self.assertNotIn("Rută completă", text)
+
+    def test_late_write_cannot_repair_the_route_or_terminal(self):
+        for pick in "AB":
+            logs = traces(pick=pick)
+            rows = logs[1]
+            move_write(rows)
+            text = self.report(1, logs, result(pick, takenA_ms=650, takenB_ms=650), pick)
+            self.assertNotIn("Confirmare selectivă verificată", text)
+            self.report(2, logs, result(pick) * 2, pick)
+            reply = next(i for i, r in enumerate(rows) if r["event"] == "reply")
+            rows[reply], rows[reply + 1] = rows[reply + 1], rows[reply]
+            resequence(rows)
+            self.report(1, logs, pick=pick)
+            rows[reply], rows[reply + 1] = rows[reply + 1], rows[reply]
+            resequence(rows)
+            logs[2] = traces(pick=pick, trial=2)[2]
+            self.report(1, logs, pick=pick)
 
     def test_shortcut_to_end_or_through_intermediate(self):
         for route in ("2", "32"):

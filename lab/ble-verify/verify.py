@@ -211,12 +211,11 @@ def read_relay(path, last):
     return Relay(node, size, mode, announced, frames, entries)
 
 
-def expected_steps(suffix, kind, slot, port):
+def ordered_steps(suffix, kind, slot, port):
     dest = slot if port == 2 else 2
     yield "in", "receive", kind + "_" + suffix, port, slot
     if len(suffix) > 1:
         yield "out", "send", "offer", port, slot
-        yield "out", "write", "ok", -1, slot
         yield "out", "reply", "ok", dest, slot
     yield "in", "return", "queued", dest, slot
     yield "in", "notify", "notify_0", -1, slot
@@ -227,12 +226,26 @@ def check_frame(relays, entry, name, shortcut):
     for i, label in enumerate(route):
         kind = "via" if i else ("shortcut" if shortcut else "entry")
         observed = relays[int(label)].frames.get(ref, [])
-        steps = list(expected_steps(route[i:], kind, slot, port))
+        suffix = route[i:]
+        steps = list(ordered_steps(suffix, kind, slot, port))
+        # The local write callback and the incoming reply are independent.
+        intermediate = len(suffix) > 1
+        ordered = [s for s in observed if s[1] != "write"] if intermediate else observed
         for pos, step in enumerate(steps):
-            if pos >= len(observed) or observed[pos] != step:
+            if pos >= len(ordered) or ordered[pos] != step:
                 raise Incomplete(f"{name} · R{label} · jurnal incomplet sau incorect la {STEPS[step[1]]}.")
-        if len(observed) > len(steps):
+        if len(ordered) > len(steps):
             raise Incomplete(f"{name} · R{label} · evenimente suplimentare pentru același cadru.")
+        if intermediate:
+            write = ("out", "write", "ok", -1, slot)
+            # receive and send must precede the only write for this frame.
+            if len(observed) != len(ordered) + 1 or write not in observed[2:]:
+                raise Incomplete(f"{name} · R{label} · lipsește o confirmare unică și corectă a scrierii după send.")
+            position = observed.index(write)
+            if position > 2:
+                previous = ordered[position - 1][1]
+                print(f"  {name} · R{label} · write ok după {previous} · "
+                      "confirmarea locală a scrierii a fost înregistrată mai târziu decât răspunsul.")
 
 
 def report_route(paths, pick, last):
