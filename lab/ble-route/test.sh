@@ -19,16 +19,24 @@ if grep -aEq '63c31e|ro[/.]voost[/.](mesh|chain)|android[/.](location|net/wifi)|
 fi
 echo 'OK · pachet, autoritate și separare față de aplicația demonstrativă'
 ./sources.sh "$temp/generated"
-node tests/android.cjs "$temp"
+node tests/android.cjs "$temp" --service
+sed 's/TraceLog/FileTraceLog/g' "$temp/generated/TraceLog.java" > "$temp/FileTraceLog.java"
+log=../../chain/tests/log
 javac --release 8 -encoding UTF-8 -d "$temp/classes" "$temp"/android/*.java \
     "$temp"/generated/{Frame,Radio,CentralChannel,Central,RelayChoice,BleRelayProtocol,BleRelay}.java \
-    src/{Plan,Relay}.java tests/RouteTest.java
+    "$log"/android/{os/BatteryManager,text/TextUtils}.java "$log"/org/json/*.java "$temp/FileTraceLog.java" \
+    src/*.java tests/{RouteTest,LifecycleProbe}.java
+for api in 25 36 37; do java -ea -cp "$temp/classes" ro.voost.lab.route.LifecycleProbe "$api"; done
 node tests/ab.cjs "$temp/classes"
 trial="${1:-../ble-hop/src/Trial.java}"
 if [[ -f "$trial" ]]; then
     sed 's/^package ro\.voost\.blehop;$/package ro.voost.lab.route;/' "$trial" > "$temp/Trial.java"
-    javac --release 8 -encoding UTF-8 -cp "$temp/classes" -d "$temp/classes" "$temp/Trial.java" tests/TrialProbe.java
-    for api in 25 36 37; do java -ea -cp "$temp/classes" ro.voost.lab.route.TrialProbe "$api"; done
+    javac --release 8 -encoding UTF-8 -cp "$temp/classes" -d "$temp/classes" "$temp/Trial.java" tests/{TrialProbe,LockedTrial}.java
+    for api in 25 36 37; do
+        java -ea -cp "$temp/classes" ro.voost.lab.route.TrialProbe "$api"
+        java -ea -cp "$temp/classes" ro.voost.lab.route.LockedTrial "$api" "$temp/$api"
+        python3 ../ble-verify/verify.py A "$temp/$api/result.txt" "$temp/$api"/r{1,2}.jsonl
+    done
 else
     echo "Fără Trial.java din ble-hop în copie · am verificat doar terminalele web/mesh.js"
     [[ $# -eq 0 ]]

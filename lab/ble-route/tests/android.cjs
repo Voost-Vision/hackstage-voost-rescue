@@ -80,3 +80,5 @@ edit("BluetoothGatt",
 extend("BluetoothGattServer", "public byte[] response;");
 edit("BluetoothGattServer", ["lastStatus = status;", "lastStatus = status; response = value;"],
     ['throw new AssertionError("API 33 pe Android 7.1.1");', "assert Build.VERSION.SDK_INT >= 33; c.setValue(v); return notifyCharacteristicChanged(d, c, confirm) ? 0 : 1;"]);
+
+if (process.argv[3] === "--service") require("./service.cjs")({ dir, edit, extend });

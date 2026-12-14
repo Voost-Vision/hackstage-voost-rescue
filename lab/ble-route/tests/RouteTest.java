@@ -12,13 +12,28 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
-// The trace writer is replaced only in the JVM probe. Keep ordering, direction,
-// label and packet identity available to assertions, without printing packets.
+// Capture observations in memory. Forward a selected run to the real, renamed
+// lab writer to check the export separately with the project's verifier.
 final class TraceLog {
     final List<String> rows = new ArrayList<>();
     final List<String> priorities = new ArrayList<>();
-    TraceLog(Context context, int label, int size, String mode) { ((RouteTest) context).log = this; }
+    final List<String> screens = new ArrayList<>();
+    static final java.util.concurrent.atomic.AtomicInteger missed = FileTraceLog.missed;
+    private final FileTraceLog file;
+    int stops;
+    TraceLog(Context context, int label, int size, String mode) {
+        RouteTest host = (RouteTest)context.getApplicationContext();
+        host.log = this;
+        file = host.files == null ? null : new FileTraceLog(host, label, size, mode);
+    }
+    static void export(Context c, java.io.OutputStream out) throws java.io.IOException { FileTraceLog.export(c, out); }
     void record(String side, String event, String code, int port, Frame frame) {
+        if (file != null) file.record(side, event, code, port, frame);
+        if ("stop".equals(event)) stops++;
+        if ("screen".equals(event)) {
+            assert side.equals("app") && frame == null && port == -1;
+            screens.add(code);
+        }
         if ("priority".equals(event)) {
             assert frame == null && port == -1;
             priorities.add(side + "." + code);
@@ -46,10 +61,12 @@ public final class RouteTest extends Context {
     private final BluetoothLeScanner scan = manager.getAdapter().getBluetoothLeScanner();
     private final BluetoothLeAdvertiser ad = manager.getAdapter().getBluetoothLeAdvertiser();
     private final BluetoothDevice peer = new BluetoothDevice();
-    private final Relay relay;
+    Relay relay;
     TraceLog log;
     private BluetoothGattServer server;
     private int id;
+
+    RouteTest() {}
 
     RouteTest(Plan p) {
         relay = new Relay(this, p, new Handler(new HandlerThread("main")), () -> {});
@@ -229,6 +246,12 @@ public final class RouteTest extends Context {
             path[i] = new RouteTest(p);
         }
         for (int i = 0; i <= end; i++) path[Build.VERSION.SDK_INT == 25 ? i : end - i].relay.start();
+        wire(path, route, priority);
+        return path;
+    }
+
+    static void wire(RouteTest[] path, String route, Priority priority) {
+        int end = path.length - 1;
         for (int i = 0; i < end; i++) {
             String choice = path[i].relay.plan.highPriority ? "app.high" : "app.normal";
             assert path[i].log.priorities.equals(Collections.singletonList(choice));
@@ -241,7 +264,18 @@ public final class RouteTest extends Context {
         assert path[end].log.priorities.isEmpty();
         assert path[0].relay.received == 0;
         assert path[0].relay.labels.equals(route);
-        return path;
+    }
+
+    void checkRunning(String route, int messages) {
+        assert ad.callback != null && !server.closed && scan.active == null;
+        assert relay.labels.equals(route) && relay.received == messages && relay.notified == messages;
+        if (!relay.plan.end) assert relay.written == messages && relay.replies == messages;
+        assert relay.drops == 0 && log.stops == 0;
+    }
+
+    void checkStopped() {
+        assert ad.callback == null && scan.active == null && server.closed;
+        assert log.stops == 1;
     }
 
     static void reconnect(RouteTest[] path, Priority response) {

@@ -39,18 +39,23 @@ public final class TrialProbe implements Trial.Wire {
     private void run(boolean fixed, int selected, Priority priority, Priority reconnect) {
         String route = reconnect == null ? (fixed ? "123" : "312") : (fixed ? "12" : "21");
         RouteTest[] path = RouteTest.start(fixed, route, route.length(), priority);
+        play(path, selected, () -> { if (reconnect != null) RouteTest.reconnect(path, reconnect); });
+        RouteTest.cut(path);
+    }
+
+    String play(RouteTest[] path, int selected, Runnable afterReceipts) {
         phone.written();
         trial.start(ms);
         exchange(path);
         assert trial.both() && trial.cases() == 2 && !trial.complete();
-        if (reconnect != null) RouteTest.reconnect(path, reconnect);
+        afterReceipts.run();
         trial.take(selected, ++ms);
         assert !trial.complete();
         exchange(path);
         assert trial.complete() && trial.cases() == 2 && trial.rejected == 0;
         assert trial.state(selected).equals("Alertă preluată");
         assert trial.state(1 - selected).equals("Alertă primită");
-        RouteTest.cut(path);
+        return trial.summary();
     }
 
     public static void main(String[] args) {
